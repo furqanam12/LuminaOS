@@ -1,0 +1,94 @@
+name: ci
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  pull_request:
+
+jobs:
+  test:
+    name: Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Python syntax checks
+        run: |
+          python3 -m py_compile src/lib/lumina/api.py \
+            src/bin/lumina-shell src/bin/lumina-app src/bin/lumina-install
+
+      - name: Shell syntax checks
+        run: |
+          bash -n build.sh
+          bash -n tools/build-release.sh
+          sh -n src/bin/lumina-ctl
+          sh -n src/bin/lumina-session
+          sh -n src/bin/lumina-install
+          sh -n src/libexec/lumina-pkg
+          sh -n system/usr/lib/live/config/2000-lumina
+          sh -n system/etc/grub.d/45_lumina_recovery
+          sh -n system/usr/libexec/lumina/lumina-autologin
+          sh -n system/usr/libexec/lumina/lumina-vbox-setup
+
+      - name: JavaScript syntax checks
+        run: |
+          node --check src/ui/js/lumina.js
+          node --check src/ui/js/window.js
+
+      - name: Security regression suite
+        run: python3 tools/test-security.py
+
+      - name: Module import smoke test
+        run: python3 tools/test-import-smoke.py
+
+      - name: Feature tests
+        run: python3 tools/test-features.py
+
+      - name: Installer tests
+        run: python3 tools/test-installer.py
+
+      - name: Release tests
+        run: python3 tools/test-release.py
+
+  build-iso:
+    name: Build ISO
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build tools
+        run: |
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq \
+            debootstrap squashfs-tools xorriso grub-pc-bin grub-efi-amd64-bin \
+            grub-common mtools dosfstools debian-archive-keyring librsvg2-bin \
+            imagemagick dpkg-dev rsync python3-pil fonts-inter
+
+      - name: Build
+        run: sudo bash build.sh
+
+      - name: Checksum
+        run: |
+          ls -la LuminaOS-*-amd64.iso
+          sha256sum LuminaOS-*-amd64.iso > LuminaOS-$(git describe --tags)-amd64.iso.sha256
+          cat LuminaOS-*.sha256
+
+      - name: Upload ISO artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: LuminaOS-${{ github.ref_name }}
+          path: |
+            LuminaOS-*-amd64.iso
+            LuminaOS-*.sha256
+          retention-days: 30
+
+      - name: Attach to GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            LuminaOS-*-amd64.iso
+            LuminaOS-*.sha256
