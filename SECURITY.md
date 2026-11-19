@@ -1,0 +1,42 @@
+# Security Policy
+
+## Threat model
+
+The LuminaOS local API (`127.0.0.1:7700`) can read files, spawn processes,
+change settings and install packages on behalf of the logged-in desktop
+user.  The protected-against adversaries are:
+
+1. **Web pages opened in any browser on the machine** (drive-by localhost
+   attacks: cross-origin `fetch`, DNS rebinding, CSRF-style form posts)
+2. **Other local users' processes** connecting to the loopback port
+
+It is *not* a boundary against code already running as the desktop user —
+that user can read the token file by design.
+
+## Controls
+
+| Control | Mechanism |
+|---|---|
+| DNS rebinding | `Host` must be `127.0.0.1:7700` / `localhost:7700` / `[::1]:7700` |
+| Cross-origin reads | `Origin` allowlist; no wildcard `Access-Control-Allow-Origin` anywhere |
+| Cross-site requests | `Sec-Fetch-Site: cross-site` refused |
+| Form-post CSRF | POST/PUT/DELETE bodies must be `application/json` |
+| Data access | per-boot token (`X-Lumina-Token` header or `?token=`), created with `secrets.token_urlsafe(32)`, stored 0600, compared with `hmac.compare_digest` |
+| Endpoint coverage | POST is default-deny; data GETs require the token; only health/token and pixel endpoints (`/api/icon`, `/api/fs/thumb`, wallpapers, window icons) stay open for `<img>`/CSS consumers |
+| Rate limiting | sliding window per client IP: 60/10 s default, 30/10 s mutating, 10/60 s auth |
+| Audit trail | every request logged (path only — never query strings) to `~/.cache/lumina/audit.log` |
+| Static files | `/ui/` confined via realpath + separator-safe prefix check |
+| Privileged code | single sudo-granted helper (`lumina-pkg`): package-name validation, archive member checks, `--no-same-owner`, AppImages to `~/.local/bin` |
+| Content headers | hardened CSP, `X-Content-Type-Options: nosniff` on every response |
+| Process spawning | `/api/app/open` validates app ids and uses execve; remaining `/api/run` uses are token-gated |
+
+## Verification
+
+`python3 tools/test-security.py` locks in every control above and runs in
+CI on every push.
+
+## Reporting
+
+Found something? Open a GitHub issue or security advisory against this
+repository. Please include the endpoint, the request you sent, and the
+response.
