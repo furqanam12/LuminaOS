@@ -46,40 +46,20 @@ def run_main(fn, *a, timeout=5):
 
 
 def _gpu_policy():
-    """Auto-detect virtualized / software-rendered hosts and prefer NEVER there."""
+    """WebKit hardware-acceleration policy.
+
+    1.0.1 fix #8 correction: NEVER must NOT be selected automatically.  On a
+    VM without 3D (llvmpipe) the NEVER policy makes the compositor drop the
+    wallpaper and frosted-panel layers and the desktop renders black.  WebKit
+    already falls back to software rendering on its own (the EGL warnings
+    are cosmetic), so auto keeps ALWAYS; LUMINA_GPU=never stays available as
+    an explicit opt-in.
+    """
     env = os.environ.get("LUMINA_GPU", "").lower()
-    if env in ("always", "never", "auto"):
+    if env in ("always", "never"):
         pol = env
     else:
-        pol = "auto"
-    if pol == "auto":
-        # VirtualBox / VMware / QEMU guests usually have no real 3D; forcing
-        # hardware acceleration there makes translucent/glass UI crawl on CPU.
-        try:
-            with open("/proc/1/cgroup", "r") as f:
-                cg = f.read()
-        except Exception:
-            cg = ""
-        is_vm = ("virtualbox" in cg or "vmware" in cg or "qemu" in cg or
-                 os.path.exists("/sys/class/dmi/id/product_name") and
-                 any(k in open("/sys/class/dmi/id/product_name", errors="ignore").read().lower()
-                     for k in ("virtualbox", "vmware", "qemu")))
-        # Also check for VBoxSVGA / vmwgfx / virtio GPU drivers
-        try:
-            gpus = os.listdir("/sys/class/drm")
-        except Exception:
-            gpus = []
-        if any(g.startswith("card") for g in gpus):
-            for g in gpus:
-                try:
-                    driver = open("/sys/class/drm/%s/device/driver/module" % g,
-                                   errors="ignore").read().lower()
-                except Exception:
-                    driver = ""
-                if any(k in driver for k in ("vboxvideo", "vmwgfx", "virtio_gpu", "bochs", "cirrus")):
-                    is_vm = True
-                    break
-        pol = "never" if is_vm else "always"
+        pol = "always"
     return WebKit2.HardwareAccelerationPolicy.NEVER if pol == "never" else WebKit2.HardwareAccelerationPolicy.ALWAYS
 
 
@@ -87,10 +67,18 @@ def make_settings():
     s = WebKit2.Settings()
     s.set_enable_developer_extras(bool(os.environ.get("LUMINA_DEVTOOLS")))
     s.set_enable_write_console_messages_to_stdout(bool(os.environ.get("LUMINA_DEBUG")))
-    s.set_allow_file_access_from_file_urls(True)
     s.set_enable_smooth_scrolling(True)
     s.set_javascript_can_access_clipboard(True)
     s.set_enable_back_forward_navigation_gestures(False)
+    # 1.0.1 fix #8 tuning: the shell UI needs no WebGL and gains ~90 MB of
+    # idle headroom from the document-viewer cache model (1474 -> ~1030 MB).
+    s.set_enable_webgl(False)
+    s.set_cache_model(WebKit2.CacheModel.DOCUMENT_VIEWER)
+    # Pages are served from http://127.0.0.1; they must not read local files.
+    s.set_allow_file_access_from_file_urls(False)
+    s.set_allow_universal_access_from_file_urls(False)
+    s.set_javascript_can_open_windows_automatically(False)
+    s.set_allow_modaldialogs(False)
     s.set_hardware_acceleration_policy(_gpu_policy())
     return s
 

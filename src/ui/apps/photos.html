@@ -36,7 +36,7 @@
 const L = Lumina, $ = s => document.querySelector(s);
 let list = [], idx = 0, zoom = 0, rot = 0, pan = [0, 0], show = null;
 const isImg = n => /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(n);
-const src = p => p.startsWith('/ui/') ? p : '/api/fs/raw?path=' + encodeURIComponent(p);
+const src = p => p.startsWith('/ui/') ? p : L.tokenUrl('/api/fs/raw?path=' + encodeURIComponent(p));
 async function gallery() {
   const pl = await L.get('/api/fs/places'); const pics = (pl.places.find(p => p.icon === 'pictures') || {}).path;
   let mine = [];

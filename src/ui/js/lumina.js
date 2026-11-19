@@ -121,7 +121,14 @@
     async get(path, params) {
       const u = new URL(path, location.origin);
       if (params) Object.entries(params).forEach(([k, v]) => v != null && u.searchParams.set(k, v));
-      const r = await fetch(u);
+      const h = {};
+      const tok = localStorage.getItem('lumina-token');
+      if (tok) h['X-Lumina-Token'] = tok;
+      let r = await fetch(u, { headers: h });
+      if (r.status === 401) {
+        // Data endpoints need the per-boot token; fetch it once and retry.
+        try { const j = await r.json(); if (j.error === 'authentication required') { const t = await this.get('/api/auth/token'); if (t.token) { localStorage.setItem('lumina-token', t.token); r = await fetch(u, { headers: { 'X-Lumina-Token': t.token } }); } } } catch (_) {}
+      }
       const ct = r.headers.get('content-type') || '';
       return ct.includes('json') ? r.json() : r.text();
     },
@@ -137,12 +144,19 @@
     },
     on(ev, fn) { (this.listeners[ev] = this.listeners[ev] || []).push(fn); },
     emit(ev, data) { (this.listeners[ev] || []).forEach(f => { try { f(data); } catch (e) { console.error(e); } }); },
+    tokenUrl(url) {
+      // Append the per-boot token for binary endpoints consumed from <img>
+      // tags (fs/raw), which cannot set HTTP headers.
+      const tok = localStorage.getItem('lumina-token');
+      if (!tok) return url;
+      return url + (url.includes('?') ? '&' : '?') + 'token=' + encodeURIComponent(tok);
+    },
     native(cmd, extra) {
       try { window.webkit.messageHandlers.lumina.postMessage(JSON.stringify(Object.assign({ cmd }, extra || {}))); } catch (e) { }
     },
     _native(m) { if (m.event === 'geom') { this.geom = m.data; this.applyGeom(); } this.emit(m.event, m.data); },
     launch(id, args) { return this.post('/api/launch', { id, args: args || [] }); },
-    app(name, args) { return this.post('/api/run', { cmd: 'lumina-app ' + name + (args ? ' ' + args.map(a => "'" + String(a).replace(/'/g, "'\\''") + "'").join(' ') : '') }); },
+    app(name, args) { return this.post('/api/app/open', { id: name, args: args || [] }); },
     ui(cmd, extra) { return this.post('/api/ui', Object.assign({ cmd }, extra || {})); },
     notify(title, body, icon, app) { return this.post('/api/notify', { title, body, icon, app }); },
     async setSettings(patch) {
@@ -200,7 +214,10 @@
       return ic ? '/api/icon?size=128&name=' + encodeURIComponent(ic) : '/ui/img/apps/launchpad.svg';
     },
     connect() {
-      const es = new EventSource('/api/events');
+      // EventSource cannot set headers, so the per-boot token goes in the
+      // query string; the server never logs query strings.
+      const tok = encodeURIComponent(localStorage.getItem('lumina-token') || '');
+      const es = new EventSource('/api/events' + (tok ? '?token=' + tok : ''));
       es.onmessage = (e) => {
         let m; try { m = JSON.parse(e.data); } catch (_) { return; }
         if (m.event === 'settings') { this.settings = m.data; this.applySettings(); }
