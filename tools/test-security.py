@@ -280,6 +280,21 @@ class SourceContractTests(unittest.TestCase):
         self.assertIn("mktemp -d", PKG)
         self.assertIn("SUDO_USER", PKG)
 
+    def test_validation_tools_send_token(self):
+        vg = (ROOT / "tools/validate-guest.py").read_text(encoding="utf-8")
+        bm = (ROOT / "tools/benchmark-performance.py").read_text(encoding="utf-8")
+        self.assertIn("X-Lumina-Token", vg)
+        self.assertIn("X-Lumina-Token", bm)
+
+    def test_audit_log_rotates(self):
+        self.assertIn("AUDIT_MAX_BYTES", API_SRC)
+        self.assertIn('AUDIT_FILE + ".1"', API_SRC)
+
+    def test_session_supervisor_backoff(self):
+        sess = (ROOT / "src/bin/lumina-session").read_text(encoding="utf-8")
+        self.assertIn("crashes", sess)
+        self.assertIn("-ge 5", sess)
+
     def test_build_wires_101_fixes(self):
         for needle in ("lumina-autologin", "lumina-vbox-setup", "49-lumina.rules"):
             self.assertIn(needle, BUILD)

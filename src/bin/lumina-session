@@ -36,11 +36,18 @@ elif [ ! -f "$CONF/setup-complete" ]; then
   (sleep 6; lumina-app setup) &
 fi
 
-# shell supervisor: restart the shell if it ever crashes
+# shell supervisor: restart the shell if it ever crashes, with backoff so a
+# persistently broken shell cannot spin the CPU forever.  After 5 quick
+# crashes it gives up and leaves a diagnostic instead of looping.
+crashes=0
 while true; do
   start=$(date +%s)
   lumina-shell >"$HOME/.cache/lumina-shell.log" 2>&1
   rc=$?
   [ "$rc" = 0 ] && break
-  [ $(( $(date +%s) - start )) -lt 5 ] && sleep 3
+  ran=$(( $(date +%s) - start ))
+  [ "$ran" -ge 60 ] && crashes=0   # stable for a minute: reset the counter
+  crashes=$((crashes + 1))
+  [ "$crashes" -ge 5 ] && { echo "lumina-shell crashed $crashes times (last log: $HOME/.cache/lumina-shell.log)" >&2; break; }
+  sleep $((ran < 5 ? 3 : crashes * 2))
 done

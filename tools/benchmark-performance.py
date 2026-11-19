@@ -9,6 +9,7 @@ import argparse
 import datetime
 import json
 import math
+import os
 import shutil
 import statistics
 import subprocess
@@ -19,11 +20,23 @@ import urllib.parse
 import urllib.request
 
 
-def read_json(base, endpoint):
+def read_json(base, endpoint, headers=None):
     start = time.perf_counter()
-    with urllib.request.urlopen(base + endpoint, timeout=8) as response:
+    req = urllib.request.Request(base + endpoint, headers=headers or {})
+    with urllib.request.urlopen(req, timeout=8) as response:
         result = json.load(response)
     return result, (time.perf_counter() - start) * 1000
+
+
+def api_token():
+    """Per-boot API token; data endpoints require it since the 1.1 hardening."""
+    try:
+        path = os.path.join(os.path.expanduser("~"), ".cache", "lumina", "api-token")
+        with open(path) as f:
+            tok = f.read().strip()
+        return tok or None
+    except OSError:
+        return None
 
 
 def summary(values):
@@ -46,15 +59,16 @@ def main():
     if not 5 <= args.seconds <= 600:
         parser.error("--seconds must be between 5 and 600")
     base = args.url.rstrip("/")
+    auth = {"X-Lumina-Token": api_token()} if api_token() else {}
     cpu, memory, latency = [], [], []
     try:
-        settings, _ = read_json(base, "/api/settings")
-        read_json(base, "/api/stats")  # Establish a CPU-time baseline; do not count it.
+        settings, _ = read_json(base, "/api/settings", auth)
+        read_json(base, "/api/stats", auth)  # Establish a CPU-time baseline; do not count it.
         started = time.monotonic()
         for index in range(args.seconds):
             due = started + (index + 1) * 1.05
             time.sleep(max(0.0, due - time.monotonic()))
-            sample, elapsed = read_json(base, "/api/stats")
+            sample, elapsed = read_json(base, "/api/stats", auth)
             values = (float(sample["cpu"]), float(sample["mem"]["used"]) / (1024 * 1024), elapsed)
             if not all(math.isfinite(value) for value in values):
                 raise ValueError("The API returned a non-finite measurement")

@@ -38,7 +38,16 @@ SETTING_KEYS = [
 
 
 def api(path):
-    with urllib.request.urlopen(BASE + path, timeout=8) as response:
+    """GET an API endpoint; data endpoints require the per-boot token."""
+    headers = {}
+    try:
+        tok = open(os.path.join(os.path.expanduser("~"), ".cache", "lumina", "api-token")).read().strip()
+        if tok:
+            headers["X-Lumina-Token"] = tok
+    except OSError:
+        pass
+    req = urllib.request.Request(BASE + path, headers=headers)
+    with urllib.request.urlopen(req, timeout=8) as response:
         return json.load(response)
 
 

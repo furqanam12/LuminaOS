@@ -163,15 +163,17 @@ def rate_check(ip: str, category: str = "default") -> bool:
 
 # ----------------------------------------------------------------- audit logging
 AUDIT_FILE = os.path.join(CACHE, "audit.log")
+AUDIT_MAX_BYTES = 512 * 1024
 
 
 def audit_log(ip: str, method: str, path: str, ok: bool, detail: str = "") -> None:
     """Log an API access event to the audit file for security monitoring.
-    
+
     Writes a structured log entry with timestamp, client IP, HTTP method,
-    endpoint path, success/failure status, and optional detail string.
-    Log file is rotated implicitly by size (append-only, no rotation here).
-    
+    endpoint path (query strings are never logged), success/failure status,
+    and optional detail string.  The log is size-capped: past 512 KB it is
+    rotated to audit.log.1 (one generation kept) so it cannot grow unbounded.
+
     Args:
         ip: Client IP address as string (e.g. "127.0.0.1")
         method: HTTP method as string (e.g. "GET", "POST")
@@ -186,6 +188,11 @@ def audit_log(ip: str, method: str, path: str, ok: bool, detail: str = "") -> No
         audit_log("192.168.1.100", "POST", "/api/password", True, "changed successfully")
     """
     try:
+        try:
+            if os.path.getsize(AUDIT_FILE) > AUDIT_MAX_BYTES:
+                os.replace(AUDIT_FILE, AUDIT_FILE + ".1")
+        except OSError:
+            pass  # first write or missing file
         with open(AUDIT_FILE, "a", encoding="utf-8") as f:
             f.write("%s %s %s %s %s %s\n" % (
                 time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime()),
@@ -1196,10 +1203,15 @@ def net_get():
             ip = l.split("/")[0]
             break
     if not ip:
-        ip = sh(["ip", "-4", "-o", "addr", "show", "scope", "global"]).split()[3].split("/")[0] \
-            if sh(["ip", "-4", "-o", "addr", "show", "scope", "global"]) else ""
+        out = sh(["ip", "-4", "-o", "addr", "show", "scope", "global"])
+        for l in out.splitlines():
+            parts = l.split()
+            if len(parts) > 3 and "/" in parts[3]:
+                ip = parts[3].split("/")[0]
+                break
     if not ip:
-        ip = sh(["hostname", "-I"]).split()[0] if sh(["hostname", "-I"]) else ""
+        out = sh(["hostname", "-I"])
+        ip = out.split()[0] if out.split() else ""
     res["ip"] = ip
     return res
 
