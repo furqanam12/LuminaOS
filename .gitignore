@@ -1,0 +1,16 @@
+# Build artifacts
+work/
+build/
+*.iso
+*.squashfs
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Editors / OS
+.DS_Store
+Thumbs.db
+*.swp
+*~

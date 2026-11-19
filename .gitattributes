@@ -1,0 +1,11 @@
+# Normalize to LF in the repo; the build target is Linux.
+* text=auto eol=lf
+*.sh text eol=lf
+*.py text eol=lf
+*.desktop text eol=lf
+*.rules text eol=lf
+*.service text eol=lf
+*.png binary
+*.jpg binary
+*.gz binary
+*.zip binary
