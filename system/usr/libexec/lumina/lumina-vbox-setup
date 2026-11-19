@@ -1,0 +1,31 @@
+#!/bin/sh
+# LuminaOS: prepare VirtualBox Guest Additions support at build time.
+#
+# The Debian kernel already ships the vboxguest / vboxvideo modules, so we only
+# need the userspace helpers (VBoxClient, VBoxService).  Those live in the
+# VirtualBox Guest Additions ISO, because Debian 13 no longer packages
+# virtualbox-guest-utils/-x11.
+set -eu
+ISO=/usr/share/virtualbox/VBoxGuestAdditions.iso
+[ -f "$ISO" ] || exit 0
+command -v VBoxClient >/dev/null 2>&1 && exit 0
+
+MNT=$(mktemp -d)
+mkdir -p "$MNT"
+mount -o loop,ro "$ISO" "$MNT" 2>/dev/null || { rmdir "$MNT"; exit 0; }
+
+# --no-setup: skip the kernel-module build (Debian's kernel already has them);
+# the userspace binaries install cleanly.
+if [ -x "$MNT/VBoxLinuxAdditions.run" ]; then
+  sh "$MNT/VBoxLinuxAdditions.run" install --no-setup >/tmp/vboxadd.log 2>&1 || true
+fi
+
+umount "$MNT" 2>/dev/null || true
+rmdir "$MNT" 2>/dev/null || true
+
+# group used by the udev rule; escalated users join it in the session
+getent group vboxadd >/dev/null 2>&1 || groupadd -r vboxadd || true
+chgrp vboxadd /dev/vboxguest 2>/dev/null || true
+chmod 666 /dev/vboxguest 2>/dev/null || true
+
+exit 0

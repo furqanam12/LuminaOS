@@ -1,0 +1,7 @@
+# LuminaOS: make the VirtualBox guest device usable by the desktop session.
+#
+# Without this, /dev/vboxguest is root:root 0660 and the unprivileged desktop
+# user cannot talk to it, so shared clipboard, drag & drop from the host and
+# automatic guest resizing all silently fail (VirtualBox shows
+# "Drag and drop operation from host guest failed").
+KERNEL=="vboxguest", GROUP="vboxadd", MODE="0666"

@@ -54,3 +54,11 @@ p7zip-full
 wget
 gnupg
 cabextract
+# 1.0.1 fix-port: network diagnostics + GPU identification (About panel)
+iproute2
+iputils-ping
+mesa-utils
+pciutils
+# 1.0.1 fix-port: VirtualBox guest userspace is installed from this ISO
+# at build time (clipboard, drag & drop, auto-resize)
+virtualbox-guest-additions-iso

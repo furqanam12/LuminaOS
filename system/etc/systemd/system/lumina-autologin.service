@@ -1,0 +1,14 @@
+[Unit]
+Description=LuminaOS LightDM autologin user detection
+DefaultDependencies=no
+After=local-fs.target systemd-user-sessions.service
+Before=lightdm.service display-manager.service
+ConditionPathExists=/etc/lightdm
+
+[Service]
+Type=oneshot
+RemainAfterExit=no
+ExecStart=/usr/libexec/lumina/lumina-autologin
+
+[Install]
+WantedBy=multi-user.target

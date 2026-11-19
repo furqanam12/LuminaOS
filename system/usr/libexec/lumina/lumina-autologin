@@ -1,0 +1,50 @@
+#!/bin/sh
+# LuminaOS: keep LightDM autologin pointed at the real desktop user.
+#
+# The live session logs in as "lumina", but an *installed* LuminaOS has the
+# user the installer created (e.g. "furqan").  The shipped 50-lumina.conf
+# hard-codes autologin-user=lumina, so on an installed system autologin fails
+# silently and the user is dropped at the greeter - which also means the Lumina
+# shell (and its local API on 127.0.0.1:7700) never starts.
+#
+# Run before lightdm: pick the first human account (uid >= 1000, real shell)
+# and write a drop-in that overrides the shipped default.
+set -eu
+CONF=/etc/lightdm/lightdm.conf.d/60-lumina-autologin.conf
+
+is_live() {
+  [ -d /run/live/medium ] || [ -e /lib/live/mount/medium ] || return 1
+}
+
+pick_user() {
+  # smallest uid >= 1000 with a login shell from the human range
+  awk -F: '
+    $3 >= 1000 && $3 < 60000 && $6 != "" && $6 != "/nonexistent" && $7 !~ /(nologin|false)$/ {
+      print $3 ":" $1
+    }' /etc/passwd | sort -t: -k1,1n | head -1 | cut -d: -f2
+}
+
+# On the live medium prefer the live user; otherwise the installed account.
+if is_live && id -u lumina >/dev/null 2>&1; then
+  USER_NAME=lumina
+else
+  USER_NAME=$(pick_user || true)
+fi
+
+[ -n "${USER_NAME:-}" ] || exit 0
+
+# already correct?
+if [ -f "$CONF" ] && grep -qx "autologin-user=$USER_NAME" "$CONF" 2>/dev/null; then
+  exit 0
+fi
+
+mkdir -p /etc/lightdm/lightdm.conf.d
+cat > "$CONF" <<EOF
+[Seat:*]
+autologin-user=$USER_NAME
+autologin-user-timeout=0
+autologin-session=lumina
+user-session=lumina
+EOF
+chmod 644 "$CONF"
+exit 0

@@ -83,6 +83,10 @@ for f in "$SRC"/ui/img/apps/*.svg; do sudo install -m 644 "$f" "$CH/usr/share/ic
 sudo mkdir -p "$CH/usr/share/themes"; sudo rm -rf "$CH"/usr/share/themes/Lumina-*; sudo cp -r "$HERE"/build/themes/Lumina-* "$CH/usr/share/themes/"
 sudo rsync -a --chown=root:root "$SYS/" "$CH/"
 sudo chmod 0440 "$CH/etc/sudoers.d/lumina"
+# 1.0.1 fix-port: make the autologin/VBox helpers executable and the
+# polkit/udev rules readable where the daemons expect them.
+sudo chmod 755 "$CH/usr/libexec/lumina/lumina-autologin" "$CH/usr/libexec/lumina/lumina-vbox-setup"
+sudo chmod 644 "$CH/usr/share/polkit-1/rules.d/49-lumina.rules" "$CH/etc/udev/rules.d/10-vboxguest.rules"
 # boot splash + installer artwork
 sudo rm -rf "$CH/usr/share/plymouth/themes/lumina"; sudo cp -r "$BRAND/plymouth/lumina" "$CH/usr/share/plymouth/themes/"
 sudo mkdir -p "$CH/usr/share/lumina/brand"; sudo cp "$BRAND"/logo-*.png "$BRAND"/calamares/*.png "$CH/usr/share/lumina/brand/"
@@ -166,7 +170,19 @@ fc-cache -f >/dev/null 2>&1 || true
 update-desktop-database /usr/local/share/applications /usr/share/applications 2>/dev/null || true
 glib-compile-schemas /usr/share/glib-2.0/schemas 2>/dev/null || true
 python3 -m compileall -q /usr/share/lumina/lib >/dev/null 2>&1 || true
-systemctl enable NetworkManager lightdm >/dev/null 2>&1 || true
+systemctl enable NetworkManager lightdm lumina-autologin >/dev/null 2>&1 || true
+
+# 1.0.1 fix-port: VirtualBox Guest Additions userspace (shared clipboard,
+# host drag & drop, automatic resizing).  Debian's kernel already provides
+# the modules.
+if [ -f /usr/share/virtualbox/VBoxGuestAdditions.iso ]; then
+  /usr/libexec/lumina/lumina-vbox-setup >/dev/null 2>&1 || true
+  systemctl enable vboxadd.service vboxadd-service.service >/dev/null 2>&1 || true
+fi
+# 1.0.1 fix-port: polkit rules — Debian 13's polkit only scans vendor + /run
+# rule dirs, so mirror the vendor rule into /etc as well.
+mkdir -p /etc/polkit-1/rules.d
+cp -f /usr/share/polkit-1/rules.d/49-lumina.rules /etc/polkit-1/rules.d/49-lumina.rules 2>/dev/null || true
 systemctl set-default graphical.target >/dev/null 2>&1 || true
 passwd -l root >/dev/null
 update-initramfs -u -k all >/dev/null 2>&1

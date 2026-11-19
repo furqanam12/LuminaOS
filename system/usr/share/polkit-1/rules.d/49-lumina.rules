@@ -1,0 +1,37 @@
+// LuminaOS: local desktop users may change system settings without a GUI
+// authentication prompt.  LuminaOS is a single-user desktop, and several
+// Settings panels (Date & Time, About > Device name, Network, Shared folders,
+// Services in Task Manager) call systemd/dbus/NM APIs that polkit guards.
+//
+// NOTE: this file must live in /usr/share/polkit-1/rules.d (as well as
+// /etc/polkit-1/rules.d); the polkit shipped in Debian 13 only scans the
+// vendor directories plus /run, so an /etc-only rule is silently ignored.
+polkit.addRule(function(action, subject) {
+  if (!subject.local) return null;
+  var allow = [
+    "org.freedesktop.timedate1.set-timezone",
+    "org.freedesktop.timedate1.set-time",
+    "org.freedesktop.timedate1.set-local-rtc",
+    "org.freedesktop.timedate1.set-ntp",
+    "org.freedesktop.hostname1.set-hostname",
+    "org.freedesktop.hostname1.set-static-hostname",
+    "org.freedesktop.hostname1.set-machine-info",
+    "org.freedesktop.NetworkManager.network-control",
+    "org.freedesktop.NetworkManager.settings.modify.system",
+    "org.freedesktop.NetworkManager.wifi.share.open",
+    "org.freedesktop.NetworkManager.wifi.share.protected",
+    "org.freedesktop.login1.power-off",
+    "org.freedesktop.login1.reboot",
+    "org.freedesktop.login1.suspend",
+    "org.freedesktop.login1.hibernate",
+    "org.freedesktop.login1.set-wallpaper",
+    "org.freedesktop.udisks2.filesystem-mount",
+    "org.freedesktop.udisks2.filesystem-mount-system",
+    "org.freedesktop.udisks2.filesystem-unmount-others",
+    "org.freedesktop.udisks2.power-off-drive"
+  ];
+  if (allow.indexOf(action.id) !== -1) return polkit.Result.YES;
+  // start / stop / restart services from Task Manager
+  if (action.id === "org.freedesktop.systemd1.manage-units") return polkit.Result.YES;
+  return null;
+});
