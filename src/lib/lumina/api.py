@@ -1359,6 +1359,7 @@ def updates_install():
     return job
 
 # ----------------------------------------------------------------- HTTP
+PORT = int(os.environ.get("LUMINA_PORT", "7700"))
 ALLOWED_HOSTS = {"127.0.0.1:%d" % PORT, "localhost:%d" % PORT, "[::1]:%d" % PORT}
 ALLOWED_ORIGINS = {"http://127.0.0.1:%d" % PORT, "http://localhost:%d" % PORT,
                    "http://[::1]:%d" % PORT}
