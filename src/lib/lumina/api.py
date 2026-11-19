@@ -297,6 +297,22 @@ def spawn(argv, cwd=None):
     subprocess.Popen(argv, cwd=cwd or HOME, env=env, stdin=subprocess.DEVNULL,
                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
+PKG_HELPER = "/usr/libexec/lumina/lumina-pkg"
+
+
+def priv_prefix(helper=PKG_HELPER):
+    """Command prefix that runs the privileged helper (1.0.1 fix #3).
+
+    sudo is only allowed for the helper itself (/etc/sudoers.d/lumina), so
+    probing `sudo -n true` always fails and wrongly fell back to pkexec,
+    which can never prompt from the shell's background threads - every
+    Store install and every update therefore failed.  Probe the helper we
+    actually run instead.
+    """
+    if sh_rc(["sudo", "-n", "-l", helper], 8)[0] == 0:
+        return ["sudo", "-n", helper]
+    return ["pkexec", helper]
+
 def read_json(path, default):
     try:
         with open(path) as f:
@@ -495,6 +511,29 @@ def pam_auth(user, password, service="login"):
 # ----------------------------------------------------------------- system info
 _prev_io = {"t": 0}
 
+_GPU_CACHE = {"t": 0.0, "render": ""}
+
+
+def gpu_renderer():
+    """Real GL renderer string, cached - /api/sys is polled about once a second.
+
+    Probing glxinfo every poll cost ~168 ms per call; the 120 s cache takes
+    it to ~22 ms (1.0.1 fix #8).
+    """
+    now = time.time()
+    if _GPU_CACHE["render"] and now - _GPU_CACHE["t"] < 120:
+        return _GPU_CACHE["render"]
+    render = ""
+    if shutil.which("glxinfo"):
+        for l in sh(["glxinfo", "-B"], 8).splitlines():
+            low = l.strip().lower()
+            if low.startswith("opengl renderer string") or low.startswith("device:"):
+                render = l.split(":", 1)[1].strip()
+                break
+    _GPU_CACHE.update({"t": now, "render": render})
+    return render
+
+
 def sysinfo():
     u = pwd.getpwuid(os.getuid())
     osr = {}
@@ -519,10 +558,14 @@ def sysinfo():
         except Exception:
             return ""
     gpu = ""
-    for l in sh("lspci 2>/dev/null").splitlines():
+    for l in sh(["lspci"]).splitlines():
         if re.search(r"VGA|3D|Display", l):
             gpu = l.split(":", 2)[-1].strip()
             break
+    # real renderer (llvmpipe vs hardware) - shown in About and used to pick
+    # the WebKit hardware-acceleration policy (1.0.1 fix #8)
+    gpu_render = gpu_renderer()
+    software_gl = any(k in gpu_render.lower() for k in ("llvmpipe", "swrast", "softpipe", "swiftshader"))
     du = shutil.disk_usage("/")
     return {
         "user": u.pw_name, "fullname": (u.pw_gecos.split(",")[0] or u.pw_name),
@@ -531,6 +574,7 @@ def sysinfo():
         "kernel": os.uname().release, "cpu": cpu, "cores": psutil.cpu_count(),
         "mem": psutil.virtual_memory().total, "disk": du.total, "diskFree": du.free,
         "vendor": dmi("sys_vendor"), "product": dmi("product_name"), "gpu": gpu,
+        "gpuRenderer": gpu_render, "softwareGL": software_gl,
         "uptime": time.time() - psutil.boot_time(), "live": os.path.exists("/run/live/medium"),
         "arch": os.uname().machine,
     }
@@ -1108,10 +1152,10 @@ def audio_get():
     m = re.search(r"Volume:\s*([\d.]+)", out)
     if m:
         return {"available": True, "volume": round(float(m.group(1)) * 100), "muted": "MUTED" in out}
-    out = sh("pactl get-sink-volume @DEFAULT_SINK@ 2>/dev/null")
+    out = sh(["pactl", "get-sink-volume", "@DEFAULT_SINK@"])
     m = re.search(r"(\d+)%", out)
     if m:
-        mute = "yes" in sh("pactl get-sink-mute @DEFAULT_SINK@")
+        mute = "yes" in sh(["pactl", "get-sink-mute", "@DEFAULT_SINK@"])
         return {"available": True, "volume": int(m.group(1)), "muted": mute}
     return {"available": False, "volume": 0, "muted": True}
 
@@ -1144,7 +1188,18 @@ def net_get():
             p = l.split(":")
             if len(p) >= 4 and p[1]:
                 res["wifi"].append({"active": p[0] == "*", "ssid": p[1], "signal": int(p[2] or 0), "secure": bool(p[3])})
-    ip = sh("ip -4 -o addr show scope global | awk '{print $4}' | head -1")
+    # 1.0.1 fix #6: iproute2 is optional; prefer NetworkManager, then `ip`,
+    # then `hostname -I`, so the panel always shows an address.
+    ip = ""
+    for l in sh(["nmcli", "-g", "IP4.ADDRESS", "dev", "show"], 6).splitlines():
+        if l and "/" in l:
+            ip = l.split("/")[0]
+            break
+    if not ip:
+        ip = sh(["ip", "-4", "-o", "addr", "show", "scope", "global"]).split()[3].split("/")[0] \
+            if sh(["ip", "-4", "-o", "addr", "show", "scope", "global"]) else ""
+    if not ip:
+        ip = sh(["hostname", "-I"]).split()[0] if sh(["hostname", "-I"]) else ""
     res["ip"] = ip
     return res
 
@@ -1168,6 +1223,10 @@ def display_get():
                 cur["modes"].append(mode)
         elif not l.startswith(" "):
             cur = None
+    # 1.0.1 fix #7: xrandr only sets the primary flag when it was set
+    # explicitly; treat the first connected output as primary otherwise.
+    if outputs and not any(o["primary"] for o in outputs):
+        outputs[0]["primary"] = True
     return {"outputs": outputs}
 
 def display_set(output, mode):
@@ -1238,7 +1297,7 @@ def store_install(ids, remove=False, file=None, pkgs=None):
         rc = 0
         with open(log, "w") as lf:
             for st in steps:
-                argv = (["sudo", "-n", helper] if sh_rc(["sudo", "-n", "true"])[0] == 0 else ["pkexec", helper]) + st
+                argv = priv_prefix(helper) + st
                 p = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
                 for line in p.stdout:
                     lf.write(line); lf.flush()
@@ -1267,8 +1326,7 @@ def updates_check():
     job = {"id": jid, "names": ["System update"], "state": "running", "progress": 0, "kind": "update"}
     STORE_JOBS[jid] = job
     def run():
-        argv_pre = ["sudo", "-n"] if sh_rc(["sudo", "-n", "true"])[0] == 0 else ["pkexec"]
-        p = subprocess.Popen(argv_pre + ["/usr/libexec/lumina/lumina-pkg", "check"], stdout=subprocess.PIPE,
+        p = subprocess.Popen(priv_prefix() + ["check"], stdout=subprocess.PIPE,
                              stderr=subprocess.STDOUT, text=True)
         out = p.communicate()[0]
         ups = [l for l in out.splitlines() if l.startswith("Inst ")]
@@ -1284,8 +1342,7 @@ def updates_install():
     job = {"id": jid, "names": ["System update"], "state": "running", "progress": 0, "kind": "update"}
     STORE_JOBS[jid] = job
     def run():
-        argv_pre = ["sudo", "-n"] if sh_rc(["sudo", "-n", "true"])[0] == 0 else ["pkexec"]
-        p = subprocess.Popen(argv_pre + ["/usr/libexec/lumina/lumina-pkg", "upgrade"], stdout=subprocess.PIPE,
+        p = subprocess.Popen(priv_prefix() + ["upgrade"], stdout=subprocess.PIPE,
                              stderr=subprocess.STDOUT, text=True, bufsize=1)
         for line in p.stdout:
             m = re.search(r"(\d+(?:\.\d+)?)%", line)
@@ -1302,12 +1359,62 @@ def updates_install():
     return job
 
 # ----------------------------------------------------------------- HTTP
+ALLOWED_HOSTS = {"127.0.0.1:%d" % PORT, "localhost:%d" % PORT, "[::1]:%d" % PORT}
+ALLOWED_ORIGINS = {"http://127.0.0.1:%d" % PORT, "http://localhost:%d" % PORT,
+                   "http://[::1]:%d" % PORT}
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "LuminaAPI/1.0"
     shell = None  # set by lumina-shell
 
-    def log_message(self, *a):
-        pass
+    def log_message(self, fmt, *args):
+        # Never log query strings: the SSE endpoint accepts the per-boot API
+        # token as ?token=, and the default logger would write it to stderr.
+        try:
+            path = self.path.split("?", 1)[0]
+        except Exception:
+            path = "?"
+        print("[api] %s %s" % (self.command, path))
+
+    # ---- access control -------------------------------------------------
+    def _origin_allowed(self):
+        """Reject DNS-rebinding and cross-site browser requests (1.0.1 fix #4).
+
+        - Host must be a loopback name with our port (kills DNS rebinding).
+        - Origin, when present (browser requests), must be our own http origin.
+        - Sec-Fetch-Site: cross-site is rejected outright.
+        - POST/PUT/DELETE bodies must be JSON, so a plain HTML form post from
+          any web page can never mutate state (a 'simple' form post carries no
+          preflight).
+        """
+        host = (self.headers.get("Host") or "").strip().lower()
+        if host and host not in ALLOWED_HOSTS:
+            return False
+        origin = (self.headers.get("Origin") or "").strip().lower()
+        if origin and origin not in ALLOWED_ORIGINS:
+            return False
+        if (self.headers.get("Sec-Fetch-Site") or "").lower() == "cross-site":
+            return False
+        ctype = (self.headers.get("Content-Type") or "").lower()
+        if self.command in ("POST", "PUT", "DELETE") and ctype and not ctype.startswith("application/json"):
+            return False
+        return True
+
+    def _deny(self):
+        return self._send(403, {"error": "forbidden origin"})
+
+    def _cors_headers(self):
+        origin = (self.headers.get("Origin") or "").strip().lower()
+        return {"Access-Control-Allow-Origin": origin} if origin in ALLOWED_ORIGINS else {}
+
+    def _token_ok(self, q=None):
+        """Token check that also accepts ?token= (EventSource cannot set headers)."""
+        if token_ok(self.headers):
+            return True
+        tok = (q or {}).get("token", "")
+        cached = api_token()
+        return bool(tok) and bool(cached) and hmac.compare_digest(tok, cached)
 
     def _send(self, code, body, ctype="application/json", extra=None):
         if isinstance(body, (dict, list)) or body is None:
@@ -1318,14 +1425,15 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store" if ctype == "application/json" else "max-age=60")
-        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        for k, v in self._cors_headers().items():
+            self.send_header(k, v)
         if ctype == "text/html":
             self.send_header("Content-Security-Policy",
                              "default-src 'self'; script-src 'self' 'unsafe-inline'; "
                              "style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
-                             "connect-src 'self'; font-src 'self';")
-        elif ctype == "application/json":
-            self.send_header("X-Content-Type-Options", "nosniff")
+                             "connect-src 'self'; font-src 'self'; object-src 'none'; "
+                             "frame-ancestors 'none'; base-uri 'self'; form-action 'self';")
         for k, v in (extra or {}).items():
             self.send_header(k, v)
         self.end_headers()
@@ -1345,6 +1453,9 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "max-age=3600" if cache else "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        for k, v in self._cors_headers().items():
+            self.send_header(k, v)
         self.end_headers()
         try:
             self.wfile.write(data)
@@ -1362,12 +1473,30 @@ class Handler(BaseHTTPRequestHandler):
             return {}
 
     def do_OPTIONS(self):
+        if not self._origin_allowed():
+            return self._deny()
         self.send_response(204)
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        for k, v in self._cors_headers().items():
+            self.send_header(k, v)
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-Lumina-Token")
+        self.send_header("Access-Control-Max-Age", "600")
         self.end_headers()
 
+    # Endpoints that stay readable without a token.  Binary/image routes are
+    # consumed from <img> tags and CSS url() (which cannot set headers), carry
+    # no personal data beyond pixels, and the same-origin CORS policy already
+    # stops foreign pages from *reading* them.  /ui/* is the shell itself.
+    OPEN_GET = frozenset((
+        "/api/health", "/api/auth/token",
+        "/api/icon", "/api/fs/thumb", "/api/winicon", "/api/winthumb",
+        "/api/wallpaper/blur", "/api/wallpaper/file",
+    ))
+
     def do_GET(self):
+        if not self._origin_allowed():
+            audit_log(self.client_address[0], "GET", self.path.split("?")[0], False, "forbidden origin")
+            return self._deny()
         u = urllib.parse.urlparse(self.path)
         q = {k: v[0] for k, v in urllib.parse.parse_qs(u.query).items()}
         p = u.path
@@ -1378,11 +1507,18 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/" or p == "":
             p = "/ui/desktop.html"
         if p.startswith("/ui/"):
-            f = os.path.normpath(os.path.join(UI, p[4:]))
-            if not f.startswith(UI):
+            f = os.path.realpath(os.path.join(UI, p[4:]))
+            if not f.startswith(UI + os.sep) and f != os.path.realpath(UI):
                 audit_log(ip, "GET", p, False, "forbidden")
                 return self._send(403, {"error": "forbidden"})
             return self._file(f, cache=False)
+        if not p.startswith("/ui/") and not p.startswith("/api/"):
+            return self._send(404, {"error": "not found"})
+        # Every data endpoint requires the per-boot token (headers or ?token=).
+        # The shell UI fetches it from /api/auth/token on start.
+        if p.startswith("/api/") and p not in self.OPEN_GET and not self._token_ok(q):
+            audit_log(ip, "GET", p, False, "unauthorized")
+            return self._send(401, {"error": "authentication required"})
         try:
             result = self.route_get(p, q)
             audit_log(ip, "GET", p, True, "")
@@ -1393,6 +1529,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(500, {"error": str(e)})
 
     def do_POST(self):
+        if not self._origin_allowed():
+            audit_log(self.client_address[0], "POST", self.path.split("?")[0], False, "forbidden origin")
+            return self._deny()
         u = urllib.parse.urlparse(self.path)
         ip = self.client_address[0]
         p = u.path
@@ -1416,10 +1555,14 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/api/auth/token":
             return self._send(200, {"token": ensure_token()})
         if p == "/api/events":
+            # Token comes as ?token= because EventSource cannot set headers;
+            # the generic do_GET gate already validated it before routing.
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream")
             self.send_header("Cache-Control", "no-store")
-            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            for k, v in self._cors_headers().items():
+                self.send_header(k, v)
             self.end_headers()
             qq = HUB.add()
             try:
@@ -1584,7 +1727,7 @@ class Handler(BaseHTTPRequestHandler):
                 "bottles": bool(shutil.which("bottles")) or os.path.exists("/var/lib/flatpak/app/com.usebottles.bottles"),
                 "proton": bool(shutil.which("steam")),
                 "waydroid": bool(shutil.which("waydroid")),
-                "binder": os.path.exists("/dev/binder") or "binder" in sh("cat /proc/filesystems"),
+                "binder": os.path.exists("/dev/binder") or "binder" in open("/proc/filesystems", errors="ignore").read(),
                 "flatpak": bool(shutil.which("flatpak")),
                 "snap": bool(shutil.which("snap")),
                 "appimage": bool(shutil.which("appimaged")) or os.path.isdir(os.path.join(HOME, "Applications")),
@@ -1656,20 +1799,11 @@ class Handler(BaseHTTPRequestHandler):
     # ---- POST routes
     def route_post(self, p, b):
         S = Handler.shell
-        # Mutating endpoints require a valid API token (local UI pages fetch it
-        # from /api/auth/token on startup).  Read-only GETs stay open.
-        SENSITIVE_POST = {
-            "/api/settings", "/api/window", "/api/workspace", "/api/power",
-            "/api/fs/write", "/api/fs/mkdir", "/api/fs/newfile", "/api/fs/rename",
-            "/api/fs/trash", "/api/fs/delete", "/api/fs/emptytrash", "/api/fs/restore",
-            "/api/fs/copy", "/api/fs/archive/extract", "/api/fs/archive/create",
-            "/api/fs/permissions", "/api/fs/mount", "/api/audio", "/api/net",
-            "/api/display", "/api/proc/kill", "/api/proc/efficiency", "/api/startup",
-            "/api/service", "/api/store/install", "/api/update/install",
-            "/api/timezone", "/api/hostname", "/api/compat/setup", "/api/password",
-            "/api/auth", "/api/run", "/api/snip", "/api/wallpaper/upload",
-        }
-        if p in SENSITIVE_POST and not token_ok(self.headers):
+        # Default-deny: every mutating endpoint requires a valid per-boot API
+        # token (X-Lumina-Token header).  The shell UI and every app fetch it
+        # from /api/auth/token on startup; lumina-ctl passes it from the token
+        # file.  Unlike the old allowlist, new endpoints are safe by default.
+        if not token_ok(self.headers):
             return self._send(401, {"error": "authentication required"})
         if p == "/api/settings":
             try:
@@ -1683,6 +1817,18 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/api/launch":
             ok = S.launch(b.get("id"), b.get("args") or []) if S else False
             return self._send(200, {"ok": ok})
+        if p == "/api/app/open":
+            # Safer replacement for launching built-in apps via /api/run's
+            # `sh -c`: the id is validated against the known app list and the
+            # command is passed to execve directly, so no shell is involved.
+            aid = b.get("id", "")
+            if not re.fullmatch(r"[a-z][a-z0-9-]{0,30}", aid):
+                return self._send(400, {"ok": False, "error": "invalid app id"})
+            if not os.path.isfile(os.path.join(UI, "apps", aid + ".html")):
+                return self._send(404, {"ok": False, "error": "unknown app"})
+            args = [str(a) for a in (b.get("args") or [])][:16]
+            spawn(["lumina-app", aid] + args)
+            return self._send(200, {"ok": True})
         if p == "/api/run":
             cmd = b.get("cmd", "").strip()
             if cmd:
@@ -1888,8 +2034,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, launch_terminal("kali"))
         if p == "/api/compat/setup":
             what = b.get("what")
-            helper = "/usr/libexec/lumina/lumina-pkg"
-            sudo_cmd = ["sudo", "-n", helper] if sh_rc(["sudo", "-n", "true"])[0] == 0 else ["pkexec", helper]
+            sudo_cmd = priv_prefix("/usr/libexec/lumina/lumina-pkg")
             if what == "wine":
                 spawn(["sh", "-c", "WINEDEBUG=-all wineboot -u 2>/dev/null; notify-send -i lumina-windows 'Windows programs ready' 'Double-click any .exe or .msi file to run it.' 2>/dev/null"])
             elif what == "winecfg":
