@@ -8,6 +8,20 @@ valid() { for p in "$@"; do case "$p" in *[!a-zA-Z0-9.+_:-]*) echo "invalid pack
 online() { getent hosts deb.debian.org >/dev/null 2>&1 || getent hosts flathub.org >/dev/null 2>&1 || getent hosts http.kali.org >/dev/null 2>&1; }
 
 cmd="$1"; shift || true
+
+# Sanitized extraction for user-supplied archives.  Refuses absolute paths
+# and .. traversal outright, extracts without restoring root ownership, and
+# keeps everything inside a fresh destination directory.
+safe_extract() {
+  src="$1"; dest="$2"
+  if tar -tf "$src" 2>/dev/null | grep -Eq '(^/|(^|/)\.\.($|/))'; then
+    echo "refusing archive: absolute or parent-traversal member"
+    exit 2
+  fi
+  mkdir -p "$dest"
+  tar -xf "$src" -C "$dest" --no-same-owner
+}
+
 case "$cmd" in
   install)
     valid "$@"
@@ -35,10 +49,24 @@ case "$cmd" in
         chmod +x "$f"
         # Ensure fuse is available
         $APT install fuse3 libfuse2t64 2>/dev/null || $APT install fuse3 libfuse2 2>/dev/null || true
-        dest="/usr/local/bin/$(basename "$f" | tr ' ' '_')"
-        cp "$f" "$dest"
-        chmod +x "$dest"
-        echo "Installed AppImage to $dest" ;;
+        # AppImages do not need root: install into the invoking user's
+        # ~/.local/bin when invoked via sudo, else /usr/local/bin.
+        if [ -n "$SUDO_USER" ] && [ "$SUDO_USER" != "root" ]; then
+          uhome=$(getent passwd "$SUDO_USER" | cut -d: -f6)
+          dest="$uhome/.local/bin"
+        else
+          dest="/usr/local/bin"
+        fi
+        mkdir -p "$dest"
+        name=$(basename "$f" | tr ' ' '_')
+        cp "$f" "$dest/$name"
+        chmod +x "$dest/$name"
+        if [ -n "$SUDO_USER" ] && [ "$SUDO_USER" != "root" ]; then
+          chown "$SUDO_USER" "$dest/$name"
+          uid=$(getent passwd "$SUDO_USER" | cut -d: -f3)
+          chown "$uid" "$dest" 2>/dev/null || true
+        fi
+        echo "Installed AppImage to $dest/$name" ;;
       *.rpm)
         command -v alien >/dev/null || { apt-get update; $APT install alien; }
         alien -i "$f" ;;
@@ -47,14 +75,13 @@ case "$cmd" in
         snap install --dangerous "$f" ;;
       *.tar.gz|*.tgz|*.tar.xz|*.tar.bz2)
         dest="/opt/$(basename "$f" | sed -E 's/\.(tar\.(gz|xz|bz2)|tgz)$//')"
-        mkdir -p "$dest"
-        tar -xf "$f" -C "$dest"
+        rm -rf "$dest"
+        safe_extract "$f" "$dest"
         echo "Extracted package to $dest" ;;
       *.dmg|*.pkg)
         # macOS container/archive inspection
         command -v 7z >/dev/null || { apt-get update; $APT install p7zip-full; }
-        outdir="/tmp/mac-extract-$(date +%s)"
-        mkdir -p "$outdir"
+        outdir=$(mktemp -d /tmp/mac-extract.XXXXXX)
         7z x "$f" -o"$outdir" -y || true
         echo "macOS archive extracted to $outdir" ;;
       *)
