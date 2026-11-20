@@ -77,6 +77,9 @@ sudo rm -rf "$L"; sudo mkdir -p "$L" "$CH/usr/libexec/lumina"
 sudo rsync -a --exclude __pycache__ "$SRC/ui" "$SRC/lib" "$SRC/data" "$L/"
 for b in lumina-shell lumina-app lumina-ctl lumina-session lumina-install lumina-terminal; do sudo install -m 755 "$SRC/bin/$b" "$CH/usr/bin/$b"; done
 sudo install -m 755 "$SRC/libexec/lumina-pkg" "$CH/usr/libexec/lumina/lumina-pkg"
+# auto-updates units (the shipped 1.1 tree never installed them)
+sudo install -m 644 "$SRC/libexec/lumina-auto-updates.service" "$CH/usr/lib/systemd/system/lumina-auto-updates.service"
+sudo install -m 644 "$SRC/libexec/lumina-auto-updates.timer" "$CH/usr/lib/systemd/system/lumina-auto-updates.timer"
 sudo install -m 644 "$SRC"/data/applications/*.desktop "$CH/usr/share/applications/"
 sudo mkdir -p "$CH/usr/share/icons/hicolor/scalable/apps"
 for f in "$SRC"/ui/img/apps/*.svg; do sudo install -m 644 "$f" "$CH/usr/share/icons/hicolor/scalable/apps/lumina-$(basename "$f")"; done
@@ -171,6 +174,8 @@ update-desktop-database /usr/local/share/applications /usr/share/applications 2>
 glib-compile-schemas /usr/share/glib-2.0/schemas 2>/dev/null || true
 python3 -m compileall -q /usr/share/lumina/lib >/dev/null 2>&1 || true
 systemctl enable NetworkManager lightdm lumina-autologin >/dev/null 2>&1 || true
+# daily security updates (enable the timer, not the oneshot service)
+systemctl enable lumina-auto-updates.timer >/dev/null 2>&1 || true
 
 # 1.0.1 fix-port: VirtualBox Guest Additions userspace (shared clipboard,
 # host drag & drop, automatic resizing).  Debian's kernel already provides

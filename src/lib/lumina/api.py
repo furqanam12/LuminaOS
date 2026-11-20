@@ -2192,60 +2192,120 @@ class Handler(BaseHTTPRequestHandler):
 CLIP_DIR = os.path.join(CACHE, "clipboard")
 CLIP_FILE = os.path.join(CLIP_DIR, "history")
 CLIP_MAX = 100
+CLIP_MAX_ENTRY = 8 * 1024  # cap a single entry at 8 KB (one huge copy must not fill the file)
+CLIP_POLL = 1.5            # seconds between clipboard checks
 os.makedirs(CLIP_DIR, exist_ok=True)
 if not os.path.exists(CLIP_FILE):
-    open(CLIP_FILE, "w").close()
+    with open(CLIP_FILE, "w") as f:
+        pass
+try:
+    os.chmod(CLIP_FILE, 0o600)  # clipboard history can hold passwords
+    os.chmod(CLIP_DIR, 0o700)
+except OSError:
+    pass
+
+
+def _clip_lines(newest_first=True):
+    """Read history lines; index 0 = newest entry (the UI's 'top item')."""
+    with open(CLIP_FILE, "r", encoding="utf-8") as f:
+        lines = [l for l in f.read().splitlines() if l.strip()]
+    lines = lines[-CLIP_MAX:]
+    return lines[::-1] if newest_first else lines
+
+
+def _clip_write(lines):
+    """Write history lines (newest first) atomically, capped, 0600."""
+    lines = [l for l in lines if l.strip()][-CLIP_MAX:]
+    tmp = CLIP_FILE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write("\n".join(reversed(lines)) + "\n")
+    os.replace(tmp, CLIP_FILE)
+    try:
+        os.chmod(CLIP_FILE, 0o600)
+    except OSError:
+        pass
 
 
 def clipboard_history():
     try:
-        with open(CLIP_FILE, "r", encoding="utf-8") as f:
-            lines = [l for l in f.read().splitlines() if l.strip()]
-            return [{"text": l} for l in lines[-CLIP_MAX:]]
+        return [{"text": l} for l in _clip_lines(newest_first=True)]
     except Exception:
         return []
 
 
 def clipboard_add(text):
+    """Record a clipboard entry (newest last in the file)."""
     try:
-        with open(CLIP_FILE, "a", encoding="utf-8") as f:
-            f.write(text + "\n")
-        # Trim
-        with open(CLIP_FILE, "r", encoding="utf-8") as f:
-            lines = f.read().splitlines()
-        if len(lines) > CLIP_MAX:
-            with open(CLIP_FILE, "w", encoding="utf-8") as f:
-                f.write("\n".join(lines[-CLIP_MAX:]) + "\n")
+        text = str(text or "").strip()
+        if not text:
+            return
+        text = text[:CLIP_MAX_ENTRY]
+        lines = _clip_lines(newest_first=True)
+        if lines and lines[0] == text:
+            return  # consecutive duplicate
+        _clip_write([text] + lines)
     except Exception:
         pass
 
 
 def clipboard_clear(index=None, all=False):
     try:
-        with open(CLIP_FILE, "r", encoding="utf-8") as f:
-            lines = f.read().splitlines()
+        # the UI sends the index as a string (from a DOM id) - coerce it
+        index = int(index) if index is not None else None
+        lines = _clip_lines(newest_first=True)
         if all:
             lines = []
         elif index is not None and 0 <= index < len(lines):
             lines = lines[:index] + lines[index + 1:]
-        with open(CLIP_FILE, "w", encoding="utf-8") as f:
-            f.write("\n".join(lines) + "\n")
+        _clip_write(lines)
         return True
+    except (TypeError, ValueError):
+        return False
     except Exception:
         return False
 
 
 def clipboard_copy(index=0):
     try:
-        with open(CLIP_FILE, "r", encoding="utf-8") as f:
-            lines = f.read().splitlines()
+        index = int(index)
+        lines = _clip_lines(newest_first=True)
         if 0 <= index < len(lines):
-            import subprocess
-            subprocess.run(["xclip", "-selection", "clipboard"], input=lines[index], text=True, capture_output=True)
+            subprocess.run(["xclip", "-selection", "clipboard"], input=lines[index], text=True,
+                           capture_output=True)
             return {"ok": True, "text": lines[index]}
         return {"ok": False, "error": "index out of range"}
+    except (TypeError, ValueError):
+        return {"ok": False, "error": "invalid index"}
     except Exception as e:
         return {"ok": False, "error": str(e)}
+
+
+def _clipboard_watcher():
+    """Record clipboard changes (in the shell process).
+
+    The shipped 1.1 tree never recorded anything: the API had the storage
+    but nothing called clipboard_add(), and the bash 'lumina-clipboard-daemon'
+    that was supposed to watch was never installed by build.sh - and it
+    wiped the whole history file whenever the clipboard was empty.  The
+    watch now lives here: one implementation, no second process, no
+    second ordering, and the file never gets destroyed.
+    """
+    if not shutil.which("xclip"):
+        return
+    last = None
+    while True:
+        time.sleep(CLIP_POLL)
+        try:
+            r = subprocess.run(["xclip", "-selection", "clipboard", "-o"],
+                               capture_output=True, text=True, timeout=5)
+            if r.returncode != 0:
+                continue  # empty clipboard or no owner: keep the history
+            text = r.stdout
+            if text and text != last:
+                last = text
+                clipboard_add(text)
+        except Exception:
+            pass
 
 
 # ----------------------------------------------------------------- clipboard history end
@@ -2270,4 +2330,7 @@ def serve(shell, port=7700):
     srv.daemon_threads = True
     t = threading.Thread(target=srv.serve_forever, daemon=True)
     t.start()
+    # clipboard history recorder (nothing else ever recorded entries)
+    if int(os.environ.get("LUMINA_CLIPBOARD", "1")):
+        threading.Thread(target=_clipboard_watcher, daemon=True).start()
     return srv

@@ -204,6 +204,121 @@ class SafePathTests(BaseApiTests):
         self.assertTrue(os.path.isabs(self.api["safe_path"]("rel")))
 
 
+class ClipboardTests(BaseApiTests):
+    """The clipboard history was 100% dead in the shipped tree (nothing ever
+    called clipboard_add) plus three latent bugs: string index from the UI
+    crashed clear(), 'Copy top item' picked the oldest entry, and the
+    history file was world-readable."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        import subprocess as _sub
+        import shutil as _sh
+        cls.api["subprocess"] = _sub
+        cls.api["shutil"] = _sh
+        exec(extract({"CLIP_DIR", "CLIP_FILE", "CLIP_MAX", "CLIP_MAX_ENTRY",
+                      "_clip_lines", "_clip_write", "clipboard_history",
+                      "clipboard_add", "clipboard_clear", "clipboard_copy"}), cls.api)
+        # module-level side effects of the section are not extracted:
+        # create the dir/file (and 0600) exactly as api.py does at import
+        os.makedirs(cls.api["CLIP_DIR"], exist_ok=True)
+        with open(cls.api["CLIP_FILE"], "w") as f:
+            pass
+        try:
+            os.chmod(cls.api["CLIP_FILE"], 0o600)
+            os.chmod(cls.api["CLIP_DIR"], 0o700)
+        except OSError:
+            pass
+        cls.calls = []
+        cls._real_run = _sub.run
+
+    def setUp(self):
+        # tests run alphabetically against a shared extracted namespace:
+        # give every test a clean history file
+        with open(self.api["CLIP_FILE"], "w") as f:
+            pass
+
+    def test_add_history_newest_first(self):
+        self.api["clipboard_add"]("first-entry")
+        self.api["clipboard_add"]("second-entry")
+        items = self.api["clipboard_history"]()
+        self.assertEqual([i["text"] for i in items],
+                         ["second-entry", "first-entry"])  # 'top' = newest
+
+    def test_add_ignores_empty_and_duplicates(self):
+        self.api["clipboard_add"]("x")
+        self.api["clipboard_add"]("x")   # consecutive duplicate
+        self.api["clipboard_add"]("")    # empty
+        items = self.api["clipboard_history"]()
+        self.assertEqual(len(items), 1)
+
+    def test_clear_string_index_from_ui(self):
+        # Settings sends index as a string (DOM id) - used to raise TypeError
+        self.api["clipboard_add"]("keep-me")
+        self.api["clipboard_add"]("drop-me")
+        self.assertTrue(self.api["clipboard_clear"](index="0", all=False))
+        items = self.api["clipboard_history"]()
+        self.assertEqual([i["text"] for i in items], ["keep-me"])
+
+    def test_clear_invalid_index_is_safe(self):
+        self.api["clipboard_add"]("safe")
+        self.assertFalse(self.api["clipboard_clear"](index="abc"))
+        self.assertEqual(len(self.api["clipboard_history"]()), 1)
+
+    def test_copy_newest_first(self):
+        self.api["clipboard_add"]("old")
+        self.api["clipboard_add"]("new")
+        calls = []
+        class FakeRun:
+            def __call__(self, *a, **k):
+                calls.append((a, k.get("input")))
+                return types.SimpleNamespace(returncode=0)
+        self.api["subprocess"] = types.SimpleNamespace(run=FakeRun())
+        r = self.api["clipboard_copy"](0)   # 'Copy top item'
+        self.assertTrue(r["ok"])
+        self.assertEqual(calls[0][1], "new")  # newest, not the oldest
+        r = self.api["clipboard_copy"](99)
+        self.assertFalse(r["ok"])
+
+    def test_entry_size_cap(self):
+        self.api["clipboard_add"]("A" * (8 * 1024 + 100))
+        items = self.api["clipboard_history"]()
+        self.assertLessEqual(len(items[0]["text"]), 8 * 1024)
+
+    def test_clipboard_watcher_exists_and_gated(self):
+        m = re.search(r"def _clipboard_watcher\(.*?\n(.*?)\n\n# ---", API_SRC, re.S)
+        self.assertTrue(m, "_clipboard_watcher missing")
+        self.assertIn('shutil.which("xclip")', m.group(1))
+        self.assertIn("LUMINA_CLIPBOARD", API_SRC)  # opt-out env var
+        m2 = re.search(r"def serve\(shell, port=7700\).*?_clipboard_watcher", API_SRC, re.S)
+        self.assertTrue(m2, "serve() must start the clipboard watcher")
+
+
+class AutoUpdatesTests(unittest.TestCase):
+    def test_systemd_unit_is_a_valid_shell(self):
+        # systemd ExecStart is not a shell: bare && / | are passed to apt-get
+        # as literal arguments (the shipped unit was doubly broken - it also
+        # was never installed by build.sh)
+        unit = (ROOT / "src/libexec/lumina-auto-updates.service").read_text(encoding="utf-8")
+        m = re.search(r"ExecStart=(.+)", unit)
+        self.assertTrue(m)
+        # ExecStart must be wrapped in a shell: systemd would otherwise pass
+        # && and | to apt-get as literal arguments
+        self.assertIn("/bin/sh -c", m.group(1))
+        self.assertIn("network-online.target", unit)
+
+    def test_units_installed_and_timer_enabled(self):
+        build = (ROOT / "build.sh").read_text(encoding="utf-8")
+        self.assertIn("lumina-auto-updates.service", build)
+        self.assertIn("lumina-auto-updates.timer", build)
+        self.assertIn("enable lumina-auto-updates.timer", build)
+
+    def test_broken_bash_daemon_removed(self):
+        self.assertFalse((ROOT / "src/libexec/lumina-clipboard-daemon").exists(),
+                         "the broken, never-installed clipboard daemon should be gone")
+
+
 class SourceContractTests(unittest.TestCase):
     """Guards against re-introducing the fixed weaknesses."""
 

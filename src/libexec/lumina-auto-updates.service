@@ -1,10 +1,15 @@
 [Unit]
 Description=LuminaOS Automatic Security Updates
-After=network.target
+After=network-online.target
+Wants=network-online.target
 
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/apt-get update -qq && /usr/bin/apt-get -y -qq upgrade --dry-run 2>&1 | tail -n 1
+# systemd ExecStart is NOT a shell: '&&' and '|' would be passed to apt-get
+# as literal arguments.  Wrap in /bin/sh -c instead.
+ExecStart=/bin/sh -c 'apt-get update -qq && apt-get -y -qq -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold upgrade 2>&1 | tail -n 5'
+# Keep the cache from growing unbounded
+ExecStartPost=/bin/sh -c 'apt-get -y -qq autoremove >/dev/null 2>&1 || true'
 User=root
 
 [Install]
