@@ -184,7 +184,6 @@
       h.classList.toggle('reduce-motion', s.reduceMotion === true);
       h.classList.toggle('dark', s.theme !== 'light');
       h.classList.toggle('light', s.theme === 'light');
-      h.classList.toggle('reduce-motion', !!s.reduceMotion);
       h.classList.toggle('no-transparency', s.transparency === false);
       h.classList.toggle('no-shadows', s.perfShadows === false);
       h.classList.toggle('high-contrast', !!s.highContrast);
@@ -307,17 +306,40 @@
           ${input ? `<input class="input" style="width:100%" value="${L.esc(value || '')}" type="${input === 'password' ? 'password' : 'text'}">` : ''}
           <div class="acts"></div></div>`;
         const acts = bg.querySelector('.acts');
-        (buttons || ['OK']).forEach((b, i, arr) => {
+        const inp = bg.querySelector('input');
+        let done = false;
+        /* Resolve once.  A second Escape / a click on a button after the
+           dialog started fading out must not resolve the promise twice. */
+        function close(v) {
+          if (done) return;
+          done = true;
+          document.removeEventListener('keydown', onKey, true);
+          bg.style.animation = 'fadeIn 120ms reverse forwards';
+          setTimeout(() => bg.remove(), 120);
+          res(v);
+        }
+        function pick(i) { close(i === 0 ? (inp ? inp.value : true) : (index ? i : null)); }
+        /* Let callers dismiss a dialog they opened on a timer without touching
+           the DOM directly (which would leave the key listener behind). */
+        bg.close = close;
+        (buttons || ['OK']).forEach((b, i) => {
           const btn = document.createElement('button');
           btn.className = 'btn' + (i === 0 ? ' primary' : '');
           btn.textContent = b;
-          btn.onclick = () => { close(i === 0 ? (input ? bg.querySelector('input').value : true) : (index ? i : null)); };
+          btn.onclick = () => pick(i);
           acts.appendChild(btn);
         });
-        function close(v) { bg.style.animation = 'fadeIn 120ms reverse forwards'; setTimeout(() => bg.remove(), 120); res(v); }
+        /* Enter confirms, Escape cancels — for every dialog, not only the ones
+           with a text field.  Capture phase so a page-level key handler cannot
+           swallow the key before the dialog sees it. */
+        function onKey(e) {
+          if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(null); return; }
+          if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); pick(0); }
+        }
         (parent || document.querySelector('.win-body') || document.body).appendChild(bg);
-        const inp = bg.querySelector('input');
-        if (inp) { inp.focus(); inp.select(); inp.onkeydown = (e) => { if (e.key === 'Enter') close(inp.value); if (e.key === 'Escape') close(null); }; }
+        document.addEventListener('keydown', onKey, true);
+        if (inp) { inp.focus(); inp.select(); }
+        else { const b0 = acts.querySelector('.btn.primary'); b0 && b0.focus(); }
       });
     },
     ripple(el, e) {
@@ -377,8 +399,8 @@
       const s = e.metaKey || e.ctrlKey;
       if (e.key === 'Escape') { L.closeMenu(); return; }
       if (s && e.key.toLowerCase() === 'k') { e.preventDefault(); L.shortcuts(); return; }
-      if (e.metaKey && e.key.toLowerCase() === 'l') { e.preventDefault(); L.native('lock'); return; }
-      if (e.metaKey && e.key.toLowerCase() === 'd') { e.preventDefault(); L.native('desktop'); return; }
+      if (e.metaKey && e.key.toLowerCase() === 'l') { e.preventDefault(); L.ui('lock'); return; }
+      if (e.metaKey && e.key.toLowerCase() === 'd') { e.preventDefault(); L.ui('close'); return; }
       if (e.metaKey && e.key === 'Tab') { e.preventDefault(); L.native('taskview', { show: true }); return; }
     });
   })();

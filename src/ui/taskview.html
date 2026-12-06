@@ -1,54 +1,74 @@
-<!DOCTYPE html>
+<!doctype html>
 <html class="dark"><head><meta charset="utf-8"><title>Task View</title>
-<link rel="stylesheet" href="css/lumina.css"><style>
-body { margin: 0; padding: 0; background: transparent; height: 100%; overflow: hidden; }
-.taskview { position: fixed; inset: 0; display: grid; grid-template-rows: 44px 1fr; }
-.header { display: flex; align-items: center; gap: 12px; padding: 0 16px; background: var(--bg-win); border-bottom: 1px solid var(--line-2); }
-.header h2 { margin: 0; font-size: 15px; font-weight: 600; }
-.header .close { margin-left: auto; background: none; border: none; color: var(--fg-2); cursor: pointer; border-radius: 8px; padding: 4px 8px; }
-.header .close:hover { background: var(--hover); color: var(--fg); }
-.search { padding: 8px 16px; background: var(--bg-win); border-bottom: 1px solid var(--line-2); }
-.search input { width: 100%; padding: 10px 14px; border-radius: 8px; background: var(--bg-side); border: 1px solid var(--line-2); color: var(--fg); font-size: 13px; }
-.walls { overflow-y: auto; padding: 8px 0; }
-.wall-item { display: flex; gap: 14px; padding: 12px 16px; border-bottom: 1px solid var(--line); cursor: pointer; transition: background var(--t-fast); }
-.wall-item:hover { background: var(--hover); }
-.wall-item img { width: 48px; height: 48px; border-radius: 8px; object-fit: cover; flex: none; }
-.wall-item .t { flex: 1; overflow: hidden; }
-.wall-item .t b { display: block; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.wall-item .t small { display: block; color: var(--fg-3); font-size: 11px; }
+<link rel="stylesheet" href="css/lumina.css">
+<style>
+  body { margin: 0; background: #0a0a10; color: #fff; overflow: hidden; }
+  #bg { position: fixed; inset: 0; background: var(--wall-blur) center/cover; filter: brightness(.5); z-index: -1; }
+  #wins { position: fixed; left: 60px; right: 60px; top: 64px; bottom: 40px; display: flex; flex-wrap: wrap;
+    align-content: center; justify-content: center; gap: 34px; overflow: auto; padding: 10px; }
+  .tw { width: 340px; display: flex; flex-direction: column; gap: 8px; animation: twIn 420ms var(--spring) both; cursor: pointer; }
+  .tw .h { display: flex; align-items: center; gap: 8px; font-size: 12.5px; padding: 0 4px; }
+  .tw .h img { width: 18px; height: 18px; }
+  .tw .h span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tw .h .x { width: 24px; height: 24px; border-radius: 6px; display: grid; place-items: center; opacity: 0;
+    background: rgba(255,255,255,.12); transition: opacity 120ms; }
+  .tw:hover .h .x { opacity: 1; }
+  .tw .h .x:hover { background: #e81123; }
+  .tw .h .x svg { width: 13px; height: 13px; }
+  .tw .th { height: 200px; border-radius: 12px; overflow: hidden; background: rgba(30,30,40,.7);
+    border: 1px solid rgba(255,255,255,.12); display: grid; place-items: center; box-shadow: 0 16px 40px rgba(0,0,0,.4);
+    transition: transform 240ms var(--spring), border-color 200ms, box-shadow 200ms; }
+  .tw:hover .th { transform: scale(1.03); border-color: rgba(var(--accent-rgb), .9); }
+  .tw .th img.shot { width: 100%; height: 100%; object-fit: contain; }
+  .tw .th img.big { width: 72px; height: 72px; }
+  @keyframes twIn { from { opacity: 0; transform: scale(.9) translateY(16px); } to { opacity: 1; transform: none; } }
+  .empty { position: fixed; inset: 0; display: grid; place-items: center; color: rgba(255,255,255,.7); font-size: 14px; }
+  #hint { position: fixed; left: 0; right: 0; bottom: 14px; text-align: center; font-size: 12px; color: rgba(255,255,255,.55); }
 </style></head><body>
-<div class="taskview">
-  <div class="header">
-    <h2>Task View</h2>
-    <button class="close" id="close" title="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-  </div>
-  <div class="search">
-    <input id="search" type="text" placeholder="Search windows...">
-  </div>
-  <div class="walls" id="walls"></div>
-</div>
+<div id="bg"></div><div id="wins"></div><div id="hint">Click a window to switch to it · Esc to close</div>
+<script src="js/lumina.js"></script>
 <script>
-(function() {
-  const L = window.Lumina = {};
-  const walls = document.getElementById('walls');
-  const search = document.getElementById('search');
-  const close = document.getElementById('close');
+const L = Lumina, $ = s => document.getElementById(s);
+let wins = [], closing = false;
 
-  L.on('windows', function(ws) {
-    if (ws && ws.length) {
-      walls.innerHTML = ws.map(w => `
-        <div class="wall-item" data-xid="${w.xid}">
-          <img src="${w.icon || '/ui/img/app-generic.svg'}">
-          <div class="t"><b>${L.esc(w.title || 'Untitled')}</b><small>${L.esc(w.app || '')}</small></div>
-        </div>`).join('');
-      walls.querySelectorAll('.wall-item').forEach(item => {
-        item.onclick = () => L.post('/api/window', { xid: parseInt(item.dataset.xid), action: 'activate' });
-      });
-    }
+function close() {
+  if (closing) return; closing = true;
+  L.native('taskview', { show: false });
+}
+function render() {
+  const box = $('wins');
+  if (!wins.length) { box.innerHTML = '<div class="empty">No open windows</div>'; return; }
+  box.innerHTML = wins.map((w, i) => {
+    const icon = w.appId ? L.appIcon(w.appId) : (w.icon || '/ui/img/app-generic.svg');
+    const shot = w.minimized
+      ? `<img class="big" src="${L.esc(icon)}">`
+      : `<img class="shot" src="${L.tokenUrl('/api/winthumb?xid=' + w.xid + '&w=520&t=' + Date.now())}" onerror="this.className='big';this.src='${L.esc(icon)}'">`;
+    return `<div class="tw" data-i="${i}" style="animation-delay:${i * 35}ms">
+      <div class="h"><img src="${L.esc(icon)}" onerror="this.src='img/app-generic.svg'"><span>${L.esc(w.title || w.app || 'Window')}</span>
+      <div class="x" data-x="${i}" title="Close">${L.icon('x')}</div></div>
+      <div class="th">${shot}</div></div>`;
+  }).join('');
+  box.querySelectorAll('.tw').forEach(el => {
+    const w = wins[+el.dataset.i];
+    el.onclick = e => {
+      if (e.target.closest('[data-x]')) return;
+      close();
+      L.post('/api/window', { xid: w.xid, action: 'activate' });
+    };
   });
+  box.querySelectorAll('[data-x]').forEach(x => x.onclick = e => {
+    e.stopPropagation();
+    const w = wins[+x.dataset.x];
+    L.post('/api/window', { xid: w.xid, action: 'close' });
+    x.closest('.tw').style.opacity = '.3';
+  });
+}
+L.on('windows', ws => { wins = ws || []; render(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+document.addEventListener('mousedown', e => { if (!e.target.closest('.tw')) close(); });
 
-  close.onclick = () => { window.parent && window.parent.L && window.parent.L.native('taskview', { show: false }); };
-
-  search.onkeydown = e => { if (e.key === 'Escape') close.click(); };
-})();
+L.init().then(async () => {
+  wins = await L.get('/api/windows') || [];
+  render();
+});
 </script></body></html>

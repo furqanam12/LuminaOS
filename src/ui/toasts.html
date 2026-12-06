@@ -42,9 +42,14 @@ function show(n) {
   t.className = 'toast';
   t.innerHTML = `<img src="${iconUrl(n)}" onerror="this.src='/ui/img/apps/logo.svg'"><div class="b"><div class="a"><span>${L.esc(n.app)}</span><span>now</span></div>
     <b>${L.esc(n.title)}</b>${n.body ? `<p>${L.esc(n.body)}</p>` : ''}</div><div class="x">${L.icon('x')}</div><div class="bar"></div>`;
-  let timer, left = 6000, started = Date.now();
-  const close = () => { t.classList.add('out'); t.style.marginTop = -(t.offsetHeight + 10) + 'px'; setTimeout(() => { t.remove(); hit(); }, 330); };
-  const arm = () => { started = Date.now(); timer = setTimeout(close, left); };
+  let timer, left = 6000, started = Date.now(), done = false;
+  const close = () => {
+    if (done) return; done = true;
+    clearTimeout(timer);
+    t.classList.add('out'); t.style.marginTop = -(t.offsetHeight + 10) + 'px';
+    setTimeout(() => { t.remove(); hit(); }, 330);
+  };
+  const arm = () => { started = Date.now(); timer = setTimeout(close, Math.max(400, left)); };
   t.onmouseenter = () => { clearTimeout(timer); left -= Date.now() - started; };
   t.onmouseleave = arm;
   t.querySelector('.x').onclick = (e) => { e.stopPropagation(); close(); };

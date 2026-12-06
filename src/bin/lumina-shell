@@ -208,6 +208,7 @@ class Shell:
         api.apply_native_theme(s, {"theme": s["theme"], "perfShadows": s.get("perfShadows", True)})
         if s.get("brightness", 100) != 100 or s.get("nightLight"):
             threading.Thread(target=api.apply_brightness, args=(s,), daemon=True).start()
+        threading.Thread(target=api.apply_blank, args=(s,), daemon=True).start()
 
     # ------------------------------------------------------------ geometry
     def geom(self):
@@ -290,15 +291,23 @@ class Shell:
     def _perf_tick(self):
         try:
             import psutil
-            cpu = psutil.cpu_percent(interval=0)
+            now = time.monotonic()
+            cpu = psutil.cpu_percent(interval=None)
             mem = psutil.virtual_memory().percent
             disk = psutil.disk_usage("/").percent
             net = psutil.net_io_counters()
-            self.perf.js(json.dumps({
-                "cmd": "perf-tick",
-                "cpu": cpu, "mem": mem, "disk": disk,
-                "rx": net.bytes_recv, "tx": net.bytes_sent
-            }))
+            prev = getattr(self, "_perf_prev", None)
+            if prev:
+                dt = max(0.2, now - prev[0])
+                rx = max(0, net.bytes_recv - prev[1]) / dt
+                tx = max(0, net.bytes_sent - prev[2]) / dt
+            else:
+                rx = tx = 0.0
+            self._perf_prev = (now, net.bytes_recv, net.bytes_sent)
+            self.perf.send("perf", {
+                "cpu": cpu, "mem": mem, "disk": disk, "rx": rx, "tx": tx,
+                "uptime": time.time() - psutil.boot_time(),
+            })
         except Exception:
             pass
         return True
@@ -332,24 +341,27 @@ class Shell:
     def show_taskview(self, show):
         if show:
             x, y, W, H = self.geom()
-            self.taskview = ShellWindow(self, "taskview", "taskview.html", H.NORMAL, focusable=True)
-            self.taskview.set_keep_above(True)
+            if getattr(self, "taskview", None) is None:
+                self.taskview = ShellWindow(self, "taskview", "taskview.html", H.NORMAL, focusable=True)
+                self.taskview.set_keep_above(True)
             self.taskview.move(x, y)
             self.taskview.resize(W, H)
             self.taskview.show_all()
             self.taskview.fullscreen()
             self.taskview.present_with_time(Gdk.CURRENT_TIME)
-            self.taskview.js(json.dumps({"cmd": "ready"}))
-            self._taskview_timer = GLib.timeout_add(150, self._taskview_update)
+            if getattr(self, "_taskview_timer", None) is None:
+                self._taskview_timer = GLib.timeout_add(150, self._taskview_update)
         else:
-            if hasattr(self, "taskview"):
-                self.taskview.hide()
-            if hasattr(self, "_taskview_timer"):
-                GLib.source_remove(self._taskview_timer)
+            tv = getattr(self, "taskview", None)
+            if tv is not None:
+                tv.hide()
+            timer = getattr(self, "_taskview_timer", None)
+            if timer is not None:
+                GLib.source_remove(timer)
+                self._taskview_timer = None
 
     def _taskview_update(self):
-        windows = self._windows()
-        self.taskview.js(json.dumps({"cmd": "windows", "windows": windows}))
+        self.taskview.send("windows", self._windows())
         return True
 
     # ------------------------------------------------------------ apps
@@ -528,6 +540,17 @@ class Shell:
                 ws = w.get_workspace()
                 if ws and ws != self.wnck.get_active_workspace():
                     ws.activate(t)
+                if w.is_minimized():
+                    w.unminimize(t)
+                w.activate(t)
+            elif action == "present":
+                # Used by the Alt+Tab switcher: always bring the window to the
+                # front, restoring it first if it was minimised.
+                ws = w.get_workspace()
+                if ws and ws != self.wnck.get_active_workspace():
+                    ws.activate(t)
+                if w.is_minimized():
+                    w.unminimize(t)
                 w.activate(t)
             elif action == "minimize":
                 w.minimize()

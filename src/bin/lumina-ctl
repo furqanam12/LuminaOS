@@ -1,6 +1,6 @@
 #!/bin/sh
 # lumina-ctl <command> [arg]  -  send a UI command to the running Lumina shell
-# commands: start cc launchpad search command taskview lock power notifications snip files settings taskmgr setup compat terminal
+# commands: start cc launchpad search command taskview lock power notifications snip perf files settings taskmgr setup compat terminal
 TOK="$(cat "$HOME/.cache/lumina/api-token" 2>/dev/null)"
 HDR=""
 [ -n "$TOK" ] && HDR="-H X-Lumina-Token:$TOK"

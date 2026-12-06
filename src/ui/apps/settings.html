@@ -180,24 +180,47 @@ const PAGES = {
     }
   },
   async display(pg) {
-    const d = await L.get('/api/display');
-    const o = d.outputs[0];
-    pg.innerHTML = head() + `<div class="h2">Brightness & colour</div>
-      ${row('sun', 'Brightness', 'Adjust the brightness of the built-in display', slider('br', S().brightness ?? 100, 20, 100))}
-      ${row('moon', 'Night light', 'Use warmer colours to help block blue light', sw('nl', S().nightLight))}
-      ${row('contrast', 'Theme', 'Choose between light and dark', `<select class="input" id="thm"><option value="dark">Dark</option><option value="light" ${S().theme === 'light' ? 'selected' : ''}>Light</option></select>`)}
-      <div class="h2">Scale & layout</div>
-      ${row('monitor', 'Display resolution', o ? `${L.esc(o.name)} · currently ${o.current}` : 'No display information', o ? `<select class="input" id="res">${o.modes.map(x => `<option ${x === o.current ? 'selected' : ''}>${x}</option>`).join('')}</select>` : '')}
-      ${row('access', 'Animation effects', 'Spring animations when opening windows and menus', sw('anim', !S().reduceMotion))}`;
+    const d = await L.get('/api/display'), s = S();
+    const outs = d.outputs || [];
+    pg.innerHTML = head('Display')
+      + `<div class="h2">Brightness &amp; colour</div>`
+      + row('sun', 'Brightness', 'Adjust the brightness of the built-in display', slider('br', s.brightness ?? 100, 20, 100))
+      + row('moon', 'Night light', 'Use warmer colours to help block blue light', sw('nl', s.nightLight))
+      + row('contrast', 'Theme', 'Choose between light and dark', `<select class="input" id="thm"><option value="dark">Dark</option><option value="light" ${s.theme === 'light' ? 'selected' : ''}>Light</option></select>`)
+      + `<div class="h2">Displays</div>`
+      + (outs.length ? outs.map(o => `<div class="card" style="padding:16px;margin-bottom:12px">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><b style="font-weight:600">${L.esc(o.name)}${o.primary ? ' <span class="pill ok">primary</span>' : ''}</b><span class="muted">${L.esc(o.current)}</span></div>
+          <div class="h2" style="margin-top:6px">Resolution</div>
+          <select class="input" data-res="${L.esc(o.name)}" style="width:220px">${(o.modes || []).map(m => `<option ${m === o.current ? 'selected' : ''}>${L.esc(m)}</option>`).join('') || '<option>None</option>'}</select>
+          <div style="margin-top:8px"><button class="btn small primary" data-apply="${L.esc(o.name)}">Apply</button></div></div>`).join('')
+        : '<div class="card empty">No displays detected</div>')
+      + `<div class="h2">Motion</div>`
+      + row('access', 'Animation effects', 'Spring animations when opening windows and menus', sw('anim', !s.reduceMotion));
     on('br', 'change', e => L.setSettings({ brightness: +e.target.value }));
     on('nl', 'change', e => L.setSettings({ nightLight: e.target.checked }));
     on('thm', 'change', e => L.setSettings({ theme: e.target.value }));
     on('anim', 'change', e => L.setSettings({ reduceMotion: !e.target.checked }));
-    on('res', 'change', async e => {
-      const old = o.current, r = await L.post('/api/display', { output: o.name, mode: e.target.value });
-      if (!r.ok) return L.dialog({ title: "Couldn't change resolution", text: r.msg });
-      let n = 12; const keep = await Promise.race([L.dialog({ title: 'Keep these display settings?', text: 'Reverting to previous resolution in 12 seconds.', buttons: ['Keep changes', 'Revert'] }), new Promise(res => setTimeout(() => res(null), n * 1000))]);
-      if (!keep) { await L.post('/api/display', { output: o.name, mode: old }); document.querySelector('.modal-bg') && document.querySelector('.modal-bg').remove(); render(); }
+    pg.querySelectorAll('[data-apply]').forEach(btn => {
+      btn.onclick = async () => {
+        const name = btn.dataset.apply;
+        const o = outs.find(x => x.name === name) || {};
+        const sel = [...pg.querySelectorAll('[data-res]')].find(x => x.dataset.res === name);
+        const mode = (sel && sel.value) || o.current;
+        if (!mode || mode === o.current) return;
+        const r = await L.post('/api/display', { output: name, mode });
+        if (!r.ok) return L.dialog({ title: "Couldn't change resolution", text: r.msg || 'Try a different resolution.' });
+        /* If the new mode is unusable the user has no way to click "Revert",
+           so the timer does it for them. */
+        const asked = L.dialog({ title: 'Keep these display settings?', text: `Reverting to ${o.current} in 12 seconds.`, buttons: ['Keep changes', 'Revert'] });
+        const keep = await Promise.race([asked, new Promise(res => setTimeout(() => res('timeout'), 12000))]);
+        if (keep === 'timeout') {
+          /* Timed out while the prompt was still on screen — dismiss it through
+             its own close() so the key listener goes with it. */
+          const modal = document.querySelector('.modal-bg');
+          if (modal && modal.close) modal.close(null); else if (modal) modal.remove();
+        }
+        if (keep !== true) { await L.post('/api/display', { output: name, mode: o.current }); render(); }
+      };
     });
   },
   async sound(pg) {
@@ -273,6 +296,18 @@ const PAGES = {
       if (r.ok) L.notify('Profile applied', r.profile + ' profile', 'lumina-power', 'Settings');
       else L.notify('Profile not applied', r.error || 'Unknown error', 'lumina-power', 'Settings');
     });
+    /* These four buttons used to render with no handler at all. */
+    on('plock', 'click', () => L.post('/api/power', { action: 'lock' }));
+    on('psleep', 'click', () => L.post('/api/power', { action: 'suspend' }));
+    on('preb', 'click', async () => {
+      if (await L.dialog({ title: 'Restart this PC?', text: 'All apps will be closed.', buttons: ['Restart', 'Cancel'] }))
+        L.post('/api/power', { action: 'reboot' });
+    });
+    on('poff', 'click', async () => {
+      if (await L.dialog({ title: 'Shut down this PC?', text: 'All apps will be closed.', buttons: ['Shut down', 'Cancel'] }))
+        L.post('/api/power', { action: 'shutdown' });
+    });
+    on('blank', 'change', e => L.setSettings({ blank: +e.target.value }));
     on('brt', 'input', e => L.post('/api/display/brightness', { level: +e.target.value }));
     const inp = async () => {
       const d = await L.get('/api/audio/input');
@@ -281,21 +316,6 @@ const PAGES = {
     };
     inp();
     on('in-dev', 'change', e => L.post('/api/audio/input/set', { device: e.target.value }));
-  },
-  async display(pg) {
-    const d = await L.get('/api/display');
-    const out = o => `<option>${L.esc(o)}</option>`;
-    pg.innerHTML = head('Display') + `<div class="hero"><div style="flex:1"><h2>Displays</h2><div class="muted">Arrange, resolution and brightness for each connected display.</div></div></div>`
-      + (d.outputs || []).map(o => `<div class="card" style="padding:16px;margin-bottom:12px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><b style="font-weight:600">${L.esc(o.name)}${o.primary ? '  <span class="pill ok">primary</span>' : ''}</b><span class="muted">${o.current}</span></div>`
-      + `<div class="h2" style="margin-top:6px">Resolution</div><select class="input" id="disp-${L.esc(o.name)}" style="width:220px">${(o.modes || []).map(m => out(m)).join('') || '<option>None</option>'}</select>`
-      + `<div style="margin-top:8px;display:flex;gap:8px"><button class="btn small primary" data-out="${L.esc(o.name)}" id="apply-disp-${L.esc(o.name)}">Apply</button></div></div>`).join('')
-      + (d.outputs && d.outputs.length ? `<div class="h2" style="margin-top:14px">Note</div><div class="card muted">Resolution changes take effect immediately. If the screen goes blank, it will revert in 15 seconds.</div>` : '<div class="card empty">No displays detected</div>');
-    d.outputs?.forEach(o => {
-      const sel = $(`#disp-${L.esc(o.name)}`);
-      if (sel) { sel.value = o.current; sel.onchange = e => { $(`#apply-disp-${L.esc(o.name)}`).dataset.new = e.target.value; }; }
-      const btn = $(`#apply-disp-${L.esc(o.name)}`);
-      if (btn) btn.onclick = async () => { const m = btn.dataset.new || o.current; const r = await L.post('/api/display', { output: o.name, mode: m }); if (!r.ok) L.dialog({ title: 'Could not apply resolution', text: r.msg || 'Try a different resolution.' }); };
-    });
   },
   async storage(pg) {
     const [d, pl] = await Promise.all([L.get('/api/stats'), L.get('/api/fs/places')]);
@@ -323,12 +343,16 @@ const PAGES = {
   async bluetooth(pg) {
     const b = await L.get('/api/bt');
     const devList = b.available ? `<div class="h2">Paired devices</div><div class="card" id="bt-devices"><div class="muted" style="padding:14px">No devices paired yet. Put your device in pairing mode and it will appear here.</div></div>` : '';
-    pg.innerHTML = head('Bluetooth & devices') + (b.available ? row('bluetooth', 'Bluetooth', 'Discoverable as "' + L.esc(SYS.hostname) + '"', sw('bt', true))
+    pg.innerHTML = head('Bluetooth & devices') + (b.available ? row('bluetooth', 'Bluetooth', 'Discoverable as "' + L.esc(SYS.hostname) + '"', sw('bt', b.enabled !== false))
       : row('bluetooth', 'Bluetooth', 'No Bluetooth adapter was found on this device. VirtualBox can pass a USB Bluetooth adapter through to the VM.', '<span class="pill">Unavailable</span>'))
       + devList
       + `<div class="h2">Input devices</div>` + row('mouse', 'Mouse & touchpad', 'Pointer speed, scrolling', `<input type="range" class="slider" id="ptr" min="-10" max="10" value="${S().pointer || 0}" style="--v:${((S().pointer || 0) + 10) * 5}%">`)
       + row('keyboard', 'Keyboard', 'Layout and shortcuts: Super opens Start, Super+A Control Centre, Super+E File Explorer', `<button class="btn small" id="kb">Shortcuts</button>`)
       + row('printer', 'Printers & scanners', 'Add a printer through CUPS', `<button class="btn small" id="pr">Open</button>`);
+    on('bt', 'change', async e => {
+      const r = await L.post('/api/bt', { enabled: e.target.checked });
+      if (!r.ok) { e.target.checked = !e.target.checked; L.notify('Bluetooth', r.error || 'Could not change the radio state', 'lumina-settings', 'Settings'); }
+    });
     on('ptr', 'change', e => { L.setSettings({ pointer: +e.target.value }); L.post('/api/run', { cmd: `xinput list --id-only 2>/dev/null | while read i; do xinput set-prop $i 'libinput Accel Speed' ${(+e.target.value / 10).toFixed(2)} 2>/dev/null; done` }); });
     on('kb', 'click', () => L.app('welcome', ['shortcuts']));
     on('pr', 'click', () => L.post('/api/run', { cmd: 'system-config-printer || xdg-open http://localhost:631' }));

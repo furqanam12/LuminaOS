@@ -37,6 +37,10 @@
     opacity: 0; pointer-events: none; transition: opacity 120ms, transform 200ms var(--spring); box-shadow: 0 6px 20px rgba(0,0,0,.3); }
   .light .tip { background: rgba(255,255,255,.95); color: #222; border-color: rgba(0,0,0,.08); }
   .it:hover .tip { opacity: 1; transform: translateX(-50%); }
+  /* The dock is a separate always-on-top window, so its tooltips used to be
+     painted over the Start menu / Launchpad footer.  Hide them while an
+     overlay owns the screen. */
+  #dock.tips-off .tip { opacity: 0 !important; }
   .new { animation: popIn 420ms var(--spring) both; }
   .out { animation: popIn 260ms reverse both; }
   #bell { position: fixed; right: 10px; bottom: 10px; width: 44px; height: 44px; border-radius: 13px; display: grid; place-items: center; color: #fff;
@@ -99,7 +103,7 @@ function build() {
         const img = it.app ? `<div class="ic"><img src="${L.appIcon(it.app)}" onerror="this.src='img/app-generic.svg'"></div>`
                   : it.xwin ? `<div class="ic"><img src="/api/winicon?xid=${it.xwin.xid}" onerror="this.src='img/app-generic.svg'"></div>` : it.html;
         el.innerHTML = img + `<div class="dot"></div><div class="tip">${L.esc(name)}</div>`;
-        el.onclick = (e) => { L.ripple; it.click ? it.click() : clickApp(it); };
+        el.onclick = (e) => { it.click ? it.click() : clickApp(it); };
         el.oncontextmenu = (e) => { e.preventDefault(); ctx(e, it); };
       }
     }
@@ -126,11 +130,13 @@ function clickApp(it) {
   const top = ws[ws.length - 1];
   L.post('/api/window', { xid: top.xid, action: 'activate' });
 }
-function launch(id) {
+/* Bounce the icon only.  Start / Launchpad launch the app themselves and use
+   this for feedback, so bouncing must never launch a second copy. */
+function bounce(id) {
   const el = [...$('dock').children].find(c => c.dataset.key === id);
   if (el && !L.settings.reduceMotion) { el.classList.add('bounce'); launching[id] = 1; setTimeout(() => { el.classList.remove('bounce'); delete launching[id]; }, 4200); }
-  L.launch(id);
 }
+function launch(id) { bounce(id); L.launch(id); }
 function ctx(e, it) {
   const ws = it.app ? winsFor(it.key) : it.xwin ? windows.filter(w => 'x:' + w.class === it.key) : [];
   const pinned = L.settings.pinned || [];
@@ -226,7 +232,10 @@ L.on('notification', d => { if (!d.silent) { $('bell').classList.remove('ring');
 L.on('notifications-changed', loadNotifs);
 L.on('geom', () => setTimeout(updateGlass, 50));
 L.on('reshape', () => { L._lastHit = null; updateGlass(); });
-L.on('ui', m => { if (m.cmd === 'overlay-state') { overlayMode = m.mode; build(); } if (m.cmd === 'dock-launch') launch(m.id); });
+L.on('ui', m => {
+  if (m.cmd === 'overlay-state') { overlayMode = m.mode; $('dock').classList.toggle('tips-off', !!m.mode); build(); }
+  if (m.cmd === 'dock-launch') bounce(m.id);
+});
 L.init().then(async () => {
   applySize();
   await loadApps();

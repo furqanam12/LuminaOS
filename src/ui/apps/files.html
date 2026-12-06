@@ -454,7 +454,7 @@ function itemMenu(e, it) {
   if (low.endsWith('.deb')) m.push({ label: 'Install with Lumina Store', icon: 'download', action: () => L.app('store', ['--install-file', it.path]) });
   if (low.endsWith('.apk')) m.push({ label: 'Install Android app', icon: 'android', action: () => openItem(it) });
   if (isArchive(it)) m.push({ label: 'Extract here', icon: 'file', action: () => extractArchive(it) });
-  if (n === 1) m.push({ label: 'Permissions', icon: 'shield', action: () => editPermissions(it) });
+  if (!multi) m.push({ label: 'Permissions', icon: 'shield', action: () => editPermissions(it) });
   m.push('-', { label: 'Cut', icon: 'cut', kbd: 'Ctrl+X', action: () => setClip(true) }, { label: 'Copy', icon: 'copy', kbd: 'Ctrl+C', action: () => setClip(false) },
     { label: 'Rename', icon: 'rename', kbd: 'F2', disabled: multi, action: rename },
     { label: 'Copy path', icon: 'copy', action: () => navigator.clipboard.writeText([...selected].join('\n')) }, '-',

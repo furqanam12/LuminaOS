@@ -43,6 +43,7 @@ DEFAULTS = {
                     "lumina-photos.desktop", "lumina-welcome.desktop", "lumina-about.desktop"],
     "brightness": 100,
     "nightLight": False,
+    "blank": 0,                  # seconds of idle before the screen blanks (0 = never)
     "uiScale": 100,
     "highContrast": False,
     "strongFocus": False,
@@ -417,6 +418,20 @@ def apply_native_theme(s, patch):
         apply_window_shadows()
     if "brightness" in patch or "nightLight" in patch:
         threading.Thread(target=apply_brightness, args=(s,), daemon=True).start()
+    if "blank" in patch:
+        apply_blank(s)
+
+def apply_blank(s):
+    """Honour the Power page's "Turn off screen after" choice (DPMS standby)."""
+    if not shutil.which("xset"):
+        return
+    try:
+        secs = max(0, int(s.get("blank", 0) or 0))
+    except (TypeError, ValueError):
+        secs = 0
+    # 0 disables both the X screensaver and DPMS power-down.
+    sh(["xset", "s", str(secs), str(secs)])
+    sh(["xset", "dpms", str(secs), str(secs), str(secs)] if secs else ["xset", "-dpms"])
 
 def apply_brightness(s):
     b = max(0.3, min(1.0, float(s.get("brightness", 100)) / 100.0))
@@ -1217,7 +1232,20 @@ def net_get():
 
 def bt_get():
     has = os.path.isdir("/sys/class/bluetooth") and bool(os.listdir("/sys/class/bluetooth"))
-    return {"available": has}
+    enabled = False
+    if has and shutil.which("rfkill"):
+        out = sh(["rfkill", "list", "bluetooth"])
+        enabled = bool(out) and "Soft blocked: yes" not in out and "Hard blocked: yes" not in out
+    return {"available": has, "enabled": enabled}
+
+def bt_set(enabled):
+    """Power the Bluetooth radio on or off (the switch on the Bluetooth page)."""
+    if not shutil.which("rfkill"):
+        return {"ok": False, "error": "rfkill is not installed"}
+    rc, msg = sh_rc(["rfkill", "unblock" if enabled else "block", "bluetooth"])
+    state = bt_get()
+    state.update({"ok": rc == 0 and state["enabled"] == bool(enabled), "error": "" if rc == 0 else msg})
+    return state
 
 def display_get():
     out = sh(["xrandr", "--query"])
@@ -1951,6 +1979,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, mount_dev(b["dev"]))
         if p == "/api/audio":
             return self._send(200, audio_set(b.get("volume"), b.get("muted")))
+        if p == "/api/bt":
+            return self._send(200, bt_set(bool(b.get("enabled"))))
         if p == "/api/net":
             if "enabled" in b:
                 sh(["nmcli", "networking", "on" if b["enabled"] else "off"])

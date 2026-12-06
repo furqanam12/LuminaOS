@@ -62,6 +62,21 @@ ICONS = {
  "trash": tile("url(#dk)", '<path d="M21 22h22l-2 24a3 3 0 0 1-3 3H26a3 3 0 0 1-3-3z" fill="#cfd2da"/><rect x="18" y="17" width="28" height="4" rx="2" fill="#cfd2da"/><path d="M28 27v16M36 27v16" stroke="#7b7f8a" stroke-width="2.4" stroke-linecap="round"/>'),
  "disks": tile("url(#dk)", '<rect x="13" y="22" width="38" height="20" rx="4" fill="#d6d8de"/><circle cx="44" cy="32" r="2.4" fill="#2ecc71"/><rect x="18" y="30" width="16" height="3" rx="1.5" fill="#8a8f99"/>'),
  "launchpad": tile("url(#dk)", ''.join(f'<rect x="{x}" y="{y}" width="10" height="10" rx="3" fill="{c}"/>' for x, y, c in [(15,15,R),(27,15,"#ff9f0a"),(39,15,"#30d158"),(15,27,"#64d2ff"),(27,27,"#bf5af2"),(39,27,"#ffd60a"),(15,39,"#ff6482"),(27,39,"#5e5ce6"),(39,39,"#66d4cf")])),
+ # Kali terminal: a shell prompt inside a shield, so it is never mistaken for
+ # the plain Terminal icon (they share a dock by default).
+ "kali-terminal": tile("url(#dk)", '<path d="M32 9l14 5.2v10.4c0 8.2-5.9 14.6-14 17.4-8.1-2.8-14-9.2-14-17.4V14.2z" fill="#30d158" fill-opacity=".12" stroke="#30d158" stroke-width="2.4" stroke-linejoin="round"/>'
+          '<path d="M26 26l5 4.5-5 4.5" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>'
+          '<rect x="34" y="33" width="8" height="2.8" rx="1.4" fill="#30d158"/>'),
+ # Compatibility wizard: the two foreign platforms it bridges.
+ "compat": tile("url(#dk)", '<rect x="11" y="13" width="19" height="19" rx="3.4" fill="url(#bl)"/>'
+          '<rect x="34" y="13" width="19" height="19" rx="3.4" fill="url(#gr)"/>'
+          '<path d="M14 45h36M18 41l-4 4 4 4M46 41l4 4-4 4" fill="none" stroke="#e8e8ee" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>'),
+ # Installer: download onto a disk.
+ "install": tile("url(#dk)", '<path d="M32 13v20M24 27l8 8 8-8" fill="none" stroke="url(#am)" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>'
+          '<rect x="14" y="44" width="36" height="6.4" rx="3.2" fill="#e8e8ee"/>'),
+ # First-run setup: onboarding finished.
+ "setup": tile("url(#dk)", '<circle cx="32" cy="32" r="16" fill="none" stroke="url(#gr)" stroke-width="3.4"/>'
+          '<path d="M24 32.6l6 6 11-13" fill="none" stroke="url(#gr)" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>'),
  "logo": '',
 }
 

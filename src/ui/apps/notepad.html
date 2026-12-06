@@ -74,8 +74,13 @@ async function save(as) {
 }
 async function closeDoc(i) {
   syncIn(); const d = docs[i];
-  if (d.text !== d.saved) { cur = i; show(); const r = await L.dialog({ title: `Do you want to save changes to ${base(d.path)}?`, buttons: ['Save', "Don't save", 'Cancel'], index: true });
-    if (r === true) { if (!(await save())) return; } else if (r === null) { const b = document.activeElement; if (!closeDoc._dont) { } } }
+  if (d.text !== d.saved) { cur = i; show();
+    /* 0 = Save (resolves true), 1 = Don't save, 2 = Cancel.  Escape resolves
+       null, which must also mean "leave the tab alone". */
+    const r = await L.dialog({ title: `Do you want to save changes to ${base(d.path)}?`, buttons: ['Save', "Don't save", 'Cancel'], index: true });
+    if (r === true) { if (!(await save())) return; }
+    else if (r !== 1) return;
+  }
   docs.splice(i, 1); if (!docs.length) return LWin.close(); cur = Math.min(cur, docs.length - 1); show();
 }
 function status() {

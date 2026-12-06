@@ -37,8 +37,7 @@
   <div class="ccard"><div class="hd">Display<span><label style="cursor:pointer" id="nl">Night light</label></span></div>
     <div class="fat-slider"><div class="fill" id="brf"></div><span id="bri"></span><input type="range" id="br" min="30" max="100"></div></div>
   <div class="ccb stg">
-    <div class="tile" id="t-task"><div class="tc"></div><div><b>Task view</b><small>Switch windows</small></div></div>
-    <div class="tile" id="b-snip"></div><div class="tile" id="b-set"></div><div class="tile" id="b-lock"></div><div class="tile" id="b-pow"></div>
+    <div class="tile" id="t-task"></div><div class="tile" id="b-snip"></div><div class="tile" id="b-set"></div><div class="tile" id="b-lock"></div><div class="tile" id="b-pow"></div>
   </div>
   <div class="ccard desks"><b>Desktops</b><div class="d" id="desks"></div></div>
 </div>
@@ -100,7 +99,7 @@ $('cprev').innerHTML = I('chevu'); $('cnext').innerHTML = I('chevd'); $('fic').i
 $('voli').innerHTML = I('volume'); $('bri').innerHTML = I('sun');
 $('t-net').querySelector('.tc').innerHTML = I('ethernet'); $('t-dark').querySelector('.tc').innerHTML = I('contrast');
 $('t-bt').querySelector('.tc').innerHTML = I('bluetooth'); $('t-focus').querySelector('.tc').innerHTML = I('focus');
-[['b-snip', 'snip', 'Snip'], ['b-set', 'gear', 'Settings'], ['b-lock', 'lock', 'Lock'], ['b-pow', 'power', 'Power']].forEach(([id, ic, t]) => $(id).innerHTML = I(ic) + t);
+[['t-task', 'taskview', 'Task view'], ['b-snip', 'snip', 'Snip'], ['b-set', 'gear', 'Settings'], ['b-lock', 'lock', 'Lock'], ['b-pow', 'power', 'Power']].forEach(([id, ic, t]) => $(id).innerHTML = I(ic) + t);
 document.querySelectorAll('.pb').forEach(b => b.querySelector('i').innerHTML = I({ lock: 'lock', suspend: 'sleep', logout: 'logout', reboot: 'restart', shutdown: 'power' }[b.dataset.a]));
 
 // ---------- mode management
@@ -205,6 +204,24 @@ function showPane(id) {
     const e = $(p); e.classList.remove('off-l', 'off-r');
     if (p !== id) e.classList.add(p === 'p-home' ? 'off-l' : 'off-r');
   });
+  /* Only the All-apps list needs the full height; the home pane and search
+     results shrink to what they actually contain. */
+  fitStart(id === 'p-all' ? 'full' : id === 'p-search' ? 'search' : 'home');
+}
+/* The panel used to be a fixed 660 px tall whatever it held, which left a
+   large dead area under "Recommended".  Size it to the visible pane and keep
+   the full height only for the scrolling All-apps list. */
+function fitStart(kind) {
+  const st = $('start');
+  if (!st) return;
+  const max = Math.min(660, innerHeight - 140);
+  if (kind === 'full') { st.style.height = Math.round(max) + 'px'; return; }
+  /* Collapse first so the pane can report its natural height, then apply the
+     clamped value.  Both writes land in the same frame. */
+  st.style.height = 'auto';
+  const pane = kind === 'search' ? $('p-search') : $('p-home');
+  const need = 56 + pane.scrollHeight + 62; // search row + content + footer
+  st.style.height = Math.max(320, Math.min(max, need)) + 'px';
 }
 function fileThumb(f) {
   if (/\.(png|jpe?g|gif|webp|bmp)$/i.test(f.path)) return '/api/fs/thumb?path=' + encodeURIComponent(f.path);
@@ -234,6 +251,7 @@ async function renderStart() {
   });
   const n = (sys.fullname || sys.user || 'User');
   $('uname').textContent = n; $('av1').textContent = n[0].toUpperCase();
+  if (mode === 'start' && !$('p-home').classList.contains('off-l')) fitStart('home');
 }
 $('allbtn').onclick = () => showPane('p-all');
 $('backbtn').onclick = () => showPane('p-home');
@@ -276,6 +294,7 @@ async function doSearch(q, box) {
     act: () => { close(); L.post('/api/fs/open', { path: f.path }); } }));
   results.push({ g: 'Web', name: `Search the web for “${q}”`, gl: 'globe', sub: 'DuckDuckGo', act: () => { close(); L.post('/api/run', { cmd: 'xdg-open "https://duckduckgo.com/?q=' + encodeURIComponent(q) + '"' }); } });
   render(box, q);
+  if (mode === 'start' && $('sq').value.trim()) fitStart('search');
 }
 function render(box, q) {
   box.innerHTML = ''; box.classList.add('has'); let g = '';
@@ -378,6 +397,7 @@ $('b-snip').onclick = () => { close(); L.post('/api/snip', { mode: 'region', del
 $('b-set').onclick = () => { close(); L.app('settings'); };
 $('b-lock').onclick = () => open('lock');
 $('b-pow').onclick = () => open('power');
+$('t-task').onclick = () => { close(); setTimeout(() => L.native('taskview', { show: true }), 120); };
 $('desks').onclick = (e) => { const n = e.target.dataset.n; if (n != null) { L.post('/api/workspace', { n: +n }); ws.active = +n; renderCC(); } };
 
 // ---------- Notifications + calendar
@@ -416,7 +436,11 @@ function renderCal() {
   $('cmonth').textContent = d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
   const start = (d.getDay() + 6) % 7; const days = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); const prevDays = new Date(d.getFullYear(), d.getMonth(), 0).getDate();
   let h = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map(x => `<span class="h">${x}</span>`).join('');
-  for (let i = 0; i < 42; i++) {
+  /* Only as many weeks as the month actually needs.  A fixed 42 cells always
+     added a sixth row that the panel has no room for, so the last week was
+     clipped at the bottom edge. */
+  const cells = Math.ceil((start + days) / 7) * 7;
+  for (let i = 0; i < cells; i++) {
     const n = i - start + 1;
     if (n < 1) h += `<span class="o">${prevDays + n}</span>`;
     else if (n > days) h += `<span class="o">${n - days}</span>`;
@@ -506,6 +530,7 @@ document.addEventListener('mousedown', (e) => { if (mode === 'menu' && !(L._menu
 L.on('ui', m => {
   const c = m.cmd;
   if (c === 'dockrect') { dockRects = m.rects; if (POPUPS.includes(mode)) inputRegion(); return; }
+  if (c === 'perf') { L.native('perf', { show: true }); return; }
   if (['start', 'cc', 'notifications', 'search', 'command', 'launchpad', 'taskview', 'lock', 'power'].includes(c)) open(c);
   else if (c === 'menu') open('menu', m);
   else if (c === 'close') close();
@@ -520,8 +545,16 @@ L.on('sys', s => sys = s);
 L.on('geom', () => glassPos());
 addEventListener('resize', glassPos);
 async function loadApps() { apps = await L.get('/api/apps'); byId = {}; apps.forEach(a => byId[a.id] = a); }
+/* Re-render whichever surface is open once the app list arrives: opening
+   Launchpad / Start in the first second after login used to show an empty
+   grid because `apps` was still empty. */
+function afterApps() {
+  if (mode === 'start') renderStart();
+  else if (mode === 'launchpad') renderLaunchpad($('lpq').value || '');
+}
 L.init().then(async () => {
   await loadApps();
+  afterApps();
   L.get('/api/workspaces').then(w => ws = w);
   L.get('/api/fs/places').then(p => HOMEDIR = p.home);
   if (L.qs.get('lock') === '1') open('lock');

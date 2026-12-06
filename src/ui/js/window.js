@@ -21,7 +21,7 @@
       const body = document.body;
       const content = Array.from(body.childNodes);
       body.innerHTML = `<div id="win"><div class="titlebar" id="tb">
-          ${opts.icon !== false ? `<img class="ti" src="${opts.icon || ''}">` : ''}<span class="tt" id="tt">${L.esc(opts.title || document.title)}</span>
+          ${opts.icon ? `<img class="ti" src="${opts.icon}">` : ''}<span class="tt" id="tt">${L.esc(opts.title || document.title)}</span>
           <div id="tbslot" style="display:contents"></div><div class="drag"></div>
           <div class="caps"><button class="mn" title="Minimise">${L.icon('minus')}</button><button class="mx" title="Maximise">${L.icon('max')}</button><button class="cl" title="Close">${L.icon('x')}</button></div>
           <div class="snapfly" id="snapfly"></div>
@@ -34,10 +34,12 @@
       const tb = document.getElementById('tb');
       tb.addEventListener('mousedown', e => {
         if (e.button !== 0 || e.target.closest('button,input,.caps,.snapfly,.tab,.nodrag')) return;
+        // detail === 2 is the second press of a double-click: maximise once and
+        // do not start a move drag.  There is deliberately no separate dblclick
+        // handler - two maximise calls in one double-click cancel each other.
         if (e.detail === 2) { L.native('maximize'); return; }
         L.native('move', { x: e.screenX, y: e.screenY });
       });
-      tb.addEventListener('dblclick', e => { if (!e.target.closest('button,input,.caps,.tab,.nodrag')) L.native('maximize'); });
       tb.querySelector('.mn').onclick = () => W.minimize();
       tb.querySelector('.mx').onclick = () => L.native('maximize');
       tb.querySelector('.cl').onclick = () => W.close();
