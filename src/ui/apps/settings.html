@@ -92,6 +92,7 @@ const INDEX = [ // searchable settings
   ['Transparency effects', 'blur glass transparency', 'personalisation'], ['Animation effects', 'reduce motion animation', 'personalisation'],
   ['Accessibility', 'scale text focus keyboard contrast', 'accessibility'], ['UI scaling', 'text size scale display', 'accessibility'],
   ['High contrast', 'contrast readability accessibility', 'accessibility'], ['Strong focus', 'keyboard focus outline', 'accessibility'],
+  ['Screen reader', 'orca speak voice speech accessibility', 'accessibility'],
   ['Command palette', 'commands search shortcut ctrl k', 'accessibility'],
   ['Dock & taskbar', 'dock size magnification taskbar pinned', 'dock'], ['Installed apps', 'apps uninstall programs', 'apps'], ['Startup apps', 'autostart startup login', 'startup'],
   ['Your info', 'account user name', 'accounts'], ['Password', 'password sign-in security', 'accounts'], ['Date & time', 'time zone clock 24-hour', 'time'],
@@ -320,13 +321,31 @@ const PAGES = {
     on('in-dev', 'change', e => L.post('/api/audio/input/set', { device: e.target.value }));
   },
   async storage(pg) {
-    const [d, pl] = await Promise.all([L.get('/api/stats'), L.get('/api/fs/places')]);
+    const [d, pl, sn] = await Promise.all([L.get('/api/stats'), L.get('/api/fs/places'),
+      L.get('/api/snapshots').catch(() => ({ supported: false, items: [] }))]);
     const pct = Math.round(d.disk.used / d.disk.total * 100);
+    const snaps = (sn.items || []).map(x => `<div class="row"><div class="rt"><b>${L.esc(x.name)}</b><small>${new Date(x.created * 1000).toLocaleString('en-GB')}</small></div><button class="btn small danger" data-snapdel="${L.esc(x.name)}">Delete</button></div>`).join('');
     pg.innerHTML = head() + `<div class="card" style="padding:18px;margin-bottom:12px"><div style="display:flex;justify-content:space-between;margin-bottom:10px"><b style="font-weight:600">System (/)</b><span class="muted">${L.bytes(d.disk.used)} used of ${L.bytes(d.disk.total)}</span></div>
       <div class="bar"><i style="width:${pct}%"></i></div><div style="display:flex;gap:16px;margin-top:10px"><span class="stat" style="--c:var(--accent)">Used ${pct}%</span><span class="stat">Free ${L.bytes(d.disk.total - d.disk.used)}</span></div></div>
       <div class="h2">Drives</div>${(pl.drives || []).map(x => row(x.removable ? 'usb' : 'hdd', L.esc(x.name), `${L.esc(x.dev)} · ${x.fs} · ${L.bytes(x.size)}${x.mount ? ' · mounted at ' + L.esc(x.mount) : ''}`, x.mount ? `<button class="btn small" data-open="${L.esc(x.mount)}">Open</button>` : '')).join('') || '<div class="card empty">No other drives</div>'}
+      <div class="h2">System snapshots</div>
+      ${sn.supported ? `<div class="card" style="padding:14px;margin-bottom:10px"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div><b style="font-weight:600">Btrfs snapshots</b><div class="muted" style="font-size:12px">Read-only system snapshots stored in ${L.esc(sn.dir || '/.snapshots')}.</div></div><button class="btn small primary" id="snapcreate">Create snapshot</button></div>${snaps ? '<div style="margin-top:10px">' + snaps + '</div>' : '<div class="muted" style="margin-top:10px">No snapshots yet.</div>'}</div>`
+        : `<div class="card empty">Snapshots need a btrfs root filesystem (currently ${L.esc(sn.filesystem || 'unknown')}). Reinstall and choose btrfs in the installer to enable them.</div>`}
       <div class="h2">Clean up</div>${row('trash', 'Empty Trash', 'Permanently delete the files in Trash', '<button class="btn" id="et">Empty</button>')}`;
     pg.querySelectorAll('[data-open]').forEach(b => b.onclick = () => L.app('files', [b.dataset.open]));
+    const reload = () => PAGES.storage(pg);
+    on('snapcreate', 'click', async () => {
+      const r = await L.post('/api/snapshots', { action: 'create' });
+      if (r.ok) { L.notify('Snapshot created', r.msg || 'System snapshot saved.', 'hdd', 'Storage'); await reload(); }
+      else L.dialog({ title: 'Snapshot failed', text: r.error || r.msg || 'Could not create the snapshot.' });
+    });
+    pg.querySelectorAll('[data-snapdel]').forEach(b => b.onclick = async () => {
+      const name = b.dataset.snapdel;
+      if (!(await L.dialog({ title: 'Delete snapshot?', text: `Delete ${name}? This cannot be undone.`, buttons: ['Delete', 'Cancel'] }))) return;
+      const r = await L.post('/api/snapshots', { action: 'delete', name });
+      if (r.ok) { L.notify('Snapshot deleted', name, 'hdd', 'Storage'); await reload(); }
+      else L.dialog({ title: 'Delete failed', text: r.error || r.msg || 'Could not delete the snapshot.' });
+    });
     on('et', 'click', async () => { if (await L.dialog({ title: 'Empty Trash?', text: "This can't be undone.", buttons: ['Empty', 'Cancel'] })) { await L.post('/api/fs/emptytrash'); L.notify('Trash emptied', '', 'lumina-trash', 'Storage'); } });
   },
   async about(pg) {
@@ -441,6 +460,7 @@ const PAGES = {
       ${row('contrast', 'High contrast', 'Use stronger text, borders and panel colours', sw('hc', s.highContrast))}
       ${row('sparkle', 'Motion', 'Full, Subtle or Off for animations and transitions', motionSelect('acc-motion'))}
       ${row('layout', 'Transparency effects', 'Use solid panels instead of blurred glass', sw('acc-tr', s.transparency !== false))}
+      ${row('volume', 'Screen reader (Orca)', 'Speak on-screen content and controls aloud', sw('sr', s.screenReader))}
       <div class="h2">Keyboard</div>
       ${row('access', 'Strong focus indicator', 'Show a thick outline around the focused control', sw('focus-ring', s.strongFocus))}
       ${row('keyboard', 'Command palette', 'Open the command palette with Ctrl + K', '<button class="btn small" id="cmdhelp">Show commands</button>')}
@@ -449,6 +469,7 @@ const PAGES = {
     on('hc', 'change', e => L.setSettings({ highContrast: e.target.checked }));
     on('acc-motion', 'change', e => L.setSettings({ motionLevel: e.target.value }));
     on('acc-tr', 'change', e => L.setSettings({ transparency: e.target.checked }));
+    on('sr', 'change', e => L.setSettings({ screenReader: e.target.checked }));
     on('focus-ring', 'change', e => L.setSettings({ strongFocus: e.target.checked }));
     on('cmdhelp', 'click', () => L.ui('command'));
   },

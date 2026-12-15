@@ -387,7 +387,7 @@ class SourceContractTests(unittest.TestCase):
         self.assertIn("re.fullmatch", API_SRC)
 
     def test_priv_prefix_wired_into_routes(self):
-        self.assertEqual(API_SRC.count("priv_prefix("), 1 + 4)  # def + 4 call sites
+        self.assertEqual(API_SRC.count("priv_prefix("), 1 + 6)  # def + 6 call sites
 
     def test_lumina_ctl_sends_token(self):
         self.assertIn("api-token", CTL)

@@ -5,7 +5,7 @@ set -e
 export DEBIAN_FRONTEND=noninteractive
 APT="apt-get -y -o Dpkg::Progress-Fancy=0 -o APT::Status-Fd=1 -o Dpkg::Use-Pty=0"
 valid() { for p in "$@"; do case "$p" in *[!a-zA-Z0-9.+_:-]*) echo "invalid package: $p"; exit 2;; esac; done; }
-online() { getent hosts deb.debian.org >/dev/null 2>&1 || getent hosts flathub.org >/dev/null 2>&1 || getent hosts http.kali.org >/dev/null 2>&1; }
+online() { getent hosts deb.debian.org >/dev/null 2>&1 || getent hosts flathub.org >/dev/null 2>&1 || getent hosts http.kali.org >/dev/null 2>&1 || getent hosts repo.waydro.id >/dev/null 2>&1; }
 
 cmd="$1"; shift || true
 
@@ -40,11 +40,11 @@ case "$cmd" in
         $APT install "$f" ;;
       *.flatpakref)
         command -v flatpak >/dev/null || { apt-get update; $APT install flatpak; }
-        flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo || true
-        flatpak install -y --noninteractive --from "$f" ;;
+        flatpak remote-add --system --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo || true
+        flatpak install --system -y --noninteractive --from "$f" ;;
       *.flatpak)
         command -v flatpak >/dev/null || { apt-get update; $APT install flatpak; }
-        flatpak install -y --noninteractive --bundle "$f" ;;
+        flatpak install --system -y --noninteractive --bundle "$f" ;;
       *.AppImage|*.appimage)
         chmod +x "$f"
         # Ensure fuse is available
@@ -92,24 +92,26 @@ case "$cmd" in
     valid "$@"
     online || { echo "No internet connection"; exit 3; }
     command -v flatpak >/dev/null || { apt-get update; $APT install flatpak; }
-    flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo || true
-    flatpak install -y --noninteractive flathub "$@" ;;
+    flatpak remote-add --system --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo || true
+    flatpak install --system -y --noninteractive flathub "$@" ;;
     
   flatpak-remove)
-    valid "$@"; flatpak uninstall -y --noninteractive "$@" ;;
+    valid "$@"; flatpak uninstall --system -y --noninteractive "$@" ;;
     
   flatpak-setup)
     online || { echo "No internet connection"; exit 3; }
     apt-get update -o APT::Status-Fd=1 || true
     $APT install flatpak
-    flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo || true
+    flatpak remote-add --system --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo || true
     echo "Flatpak and Flathub successfully configured." ;;
     
   wine-setup)
     online || { echo "No internet connection"; exit 3; }
     dpkg --add-architecture i386 2>/dev/null || true
     apt-get update -o APT::Status-Fd=1 || true
-    $APT install wine wine32:i386 wine64 winetricks cabextract 2>/dev/null || $APT install wine winetricks cabextract 2>/dev/null || true
+    $APT install wine wine32:i386 wine64 winetricks cabextract 2>/dev/null || $APT install wine winetricks cabextract || {
+      echo "Wine installation failed; check your internet connection and apt sources."; exit 5; }
+    command -v wine >/dev/null 2>&1 || { echo "Wine binary was not installed"; exit 5; }
     echo "Wine compatibility layer successfully configured." ;;
 
   appimage-setup)
@@ -170,14 +172,52 @@ EOF
     
   android-setup)
     online || { echo "No internet connection"; exit 3; }
-    $APT install curl ca-certificates
-    tmp=$(mktemp)
-    curl -fsSL -o "$tmp" https://repo.waydro.id || { rm -f "$tmp"; echo "Failed to download Waydroid installer"; exit 3; }
-    if [ ! -s "$tmp" ]; then rm -f "$tmp"; echo "Empty installer download"; exit 3; fi
-    sh "$tmp"
-    rm -f "$tmp"
-    $APT install waydroid ;;
-    
+    $APT install curl ca-certificates gnupg
+    . /etc/os-release 2>/dev/null || true
+    suite="${VERSION_CODENAME:-bookworm}"
+    key=/usr/share/keyrings/waydroid.gpg
+    mkdir -p /usr/share/keyrings /etc/apt/sources.list.d
+    curl -fsSL https://repo.waydro.id/waydroid.gpg -o "$key" || { echo "Failed to download Waydroid signing key"; exit 3; }
+    [ -s "$key" ] || { echo "Empty Waydroid signing key"; exit 3; }
+    chmod 0644 "$key"
+    printf 'deb [signed-by=%s] https://repo.waydro.id/ %s main\n' "$key" "$suite" > /etc/apt/sources.list.d/waydroid.list
+    apt-get update -o APT::Status-Fd=1 || true
+    if ! $APT install waydroid weston; then
+      if [ "$suite" != "bookworm" ]; then
+        echo "Waydroid suite $suite failed; retrying Debian bookworm packages"
+        printf 'deb [signed-by=%s] https://repo.waydro.id/ bookworm main\n' "$key" > /etc/apt/sources.list.d/waydroid.list
+        apt-get update -o APT::Status-Fd=1 || true
+        $APT install waydroid weston || { echo "Waydroid installation failed"; exit 5; }
+      else
+        echo "Waydroid installation failed"; exit 5
+      fi
+    fi
+    echo "Waydroid installed. Use it from a Wayland session (or nested Weston on X11)." ;;
+
+  snapshot-create)
+    name="${1:-$(date +%Y%m%d-%H%M%S)}"
+    case "$name" in ""|.*|*[!A-Za-z0-9._-]*) echo "invalid snapshot name: $name"; exit 2;; esac
+    [ "$(findmnt -no FSTYPE / 2>/dev/null)" = "btrfs" ] || { echo "Snapshots require a btrfs root filesystem"; exit 3; }
+    command -v btrfs >/dev/null 2>&1 || { echo "btrfs-progs is not installed"; exit 3; }
+    btrfs subvolume show / >/dev/null 2>&1 || { echo "Root filesystem is not a btrfs subvolume"; exit 3; }
+    if [ ! -e /.snapshots ]; then
+      btrfs subvolume create /.snapshots >/dev/null || { echo "Could not create /.snapshots subvolume"; exit 4; }
+    elif ! btrfs subvolume show /.snapshots >/dev/null 2>&1; then
+      echo "/.snapshots exists but is not a btrfs subvolume"; exit 4
+    fi
+    [ ! -e "/.snapshots/$name" ] || { echo "snapshot already exists: $name"; exit 4; }
+    btrfs subvolume snapshot -r / "/.snapshots/$name" >/dev/null || { echo "Snapshot creation failed"; exit 4; }
+    echo "Created snapshot: $name" ;;
+
+  snapshot-delete)
+    name="${1:-}"
+    case "$name" in ""|.*|*[!A-Za-z0-9._-]*) echo "invalid snapshot name: $name"; exit 2;; esac
+    [ "$(findmnt -no FSTYPE / 2>/dev/null)" = "btrfs" ] || { echo "Snapshots require a btrfs root filesystem"; exit 3; }
+    command -v btrfs >/dev/null 2>&1 || { echo "btrfs-progs is not installed"; exit 3; }
+    [ -d "/.snapshots/$name" ] || { echo "snapshot not found: $name"; exit 4; }
+    btrfs subvolume delete "/.snapshots/$name" >/dev/null || { echo "Snapshot deletion failed"; exit 4; }
+    echo "Deleted snapshot: $name" ;;
+
   *)
-    echo "usage: lumina-pkg install|remove|install-file|flatpak-install|flatpak-remove|flatpak-setup|wine-setup|appimage-setup|snap-setup|kali-setup|kali-install|terminal-fix|check|upgrade|android-setup"; exit 1 ;;
+    echo "usage: lumina-pkg install|remove|install-file|flatpak-install|flatpak-remove|flatpak-setup|wine-setup|appimage-setup|snap-setup|kali-setup|kali-install|terminal-fix|check|upgrade|android-setup|snapshot-create|snapshot-delete"; exit 1 ;;
 esac

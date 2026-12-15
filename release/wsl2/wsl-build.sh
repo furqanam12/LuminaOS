@@ -22,13 +22,9 @@ echo "==> Staging source into $STAGE"
 cp -a "$SRC/." "$STAGE/"
 cd "$STAGE"
 
-chmod +x tools/build-release.sh tools/validate-guest.py 2>/dev/null || true
+chmod +x tools/build-release.sh tools/run-tests.sh tools/sign-iso.sh tools/validate-guest.py 2>/dev/null || true
 echo "==> Running source validation"
-python3 tools/test-release.py
-python3 tools/test-features.py
-python3 tools/test-installer.py
-python3 tools/test-performance.py
-node tools/test-performance.js
+bash tools/run-tests.sh
 
 echo "==> Building ISO"
 ./tools/build-release.sh
@@ -38,6 +34,7 @@ ISO="$STAGE/LuminaOS-1.1-amd64.iso"
 echo "==> Copying artifacts to $ART"
 cp -a "$ISO" "$ART/"
 cp -a "$ISO.sha256" "$ART/" 2>/dev/null || true
+cp -a "$ISO.asc" "$ART/" 2>/dev/null || true
 [ -f release/build-manifest.json ] && cp -a release/build-manifest.json "$ART/" || true
 
 cat > "$ART/wsl-build-status.txt" <<EOF

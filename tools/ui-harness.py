@@ -47,7 +47,7 @@ SETTINGS = {
                     "firefox-esr.desktop", "lumina-terminal.desktop", "lumina-snip.desktop",
                     "lumina-photos.desktop", "lumina-welcome.desktop", "lumina-about.desktop"],
     "brightness": 100, "nightLight": False, "blank": 0, "uiScale": 100, "highContrast": False,
-    "strongFocus": False, "performancePreset": "balanced", "perfShadows": True,
+    "strongFocus": False, "screenReader": False, "performancePreset": "balanced", "perfShadows": True,
 }
 
 NOTIFS = [
@@ -219,6 +219,11 @@ class H(BaseHTTPRequestHandler):
                                "diskRead": 120000, "diskWrite": 40000,
                                "netRecv": 88000, "netSent": 21000,
                                "procs": 187, "uptime": 3600, "freq": 2400})
+        if p == "/api/snapshots":
+            return self._json({"supported": True, "filesystem": "btrfs", "btrfs": True,
+                               "rootSubvolume": True, "dir": "/.snapshots",
+                               "items": [{"name": "20261213-120000", "created": 1797163200},
+                                         {"name": "20261206-120000", "created": 1796558400}]})
         if p == "/api/auth/token":
             return self._json({"token": ""})
         if p.startswith("/api/wallpaper/"):

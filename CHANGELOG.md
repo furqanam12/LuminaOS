@@ -1,5 +1,40 @@
 # Changelog
 
+## 1.1 platform & release improvements (this tree, unreleased)
+
+- **Unified local test runner** (`tools/run-tests.sh`) runs syntax checks and
+  all eight suites: security, import smoke, features, installer, release,
+  motion, Python performance and JavaScript performance.  CI, the release
+  wrapper and the build docs now use it; the JS performance suite was updated
+  for the new motion CSS/desktop startup timers and all 25 JS / 58 Python
+  performance checks pass.
+- **GPG-signed ISO support.** `tools/sign-iso.sh` creates and verifies a
+  detached ASCII-armored `.asc` signature.  `build.sh` and
+  `tools/build-release.sh` sign when `LUMINA_GPG_KEY` is set; CI imports an
+  optional `GPG_PRIVATE_KEY` / `GPG_KEY_ID` and publishes the `.asc`.  The
+  build manifest records `iso_gpg_signature`.
+- **LUKS encryption in Calamares.** Added a complete
+  `system/etc/calamares/modules/partition.conf` enabling LUKS in automated
+  partitioning (LUKS1 for GRUB compatibility), offering ext4/btrfs/xfs, and
+  installed `cryptsetup` + `cryptsetup-initramfs`.
+- **btrfs snapshots.** New `lumina-snapshot` CLI, `snapshot-create` /
+  `snapshot-delete` subcommands in the privileged `lumina-pkg` helper,
+  `GET`/`POST /api/snapshots`, and a Settings → Storage → System snapshots
+  card.  Snapshots are read-only subvolumes in `/.snapshots`, with validation
+  of names and clear errors when the root is not btrfs.
+- **Orca screen-reader support.** Added `orca`, `at-spi2-core`,
+  `speech-dispatcher` and `espeak-ng`; removed the unconditional
+  `NO_AT_BRIDGE=1` from `lumina-session`; added a `screenReader` setting with
+  an Accessibility switch that starts/stops Orca at runtime and at login.
+- **Flatpak / Wine / Waydroid improvements.** Flatpak operations now use the
+  system-wide installation and Flathub remote (and the image pre-registers
+  Flathub at build time), Wine setup exits non-zero instead of silently
+  succeeding when installation fails, and Waydroid setup installs from its
+  signed Debian repository instead of piping a remote script into `sh`
+  (with `weston` for the nested-Wayland fallback).  `/api/compat` reports
+  `sessionType`/`wayland`, and the Compatibility Wizard shows the Wayland
+  requirement honestly.
+
 ## 1.1-acceptance UI follow-up (this tree, unreleased)
 
 - **An installed session now opens on the lock screen.** LuminaOS signs the

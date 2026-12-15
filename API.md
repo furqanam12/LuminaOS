@@ -43,7 +43,20 @@ Read-only GET endpoints do not require authentication.
 | `/api/settings` | GET | Get all user settings |
 | `/api/settings` | POST | Update settings (body: JSON object). Validated via `performance_patch()`. |
 
-Known settings keys: `theme`, `accent`, `wallpaper`, `reduceMotion`, `transparency`, `dockSize`, `dockMagnify`, `clock24`, `focus`, `focusUntil`, `quietStart`, `quietEnd`, `notificationRules`, `widgets`, `pinned`, `startPinned`, `brightness`, `nightLight`, `uiScale`, `highContrast`, `strongFocus`, `performancePreset`, `perfShadows`, `blank` (screen-off seconds), `autolock`.
+Known settings keys: `theme`, `accent`, `wallpaper`, `reduceMotion`, `motionLevel`, `transparency`, `dockSize`, `dockMagnify`, `clock24`, `focus`, `focusUntil`, `quietStart`, `quietEnd`, `notificationRules`, `widgets`, `pinned`, `startPinned`, `brightness`, `nightLight`, `uiScale`, `highContrast`, `strongFocus`, `screenReader`, `performancePreset`, `perfShadows`, `blank` (screen-off seconds), `autolock`.
+
+## Snapshots (btrfs)
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/api/snapshots` | GET | Snapshot readiness (`supported`, `filesystem`, `rootSubvolume`) and read-only snapshots in `/.snapshots` |
+| `/api/snapshots` | POST | Body `{action: "create", name?}` or `{action: "delete", name}`; runs through the privileged `lumina-pkg` helper and returns `{ok, msg, snapshots}` |
+
+Names must match `[A-Za-z0-9._-]{1,64}` and cannot start with a dot. `supported` is true only when `/` is a btrfs subvolume and `btrfs-progs` is installed.
+
+## Compatibility
+
+`GET /api/compat` reports `wine`, `wineVersion`, `winePrefix`, `flatpak`, `snap`, `appimage`, `waydroid`, `binder`, `sessionType` (`x11`/`wayland`) and `wayland` in addition to Kali and macOS helpers.
 
 ## Windows & Workspaces
 

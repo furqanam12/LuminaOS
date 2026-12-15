@@ -42,20 +42,26 @@ if [ "$available" -lt "$required" ]; then
 fi
 
 echo "==> Running local validation suites"
-python3 tools/test-features.py
-python3 tools/test-installer.py
-python3 tools/test-performance.py
-node tools/test-performance.js
+bash tools/run-tests.sh
 
 echo "==> Building ISO"
-if [ "$(id -u)" -eq 0 ]; then bash build.sh; else sudo bash build.sh; fi
+# build.sh performs its own sudo calls; running it as the invoking user keeps
+# LUMINA_GPG_KEY and the caller's gpg-agent keyring available for signing.
+bash build.sh
 
 echo "==> Verifying checksum"
 [ -f "$ISO" ] || { echo "ERROR: ISO not found: $ISO" >&2; exit 1; }
 [ -f "$SUM" ] || { echo "ERROR: checksum file not found: $SUM" >&2; exit 1; }
 sha256sum -c "$SUM"
 
-python3 - "$ISO" "$SUM" "$VERSION" "$MANIFEST" <<'PY'
+SIG="$ISO.asc"
+if [ -n "${LUMINA_GPG_KEY:-}" ]; then
+  echo "==> Verifying GPG signature"
+  [ -f "$SIG" ] || { echo "ERROR: signature file not found: $SIG" >&2; exit 1; }
+  gpg --batch --verify "$SIG" "$ISO"
+fi
+
+python3 - "$ISO" "$SUM" "$VERSION" "$MANIFEST" "$SIG" <<'PY'
 import datetime
 import hashlib
 import json
@@ -63,7 +69,7 @@ import os
 import pathlib
 import sys
 
-iso, checksum, version, manifest = map(pathlib.Path, sys.argv[1:5])
+iso, checksum, version, manifest, signature = map(pathlib.Path, sys.argv[1:6])
 sha = hashlib.sha256()
 with iso.open("rb") as f:
     for block in iter(lambda: f.read(1024 * 1024), b""):
@@ -76,11 +82,9 @@ data = {
     "iso_bytes": iso.stat().st_size,
     "iso_sha256": sha.hexdigest(),
     "checksum_file": str(checksum),
+    "iso_gpg_signature": str(signature) if signature.is_file() else None,
     "source_tests": {
-        "test-features.py": "pass",
-        "test-installer.py": "pass",
-        "test-performance.py": "pass",
-        "test-performance.js": "pass",
+        "tools/run-tests.sh": "pass",
     },
     "guest_validation": "pending",
 }

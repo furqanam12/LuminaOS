@@ -42,15 +42,16 @@ folder or `virtualbox/create-luminaos-vm.*`.
 
 ## Test
 
+Run the complete local matrix with one command:
+
 ```sh
-python3 tools/test-security.py       # security regression suite (28 tests)
-python3 tools/test-import-smoke.py   # executes the whole api.py module body
-python3 tools/test-features.py       # feature units (13 tests)
-python3 tools/test-installer.py      # installer/build wiring (8 tests)
-python3 tools/test-release.py        # release-kit contracts (5 tests)
+bash tools/run-tests.sh
 ```
 
-CI runs all of these plus `bash -n` / `node --check` on every push.
+That covers the security regression suite, module import smoke test, feature
+units, installer checks, release contracts, motion contracts, Python
+performance checks and JavaScript performance checks, plus `bash -n` /
+`node --check` syntax validation.  CI runs the same script on every push.
 
 ## Security model (short version)
 
@@ -69,6 +70,27 @@ The shell UI and every app talk to a local API on `127.0.0.1:7700`.
 
 See `SECURITY.md` for the full model and reporting policy.
 
+## Disk features
+
+- **LUKS full-disk encryption** — Calamares offers encryption in automated and
+  manual partitioning (`system/etc/calamares/modules/partition.conf` plus the
+  `cryptsetup` / `cryptsetup-initramfs` packages).
+- **btrfs snapshots** — choose btrfs in the installer, then use
+  `lumina-snapshot create|list|delete|status`, the Settings → Storage →
+  System snapshots card, or `GET`/`POST /api/snapshots`.  Snapshots are
+  read-only btrfs subvolumes stored in `/.snapshots`.
+- **GPG-signed ISOs** — set `LUMINA_GPG_KEY` when running `build.sh` or
+  `tools/build-release.sh` to produce and verify `LuminaOS-1.1-amd64.iso.asc`.
+  CI signs tagged builds when the `GPG_KEY_ID` / `GPG_PRIVATE_KEY` secrets are
+  configured.
+- **Accessibility** — the Settings → Accessibility page can start/stop the
+  Orca screen reader; `at-spi2-core`, `speech-dispatcher` and `espeak-ng` are
+  installed and `NO_AT_BRIDGE=1` is no longer forced in the session.
+- **Compatibility layers** — Flatpak uses a system-wide Flathub remote, Wine
+  installation reports failures instead of claiming success, and Waydroid is
+  installed from its signed Debian repository with a documented Wayland /
+  nested-Weston requirement.
+
 ## History
 
 - **1.0** — first release (see `REPORT.md`)
@@ -76,3 +98,10 @@ See `SECURITY.md` for the full model and reporting policy.
 - **1.1** — new features (terminal, Kali/waydroid/compat tooling, recovery
   boot entry); **all 1.0.1 fixes ported and the security model rebuilt** in
   this tree — see `CHANGELOG.md`
+
+## Remaining platform work
+
+- Native Wayland / GTK4 / WebKitGTK 6.0 session (the shell currently targets
+  X11 + GTK3 + WebKitGTK 4.1; a full GTK4 rewrite is a separate project)
+- Guest validation of the LUKS, btrfs snapshot, Orca and Waydroid flows on a
+  built ISO (no ISO has been built from this tree yet in this environment)

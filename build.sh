@@ -75,7 +75,7 @@ echo "==> Installing Lumina shell, apps and system config"
 L="$CH/usr/share/lumina"
 sudo rm -rf "$L"; sudo mkdir -p "$L" "$CH/usr/libexec/lumina"
 sudo rsync -a --exclude __pycache__ "$SRC/ui" "$SRC/lib" "$SRC/data" "$L/"
-for b in lumina-shell lumina-app lumina-ctl lumina-session lumina-install lumina-terminal; do sudo install -m 755 "$SRC/bin/$b" "$CH/usr/bin/$b"; done
+for b in lumina-shell lumina-app lumina-ctl lumina-session lumina-install lumina-terminal lumina-snapshot; do sudo install -m 755 "$SRC/bin/$b" "$CH/usr/bin/$b"; done
 sudo install -m 755 "$SRC/libexec/lumina-pkg" "$CH/usr/libexec/lumina/lumina-pkg"
 # auto-updates units (the shipped 1.1 tree never installed them)
 sudo install -m 644 "$SRC/libexec/lumina-auto-updates.service" "$CH/usr/lib/systemd/system/lumina-auto-updates.service"
@@ -176,6 +176,11 @@ python3 -m compileall -q /usr/share/lumina/lib >/dev/null 2>&1 || true
 systemctl enable NetworkManager lightdm lumina-autologin >/dev/null 2>&1 || true
 # daily security updates (enable the timer, not the oneshot service)
 systemctl enable lumina-auto-updates.timer >/dev/null 2>&1 || true
+# Flatpak is preinstalled; register the system-wide Flathub remote so the
+# Compatibility Wizard and Store can install apps without an extra setup pass.
+if command -v flatpak >/dev/null 2>&1; then
+  flatpak remote-add --system --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo >/dev/null 2>&1 || true
+fi
 
 # 1.0.1 fix-port: VirtualBox Guest Additions userspace (shared clipboard,
 # host drag & drop, automatic resizing).  Debian's kernel already provides
@@ -223,5 +228,9 @@ sudo chown "$USER" "$ISO/live/filesystem.squashfs"
 echo "==> Hybrid BIOS + UEFI ISO"
 grub-mkrescue -o "$OUT" "$ISO" -- -volid LUMINAOS
 sha256sum "$OUT" > "$OUT.sha256"
+if [ -n "${LUMINA_GPG_KEY:-}" ]; then
+  echo "==> Signing ISO (GPG)"
+  bash "$HERE/tools/sign-iso.sh" "$OUT"
+fi
 ls -lh "$OUT"
 echo "Done: $OUT"

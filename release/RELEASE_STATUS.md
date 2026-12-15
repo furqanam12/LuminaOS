@@ -12,10 +12,19 @@
 - VM creator examples updated to `LuminaOS-1.1-amd64.iso`.
 - Release notes, QA matrix, build guide, checklist and sign-off template written.
 - Automated source validation:
-  - `tools/test-features.py`: 10/10 passed.
+  - `tools/test-features.py`: 20/20 passed.
   - `tools/test-installer.py`: 8/8 passed.
-  - `tools/test-performance.py`: 46/46 passed.
+  - `tools/test-security.py`: 42/42 passed.
+  - `tools/test-release.py`: 8/8 passed.
+  - `tools/test-motion.py`: 14/14 passed.
+  - `tools/test-performance.py`: 58/58 passed.
   - `tools/test-performance.js`: 25/25 passed.
+- Platform features wired in source (guest validation pending):
+  - GPG ISO signing (`tools/sign-iso.sh`, `LUMINA_GPG_KEY`, CI secrets)
+  - Calamares LUKS1 encryption + ext4/btrfs/xfs selection
+  - btrfs snapshots (`lumina-snapshot`, `/api/snapshots`, Settings → Storage)
+  - Orca screen reader + AT-SPI stack and Accessibility toggle
+  - Flatpak system remote, hardened Wine failure detection, signed Waydroid repo setup
 
 ## Not completed
 

@@ -49,6 +49,7 @@ DEFAULTS = {
     "uiScale": 100,
     "highContrast": False,
     "strongFocus": False,
+    "screenReader": False,      # launch Orca and keep the AT-SPI bridge enabled
     "performancePreset": "custom",
     "perfShadows": True,
 }
@@ -479,6 +480,8 @@ def apply_native_theme(s, patch):
         threading.Thread(target=apply_brightness, args=(s,), daemon=True).start()
     if "blank" in patch:
         apply_blank(s)
+    if "screenReader" in patch:
+        apply_screen_reader(s)
 
 def apply_blank(s):
     """Honour the Power page's "Turn off screen after" choice (DPMS standby)."""
@@ -491,6 +494,43 @@ def apply_blank(s):
     # 0 disables both the X screensaver and DPMS power-down.
     sh(["xset", "s", str(secs), str(secs)])
     sh(["xset", "dpms", str(secs), str(secs), str(secs)] if secs else ["xset", "-dpms"])
+
+def apply_screen_reader(s):
+    """Start/stop Orca when the Accessibility screen-reader switch changes."""
+    if not shutil.which("orca"):
+        return
+    uid = str(os.getuid())
+    if s.get("screenReader"):
+        if not sh(["pgrep", "-u", uid, "-x", "orca"]):
+            spawn(["orca", "--replace"])
+    else:
+        sh(["pkill", "-u", uid, "-x", "orca"])
+
+# ----------------------------------------------------------------- btrfs snapshots
+SNAPSHOT_DIR = "/.snapshots"
+SNAPSHOT_NAME_RE = re.compile(r"[A-Za-z0-9._-]{1,64}")
+
+def snapshots_info():
+    """Report btrfs snapshot readiness and list read-only snapshots."""
+    fs = (sh(["findmnt", "-no", "FSTYPE", "/"]) or "").strip()
+    has_btrfs = bool(shutil.which("btrfs"))
+    root_subvolume = bool(has_btrfs and sh_rc(["btrfs", "subvolume", "show", "/"], 5)[0] == 0)
+    items = []
+    try:
+        if os.path.isdir(SNAPSHOT_DIR):
+            for ent in sorted(os.scandir(SNAPSHOT_DIR), key=lambda e: e.name, reverse=True):
+                if not ent.is_dir(follow_symlinks=False):
+                    continue
+                try:
+                    st = ent.stat(follow_symlinks=False)
+                except OSError:
+                    continue
+                items.append({"name": ent.name, "created": int(st.st_mtime)})
+    except OSError:
+        items = []
+    return {"supported": fs == "btrfs" and has_btrfs and root_subvolume,
+            "filesystem": fs, "btrfs": has_btrfs, "rootSubvolume": root_subvolume,
+            "dir": SNAPSHOT_DIR, "items": items[:50]}
 
 def apply_brightness(s):
     b = max(0.3, min(1.0, float(s.get("brightness", 100)) / 100.0))
@@ -1847,6 +1887,8 @@ class Handler(BaseHTTPRequestHandler):
             zones = sh(["timedatectl", "list-timezones"]).split()
             cur = sh(["timedatectl", "show", "-p", "Timezone", "--value"]) or time.tzname[0]
             return self._send(200, {"zones": zones, "current": cur})
+        if p == "/api/snapshots":
+            return self._send(200, snapshots_info())
         if p == "/api/compat":
             kali_repo = os.path.exists("/etc/apt/sources.list.d/kali.list")
             tools = [t for t in ("nmap", "wireshark", "metasploit-framework", "burpsuite", "john", "hydra", "aircrack-ng", "sqlmap") if shutil.which(t)]
@@ -1859,6 +1901,8 @@ class Handler(BaseHTTPRequestHandler):
                 "waydroid": bool(shutil.which("waydroid")),
                 "binder": os.path.exists("/dev/binder") or "binder" in open("/proc/filesystems", errors="ignore").read(),
                 "flatpak": bool(shutil.which("flatpak")),
+                "sessionType": os.environ.get("XDG_SESSION_TYPE") or ("wayland" if os.environ.get("WAYLAND_DISPLAY") else "x11"),
+                "wayland": bool(os.environ.get("WAYLAND_DISPLAY")),
                 "snap": bool(shutil.which("snap")),
                 "appimage": bool(shutil.which("appimaged")) or os.path.isdir(os.path.join(HOME, "Applications")),
                 "darling": bool(shutil.which("darling")),
@@ -2158,6 +2202,22 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, updates_check())
         if p == "/api/update/install":
             return self._send(200, updates_install())
+        if p == "/api/snapshots":
+            action = b.get("action", "")
+            name = str(b.get("name", "")).strip()
+            if name and (name.startswith(".") or not SNAPSHOT_NAME_RE.fullmatch(name)):
+                return self._send(400, {"ok": False, "error": "Invalid snapshot name"})
+            if action == "create":
+                cmd = priv_prefix() + ["snapshot-create"] + ([name] if name else [])
+            elif action == "delete":
+                if not name:
+                    return self._send(400, {"ok": False, "error": "Snapshot name is required"})
+                cmd = priv_prefix() + ["snapshot-delete", name]
+            else:
+                return self._send(400, {"ok": False, "error": "Unknown snapshot action"})
+            rc, out = sh_rc(cmd, 120)
+            return self._send(200 if rc == 0 else 500,
+                              {"ok": rc == 0, "msg": out, "snapshots": snapshots_info()})
         if p == "/api/timezone":
             rc, out = sh_rc(["timedatectl", "set-timezone", b["zone"]], 30)
             return self._send(200, {"ok": rc == 0, "msg": out})

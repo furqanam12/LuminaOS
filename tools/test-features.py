@@ -18,7 +18,8 @@ ROOT = Path(__file__).resolve().parents[1]
 API = ROOT / "src/lib/lumina/api.py"
 TREE = ast.parse(API.read_text(encoding="utf-8"), filename=str(API))
 FUNCTIONS = {"in_quiet_hours", "notify", "copy_paths", "archive_extract", "archive_create",
-             "file_permissions", "set_file_permissions", "trash_restore"}
+             "file_permissions", "set_file_permissions", "trash_restore",
+             "snapshots_info"}
 SELECTED = [n for n in TREE.body if isinstance(n, ast.FunctionDef) and n.name in FUNCTIONS]
 
 
@@ -38,6 +39,7 @@ class ApiTests(unittest.TestCase):
               "read_json": lambda p, d: d, "write_json": lambda p, v: None,
               "get_settings": lambda: {}, "sh": lambda *a, **k: "", "sh_rc": lambda *a, **k: (0, ""),
               "safe_path": lambda p: os.path.abspath(os.path.expanduser(p)),
+              "SNAPSHOT_DIR": str(Path(self.temp.name) / "missing-snapshots"),
               "DEFAULTS": {}}
         exec(compile(ast.Module(body=SELECTED, type_ignores=[]), str(API), "exec"), ns)
         self.api = ns
@@ -81,6 +83,22 @@ class ApiTests(unittest.TestCase):
         else:
             self.assertEqual(info["octal"], "700")
             self.assertEqual(os.stat(src).st_mode & 0o777, 0o700)
+
+    def test_snapshot_status_lists_only_directories(self):
+        snap = Path(self.temp.name) / "snapshots"; snap.mkdir()
+        (snap / "20260101-120000").mkdir()
+        (snap / "20260102-120000").mkdir()
+        (snap / "not-a-snapshot").write_text("ignore")
+        self.api["SNAPSHOT_DIR"] = str(snap)
+        self.api["sh"] = lambda *a, **k: "btrfs\n"
+        self.api["sh_rc"] = lambda *a, **k: (0, "")
+        self.api["shutil"] = types.SimpleNamespace(which=lambda name: "/usr/bin/" + name)
+        info = self.api["snapshots_info"]()
+        self.assertTrue(info["supported"])
+        self.assertEqual(info["filesystem"], "btrfs")
+        self.assertEqual([x["name"] for x in info["items"]], ["20260102-120000", "20260101-120000"])
+        self.api["sh"] = lambda *a, **k: "ext4\n"
+        self.assertFalse(self.api["snapshots_info"]()["supported"])
 
 
 class SourceTests(unittest.TestCase):
@@ -168,6 +186,8 @@ class SourceTests(unittest.TestCase):
         html = self.read("src/ui/apps/compat.html")
         for marker in ("Compatibility wizard", "/api/compat", "Set up Wine", "Waydroid", "Flatpak"):
             self.assertIn(marker, html)
+        self.assertIn("Wayland session", html)
+        self.assertIn("c.sessionType", html)
         desktop = configparser.RawConfigParser(strict=False)
         desktop.read(ROOT / "src/data/applications/lumina-compat.desktop", encoding="utf-8")
         self.assertEqual(desktop["Desktop Entry"]["Exec"], "lumina-app compat")
@@ -176,6 +196,50 @@ class SourceTests(unittest.TestCase):
         self.assertIn('"compat": "Compatibility Wizard"', app)
         settings = self.read("src/ui/apps/settings.html")
         self.assertIn("id=\"compat-wizard\"", settings)
+        api = API.read_text(encoding="utf-8")
+        pkg = self.read("src/libexec/lumina-pkg")
+        for marker in ('"sessionType"', '"wayland"'):
+            self.assertIn(marker, api)
+        for marker in ("flatpak remote-add --system", "--system -y --noninteractive", "waydroid.gpg"):
+            self.assertIn(marker, pkg)
+
+    def test_screen_reader_orca_support(self):
+        api = API.read_text(encoding="utf-8")
+        for marker in ('"screenReader": False', "def apply_screen_reader", 'spawn(["orca", "--replace"])',
+                       'if "screenReader" in patch'):
+            self.assertIn(marker, api)
+        settings = self.read("src/ui/apps/settings.html")
+        self.assertIn("Screen reader (Orca)", settings)
+        self.assertIn("screenReader: e.target.checked", settings)
+        session = self.read("src/bin/lumina-session")
+        self.assertNotIn("export NO_AT_BRIDGE=1", session)
+        self.assertIn("orca --replace", session)
+        for pkg in ("orca", "at-spi2-core", "speech-dispatcher", "espeak-ng"):
+            self.assertIn(pkg, self.read("packages.list"))
+
+    def test_luks_btrfs_installer_and_snapshots(self):
+        conf = self.read("system/etc/calamares/modules/partition.conf")
+        for marker in ("luksGeneration: luks1", "enableLuksAutomatedPartitioning: true",
+                       'availableFileSystemTypes: ["ext4", "btrfs", "xfs"]'):
+            self.assertIn(marker, conf)
+        packages = self.read("packages.list")
+        for pkg in ("cryptsetup", "cryptsetup-initramfs", "btrfs-progs"):
+            self.assertIn(pkg, packages)
+        build = self.read("build.sh")
+        self.assertIn("lumina-snapshot", build)
+        snap = self.read("src/bin/lumina-snapshot")
+        self.assertIn("run_privileged snapshot-create", snap)
+        pkg = self.read("src/libexec/lumina-pkg")
+        for marker in ("snapshot-create)", "snapshot-delete)", "btrfs subvolume snapshot -r",
+                       "/.snapshots exists but is not a btrfs subvolume"):
+            self.assertIn(marker, pkg)
+        api = API.read_text(encoding="utf-8")
+        for marker in ("def snapshots_info", "/api/snapshots", 'action == "delete"',
+                       "SNAPSHOT_NAME_RE.fullmatch"):
+            self.assertIn(marker, api)
+        settings = self.read("src/ui/apps/settings.html")
+        self.assertIn("System snapshots", settings)
+        self.assertIn("/api/snapshots", settings)
 
     def test_dock_compositor_shadow_disabled(self):
         """The tall dock window must not get an xfwm4 drop shadow.

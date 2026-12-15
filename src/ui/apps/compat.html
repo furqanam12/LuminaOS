@@ -162,6 +162,7 @@ async function refresh() {
 
     $('#android').innerHTML = row('Waydroid Container', c.waydroid, c.waydroid ? 'Installed' : 'Not installed')
       + row('Kernel binder', c.binder, c.binder ? 'Available' : 'Missing')
+      + row('Wayland session', c.wayland, c.wayland ? 'Wayland active' : `Running ${c.sessionType || 'x11'}; nested Weston fallback`)
       + row('Live session', !sys.live, sys.live ? 'Android is unavailable here' : 'Supported session');
 
     $('#summary').textContent = (c.wine ? 'Windows ready. ' : '') + (c.kali ? 'Kali suite ready. ' : '') + (c.flatpak ? 'Flatpak ready.' : 'Ready to configure.');

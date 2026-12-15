@@ -30,10 +30,28 @@ that user can read the token file by design.
 | Content headers | hardened CSP, `X-Content-Type-Options: nosniff` on every response |
 | Process spawning | `/api/app/open` validates app ids and uses execve; remaining `/api/run` uses are token-gated |
 
+## Release integrity
+
+ISO signing is opt-in through `LUMINA_GPG_KEY`: `tools/sign-iso.sh` writes a
+detached ASCII-armored `LuminaOS-<ver>-amd64.iso.asc` and immediately verifies
+it with `gpg --verify`.  `build.sh` and `tools/build-release.sh` call it when
+the variable is set, and the CI tag build signs when `GPG_KEY_ID` /
+`GPG_PRIVATE_KEY` repository secrets are configured.  Verify a published ISO
+with:
+
+```sh
+gpg --verify LuminaOS-1.1-amd64.iso.asc LuminaOS-1.1-amd64.iso
+sha256sum -c LuminaOS-1.1-amd64.iso.sha256
+```
+
+LUKS and btrfs snapshot helpers keep privileged operations behind the single
+`lumina-pkg` sudo entry; snapshot names are restricted to
+`[A-Za-z0-9._-]{1,64}` and must not start with a dot.
+
 ## Verification
 
 `python3 tools/test-security.py` locks in every control above and runs in
-CI on every push.
+CI on every push through `tools/run-tests.sh`.
 
 ## Reporting
 

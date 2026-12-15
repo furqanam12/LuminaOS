@@ -29,11 +29,8 @@ The Windows host used to prepare this release kit had only about **7 GiB free** 
 
 ```bash
 cd /path/to/LuminaOS-performance
-python3 tools/test-features.py
-python3 tools/test-installer.py
-python3 tools/test-performance.py
-node tools/test-performance.js
-sudo bash build.sh
+bash tools/run-tests.sh
+bash build.sh          # uses sudo internally; keeps your gpg keyring for signing
 ```
 
 Recommended wrapper:
@@ -43,17 +40,32 @@ chmod +x tools/build-release.sh
 ./tools/build-release.sh
 ```
 
-The wrapper checks dependencies and disk space, runs the local suites, starts the build, verifies the ISO checksum, and writes `release/build-manifest.json`.
+The wrapper checks dependencies and disk space, runs `tools/run-tests.sh`
+(syntax checks and all eight test suites), starts the build, verifies the ISO
+checksum, verifies the GPG signature when signing is enabled, and writes
+`release/build-manifest.json`.
+
+### GPG signing (optional)
+
+```bash
+LUMINA_GPG_KEY="release@example.org" ./tools/build-release.sh
+```
+
+This produces `LuminaOS-1.1-amd64.iso.asc` and fails the build if signing or
+verification fails.  In CI, configure `GPG_KEY_ID` and `GPG_PRIVATE_KEY`
+repository secrets; the tag build imports the key and publishes the `.asc`.
 
 ## Outputs
 
 - `LuminaOS-1.1-amd64.iso`
 - `LuminaOS-1.1-amd64.iso.sha256`
+- `LuminaOS-1.1-amd64.iso.asc` (when `LUMINA_GPG_KEY` is set)
 
 Verify manually:
 
 ```bash
 sha256sum -c LuminaOS-1.1-amd64.iso.sha256
+gpg --verify LuminaOS-1.1-amd64.iso.asc LuminaOS-1.1-amd64.iso   # signed builds
 ```
 
 ## VirtualBox VM

@@ -13,43 +13,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Python syntax checks
-        run: |
-          python3 -m py_compile src/lib/lumina/api.py \
-            src/bin/lumina-shell src/bin/lumina-app src/bin/lumina-install
+      - name: Full local test suite
+        run: bash tools/run-tests.sh
 
-      - name: Shell syntax checks
-        run: |
-          bash -n build.sh
-          bash -n tools/build-release.sh
-          sh -n src/bin/lumina-ctl
-          sh -n src/bin/lumina-session
-          sh -n src/bin/lumina-install
-          sh -n src/libexec/lumina-pkg
-          sh -n system/usr/lib/live/config/2000-lumina
-          sh -n system/etc/grub.d/45_lumina_recovery
-          sh -n system/usr/libexec/lumina/lumina-autologin
-          sh -n system/usr/libexec/lumina/lumina-vbox-setup
-
-      - name: JavaScript syntax checks
-        run: |
-          node --check src/ui/js/lumina.js
-          node --check src/ui/js/window.js
-
-      - name: Security regression suite
-        run: python3 tools/test-security.py
-
-      - name: Module import smoke test
-        run: python3 tools/test-import-smoke.py
-
-      - name: Feature tests
-        run: python3 tools/test-features.py
-
-      - name: Installer tests
-        run: python3 tools/test-installer.py
-
-      - name: Release tests
-        run: python3 tools/test-release.py
+      - name: Motion and performance JS test dependencies
+        run: node --version && python3 --version
 
   build-iso:
     name: Build ISO
@@ -57,6 +25,8 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    env:
+      GPG_KEY_ID: ${{ secrets.GPG_KEY_ID }}
     steps:
       - uses: actions/checkout@v4
 
@@ -68,14 +38,25 @@ jobs:
             grub-common mtools dosfstools debian-archive-keyring librsvg2-bin \
             imagemagick dpkg-dev rsync python3-pil fonts-inter
 
+      - name: Import signing key (optional)
+        if: ${{ env.GPG_KEY_ID != '' }}
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+        run: |
+          test -n "$GPG_PRIVATE_KEY" || { echo "GPG_KEY_ID is set but GPG_PRIVATE_KEY is empty"; exit 1; }
+          printf '%s' "$GPG_PRIVATE_KEY" | gpg --batch --import
+
       - name: Build
-        run: sudo bash build.sh
+        run: bash build.sh
+        env:
+          LUMINA_GPG_KEY: ${{ env.GPG_KEY_ID }}
 
       - name: Checksum
         run: |
-          ls -la LuminaOS-*-amd64.iso
+          ls -la LuminaOS-*-amd64.iso*
           sha256sum LuminaOS-*-amd64.iso > LuminaOS-$(git describe --tags)-amd64.iso.sha256
           cat LuminaOS-*.sha256
+          if [ -f LuminaOS-*-amd64.iso.asc ]; then gpg --batch --verify LuminaOS-*-amd64.iso.asc LuminaOS-*-amd64.iso; fi
 
       - name: Upload ISO artifact
         uses: actions/upload-artifact@v4
@@ -83,6 +64,7 @@ jobs:
           name: LuminaOS-${{ github.ref_name }}
           path: |
             LuminaOS-*-amd64.iso
+            LuminaOS-*-amd64.iso.asc
             LuminaOS-*.sha256
           retention-days: 30
 
@@ -91,4 +73,5 @@ jobs:
         with:
           files: |
             LuminaOS-*-amd64.iso
+            LuminaOS-*-amd64.iso.asc
             LuminaOS-*.sha256

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Focused checks for the LuminaOS 1.1 release-readiness kit."""
 import ast
+import os
 import pathlib
 import re
 import shutil
@@ -16,7 +17,8 @@ REQUIRED_DOCS = [
     "SIGNOFF_TEMPLATE.md", "wsl2/README.md",
 ]
 REQUIRED_SCRIPTS = [
-    "tools/build-release.sh", "tools/validate-guest.py",
+    "tools/build-release.sh", "tools/run-tests.sh", "tools/sign-iso.sh",
+    "tools/validate-guest.py",
     "release/wsl2/prepare-wsl2.ps1", "release/wsl2/wsl-build.sh",
     "release/wsl2/build-in-wsl.ps1", "release/wsl2/vm-acceptance.ps1",
 ]
@@ -44,9 +46,14 @@ class ReleaseTests(unittest.TestCase):
     def test_release_scripts_exist_and_parse(self):
         for rel in REQUIRED_SCRIPTS:
             self.assertTrue((ROOT / rel).is_file(), rel)
-        result = subprocess.run(["bash", "-n", str(ROOT / "tools/build-release.sh")],
-                                capture_output=True, text=True)
-        self.assertEqual(result.returncode, 0, result.stderr)
+        for rel in ("tools/build-release.sh", "tools/run-tests.sh", "tools/sign-iso.sh"):
+            result = subprocess.run(["bash", "-n", str(ROOT / rel)], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, rel + ": " + result.stderr)
+        env = dict(os.environ)
+        env.pop("LUMINA_GPG_KEY", None)
+        missing = subprocess.run(["bash", str(ROOT / "tools/sign-iso.sh")],
+                                 capture_output=True, text=True, env=env)
+        self.assertEqual(missing.returncode, 2, "sign-iso.sh must refuse to run without arguments/key")
         source = (ROOT / "tools/validate-guest.py").read_text(encoding="utf-8")
         compile(source, str(ROOT / "tools/validate-guest.py"), "exec")
         for rel in ("release/wsl2/wsl-build.sh", "virtualbox/create-luminaos-vm.sh"):
@@ -85,6 +92,27 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn("pending", status.lower())
         self.assertIn("No ISO was built", status)
         self.assertIn("No virtual machine was booted", status)
+
+    def test_gpg_signing_wired_into_build_release_and_ci(self):
+        build = (ROOT / "build.sh").read_text(encoding="utf-8")
+        self.assertIn("LUMINA_GPG_KEY", build)
+        self.assertIn("tools/sign-iso.sh", build)
+        wrapper = (ROOT / "tools/build-release.sh").read_text(encoding="utf-8")
+        self.assertIn("tools/run-tests.sh", wrapper)
+        self.assertIn("iso_gpg_signature", wrapper)
+        self.assertIn("gpg --batch --verify", wrapper)
+        signer = (ROOT / "tools/sign-iso.sh").read_text(encoding="utf-8")
+        for marker in ("--detach-sign", "--armor", "--verify", "LUMINA_GPG_KEY"):
+            self.assertIn(marker, signer)
+        ci = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        for marker in ("tools/run-tests.sh", "GPG_KEY_ID", "GPG_PRIVATE_KEY", "LUMINA_GPG_KEY",
+                       "LuminaOS-*-amd64.iso.asc"):
+            self.assertIn(marker, ci)
+        runner = (ROOT / "tools/run-tests.sh").read_text(encoding="utf-8")
+        for test in ("test-security.py", "test-import-smoke.py", "test-features.py",
+                     "test-installer.py", "test-release.py", "test-motion.py",
+                     "test-performance.py", "test-performance.js"):
+            self.assertIn(test, runner)
 
 
 if __name__ == "__main__":

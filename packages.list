@@ -62,3 +62,14 @@ pciutils
 # 1.0.1 fix-port: VirtualBox guest userspace is installed from this ISO
 # at build time (clipboard, drag & drop, auto-resize)
 virtualbox-guest-additions-iso
+# Disk encryption (Calamares LUKS) and btrfs snapshot support
+cryptsetup
+cryptsetup-initramfs
+btrfs-progs
+# Screen reader / accessibility stack (Orca + AT-SPI bridge)
+orca
+at-spi2-core
+speech-dispatcher
+espeak-ng
+# Waydroid needs a Wayland compositor; weston provides a nested fallback on X11
+weston

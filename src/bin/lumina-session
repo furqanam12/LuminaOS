@@ -5,7 +5,9 @@ export XDG_SESSION_DESKTOP=lumina
 export DESKTOP_SESSION=lumina
 export GTK_OVERLAY_SCROLLING=1
 export QT_QPA_PLATFORMTHEME=gtk3
-export NO_AT_BRIDGE=1
+# Keep the AT-SPI accessibility bridge available so Orca can inspect GTK and
+# WebKit apps.  The old unconditional NO_AT_BRIDGE=1 prevented screen readers
+# from seeing any application at all.
 [ -f "$HOME/.config/lumina/env" ] && . "$HOME/.config/lumina/env"
 
 if [ -z "$DBUS_SESSION_BUS_ADDRESS" ]; then
@@ -33,6 +35,12 @@ command -v VBoxClient-all >/dev/null && VBoxClient-all >/dev/null 2>&1 &
 command -v spice-vdagent >/dev/null && spice-vdagent >/dev/null 2>&1 &
 # xdg autostart (respect Lumina's startup-app toggles)
 command -v dex >/dev/null && dex -a -e Lumina -e XFCE >/dev/null 2>&1 &
+
+# Screen reader: start Orca when the saved accessibility setting is enabled.
+if command -v orca >/dev/null 2>&1 && \
+   grep -q '"screenReader"[[:space:]]*:[[:space:]]*true' "$HOME/.config/lumina/settings.json" 2>/dev/null; then
+  (sleep 2; orca --replace) >/dev/null 2>&1 &
+fi
 
 CONF="$HOME/.config/lumina"; mkdir -p "$CONF"
 if [ -e /run/live/medium ]; then

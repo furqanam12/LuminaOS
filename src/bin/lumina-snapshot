@@ -1,0 +1,83 @@
+#!/bin/sh
+# LuminaOS btrfs snapshot manager.
+#
+# Snapshots live in /.snapshots (a btrfs subvolume) on a btrfs root and are
+# read-only subvolume snapshots.  Mutating commands go through the single
+# sudo-granted helper /usr/libexec/lumina/lumina-pkg so the desktop API does
+# not need a second privileged entry point.
+set -u
+
+SNAP_DIR="${LUMINA_SNAPSHOT_DIR:-/.snapshots}"
+HELPER="${LUMINA_PKG_HELPER:-/usr/libexec/lumina/lumina-pkg}"
+
+usage() {
+  echo "usage: lumina-snapshot list|create [name]|delete <name>|status" >&2
+}
+
+root_fs() {
+  findmnt -no FSTYPE / 2>/dev/null || echo unknown
+}
+
+need_btrfs_root() {
+  if [ "$(root_fs)" != "btrfs" ]; then
+    echo "Snapshots require a btrfs root filesystem (found $(root_fs))." >&2
+    exit 3
+  fi
+  if ! command -v btrfs >/dev/null 2>&1; then
+    echo "btrfs-progs is not installed." >&2
+    exit 3
+  fi
+}
+
+run_privileged() {
+  if [ "$(id -u)" -eq 0 ] && [ -x "$HELPER" ]; then
+    exec "$HELPER" "$@"
+  fi
+  if command -v sudo >/dev/null 2>&1 && sudo -n -l "$HELPER" >/dev/null 2>&1; then
+    exec sudo -n "$HELPER" "$@"
+  fi
+  if command -v pkexec >/dev/null 2>&1; then
+    exec pkexec "$HELPER" "$@"
+  fi
+  echo "Root privileges are required for snapshot changes." >&2
+  exit 4
+}
+
+cmd="${1:-list}"
+[ "$#" -gt 0 ] && shift
+
+case "$cmd" in
+  list)
+    if [ ! -d "$SNAP_DIR" ]; then
+      echo "No snapshots yet."
+      exit 0
+    fi
+    names=$(for d in "$SNAP_DIR"/*; do
+      [ -d "$d" ] || continue
+      basename "$d"
+    done | sort -r)
+    if [ -n "$names" ]; then printf '%s\n' "$names"; else echo "No snapshots yet."; fi ;;
+  create)
+    need_btrfs_root
+    name="${1:-$(date +%Y%m%d-%H%M%S)}"
+    case "$name" in
+      ""|.*|*[!A-Za-z0-9._-]*) echo "Invalid snapshot name: $name" >&2; exit 2 ;;
+    esac
+    run_privileged snapshot-create "$name" ;;
+  delete)
+    name="${1:-}"
+    [ -n "$name" ] || { usage; exit 2; }
+    case "$name" in
+      .*|*[!A-Za-z0-9._-]*) echo "Invalid snapshot name: $name" >&2; exit 2 ;;
+    esac
+    need_btrfs_root
+    run_privileged snapshot-delete "$name" ;;
+  status)
+    printf 'filesystem=%s\n' "$(root_fs)"
+    if command -v btrfs >/dev/null 2>&1; then echo "btrfs=yes"; else echo "btrfs=no"; fi
+    if [ -d "$SNAP_DIR" ]; then echo "snapshot_dir=$SNAP_DIR"; else echo "snapshot_dir=missing"; fi ;;
+  -h|--help|help)
+    usage ;;
+  *)
+    usage; exit 2 ;;
+esac
