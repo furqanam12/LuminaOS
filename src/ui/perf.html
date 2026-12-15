@@ -11,13 +11,15 @@
   .bar { height: 4px; border-radius: 2px; background: rgba(255,255,255,.14); overflow: hidden; }
   .bar i { display: block; height: 100%; width: 0; border-radius: 2px; background: var(--accent); transition: width .4s var(--ease-out); }
   .row.net .bar i { background: #10b981; }
+  #fps-bar i { background: #30d158; }
   #up { margin-top: 6px; font-size: 11px; color: rgba(255,255,255,.55); }
 </style></head><body>
 <div id="card">
   <div class="row"><span class="k">CPU</span><span class="bar"><i id="cpu-bar"></i></span><span class="v" id="cpu">–</span></div>
   <div class="row"><span class="k">Memory</span><span class="bar"><i id="mem-bar"></i></span><span class="v" id="mem">–</span></div>
   <div class="row"><span class="k">Disk</span><span class="bar"><i id="disk-bar"></i></span><span class="v" id="disk">–</span></div>
-  <div class="row net"><span class="k">Net</span><span class="bar"><i id="net-bar"></i></span><span class="v" id="net">–</span></div>
+  <div class="row"><span class="k">Net</span><span class="bar"><i id="net-bar"></i></span><span class="v" id="net">–</span></div>
+  <div class="row"><span class="k">FPS</span><span class="bar"><i id="fps-bar"></i></span><span class="v" id="fps">–</span></div>
   <div id="up">Uptime –</div>
 </div>
 <script src="js/lumina.js"></script>
@@ -37,5 +39,21 @@ L.on('perf', d => {
     $('up').textContent = 'Uptime ' + (h ? h + ' h ' : '') + m + ' min';
   }
 });
+/* Frame budget: 60 fps target, a frame over 20ms counts as dropped.  The
+   readout exists so motion changes can be judged on real hardware rather
+   than by feel alone.  Sampling stops while the overlay is hidden. */
+let frames = 0, jank = 0, sampleStart = performance.now(), lastFrame = sampleStart;
+(function sample(now) {
+  frames++;
+  if (now - lastFrame > 20) jank++;
+  lastFrame = now;
+  if (now - sampleStart >= 500) {
+    const fps = Math.round(frames * 1000 / (now - sampleStart));
+    $('fps-bar').style.width = Math.max(0, Math.min(100, fps / 60 * 100)) + '%';
+    $('fps').textContent = fps + ' / ' + jank + 'j';
+    frames = 0; jank = 0; sampleStart = now;
+  }
+  requestAnimationFrame(sample);
+})(performance.now());
 L.init();
 </script></body></html>

@@ -38,7 +38,7 @@ APPS = [
 ]
 
 SETTINGS = {
-    "theme": "dark", "accent": "#ff375f", "wallpaper": "aurora.jpg", "reduceMotion": False,
+    "theme": "dark", "accent": "#ff375f", "wallpaper": "aurora.jpg", "reduceMotion": False, "motionLevel": "full",
     "transparency": True, "dockSize": 44, "dockMagnify": True, "clock24": True, "focus": False,
     "focusUntil": 0, "quietStart": "", "quietEnd": "", "notificationRules": {}, "widgets": False,
     "pinned": ["lumina-files.desktop", "lumina-terminal.desktop", "lumina-settings.desktop"],
@@ -120,6 +120,35 @@ class H(BaseHTTPRequestHandler):
             s = dict(SETTINGS)
             s["theme"] = CTL.get("theme") or "dark"
             return self._json(s)
+        if p == "/api/wallpapers":
+            names = sorted(n for n in os.listdir(os.path.join(UI, "img", "wallpapers")) if n.endswith(".jpg"))
+            return self._json({"items": [{"name": n, "url": "/api/wallpaper/file?name=" + n} for n in names],
+                               "credits": []})
+        if p == "/api/store/jobs":
+            return self._json([])
+        if p == "/api/store":
+            items = [
+                ("libreoffice", "LibreOffice", "Office suite", "libreoffice", "productivity", "filetext", "deb", True, True),
+                ("wine", "Wine", "Run Windows applications", "wine", "compatibility", "windows", "deb", False, True),
+                ("steam", "Steam", "Games and Proton", "steam", "games", "rocket", "flatpak", False, False),
+                ("vlc", "VLC", "Media player", "vlc", "media", "play", "deb", True, True),
+                ("gimp", "GIMP", "Image editor", "gimp", "graphics", "image", "flatpak", False, False),
+            ]
+            apps = [{"id": i, "name": n, "desc": d, "pkg": pkg, "category": c, "icon": ic,
+                     "kind": k, "installed": inst, "essential": ess}
+                    for i, n, d, pkg, c, ic, k, inst, ess in items]
+            cats = [{"id": "productivity", "name": "Productivity", "icon": "filetext"},
+                    {"id": "compatibility", "name": "Compatibility", "icon": "windows"},
+                    {"id": "games", "name": "Games", "icon": "rocket"},
+                    {"id": "media", "name": "Music & Video", "icon": "play"},
+                    {"id": "graphics", "name": "Graphics", "icon": "image"}]
+            return self._json({"apps": apps, "categories": cats})
+        if p == "/api/procs":
+            return self._json([
+                {"pid": 101, "name": "lumina-shell", "user": "furqan", "cpu": 2.4, "mem": 240 * 2**20, "io": 120000, "status": "running", "nice": 0, "cmd": "lumina-shell", "app": True},
+                {"pid": 102, "name": "files", "user": "furqan", "cpu": 0.8, "mem": 120 * 2**20, "io": 8000, "status": "running", "nice": 0, "cmd": "lumina-app files", "app": True},
+                {"pid": 220, "name": "Xorg", "user": "root", "cpu": 1.1, "mem": 90 * 2**20, "io": 4000, "status": "sleeping", "nice": 0, "cmd": "/usr/lib/xorg/Xorg", "app": False},
+            ])
         if p == "/api/apps":
             return self._json([app_obj(a) for a in APPS])
         if p == "/api/windows":
@@ -229,6 +258,13 @@ class H(BaseHTTPRequestHandler):
             stub = (b"<script>window.EventSource=function(){this.close=function(){};"
                     b"this.onmessage=null;this.onerror=null;this.onopen=null;};</script>")
             data = data.replace(b'<script src="js/lumina.js">', stub + b'<script src="js/lumina.js">')
+            # Collect uncaught errors before any page script runs so the audit
+            # harness can report JS regressions alongside screenshots.
+            errs = (b"<script>window.__uiErrors=[];"
+                    b"addEventListener('error',function(e){__uiErrors.push(String(e.message||e.error||'error'))});"
+                    b"addEventListener('unhandledrejection',function(e){__uiErrors.push('rejection: '+String(e.reason))});</script>")
+            if b"<head>" in data:
+                data = data.replace(b"<head>", b"<head>" + errs, 1)
             # Shell pages are transparent overlays in the real session; paint the
             # wallpaper here so glass contrast can be judged.
             if b'class="wall"' not in data:

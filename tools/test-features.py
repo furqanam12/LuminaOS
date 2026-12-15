@@ -123,6 +123,35 @@ class SourceTests(unittest.TestCase):
                        "def trash_restore", "/api/fs/restore"):
             self.assertIn(marker, api)
 
+    def test_wallpaper_picker_applies_to_the_desktop(self):
+        """Background picker: bundled and own pictures both reach the desktop."""
+        settings = self.read("src/ui/apps/settings.html")
+        self.assertIn("await L.wallpaper(t.dataset.n)", settings)
+        self.assertIn("await L.wallpaper(p)", settings)
+        js = self.read("src/ui/js/lumina.js")
+        for marker in ("async wallpaper(target)", "const isPath", "/api/wallpaper/upload",
+                       "const home = ((this.sys"):
+            self.assertIn(marker, js)
+        api = API.read_text(encoding="utf-8")
+        for marker in ("def wallpaper_file", "/api/wallpaper/preview",
+                       'wallpaper_file(changed["wallpaper"])',
+                       "That picture could not be found",
+                       '"/api/wallpaper/preview",'):
+            self.assertIn(marker, api)
+        self.assertIn("icon: '/ui/img/apps/disks.svg'", self.read("src/ui/desktop.html"))
+
+    def test_this_pc_icon_art_and_drive_tiles(self):
+        """This PC keeps the monitor art; each drive tile gets the disk art."""
+        files = self.read("src/ui/apps/files.html")
+        self.assertIn('<img src="/ui/img/apps/disks.svg"><b>This PC</b>', files)
+        self.assertIn('/ui/img/apps/drive.svg', files)
+        disks = self.read("src/ui/img/apps/disks.svg")
+        self.assertIn('id="ped"', disks)
+        self.assertIn('id="scr"', disks)
+        drive = self.read("src/ui/img/apps/drive.svg")
+        self.assertIn('id="ped"', drive)
+        self.assertIn('"drive": DRIVE_DEFS', self.read("tools/gen-icons.py"))
+
     def test_notification_features(self):
         api = API.read_text(encoding="utf-8")
         for marker in ("focusUntil", "quietStart", "notificationRules", "def in_quiet_hours",
@@ -147,6 +176,76 @@ class SourceTests(unittest.TestCase):
         self.assertIn('"compat": "Compatibility Wizard"', app)
         settings = self.read("src/ui/apps/settings.html")
         self.assertIn("id=\"compat-wizard\"", settings)
+
+    def test_dock_compositor_shadow_disabled(self):
+        """The tall dock window must not get an xfwm4 drop shadow.
+
+        xfwm4 shadows the transparent 1920x400 dock window; its top edge then
+        paints a hard, screen-wide dark band across light app windows (most
+        visible in a maximized Files window).  Keep the /etc/xdg default and
+        the session-time enforcement in sync.
+        """
+        xml = self.read("system/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfwm4.xml")
+        self.assertIn('name="show_dock_shadow" type="bool" value="false"', xml)
+        session = self.read("src/bin/lumina-session")
+        self.assertIn("show_dock_shadow -s false", session)
+
+    def test_lock_screen_at_startup(self):
+        """Installed sessions must ask for a password before the desktop.
+
+        The shell marks the overlay with lock=1 when the setting is on and the
+        session is not the live ISO; the overlay then opens the lock layer and
+        shows the password field instead of waiting for a click.
+        """
+        shell = self.read("src/bin/lumina-shell")
+        self.assertIn('lock_at_start', shell)
+        self.assertIn('api.get_settings().get("lockOnStartup", True)', shell)
+        self.assertIn('not api.is_live_session()', shell)
+        self.assertIn('LUMINA_LOCK', shell)
+        self.assertIn('query="lock=1" if lock_at_start else ""', shell)
+        self.assertIn('url += "&" + query', shell)
+        self.assertIn("self.overlay_full = bool(show and m.get(\"full\"))", shell)
+        self.assertIn("self.set_chrome(not getattr(self, \"overlay_full\", False))", shell)
+        # The boot curtain must survive the hidden desktop's first paint; it
+        # is lifted by the lock page when the lock itself is on screen.
+        self.assertIn("self.startup_lock = lock_at_start", shell)
+        self.assertIn('elif cmd == "lock-ready":', shell)
+        self.assertIn('not getattr(self, "_lock_ready", False)', shell)
+        self.assertIn("GLib.timeout_add(14000 if lock_at_start else 7000, self._boot_safety)", shell)
+        # The top bar and dock stay unmapped while the startup lock (and the
+        # splash above it) owns the screen; unlocking maps them.
+        self.assertIn("if not lock_at_start:", shell)
+        self.assertIn("w.show_all()", shell)
+        # A welcome/setup window or autostart app mapping behind the lock must
+        # not steal the keyboard from the password field.
+        self.assertIn("def _refocus_lock", shell)
+        self.assertIn("self.overlay.view.grab_focus()", shell)
+        self.assertIn("GLib.timeout_add(180, self._refocus_lock)", shell)
+        # pycairo has no Context.set_source_pixbuf; the splash drew nothing on
+        # Debian 13 until the GDK bridge was used.
+        splash = shell[shell.index("class SplashWindow"):shell.index("class Shell:")]
+        self.assertIn("Gdk.cairo_set_source_pixbuf(cr, self.pix", splash)
+        self.assertNotIn("cr.set_source_pixbuf", splash)
+        self.assertIn("self.fullscreen()", splash)
+        api = API.read_text(encoding="utf-8")
+        self.assertIn('"lockOnStartup": True', api)
+        overlay = self.read("src/ui/overlay.html")
+        self.assertIn("L.qs.get('lock') === '1'", overlay)
+        self.assertIn("setTimeout(showAuth, 420)", overlay)
+        self.assertIn("if (typeof cb === 'function') cb();", overlay)
+        self.assertIn("lockPainted()", overlay)
+        self.assertIn("L.native('lock-ready')", overlay)
+        # WebKit can deliver keyboard focus after showAuth(), resetting the
+        # DOM focus to <body>; the lock must still take the first password
+        # without requiring a click.
+        self.assertIn("addEventListener('focus'", overlay)
+        self.assertIn("document.activeElement === pw", overlay)
+        gate = overlay.index("if (bootLock)")
+        self.assertLess(overlay.index("open('lock');", gate),
+                        overlay.index("await loadApps();", gate))
+        settings = self.read("src/ui/apps/settings.html")
+        self.assertIn("Require password at startup", settings)
+        self.assertIn("lockOnStartup: e.target.checked", settings)
 
     def test_no_unreachable_post_routes(self):
         """Every POST route must be reachable: no return before later handlers."""

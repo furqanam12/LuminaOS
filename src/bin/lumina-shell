@@ -5,7 +5,7 @@ Creates the desktop, top bar, dock, overlay (Start / Control Center / Launchpad 
 Search / Task view / Lock screen / Notification center) and toast windows.  Each
 window is a transparent WebKit view; the UI lives in /usr/share/lumina/ui.
 """
-import os, sys, json, time, threading, subprocess, shutil, signal
+import os, sys, json, time, math, threading, subprocess, shutil, signal
 
 ROOT = os.environ.get("LUMINA_ROOT", "/usr/share/lumina")
 sys.path.insert(0, os.path.join(ROOT, "lib"))
@@ -73,18 +73,27 @@ def make_settings():
     # 1.0.1 fix #8 tuning: the shell UI needs no WebGL and gains ~90 MB of
     # idle headroom from the document-viewer cache model (1474 -> ~1030 MB).
     s.set_enable_webgl(False)
-    s.set_cache_model(WebKit2.CacheModel.DOCUMENT_VIEWER)
+    # WebKitGTK 2.46 dropped set_cache_model() and 2.54 renamed
+    # set_allow_modaldialogs().  An unguarded call aborts the whole shell with
+    # AttributeError before the first window exists (no desktop at all), so
+    # every version-specific setter is probed instead of assumed.
+    if hasattr(s, "set_cache_model"):
+        s.set_cache_model(WebKit2.CacheModel.DOCUMENT_VIEWER)
     # Pages are served from http://127.0.0.1; they must not read local files.
     s.set_allow_file_access_from_file_urls(False)
     s.set_allow_universal_access_from_file_urls(False)
     s.set_javascript_can_open_windows_automatically(False)
-    s.set_allow_modaldialogs(False)
-    s.set_hardware_acceleration_policy(_gpu_policy())
+    if hasattr(s, "set_allow_modal_dialogs"):
+        s.set_allow_modal_dialogs(False)
+    elif hasattr(s, "set_allow_modaldialogs"):  # WebKitGTK < 2.44
+        s.set_allow_modaldialogs(False)
+    if hasattr(s, "set_hardware_acceleration_policy"):
+        s.set_hardware_acceleration_policy(_gpu_policy())
     return s
 
 
 class ShellWindow(Gtk.Window):
-    def __init__(self, shell, name, page, hint, focusable=True):
+    def __init__(self, shell, name, page, hint, focusable=True, query=""):
         super().__init__(type=Gtk.WindowType.TOPLEVEL)
         self.shell = shell
         self.name = name
@@ -113,7 +122,10 @@ class ShellWindow(Gtk.Window):
         self.connect("draw", self.on_draw)
         self.connect("delete-event", lambda *a: True)
         self.page = page
-        self.view.load_uri(BASE + page + "?win=" + name)
+        url = BASE + page + "?win=" + name
+        if query:
+            url += "&" + query
+        self.view.load_uri(url)
 
     def on_policy(self, view, decision, kind):
         if kind == WebKit2.PolicyDecisionType.NEW_WINDOW_ACTION:
@@ -155,12 +167,148 @@ class ShellWindow(Gtk.Window):
         self.shell.handle(self, m)
 
 
+class SplashWindow(Gtk.Window):
+    """Boot curtain drawn with Cairo.
+
+    It is created the moment the shell starts, so the first thing a user sees
+    is a lit, moving LuminaOS mark instead of the bare X root window.  It owns
+    no WebKit view, so it cannot be delayed by page loads, and the shell fades
+    it out when the desktop reports its first wallpaper paint (or after a hard
+    timeout - see Shell.booted).
+    """
+
+    def __init__(self, shell):
+        super().__init__(type=Gtk.WindowType.TOPLEVEL)
+        self.set_decorated(False)
+        self.set_resizable(False)
+        self.set_app_paintable(True)
+        self.set_skip_taskbar_hint(True)
+        self.set_skip_pager_hint(True)
+        self.set_accept_focus(False)
+        self.set_focus_on_map(False)
+        self.set_type_hint(Gdk.WindowTypeHint.SPLASHSCREEN)
+        self.set_keep_above(True)
+        self.stick()
+        scr = self.get_screen()
+        vis = scr.get_rgba_visual() if scr else None
+        if vis is not None:
+            self.set_visual(vis)
+        self.alpha = 0.0
+        self.fading = False
+        self.phase = 0.0
+        self._timer = None
+        try:
+            pix = GdkPixbuf.Pixbuf.new_from_file_at_size(
+                os.path.join(api.UI, "img", "apps", "logo.svg"), 84, 84)
+            # Some SVG loaders ignore the requested size; never let the mark
+            # fill the screen if that happens.
+            w, h = pix.get_width(), pix.get_height()
+            s = min(w, h)
+            if s > 96:
+                pix = pix.scale_simple(84, 84, GdkPixbuf.InterpType.BILINEAR)
+            self.pix = pix
+        except Exception:
+            self.pix = None
+        self.connect("draw", self._draw)
+        self.connect("delete-event", lambda *a: True)
+        x, y, W, H = shell.geom()
+        self.move(x, y)
+        self.set_size_request(W, H)
+        self.resize(W, H)
+        self.show_all()
+        # A merely positioned/resized SPLASHSCREEN window is still constrained
+        # by the top bar's strut, which leaves a strip of desktop visible
+        # above the curtain.  Fullscreen covers the whole output.
+        self.fullscreen()
+        self._timer = GLib.timeout_add(16, self._tick)
+
+    def _tick(self):
+        if self.fading:
+            self.alpha = max(0.0, self.alpha - 0.065)
+            if self.alpha <= 0.0:
+                self._timer = None
+                self.destroy()
+                return False
+        else:
+            self.alpha = min(1.0, self.alpha + 0.085)
+            self.phase = (self.phase + 0.013) % 1.0
+        self.queue_draw()
+        return True
+
+    def fade_out(self):
+        if self.fading:
+            return
+        self.fading = True
+        if self._timer is None:
+            self._timer = GLib.timeout_add(16, self._tick)
+
+    def _draw(self, _w, cr):
+        W = self.get_allocated_width()
+        H = self.get_allocated_height()
+        a = max(0.0, min(1.0, self.alpha))
+        g = cairo.LinearGradient(0, 0, 0, H)
+        g.add_color_stop_rgba(0, .088, .088, .125, a)
+        g.add_color_stop_rgba(1, .039, .039, .058, a)
+        cr.set_source(g)
+        cr.paint()
+        if a <= 0.01:
+            return
+        cx, cy = W / 2.0, H * 0.40
+        rg = cairo.RadialGradient(cx, cy, 0, cx, cy, 200)
+        rg.add_color_stop_rgba(0, .98, .25, .38, .12 * a)
+        rg.add_color_stop_rgba(1, .98, .25, .38, 0)
+        cr.set_source(rg)
+        cr.arc(cx, cy, 200, 0, math.tau)
+        cr.fill()
+        if self.pix is not None:
+            s = self.pix.get_width()
+            # pycairo has no set_source_pixbuf(); the GDK helper is the
+            # documented bridge between a GdkPixbuf and a cairo context.
+            Gdk.cairo_set_source_pixbuf(cr, self.pix, cx - s / 2.0, cy - s / 2.0)
+            cr.paint_with_alpha(a)
+        else:
+            cr.set_source_rgba(.98, .25, .38, a)
+            cr.arc(cx, cy, 30, 0, math.tau)
+            cr.fill()
+        cr.select_font_face("Sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+        cr.set_font_size(17)
+        ex = cr.text_extents("LuminaOS")
+        cr.set_source_rgba(.96, .96, .98, a)
+        cr.move_to(cx - ex.width / 2.0, cy + 78)
+        cr.show_text("LuminaOS")
+        cr.select_font_face("Sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL)
+        cr.set_font_size(12)
+        ex2 = cr.text_extents("Starting up")
+        cr.set_source_rgba(.96, .96, .98, .42 * a)
+        cr.move_to(cx - ex2.width / 2.0, cy + 100)
+        cr.show_text("Starting up")
+        tw, th = 200.0, 3.0
+        tx, ty = cx - tw / 2.0, cy + 128
+        cr.set_source_rgba(1, 1, 1, .10 * a)
+        cr.rectangle(tx, ty, tw, th)
+        cr.fill()
+        seg = tw * 0.4
+        sx = tx + self.phase * (tw + seg) - seg
+        cr.save()
+        cr.rectangle(tx, ty, tw, th)
+        cr.clip()
+        cr.set_source_rgba(.98, .25, .38, a)
+        cr.rectangle(sx, ty, seg, th)
+        cr.fill()
+        cr.restore()
+
+
 class Shell:
     def __init__(self):
         self.apps_cache = None
         self.apps_time = 0
         self.icon_cache = {}
         self.overlay_visible = False
+        self.overlay_full = False
+        self.startup_lock = False
+        self._lock_ready = False
+        self._booted = False
+        self._revealed = False
         api.serve(self, PORT)
         self.wnck = Wnck.Screen.get_default()
         self.wnck.force_update()
@@ -178,11 +326,26 @@ class Shell:
 
         api.ensure_token()
         H = Gdk.WindowTypeHint
+        # Installed sessions open on the lock screen so a password is needed
+        # before the desktop is usable.  The live ISO keeps its documented
+        # autologin/demo flow; the setting can switch the gate off, and
+        # LUMINA_LOCK=1 forces it for acceptance testing on the live image.
+        force_lock = os.environ.get("LUMINA_LOCK", "").strip().lower() in ("1", "true", "yes", "on")
+        if force_lock:
+            lock_at_start = True
+        else:
+            try:
+                lock_at_start = (api.get_settings().get("lockOnStartup", True)
+                                 and not api.is_live_session())
+            except Exception:
+                lock_at_start = False
+        self.startup_lock = lock_at_start
         self.desktop = ShellWindow(self, "desktop", "desktop.html", H.DESKTOP, focusable=True)
         self.topbar = ShellWindow(self, "topbar", "topbar.html", H.DOCK, focusable=False)
         self.dock = ShellWindow(self, "dock", "dock.html", H.DOCK, focusable=False)
         self.toasts = ShellWindow(self, "toasts", "toasts.html", H.NOTIFICATION, focusable=False)
-        self.overlay = ShellWindow(self, "overlay", "overlay.html", H.NORMAL, focusable=True)
+        self.overlay = ShellWindow(self, "overlay", "overlay.html", H.NORMAL, focusable=True,
+                                   query="lock=1" if lock_at_start else "")
         self.overlay.set_keep_above(True)
         self.perf = ShellWindow(self, "perf", "perf.html", H.NORMAL, focusable=False)
         self.perf.set_keep_above(True)
@@ -195,13 +358,94 @@ class Shell:
         # performance overlay toggle: Super + P
         self._perf_visible = False
         self.layout()
-        for w in (self.desktop, self.topbar, self.dock):
-            w.show_all()
+        # With the startup lock the top bar and dock must stay unmapped: the
+        # splash is the first thing on screen, and a mapped dock/topbar can be
+        # restacked above the fullscreen curtain by the WM.  Unlocking maps
+        # them through set_chrome(True).
+        self.desktop.show_all()
+        if not lock_at_start:
+            self.topbar.show_all()
+            self.dock.show_all()
         self.toasts.show_all()
         self.toasts.set_input_rects([])
         self.dock.set_input_rects([])
         self.start_notification_daemon()
         self.apply_initial()
+        # WebKitGTK on llvmpipe can leave a newly mapped transparent view with
+        # no painted surface until something else forces a redraw.  The result
+        # was a dock that was mapped and 1920x400 (xwininfo said IsViewable)
+        # but painted nothing, until any /api/ui message happened to arrive.
+        # Nudge every shell view for as long as the session lives: items are
+        # added to the dock after the first paint, and a view that missed that
+        # paint stays stuck showing its first frame until another message
+        # arrives.  A repeating, cheap redraw makes it self-healing.
+        GLib.timeout_add(1200, self._nudge_views)
+        # Created last so it stacks above every keep-above shell window, and
+        # before the first paint so the session never starts on a black root.
+        try:
+            self.splash = SplashWindow(self)
+        except Exception:
+            self.splash = None  # no splash is survivable; a crash loop is not
+        # The startup lock needs longer than a plain boot: WebKit may not have
+        # painted the lock layer yet, and lifting the curtain early shows a
+        # bare root window.  The lock page signals "lock-ready" when it has
+        # something on screen; this is only the hard safety net.
+        GLib.timeout_add(14000 if lock_at_start else 7000, self._boot_safety)
+
+    def booted(self):
+        """The desktop reported its first paint (or gave up): lift the curtain
+        and let the top bar and dock make their entrance."""
+        if getattr(self, "_booted", False):
+            return
+        # With the startup lock, the desktop paints behind the overlay first
+        # and is not what the user sees.  Keep the curtain up until the lock
+        # layer itself has painted; otherwise the slow first WebKit paint
+        # leaves a bare root window between the splash and the lock.
+        if getattr(self, "startup_lock", False) and not getattr(self, "_lock_ready", False):
+            return
+        self._booted = True
+        sp = getattr(self, "splash", None)
+        if sp is not None:
+            try:
+                sp.fade_out()
+            except Exception:
+                sp.destroy()
+        GLib.timeout_add(200, self._reveal_chrome)
+
+    def _reveal_chrome(self):
+        if getattr(self, "_revealed", False):
+            return False
+        self._revealed = True
+        # The startup lock owns the screen; revealing the top bar and dock
+        # while it is open would map them above the full-screen lock layer.
+        self.set_chrome(not getattr(self, "overlay_full", False))
+        for w in (self.topbar, self.dock, self.toasts):
+            try:
+                w.send("reveal", self.geo)
+            except Exception:
+                pass
+        return False
+
+    def _boot_safety(self):
+        # A broken desktop page must not leave a boot curtain up forever.
+        if getattr(self, "startup_lock", False):
+            self._lock_ready = True
+        self.booted()
+        return False
+
+    def _nudge_views(self):
+        # Re-send geometry instead of force-redrawing the GTK windows.  A full
+        # queue_draw() of the 400px-tall dock window every 1.2s made the
+        # compositor re-blend a screen-wide rectangle whose top edge sits at
+        # H-400 -- exactly the middle of a 1280x800 display, which showed up as
+        # a hard horizontal seam across every window.  The JS message still
+        # wakes a view that missed its first paint.
+        for w in (self.desktop, self.topbar, self.dock, self.toasts, self.overlay):
+            try:
+                w.send("geom", self.geo)
+            except Exception:
+                pass
+        return True  # keep the views alive/painting for the whole session
 
     def apply_initial(self):
         s = api.get_settings()
@@ -220,7 +464,15 @@ class Shell:
         x, y, W, H = self.geom()
         self.W, self.H = W, H
         TB = 30
-        DH = 400  # dock window height (room for magnification, labels and menus; input-shaped)
+        # The dock lives in its own always-on-top window.  It is taller than
+        # the pill so magnification, labels, tooltips and the pull-up menu
+        # have room.  The compositor must not shadow this window: its top edge
+        # is a screen-wide horizontal line, and xfwm4's dock shadow used to
+        # paint a hard dark band there across every light window (a maximized
+        # Files window made it obvious).  lumina-session forces
+        # show_dock_shadow=false for old profiles too; the dock's glass look is
+        # drawn in CSS.
+        DH = 340  # dock window height (room for magnification, labels and menus; input-shaped)
         DOCK_STRUT = 76
         self.desktop.move(x, y); self.desktop.resize(W, H); self.desktop.set_size_request(W, H)
         self.topbar.move(x, y); self.topbar.set_size_request(W, TB); self.topbar.resize(W, TB)
@@ -264,9 +516,20 @@ class Shell:
             win.set_input_rects(m.get("rects"))
         elif cmd == "ready":
             win.send("geom", self.geo)
+        elif cmd == "booted":
+            self.booted()
+        elif cmd == "lock-ready":
+            # The overlay painted the startup lock; the splash can go.
+            self._lock_ready = True
+            self.booted()
         elif cmd == "overlay":
-            self.show_overlay(m.get("show", True))
-            self.set_chrome(not (m.get("show", True) and m.get("full")))
+            show = m.get("show", True)
+            # A full overlay (lock screen / power menu) covers the desktop;
+            # remember it so the boot reveal cannot map the top bar and dock
+            # above it, and so unlocking brings them back.
+            self.overlay_full = bool(show and m.get("full"))
+            self.show_overlay(show)
+            self.set_chrome(not self.overlay_full)
         elif cmd == "focus":
             win.present()
         elif cmd == "taskview":
@@ -287,6 +550,25 @@ class Shell:
                     GLib.source_remove(self._perf_timer)
         elif cmd == "log":
             print("[%s] %s" % (win.name, m.get("msg")), flush=True)
+
+    def _focus_overlay(self, tag=0):
+        try:
+            # The X focus alone is not enough: the WebView widget must own
+            # keyboard focus for the password field's DOM focus to receive
+            # keys, especially before the page has ever been clicked.
+            self.overlay.view.grab_focus()
+            gw = self.overlay.get_window()
+            if gw:
+                gw.focus(Gdk.CURRENT_TIME)
+        except Exception:
+            pass
+        return False
+
+    def _refocus_lock(self):
+        if not (getattr(self, "overlay_full", False) and getattr(self, "overlay_visible", False)):
+            return False
+        self.overlay.present_with_time(Gdk.CURRENT_TIME)
+        return self._focus_overlay()
 
     def _perf_tick(self):
         try:
@@ -318,7 +600,8 @@ class Shell:
             self.overlay.show_all()
             self.overlay.fullscreen()
             self.overlay.present_with_time(Gdk.CURRENT_TIME)
-            GLib.timeout_add(80, lambda: (self.overlay.get_window() and self.overlay.get_window().focus(Gdk.CURRENT_TIME), False)[1])
+            for delay in (80, 350, 900, 1600):
+                GLib.timeout_add(delay, self._focus_overlay, delay)
         elif not show and self.overlay_visible:
             self.overlay_visible = False
             self.overlay.hide()
@@ -326,7 +609,9 @@ class Shell:
     def set_chrome(self, visible):
         for w in (self.topbar, self.dock, self.toasts):
             if visible and not w.get_visible():
-                w.show()
+                # show_all: the WebView child must be mapped too, otherwise
+                # the window is IsViewable but paints nothing.
+                w.show_all()
                 if w is self.dock or w is self.toasts:
                     GLib.timeout_add(60, lambda w=w: (w.send("reshape", None), False)[1])
             elif not visible and w.get_visible():
@@ -336,6 +621,8 @@ class Shell:
 
     def on_overlay_blur(self, *a):
         self.overlay.send("blur", None)
+        if getattr(self, "overlay_full", False):
+            GLib.timeout_add(150, self._refocus_lock)
         return False
 
     def show_taskview(self, show):
@@ -475,6 +762,10 @@ class Shell:
     def on_wnck(self, scr, *a):
         if a and isinstance(a[0], Wnck.Window) and scr.get_windows().count(a[0]):
             self.watch(a[0])
+            if getattr(self, "overlay_full", False):
+                # A first-boot Welcome/setup window or an autostart app may
+                # map while the lock is up; it must not take the keyboard.
+                GLib.timeout_add(180, self._refocus_lock)
         self.windows_changed()
 
     def windows_changed(self):
@@ -534,8 +825,11 @@ class Shell:
             w = self._find(xid)
             if not w:
                 return False
-            t = Gtk.get_current_event_time() or int(time.time())
-            t = GLib.get_monotonic_time() // 1000 & 0xFFFFFFFF
+            # Never invent a timestamp.  xfwm4 ignores _NET_ACTIVE_WINDOW
+            # requests whose time is in the future, so a fake monotonic value
+            # made "click the dock icon again to restore a minimised window"
+            # a silent no-op.  CurrentTime (0) makes the WM use its own clock.
+            t = Gdk.CURRENT_TIME
             if action == "activate":
                 ws = w.get_workspace()
                 if ws and ws != self.wnck.get_active_workspace():
@@ -583,7 +877,7 @@ class Shell:
         def _s():
             ws = self.wnck.get_workspace(n)
             if ws:
-                ws.activate(GLib.get_monotonic_time() // 1000 & 0xFFFFFFFF)
+                ws.activate(Gdk.CURRENT_TIME)
         run_main(_s)
 
     def window_icon_png(self, xid):

@@ -143,7 +143,7 @@ function close(cb) {
   if (e) e.classList.remove('show');
   if (m === 'menu') L.closeMenu();
   L.ui('overlay-state', { mode: null });
-  hideT = setTimeout(() => { closingEl = null; if (e && e.classList.contains('layer')) e.classList.remove('vis'); if (!mode) L.native('overlay', { show: false }); else L.native('overlay', { show: true, full: mode === 'lock' || mode === 'power' }); cb && cb(); }, m === 'lock' ? 620 : 240);
+  hideT = setTimeout(() => { closingEl = null; if (e && e.classList.contains('layer')) e.classList.remove('vis'); if (!mode) L.native('overlay', { show: false }); else L.native('overlay', { show: true, full: mode === 'lock' || mode === 'power' }); if (typeof cb === 'function') cb(); }, m === 'lock' ? 420 : 180);
 }
 function focusFor(m) {
   if (m === 'start') { $('sq').value = ''; showPane('p-home'); $('sq').focus(); }
@@ -182,12 +182,24 @@ L.on('blur', () => { if (POPUPS.includes(mode) || mode === 'launchpad' || mode =
 // ---------- Start
 function gi(a) {
   const d = document.createElement('div'); d.className = 'gi';
-  d.innerHTML = `<img src="${L.appIcon(a)}" onerror="this.src='img/app-generic.svg'"><span>${L.esc(a.name)}</span>`;
-  d.onclick = (e) => { L.ripple(d, e); launch(a.id); };
+  d.innerHTML = `<img src="${L.appIcon(a)}" onerror="Lumina.imgFail(this,'img/app-generic.svg')"><span>${L.esc(a.name)}</span>`;
+  d.onclick = (e) => { L.ripple(d, e); launch(a.id, d); };
   d.oncontextmenu = (e) => { e.preventDefault(); appCtx(e, a, 'start'); };
   return d;
 }
-function launch(id) { close(); L.ui('dock-launch', { id }); if (!(L.settings.pinned || []).includes(id)) L.launch(id); }
+function launch(id, src) {
+  close();
+  if (src) {
+    try {
+      const r = src.getBoundingClientRect(), g = L.geom || {};
+      localStorage.setItem('lumina-launch-origin', JSON.stringify({
+        id, x: (g.x || 0) + r.left + r.width / 2, y: (g.y || 0) + r.top + r.height / 2, t: Date.now(),
+      }));
+    } catch (e) { }
+  }
+  L.ui('dock-launch', { id });
+  if (!(L.settings.pinned || []).includes(id)) L.launch(id);
+}
 function appCtx(e, a, where) {
   const sp = L.settings.startPinned || [], dp = L.settings.pinned || [];
   L.menu(e.clientX, e.clientY, [
@@ -236,7 +248,7 @@ async function renderStart() {
     const l = (a.name[0] || '#').toUpperCase();
     if (l !== letter) { letter = l; al.insertAdjacentHTML('beforeend', `<div class="letter">${L.esc(/[A-Z]/.test(l) ? l : '#')}</div>`); }
     const d = document.createElement('div'); d.className = 'ai';
-    d.innerHTML = `<img src="${L.appIcon(a)}" onerror="this.src='img/app-generic.svg'"><span>${L.esc(a.name)}</span>`;
+    d.innerHTML = `<img src="${L.appIcon(a)}" onerror="Lumina.imgFail(this,'img/app-generic.svg')"><span>${L.esc(a.name)}</span>`;
     d.onclick = () => launch(a.id); d.oncontextmenu = (e) => { e.preventDefault(); appCtx(e, a); };
     al.appendChild(d);
   });
@@ -245,7 +257,7 @@ async function renderStart() {
   rb.innerHTML = rec.length ? '' : '<div class="empty" style="grid-column:1/-1">Files you open will show up here.</div>';
   rec.forEach(f => {
     const d = document.createElement('div'); d.className = 'ri2';
-    d.innerHTML = `<img src="${fileThumb(f)}" onerror="this.src='img/app-generic.svg'"><div><b>${L.esc(f.name)}</b><small>${L.rel(Date.parse(f.modified) / 1000)}</small></div>`;
+    d.innerHTML = `<img src="${fileThumb(f)}" onerror="Lumina.imgFail(this,'img/app-generic.svg')"><div><b>${L.esc(f.name)}</b><small>${L.rel(Date.parse(f.modified) / 1000)}</small></div>`;
     d.onclick = () => { close(); L.post('/api/fs/open', { path: f.path }); };
     rb.appendChild(d);
   });
@@ -302,7 +314,7 @@ function render(box, q) {
     if (r.g !== g) { g = r.g; box.insertAdjacentHTML('beforeend', `<div class="g">${g === 'Apps' && i === (results[0].g === 'Calculator' ? 1 : 0) ? 'Best match' : g}</div>`); }
     const d = document.createElement('div'); d.className = 'ai' + (i === sel ? ' sel' : '');
     if (r.calc !== undefined) { d.classList.add('calc'); d.innerHTML = `= ${r.calc}<span class="sub">Enter to copy</span>`; }
-    else d.innerHTML = (r.img ? `<img src="${r.img}" onerror="this.src='img/app-generic.svg'">` : `<span class="gl">${I(r.gl)}</span>`) + `<span>${L.esc(r.name)}</span><span class="sub">${L.esc(r.sub || '')}</span>`;
+    else d.innerHTML = (r.img ? `<img src="${r.img}" onerror="Lumina.imgFail(this,'img/app-generic.svg')">` : `<span class="gl">${I(r.gl)}</span>`) + `<span>${L.esc(r.name)}</span><span class="sub">${L.esc(r.sub || '')}</span>`;
     d.onmouseenter = () => { sel = i; box.querySelectorAll('.ai').forEach((x, j) => x.classList.toggle('sel', j === i)); };
     d.onclick = () => r.act();
     box.appendChild(d);
@@ -346,7 +358,7 @@ function renderCommands(q) {
   cmdResults.forEach((c, i) => {
     if (c.g !== group) { group = c.g; box.insertAdjacentHTML('beforeend', `<div class="g">${group}</div>`); }
     const d = document.createElement('div'); d.className = 'ai' + (i === cmdSel ? ' sel' : '');
-    d.innerHTML = (c.img ? `<img src="${c.img}" onerror="this.src='img/app-generic.svg'">` : `<span class="gl">${I(c.gl || 'bolt')}</span>`)
+    d.innerHTML = (c.img ? `<img src="${c.img}" onerror="Lumina.imgFail(this,'img/app-generic.svg')">` : `<span class="gl">${I(c.gl || 'bolt')}</span>`)
       + `<span>${L.esc(c.name)}</span><span class="sub">${L.esc(c.sub || '')}</span>`;
     d.onmouseenter = () => { cmdSel = i; box.querySelectorAll('.ai').forEach((x, j) => x.classList.toggle('sel', j === i)); };
     d.onclick = () => c.act(); box.appendChild(d);
@@ -412,9 +424,9 @@ async function renderNotifs() {
   const box = $('nlist'); box.innerHTML = '';
   if (!list.length) box.innerHTML = `<div class="empty" style="margin:auto">${I('bell', 'ic')}<br>No new notifications</div>`;
   list.forEach((n, i) => {
-    const d = document.createElement('div'); d.className = 'nitem' + (n.silent ? ' silent' : ''); d.style.animationDelay = Math.min(i, 8) * 30 + 'ms';
+    const d = document.createElement('div'); d.className = 'nitem' + (n.silent ? ' silent' : ''); d.style.animationDelay = Math.min(i, 6) * 18 + 'ms';
     const actions = (n.actions || []).slice(0, 3).map((a, j) => `<button class="btn small" data-a="${j}">${L.esc(a.label || a)}</button>`).join('');
-    d.innerHTML = `<img src="${nIcon(n)}" onerror="this.src='img/apps/logo.svg'"><div style="flex:1;min-width:0"><div class="a"><span>${L.esc(n.app)}</span><span>${L.rel(n.time)}</span></div>
+    d.innerHTML = `<img src="${nIcon(n)}" onerror="Lumina.imgFail(this,'img/apps/logo.svg')"><div style="flex:1;min-width:0"><div class="a"><span>${L.esc(n.app)}</span><span>${L.rel(n.time)}</span></div>
       <b>${L.esc(n.title)}</b>${n.body ? `<p>${L.esc(n.body)}</p>` : ''}${actions ? `<div class="acts">${actions}</div>` : ''}</div><div class="x">${I('x')}</div>`;
     d.querySelector('.x').onclick = (e) => { e.stopPropagation(); d.classList.add('gone'); setTimeout(() => L.post('/api/notifications/clear', { id: n.id }), 250); };
     d.querySelectorAll('[data-a]').forEach(btn => btn.onclick = e => {
@@ -458,9 +470,9 @@ function renderLaunchpad(q) {
   const ql = q.toLowerCase();
   apps.filter(a => !ql || a.name.toLowerCase().includes(ql)).forEach((a, i) => {
     const d = document.createElement('div'); d.className = 'lpi';
-    d.style.animationDelay = (q ? 0 : Math.min(i, 40) * 12) + 'ms';
-    d.innerHTML = `<img src="${L.appIcon(a)}" onerror="this.src='img/app-generic.svg'"><span>${L.esc(a.name)}</span>`;
-    d.onclick = () => { d.classList.add('launch'); setTimeout(() => launch(a.id), 160); };
+    d.style.animationDelay = (q ? 0 : Math.min(i, 24) * 16) + 'ms';
+    d.innerHTML = `<img src="${L.appIcon(a)}" onerror="Lumina.imgFail(this,'img/app-generic.svg')"><span>${L.esc(a.name)}</span>`;
+    d.onclick = () => { d.classList.add('launch'); setTimeout(() => launch(a.id, d), 160); };
     d.oncontextmenu = (e) => { e.preventDefault(); appCtx(e, a); };
     g.appendChild(d);
   });
@@ -477,8 +489,8 @@ async function renderTaskview() {
   cur.forEach((x, i) => {
     const d = document.createElement('div'); d.className = 'tw'; d.style.animationDelay = i * 40 + 'ms';
     const icon = x.appId ? L.appIcon(byId[x.appId] || x.appId) : x.icon;
-    d.innerHTML = `<div class="h"><img src="${icon}" onerror="this.src='img/app-generic.svg'"><span>${L.esc(x.title)}</span><div class="x">${I('x')}</div></div>
-      <div class="th">${x.minimized ? `<img class="big" src="${icon}">` : `<img class="shot" src="/api/winthumb?xid=${x.xid}&w=520&t=${Date.now()}" onerror="this.className='big';this.src='${icon}'">`}</div>`;
+    d.innerHTML = `<div class="h"><img src="${icon}" onerror="Lumina.imgFail(this,'img/app-generic.svg')"><span>${L.esc(x.title)}</span><div class="x">${I('x')}</div></div>
+      <div class="th">${x.minimized ? `<img class="big" src="${icon}">` : `<img class="shot" src="${L.tokenUrl('/api/winthumb?xid=' + x.xid + '&w=520&t=' + Date.now())}" onerror="this.className='big';this.src='${L.esc(icon)}'">`}</div>`;
     d.querySelector('.th').onclick = () => { close(); L.post('/api/window', { xid: x.xid, action: 'activate' }); };
     d.querySelector('.x').onclick = (e) => { e.stopPropagation(); L.post('/api/window', { xid: x.xid, action: 'close' }); d.style.transition = 'transform 260ms, opacity 200ms'; d.style.transform = 'scale(.8)'; d.style.opacity = 0; setTimeout(() => d.remove(), 260); };
     box.appendChild(d);
@@ -497,10 +509,18 @@ async function renderTaskview() {
 function lockTick() { const d = new Date(); $('lt').textContent = L.time(d); $('ld').textContent = d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }); }
 setInterval(lockTick, 1000); lockTick();
 function showAuth() {
-  $('lock').classList.add('auth'); setTimeout(() => $('pw').focus(), 100);
+  $('lock').classList.add('auth');
+  const f = () => { try { $('pw').focus({ preventScroll: true }); } catch (e) { $('pw').focus(); } };
+  f(); setTimeout(f, 100); setTimeout(f, 320);
   const n = sys.fullname || sys.user || 'User'; $('lname').textContent = n; $('av2').textContent = n[0].toUpperCase();
   if (sys.live) $('lmsg').textContent = 'Live session — password is “live”';
 }
+// WebKitGTK may give the page keyboard focus after showAuth() already ran,
+// which resets DOM focus to <body>.  Re-focus the field whenever the page
+// becomes focused so the first typed password never disappears.
+addEventListener('focus', () => {
+  if (mode === 'lock') setTimeout(() => { try { $('pw').focus({ preventScroll: true }); } catch (e) { } }, 60);
+});
 $('lock').addEventListener('mousedown', (e) => { if (!$('lock').classList.contains('auth')) showAuth(); else if (!e.target.closest('.authp') && !e.target.closest('.lpow') && !$('pw').value) $('lock').classList.remove('auth'); });
 async function unlock() {
   const r = await L.post('/api/auth', { password: $('pw').value });
@@ -508,6 +528,21 @@ async function unlock() {
   else { const b = $('pwbox'); b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake'); $('pw').select(); $('lmsg').textContent = 'The password is incorrect. Try again.'; }
 }
 $('pw').onkeydown = (e) => { if (e.key === 'Enter') unlock(); if (e.key === 'Escape') { $('pw').value = ''; $('lock').classList.remove('auth'); } };
+// If the very first keystroke still lands on <body> (page focus arriving
+// after the field's focus()), put the caret in the field and keep the
+// character instead of dropping the whole password.  A lock screen should
+// accept typing without requiring a click.
+document.addEventListener('keydown', (e) => {
+  if (mode !== 'lock' || !$('lock').classList.contains('auth')) return;
+  const pw = $('pw');
+  if (document.activeElement === pw) return;
+  if (e.key === 'Escape') { pw.value = ''; $('lock').classList.remove('auth'); e.preventDefault(); return; }
+  pw.focus();
+  if (e.key === 'Enter') { e.preventDefault(); unlock(); return; }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key.length === 1) { pw.value += e.key; e.preventDefault(); }
+  else if (e.key === 'Backspace') { pw.value = pw.value.slice(0, -1); e.preventDefault(); }
+}, true);
 $('pwgo').onclick = unlock;
 $('l-restart').onclick = () => L.post('/api/power', { action: 'reboot' });
 $('l-off').onclick = () => L.post('/api/power', { action: 'shutdown' });
@@ -552,11 +587,39 @@ function afterApps() {
   if (mode === 'start') renderStart();
   else if (mode === 'launchpad') renderLaunchpad($('lpq').value || '');
 }
+function lockPainted() {
+  // Tell the shell the lock layer is actually on screen.  The desktop paints
+  // behind it much earlier, so the splash must not fade on the desktop's
+  // booted signal while this page's first (slow) WebKit paint is pending.
+  let sent = false;
+  const done = () => { if (sent) return; sent = true; L.native('lock-ready'); };
+  let bg = '';
+  try { bg = getComputedStyle(document.querySelector('#lock .bg')).backgroundImage || ''; } catch (e) { }
+  const m = /url\("?(.*?)"?\)/.exec(bg);
+  if (m && m[1]) {
+    const im = new Image();
+    im.onload = () => requestAnimationFrame(() => requestAnimationFrame(done));
+    im.onerror = () => requestAnimationFrame(done);
+    im.src = m[1];
+  }
+  // A missing or broken wallpaper must not hold the curtain.
+  setTimeout(done, 1200);
+}
 L.init().then(async () => {
+  const bootLock = L.qs.get('lock') === '1';
+  if (bootLock) {
+    // Startup gate: load the account name before painting the lock so it
+    // never flashes "User", then open straight into the password field.
+    // This happens before the app list is built: the lock needs nothing
+    // from it, and the first WebKit paint is already the slow part.
+    try { sys = await L.get('/api/sys'); } catch (e) { }
+    open('lock');
+    setTimeout(showAuth, 420);
+    lockPainted();
+  }
   await loadApps();
   afterApps();
   L.get('/api/workspaces').then(w => ws = w);
   L.get('/api/fs/places').then(p => HOMEDIR = p.home);
-  if (L.qs.get('lock') === '1') open('lock');
 });
 </script></body></html>

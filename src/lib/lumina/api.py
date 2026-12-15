@@ -25,7 +25,9 @@ DEFAULTS = {
     "accent": "#ff375f",
     "wallpaper": "aurora.jpg",
     "reduceMotion": False,
+    "motionLevel": "full",      # full | subtle | off
     "transparency": True,
+    "lockOnStartup": True,      # installed sessions show the lock screen first
     "dockSize": 44,
     "dockMagnify": True,
     "clock24": True,
@@ -52,10 +54,11 @@ DEFAULTS = {
 }
 
 PERFORMANCE_PRESETS = {
-    "balanced": {"reduceMotion": False, "transparency": True, "dockMagnify": True, "perfShadows": True},
-    "low-power": {"reduceMotion": True, "transparency": False, "dockMagnify": False, "perfShadows": False},
+    "balanced": {"reduceMotion": False, "motionLevel": "full", "transparency": True, "dockMagnify": True, "perfShadows": True},
+    "low-power": {"reduceMotion": True, "motionLevel": "subtle", "transparency": False, "dockMagnify": False, "perfShadows": False},
 }
-PERFORMANCE_KEYS = frozenset(PERFORMANCE_PRESETS["balanced"])
+PERFORMANCE_KEYS = frozenset(PERFORMANCE_PRESETS["balanced"]) - {"motionLevel"}
+MOTION_LEVELS = ("full", "subtle", "off")
 
 # ----------------------------------------------------------------- simple API auth
 # A per-boot token is written to ~/.cache/lumina/api-token on first shell start.
@@ -121,12 +124,22 @@ def token_ok(headers) -> bool:
 # 60 requests / 10s by default; mutating endpoints are stricter at 30 / 10s.
 # Auth endpoints are strictest at 10 / 60s to prevent brute-force.
 # Usage: rate_check(client_ip, "mutating") before processing POST requests.
+#
+# "asset" is the bucket for binary/icon/wallpaper GETs and the event stream.
+# One desktop paints ~40 <img> URLs at login (dock + desktop icons + wallpaper
+# + thumbnails) on top of every window's data calls, and the SSE stream
+# reconnects while the session settles.  Counting those against the 60/10s
+# data budget throttled the shell itself: the tail of the boot burst (always
+# the images, because they are requested last) got HTTP 429 and WebKit painted
+# its broken-image glyph -- a black desktop with empty dock buttons.  Assets
+# therefore get their own, far larger budget and are never mixed with data.
 RATE_LIMITS = {
     "default": {"max_requests": 60, "window_secs": 10},
     "mutating": {"max_requests": 30, "window_secs": 10},
     "auth": {"max_requests": 10, "window_secs": 60},
+    "asset": {"max_requests": 1200, "window_secs": 10},
 }
-_rate_state: dict = {}  # ip -> {"default": [...], "mutating": [...], "auth": [...]}
+_rate_state: dict = {}  # ip -> {"default": [...], "mutating": [...], "auth": [...], "asset": [...]}
 _rate_lock = threading.Lock()
 
 
@@ -273,13 +286,19 @@ def performance_patch(patch, current):
     for key in PERFORMANCE_KEYS:
         if key in patch and not isinstance(patch[key], bool):
             raise ValueError(key + " must be a boolean")
+    if "motionLevel" in patch:
+        if patch["motionLevel"] not in MOTION_LEVELS:
+            raise ValueError("Unknown motion level")
+        patch["reduceMotion"] = patch["motionLevel"] != "full"
+    elif "reduceMotion" in patch and patch["reduceMotion"] != current.get("reduceMotion"):
+        patch["motionLevel"] = "off" if patch["reduceMotion"] else "full"
     if "performancePreset" in patch:
         preset = patch["performancePreset"]
         if not isinstance(preset, str) or preset not in ("custom", "balanced", "low-power"):
             raise ValueError("Unknown performance preset")
         if preset in PERFORMANCE_PRESETS:
             patch.update(PERFORMANCE_PRESETS[preset])
-    elif any(key in patch and patch[key] != current.get(key) for key in PERFORMANCE_KEYS):
+    elif any(key in patch and patch[key] != current.get(key) for key in PERFORMANCE_KEYS | {"motionLevel"}):
         patch["performancePreset"] = "custom"
     return patch
 
@@ -334,6 +353,29 @@ def write_json(path, data):
         json.dump(data, f, indent=1)
     os.replace(tmp, path)
 
+
+def wallpaper_file(name):
+    """Resolve a wallpaper setting to the picture it names.
+
+    "user:<file>" lives in the per-user wallpaper folder, "~/..." and any
+    absolute path are used as-is, and a bare name is one of the bundled
+    pictures shipped in the UI.  Keeping this in one place means the desktop
+    preview, the picker and the validation below can never disagree.
+    """
+    name = str(name or "").strip()
+    if name.startswith("user:"):
+        base = os.path.realpath(os.path.join(HOME, ".local/share/lumina/wallpapers"))
+        target = os.path.realpath(os.path.join(base, name[5:]))
+        try:
+            inside = os.path.commonpath([base, target]) == base
+        except ValueError:  # different drives / mixed absolute and relative
+            inside = False
+        return target if inside else base
+    name = os.path.expanduser(name)
+    if os.path.isabs(name):
+        return name
+    return os.path.join(UI, "img", "wallpapers", name)
+
 # ----------------------------------------------------------------- event hub
 class Hub:
     def __init__(self):
@@ -366,7 +408,16 @@ _settings_lock = threading.Lock()
 
 def get_settings():
     s = dict(DEFAULTS)
-    s.update(read_json(SETTINGS_FILE, {}))
+    saved = read_json(SETTINGS_FILE, {})
+    s.update(saved)
+    # Migrate pre-motionLevel profiles instead of silently switching users to
+    # full motion.  Invalid manual values fall back to the safe tier.
+    if "motionLevel" not in saved:
+        s["motionLevel"] = "off" if s.get("reduceMotion") else "full"
+    elif s.get("motionLevel") not in MOTION_LEVELS:
+        s["motionLevel"] = "full"
+    # Keep the legacy boolean in lockstep for older pages and third-party tools.
+    s["reduceMotion"] = s["motionLevel"] != "full"
     return s
 
 def set_settings(patch):
@@ -377,6 +428,14 @@ def set_settings(patch):
         changed = {key: value for key, value in patch.items() if current.get(key) != value}
         if not changed:
             return current
+        # A wallpaper that does not exist used to be saved silently: the
+        # desktop then requested a missing file and kept the old background,
+        # which looked like "clicking a picture does nothing".  Reject it here
+        # so the picker can show a sentence instead.
+        if "wallpaper" in changed:
+            pic = wallpaper_file(changed["wallpaper"])
+            if not os.path.isfile(pic):
+                raise ValueError("That picture could not be found")
         cur.update(changed)
         write_json(SETTINGS_FILE, cur)
         s = dict(DEFAULTS, **cur)
@@ -1531,8 +1590,12 @@ class Handler(BaseHTTPRequestHandler):
     OPEN_GET = frozenset((
         "/api/health", "/api/auth/token",
         "/api/icon", "/api/fs/thumb", "/api/winicon", "/api/winthumb",
-        "/api/wallpaper/blur", "/api/wallpaper/file",
+        "/api/wallpaper/blur", "/api/wallpaper/file", "/api/wallpaper/preview",
     ))
+
+    # Prefixes served from the "asset" rate-limit bucket (see RATE_LIMITS).
+    ASSET_PREFIXES = ("/api/wallpaper/", "/api/fs/thumb", "/api/winthumb",
+                      "/api/winicon", "/api/icon", "/api/events")
 
     def do_GET(self):
         if not self._origin_allowed():
@@ -1542,22 +1605,29 @@ class Handler(BaseHTTPRequestHandler):
         q = {k: v[0] for k, v in urllib.parse.parse_qs(u.query).items()}
         p = u.path
         ip = self.client_address[0]
-        if not rate_check(ip, "default"):
-            audit_log(ip, "GET", p, False, "rate limited")
-            return self._send(429, {"error": "rate limited"})
         if p == "/" or p == "":
             p = "/ui/desktop.html"
+        # The shell's own HTML/CSS/JS is not data: serving it is bounded by the
+        # files on disk and it is what the session needs to start at all, so it
+        # must never be throttled (a 429 here is a black desktop).
         if p.startswith("/ui/"):
             f = os.path.realpath(os.path.join(UI, p[4:]))
             if not f.startswith(UI + os.sep) and f != os.path.realpath(UI):
                 audit_log(ip, "GET", p, False, "forbidden")
                 return self._send(403, {"error": "forbidden"})
             return self._file(f, cache=False)
-        if not p.startswith("/ui/") and not p.startswith("/api/"):
+        if not p.startswith("/api/"):
             return self._send(404, {"error": "not found"})
+        # Icons, wallpapers, thumbnails and the event stream draw from their
+        # own budget so a screenful of <img> tags can never starve the data
+        # endpoints -- or be starved by them.
+        bucket = "asset" if p.startswith(self.ASSET_PREFIXES) else "default"
+        if not rate_check(ip, bucket):
+            audit_log(ip, "GET", p, False, "rate limited")
+            return self._send(429, {"error": "rate limited"})
         # Every data endpoint requires the per-boot token (headers or ?token=).
         # The shell UI fetches it from /api/auth/token on start.
-        if p.startswith("/api/") and p not in self.OPEN_GET and not self._token_ok(q):
+        if p not in self.OPEN_GET and not self._token_ok(q):
             audit_log(ip, "GET", p, False, "unauthorized")
             return self._send(401, {"error": "authentication required"})
         try:
@@ -1717,9 +1787,26 @@ class Handler(BaseHTTPRequestHandler):
             user_d = os.path.join(HOME, ".local/share/lumina/wallpapers")
             items = [{"name": f, "url": "/ui/img/wallpapers/" + f} for f in sorted(os.listdir(d)) if f.endswith(".jpg")]
             if os.path.isdir(user_d):
-                items += [{"name": "user:" + f, "url": "/api/fs/raw?path=" + urllib.parse.quote(os.path.join(user_d, f))}
+                items += [{"name": "user:" + f,
+                           "url": "/api/wallpaper/preview?name=" + urllib.parse.quote("user:" + f)}
                           for f in sorted(os.listdir(user_d))]
             return self._send(200, {"items": items, "credits": read_json(os.path.join(d, "credits.json"), [])})
+        if p == "/api/wallpaper/preview":
+            # A small, cached picture for the Background grid.  This has to be
+            # an open asset endpoint: the grid paints it from an <img> tag,
+            # which cannot send the API token, and /api/fs/raw requires one --
+            # that made every user wallpaper look like a broken image.
+            name = q.get("name") or ""
+            src = wallpaper_file(name)
+            if not os.path.isfile(src):
+                return self._send(404, {"error": "not found"})
+            key = re.sub(r"[^A-Za-z0-9]", "_", name)[-100:] + "_%d" % int(os.path.getmtime(src))
+            dst = os.path.join(CACHE, "wallpreviews", key + ".jpg")
+            if not os.path.exists(dst):
+                os.makedirs(os.path.dirname(dst), exist_ok=True)
+                sh(["convert", src + "[0]", "-thumbnail", "520x360^", "-gravity", "center",
+                    "-extent", "520x360", "-quality", "82", dst], 20)
+            return self._file(dst if os.path.exists(dst) else src, cache=True)
         if p == "/api/wallpaper/blur":
             name = q.get("name") or get_settings()["wallpaper"]
             src = self.wall_path(name)
@@ -1727,9 +1814,11 @@ class Handler(BaseHTTPRequestHandler):
             dst = os.path.join(CACHE, "blur-%s.jpg" % key)
             if not os.path.exists(dst) or os.path.getmtime(dst) < os.path.getmtime(src):
                 sh(["convert", src, "-resize", "640x", "-blur", "0x14", "-modulate", "100,125", "-quality", "85", dst], 20)
-            return self._file(dst if os.path.exists(dst) else src)
+            # no-store: a changed wallpaper must show up on the next paint, not
+            # an hour later from the image cache (that was "set wallpaper, nothing happened")
+            return self._file(dst if os.path.exists(dst) else src, cache=False)
         if p == "/api/wallpaper/file":
-            return self._file(self.wall_path(q.get("name") or get_settings()["wallpaper"]))
+            return self._file(self.wall_path(q.get("name") or get_settings()["wallpaper"]), cache=False)
         if p == "/api/store":
             return self._send(200, store_catalog())
         if p == "/api/store/owner":
@@ -1831,11 +1920,7 @@ class Handler(BaseHTTPRequestHandler):
         return self._send(404, {"error": "unknown endpoint " + p})
 
     def wall_path(self, name):
-        if name.startswith("user:"):
-            return os.path.join(HOME, ".local/share/lumina/wallpapers", name[5:])
-        if name.startswith("/"):
-            return name
-        return os.path.join(UI, "img", "wallpapers", name)
+        return wallpaper_file(name)
 
     # ---- POST routes
     def route_post(self, p, b):
@@ -2051,13 +2136,22 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/api/snip":
             return self._send(200, S.snip(b.get("mode", "full"), float(b.get("delay", 0))) if S else {})
         if p == "/api/wallpaper/upload":
-            src = safe_path(b["path"])
+            src = safe_path(str(b.get("path") or ""))
+            if not os.path.isfile(src):
+                return self._send(400, {"ok": False, "error": "That picture is no longer there"})
+            if not (mimetypes.guess_type(src)[0] or "").startswith("image/"):
+                return self._send(400, {"ok": False, "error": "Only images can be set as the wallpaper"})
             d = os.path.join(HOME, ".local/share/lumina/wallpapers")
-            os.makedirs(d, exist_ok=True)
-            dst = os.path.join(d, os.path.basename(src))
-            shutil.copy(src, dst)
-            set_settings({"wallpaper": "user:" + os.path.basename(src)})
-            return self._send(200, {"ok": True})
+            try:
+                os.makedirs(d, exist_ok=True)
+                # keep the name stable so a re-set picture replaces the old copy,
+                # but strip anything that could escape the wallpaper directory
+                name = re.sub(r"[^A-Za-z0-9._-]+", "-", os.path.basename(src)).strip("-") or "wallpaper"
+                shutil.copyfile(src, os.path.join(d, name))
+            except Exception as e:
+                return self._send(500, {"ok": False, "error": "Could not copy that picture: %s" % e})
+            set_settings({"wallpaper": "user:" + name})
+            return self._send(200, {"ok": True, "wallpaper": "user:" + name})
         if p == "/api/store/install":
             return self._send(200, store_install(b.get("ids", []), b.get("remove", False), b.get("file"), b.get("pkgs")))
         if p == "/api/update/check":
@@ -2111,7 +2205,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"ok": False, "error": "unknown profile"})
             patch = {"performancePreset": target}
             if prof == "performance":
-                patch.update({"reduceMotion": False, "transparency": True,
+                patch.update({"reduceMotion": False, "motionLevel": "full", "transparency": True,
                               "dockMagnify": True, "perfShadows": True})
             set_settings(patch)
             try:

@@ -17,6 +17,17 @@ DEFS = """<defs>
 <filter id="sh" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="1.5" stdDeviation="1.4" flood-color="#000" flood-opacity=".35"/></filter>
 </defs>"""
 
+# This PC / drive artwork: a monitor showing the Lumina wallpaper and a
+# matching disk.  Kept in its own defs block so the other icons do not grow
+# gradients they never use.
+DRIVE_DEFS = ('<defs>'
+    '<linearGradient id="ped" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4f6fa"/><stop offset=".55" stop-color="#d8dde6"/><stop offset="1" stop-color="#aab3c2"/></linearGradient>'
+    '<linearGradient id="ped2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e4e9f1"/><stop offset="1" stop-color="#96a0b1"/></linearGradient>'
+    '<linearGradient id="scr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#42567f"/><stop offset=".55" stop-color="#233250"/><stop offset="1" stop-color="#101a2c"/></linearGradient>'
+    '<linearGradient id="aur" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#ff4d73" stop-opacity=".95"/><stop offset=".55" stop-color="#8f5bff" stop-opacity=".4"/><stop offset="1" stop-color="#59c8ff" stop-opacity=".8"/></linearGradient>'
+    '<clipPath id="sc"><rect x="14.6" y="16.2" width="34.8" height="22.2" rx="2.8"/></clipPath>'
+    '</defs>')
+
 def tile(fill, body):
     return (f'<path d="{SQ}" fill="{fill}"/><path d="{SQ}" fill="url(#gl)"/>'
             f'<path d="{SQ}" fill="none" stroke="#fff" stroke-opacity=".10" stroke-width="1"/>' + body)
@@ -60,7 +71,29 @@ ICONS = {
  "music": tile("url(#rd)", '<path d="M26 42V20l18-4v22" fill="none" stroke="#fff" stroke-width="3.2" stroke-linejoin="round"/><circle cx="22" cy="42" r="5" fill="#fff"/><circle cx="40" cy="38" r="5" fill="#fff"/>'),
  "video": tile("url(#dk)", f'<circle cx="32" cy="32" r="16" fill="{R}"/><path d="M28 24l12 8-12 8z" fill="#fff"/>'),
  "trash": tile("url(#dk)", '<path d="M21 22h22l-2 24a3 3 0 0 1-3 3H26a3 3 0 0 1-3-3z" fill="#cfd2da"/><rect x="18" y="17" width="28" height="4" rx="2" fill="#cfd2da"/><path d="M28 27v16M36 27v16" stroke="#7b7f8a" stroke-width="2.4" stroke-linecap="round"/>'),
- "disks": tile("url(#dk)", '<rect x="13" y="22" width="38" height="20" rx="4" fill="#d6d8de"/><circle cx="44" cy="32" r="2.4" fill="#2ecc71"/><rect x="18" y="30" width="16" height="3" rx="1.5" fill="#8a8f99"/>'),
+ "disks": DRIVE_DEFS + tile("url(#dk)", '<g filter="url(#sh)">'
+          '<rect x="11" y="12.5" width="42" height="30" rx="5" fill="url(#ped)"/>'
+          '<rect x="11.55" y="13.05" width="40.9" height="28.9" rx="4.5" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width=".9"/>'
+          '<rect x="14.6" y="16.2" width="34.8" height="22.2" rx="2.8" fill="url(#scr)"/>'
+          '<g clip-path="url(#sc)">'
+          '<path d="M14.6 32.8C20.2 26.6 24.2 33.6 30.6 29.4 37 25.2 41.2 20.6 49.4 24.8v13.6H14.6z" fill="url(#aur)" opacity=".92"/>'
+          '<path d="M14.6 19a2.8 2.8 0 0 1 2.8-2.8h21.2L26.2 38.4h-8.8a2.8 2.8 0 0 1-2.8-2.8z" fill="#fff" opacity=".07"/></g>'
+          '<circle cx="46.4" cy="40.2" r="1" fill="#ff5f7a"/>'
+          '<circle cx="46.4" cy="40.2" r="1.7" fill="#ff5f7a" opacity=".28"/>'
+          '<path d="M29.2 42.4h5.6v3.3h-5.6z" fill="url(#ped2)"/>'
+          '<rect x="20.8" y="45.1" width="22.4" height="4.3" rx="2.15" fill="url(#ped2)"/>'
+          '<rect x="21.8" y="45.6" width="20.4" height="1.2" rx=".6" fill="#fff" opacity=".55"/></g>'),
+ "drive": DRIVE_DEFS + tile("url(#dk)", '<g filter="url(#sh)">'
+          '<rect x="11.5" y="22" width="41" height="21" rx="4.5" fill="url(#ped)"/>'
+          '<rect x="12.05" y="22.55" width="39.9" height="19.9" rx="4" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width=".9"/>'
+          '<rect x="29.5" y="25.6" width="18.5" height="8.6" rx="2.2" fill="#fff" opacity=".28"/>'
+          '<circle cx="17.2" cy="33.3" r="1.15" fill="#8b95a6"/><circle cx="20.9" cy="33.3" r="1.15" fill="#8b95a6"/>'
+          '<circle cx="24.6" cy="33.3" r="1.15" fill="#8b95a6"/>'
+          '<circle cx="45.6" cy="34.9" r="1.5" fill="#ff5f7a"/>'
+          '<circle cx="45.6" cy="34.9" r="2.5" fill="#ff5f7a" opacity=".25"/>'
+          '<rect x="27" y="32.9" width="10" height="2" rx="1" fill="#7f899b" opacity=".55"/>'
+          '<path d="M29.4 43h5.2v2.9h-5.2z" fill="url(#ped2)"/>'
+          '<rect x="22.6" y="45.4" width="18.8" height="3.4" rx="1.7" fill="url(#ped2)" opacity=".9"/></g>'),
  "launchpad": tile("url(#dk)", ''.join(f'<rect x="{x}" y="{y}" width="10" height="10" rx="3" fill="{c}"/>' for x, y, c in [(15,15,R),(27,15,"#ff9f0a"),(39,15,"#30d158"),(15,27,"#64d2ff"),(27,27,"#bf5af2"),(39,27,"#ffd60a"),(15,39,"#ff6482"),(27,39,"#5e5ce6"),(39,39,"#66d4cf")])),
  # Kali terminal: a shell prompt inside a shield, so it is never mistaken for
  # the plain Terminal icon (they share a dock by default).

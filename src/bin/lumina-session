@@ -15,6 +15,15 @@ dbus-update-activation-environment --systemd --all 2>/dev/null
 
 xsetroot -solid '#101018' -cursor_name left_ptr 2>/dev/null
 xfsettingsd --replace --daemon 2>/dev/null &
+# The dock is a tall, transparent, always-on-top WebKit window.  xfwm4's dock
+# shadow re-blends the whole rectangle and paints a hard, screen-wide band
+# along its top edge -- very visible as a dark horizontal "seam" across a
+# light app window (e.g. a maximized Files window).  The dock draws its own
+# glass shadow in CSS, so keep the compositor shadow off.  Enforce it here as
+# well as in the /etc/xdg default: profiles created before that default
+# changed can still carry show_dock_shadow=true.
+command -v xfconf-query >/dev/null 2>&1 && \
+  xfconf-query -c xfwm4 -p /general/show_dock_shadow -s false >/dev/null 2>&1
 xfwm4 --compositor=on --replace &
 sleep 0.6
 /usr/libexec/polkit-mate-authentication-agent-1 >/dev/null 2>&1 &

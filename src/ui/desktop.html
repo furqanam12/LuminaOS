@@ -3,30 +3,51 @@
 <link rel="stylesheet" href="css/lumina.css">
 <style>
   body { background: #0b0b10; }
+  /* Shown only if the wallpaper never arrives, so a failed load is a calm
+     gradient instead of a black hole. */
+  body.no-wall { background: radial-gradient(120% 100% at 20% 0%, #1b2030 0%, #0b0b10 62%); }
   .wall { position: fixed; inset: 0; background-size: cover; background-position: center; opacity: 0;
-    transition: opacity 900ms ease, transform 1400ms var(--ease-out); transform: scale(1.06); }
-  .wall.on { opacity: 1; transform: none; }
+    transition: opacity 400ms ease; transform: none; }
+  .wall.on { opacity: 1; }
   #icons { position: fixed; z-index: 5; top: 44px; left: 14px; bottom: 90px; display: grid; grid-auto-flow: column;
     grid-template-rows: repeat(auto-fill, 96px); grid-auto-columns: 88px; gap: 4px; }
   .di { width: 88px; height: 96px; display: flex; flex-direction: column; align-items: center; padding-top: 6px; border-radius: 8px;
-    border: 1px solid transparent; transition: background var(--t-fast); animation: popIn 420ms var(--spring) both; }
-  .di:hover { background: rgba(255,255,255,.12); }
+    border: 1px solid transparent; transition: background var(--m-feedback) var(--ease-std), transform 140ms var(--spring-control); animation: popIn 320ms var(--spring-ui) both; }
+  .di:hover { background: rgba(255,255,255,.12); transform: translateY(-1px); }
+  .di:active { transform: scale(.96); }
   .di.sel { background: rgba(var(--accent-rgb), .28); border-color: rgba(var(--accent-rgb), .55); }
-  .di img { width: 48px; height: 48px; object-fit: contain; filter: drop-shadow(0 2px 4px rgba(0,0,0,.4)); }
+  .di img { width: 48px; height: 48px; object-fit: contain; filter: drop-shadow(0 2px 4px rgba(0,0,0,.4)); transition: transform 140ms var(--spring-control); }
+  .di:hover img { transform: translateY(-2px) scale(1.03); }
   .di span { margin-top: 5px; font-size: 12px; color: #fff; text-align: center; line-height: 1.25; max-width: 84px; overflow: hidden;
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; text-shadow: 0 1px 3px rgba(0,0,0,.8); word-break: break-word; }
   #widget { position: fixed; z-index: 5; right: 28px; top: 54px; width: 300px; padding: 20px 22px; border-radius: 22px; color: #fff;
     background: rgba(20,20,28,.32); border: 1px solid rgba(255,255,255,.14); box-shadow: 0 10px 40px rgba(0,0,0,.25);
-    display: none; animation: riseIn 600ms var(--spring-soft) both; }
+    display: none; animation: riseIn 360ms var(--ease-enter) both; }
   #widget.on { display: block; }
   #widget .t { font-size: 56px; font-weight: 200; letter-spacing: -.02em; line-height: 1; }
   #widget .d { font-size: 14px; opacity: .85; margin-top: 8px; }
   #widget .s { display: flex; gap: 14px; margin-top: 16px; font-size: 12px; opacity: .85; }
   #widget .s div { flex: 1; background: rgba(255,255,255,.1); border-radius: 12px; padding: 8px 10px; }
   #widget .s b { display: block; font-size: 17px; font-weight: 500; margin-top: 2px; }
-  #boot { position: fixed; inset: 0; background: #000; display: grid; place-items: center; z-index: 10; transition: opacity 700ms ease 200ms; }
-  #boot img { width: 72px; animation: popIn 700ms var(--spring); }
-  #boot.gone { opacity: 0; pointer-events: none; }
+  /* Boot curtain.  It must never be the thing that keeps the desktop black:
+     it lifts on the first wallpaper paint *and* on a hard timer, whatever the
+     network or ImageMagick are doing. */
+  #boot { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; overflow: hidden;
+    background: radial-gradient(120% 92% at 50% 40%, #1b1b27 0%, #0a0a10 68%);
+    transition: opacity 420ms var(--ease-standard), transform 420ms var(--ease-standard); }
+  #boot.gone { opacity: 0; transform: scale(1.02); pointer-events: none; }
+  #boot .bl { display: flex; flex-direction: column; align-items: center; animation: bootIn 420ms var(--ease-enter) both; }
+  #boot img { width: 76px; height: 76px; filter: drop-shadow(0 10px 34px rgba(var(--accent-rgb), .35)); animation: bootPulse 2200ms ease-in-out 420ms 2; }
+  #boot .bw { margin-top: 20px; font-size: 17px; font-weight: 600; letter-spacing: .01em; color: #f4f4f8; }
+  #boot .bs { margin-top: 7px; font-size: 12px; color: rgba(244,244,248,.45); }
+  #boot .bp { margin-top: 24px; width: 190px; height: 3px; border-radius: 3px; background: rgba(255,255,255,.1); overflow: hidden; }
+  #boot .bp i { display: block; width: 42%; height: 100%; border-radius: 3px; background: var(--accent); animation: bootBar 900ms var(--ease-std) infinite; }
+  @keyframes bootIn { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
+  @keyframes bootPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.04); } }
+  @keyframes bootBar { from { transform: translateX(-110%); } to { transform: translateX(360%); } }
+  /* the wallpaper itself blooms in behind the curtain */
+  .wall.on { animation: wallBloom 500ms var(--ease-entrance) both; }
+  @keyframes wallBloom { from { opacity: 0; } to { opacity: 1; } }
   #rubber { position: fixed; z-index: 6; border: 1px solid rgba(var(--accent-rgb), .9); background: rgba(var(--accent-rgb), .18); border-radius: 3px; display: none; }
 </style></head>
 <body>
@@ -35,27 +56,56 @@
 <div id="widget"><div class="t" id="wt">--:--</div><div class="d" id="wd"></div>
   <div class="s"><div>CPU<b id="wc">0%</b></div><div>Memory<b id="wm">0%</b></div></div></div>
 <div id="rubber"></div>
-<div id="boot"><img src="img/apps/logo.svg"></div>
+<div id="boot"><div class="bl"><img src="img/apps/logo.svg" alt=""><div class="bw">LuminaOS</div><div class="bs">Starting up…</div><div class="bp"><i></i></div></div></div>
 <script src="js/lumina.js"></script>
 <script>
 const L = Lumina;
 let cur = null, front = 'w1', desktopPath = null, sel = new Set();
-let desktopPathResolved = false, iconsLoading = false, iconsReloadPending = false, iconsForcePending = false, iconsSignature = null;
+let desktopPathResolved = false, iconsLoading = false, iconsReloadPending = false, iconsForcePending = false, iconsSignature = null, iconsPainted = false;
 let widgetTickTimer = null, widgetStatsTimer = null, widgetStatsDelay = 0, statsLoading = false, statsRefreshPending = false;
+let bootDone = false;
+function bootFinished() {
+  // Idempotent: called by the first wallpaper paint, by the failure path and
+  // by a hard timer, so the curtain can never outlive the boot.
+  if (bootDone) return;
+  bootDone = true;
+  const b = document.getElementById('boot');
+  if (b) { b.classList.add('gone'); setTimeout(() => b.remove(), 420); }
+  try { L.native('booted'); } catch (e) {}
+}
+setTimeout(bootFinished, 2200);
 function setWall(name) {
   if (name === cur) return; cur = name;
   const url = '/api/wallpaper/file?name=' + encodeURIComponent(name);
+  let tries = 0, settled = false, hangs = 0;
   const img = new Image();
+  const giveUp = () => {
+    // A wallpaper that never loads must not leave the user on a black screen.
+    if (settled) return;
+    settled = true;
+    document.body.classList.add('no-wall');
+    cur = null;  // allow a later settings change to try again
+    bootFinished();
+  };
+  // A request that neither loads nor errors (server busy at login) would
+  // otherwise hang forever and keep the desktop on wallpaper-less black.
+  const arm = () => setTimeout(() => {
+    if (settled) return;
+    if (++hangs <= 2) { img.src = url + '&t=' + hangs; arm(); } else giveUp();
+  }, 5000);
+  arm();
   img.onload = () => {
+    settled = true;
+    document.body.classList.remove('no-wall');
     const back = front === 'w1' ? 'w2' : 'w1';
     const b = document.getElementById(back), f = document.getElementById(front);
     b.style.backgroundImage = `url("${url}")`; b.style.zIndex = 1; f.style.zIndex = 0;
-    b.classList.remove('on'); void b.offsetWidth; b.classList.add('on');
-    setTimeout(() => f.classList.remove('on'), 950);
-    front = back;
-    document.getElementById('boot').classList.add('gone');
+    b.classList.add('on');
+    setTimeout(() => { f.classList.remove('on'); front = back; }, 450);
+    bootFinished();
   };
-  img.onerror = () => document.getElementById('boot').classList.add('gone');
+  // Retry before giving up: the very first request can race the login burst.
+  img.onerror = () => { if (settled) return; if (++tries <= 6) setTimeout(() => { if (!settled) img.src = url + '&r=' + tries; }, 300 * tries); else giveUp(); };
   img.src = url;
 }
 const ICONMAP = { folder: 'files', 'inode/directory': 'files' };
@@ -77,11 +127,12 @@ async function loadIcons(force = false) {
       desktopPathResolved = true;
     }
     const box = document.getElementById('icons');
-    const items = [{ name: 'This PC', icon: '/ui/img/apps/disks.svg', open: () => L.app('files', ['computer:']) },
-                   { name: 'Trash', icon: '/ui/img/apps/trash.svg', open: () => L.app('files', ['trash:']) }];
+    const items = [{ name: 'This PC', appId: 'files', icon: '/ui/img/apps/disks.svg', open: () => L.app('files', ['computer:']) },
+                   { name: 'Trash', appId: 'files', icon: '/ui/img/apps/trash.svg', open: () => L.app('files', ['trash:']) }];
     if (desktopPath) {
       const r = await L.get('/api/fs/list', { path: desktopPath });
       (r.items || []).forEach(f => items.push({ name: f.name, icon: fileIcon(f), path: f.path,
+        appId: f.dir ? 'files' : (f.desktopApp ? f.desktopApp.replace(/^lumina-/, '').replace(/\.desktop$/, '') : null),
         metadata: [f.size, f.mtime, f.mime, !!f.dir], open: () => L.post('/api/fs/open', { path: f.path }) }));
     }
     const signature = JSON.stringify(items.map(it => JSON.stringify([it.name, it.path, it.icon, it.metadata])).sort());
@@ -89,10 +140,16 @@ async function loadIcons(force = false) {
     box.innerHTML = '';
     items.forEach((it, i) => {
       const el = document.createElement('div');
-      el.className = 'di'; el.style.animationDelay = (i * 30) + 'ms';
-      el.innerHTML = `<img src="${L.esc(it.icon)}" onerror="this.src='/ui/img/apps/files.svg'"><span>${L.esc(it.name)}</span>`;
+      el.className = 'di'; el.style.animationDelay = (iconsPainted ? 0 : Math.min(i, 6) * 24) + 'ms';
+      el.innerHTML = `<img src="${L.esc(it.icon)}" onerror="Lumina.imgFail(this,'/ui/img/apps/files.svg')"><span>${L.esc(it.name)}</span>`;
       el.onmousedown = (e) => { e.stopPropagation(); if (!e.ctrlKey) { document.querySelectorAll('.di.sel').forEach(x => x.classList.remove('sel')); } el.classList.add('sel'); };
-      el.ondblclick = () => it.open();
+      el.ondblclick = () => {
+        if (it.appId) {
+          const r = el.getBoundingClientRect(), g = L.geom || {};
+          try { localStorage.setItem('lumina-launch-origin', JSON.stringify({ id: it.appId, x: (g.x || 0) + r.left + r.width / 2, y: (g.y || 0) + r.top + r.height / 2, t: Date.now() })); } catch (e) { }
+        }
+        it.open();
+      };
       el.oncontextmenu = (e) => {
         e.preventDefault(); e.stopPropagation();
         L.menu(e.clientX, e.clientY, [
@@ -106,6 +163,7 @@ async function loadIcons(force = false) {
       box.appendChild(el);
     });
     iconsSignature = signature;
+    iconsPainted = true;
   } catch (e) { /* Keep existing icons on transient filesystem errors. */ }
   finally {
     iconsLoading = false;
@@ -158,8 +216,10 @@ async function stats() {
   try {
     const s = await L.get('/api/stats');
     if (!L.settings.widgets) return;
-    document.getElementById('wc').textContent = Math.round(s.cpu) + '%';
-    document.getElementById('wm').textContent = Math.round(s.mem.percent) + '%';
+    const cpu = Number(s.cpu);
+    const mem = s.mem && typeof s.mem === 'object' ? Number(s.mem.percent) : NaN;
+    document.getElementById('wc').textContent = Number.isFinite(cpu) ? Math.round(cpu) + '%' : '--';
+    document.getElementById('wm').textContent = Number.isFinite(mem) ? Math.round(mem) + '%' : '--';
   } catch (e) { /* Keep the last sample until the next refresh. */ }
   finally {
     statsLoading = false;

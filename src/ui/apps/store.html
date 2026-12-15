@@ -12,17 +12,17 @@
 .rail .r svg { width: 19px; height: 19px; transition: transform var(--t) var(--spring); }
 .rail .r:hover { background: var(--hover); } .rail .r:active svg { transform: scale(.85); }
 .rail .r.on { background: var(--sel); color: var(--fg); }
-.rail .r.on::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 3px; border-radius: 3px; background: var(--accent); animation: navBar 300ms var(--spring); }
+.rail .r.on::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 3px; border-radius: 3px; background: var(--accent); animation: navBar 200ms var(--ease-enter); }
 .rail .r.on svg { color: var(--accent); }
 .rail .sp { flex: 1; }
 .rail .badge { position: absolute; top: 3px; right: 12px; min-width: 16px; height: 16px; border-radius: 8px; background: var(--accent); color: #fff; font-size: 10px; display: grid; place-items: center; padding: 0 4px; }
 .pane { flex: 1; min-width: 0; overflow-y: auto; border-top-left-radius: 10px; background: var(--card); border-left: 1px solid var(--line); border-top: 1px solid var(--line); padding: 22px 30px 30px; }
-.page { animation: pageIn 380ms var(--spring-soft) both; }
-@keyframes pageIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+.page { animation: pageIn 220ms var(--ease-enter) both; }
+@keyframes pageIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 h2 { font-size: 20px; font-weight: 600; margin: 0 0 14px; } h3 { font-size: 15px; font-weight: 600; margin: 26px 0 10px; display: flex; align-items: center; gap: 8px; }
 h3 a { margin-left: auto; font-size: 12px; font-weight: 500; color: var(--accent); cursor: default; }
 .hero { position: relative; height: 230px; border-radius: 14px; overflow: hidden; }
-.slide { position: absolute; inset: 0; display: flex; align-items: center; padding: 0 40px; gap: 30px; opacity: 0; transform: scale(1.03); transition: opacity 600ms, transform 900ms var(--ease-out); }
+.slide { position: absolute; inset: 0; display: flex; align-items: center; padding: 0 40px; gap: 30px; opacity: 0; transform: scale(1.02); transition: opacity 400ms ease, transform 600ms var(--ease-out); }
 .slide.on { opacity: 1; transform: none; z-index: 1; }
 .slide img { width: 120px; height: 120px; filter: drop-shadow(0 12px 22px rgba(0,0,0,.35)); }
 .slide .tx { color: #fff; max-width: 460px; }
@@ -39,8 +39,8 @@ h3 a { margin-left: auto; font-size: 12px; font-weight: 500; color: var(--accent
 .chip svg { width: 15px; height: 15px; color: var(--accent); } .chip:hover { background: var(--card-h); transform: translateY(-2px); } .chip.on { background: var(--accent); color: #fff; border-color: transparent; } .chip.on svg { color: #fff; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; }
 .ac { display: flex; gap: 12px; padding: 12px; border-radius: 10px; background: var(--card-a); border: 1px solid var(--line); align-items: center;
-  transition: transform var(--t) var(--spring), background var(--t-fast), box-shadow var(--t); animation: cardIn 420ms var(--spring-soft) both; }
-@keyframes cardIn { from { opacity: 0; transform: translateY(12px) scale(.98); } }
+  transition: transform var(--m-feedback) var(--spring-control), background var(--m-feedback) var(--ease-std), box-shadow var(--m-swift); animation: cardIn 260ms var(--ease-enter) both; }
+@keyframes cardIn { from { opacity: 0; transform: translateY(8px) scale(.985); } }
 .ac:hover { background: var(--card-h); transform: translateY(-3px); box-shadow: 0 10px 24px rgba(0,0,0,.18); }
 .ac img { width: 48px; height: 48px; flex: none; transition: transform var(--t) var(--spring); } .ac:hover img { transform: scale(1.08) rotate(-3deg); }
 .ac .t { flex: 1; min-width: 0; } .ac b { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -51,17 +51,17 @@ h3 a { margin-left: auto; font-size: 12px; font-weight: 500; color: var(--accent
 .ib .btn { height: 28px; padding: 0 12px; font-size: 12px; min-width: 70px; justify-content: center; }
 .ring { width: 28px; height: 28px; position: relative; display: grid; place-items: center; }
 .ring svg { position: absolute; inset: 0; transform: rotate(-90deg); }
-.ring circle { fill: none; stroke-width: 3; } .ring .bg { stroke: var(--fg-4); } .ring .fg { stroke: var(--accent); stroke-linecap: round; transition: stroke-dashoffset 400ms var(--ease-out); }
+.ring circle { fill: none; stroke-width: 3; } .ring .bg { stroke: var(--fg-4); } .ring .fg { stroke: var(--accent); stroke-linecap: round; transition: stroke-dashoffset 300ms var(--ease-out); }
 .ring.ind svg { animation: spin 1s linear infinite; }
 .ring span { font-size: 8.5px; font-weight: 600; }
 /* detail page */
 .det { display: flex; gap: 26px; align-items: center; padding: 22px; border-radius: 14px; background: linear-gradient(135deg, rgba(var(--accent-rgb), .22), transparent 70%), var(--card-a); border: 1px solid var(--line); }
-.det img { width: 110px; height: 110px; animation: popIn 520ms var(--spring) both; }
+.det img { width: 110px; height: 110px; animation: popIn 300ms var(--ease-enter) both; }
 @keyframes popIn { from { opacity: 0; transform: scale(.6) rotate(-10deg); } }
 .det h1 { margin: 0 0 4px; font-size: 26px; } .det p { color: var(--fg-2); margin: 0 0 14px; line-height: 1.5; max-width: 520px; }
 .det .acts { display: flex; gap: 8px; align-items: center; }
 .det .prog { width: 260px; height: 4px; border-radius: 2px; background: var(--fg-4); overflow: hidden; margin-top: 12px; display: none; }
-.det .prog i { display: block; height: 100%; background: var(--accent); width: 0; transition: width 400ms var(--ease-out); }
+.det .prog i { display: block; height: 100%; background: var(--accent); width: 0; transition: width 300ms var(--ease-out); }
 .det .last { font-size: 11px; color: var(--fg-3); margin-top: 6px; max-width: 520px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 14px; }
 .facts .card { padding: 12px 14px; } .facts small { color: var(--fg-3); font-size: 11px; display: block; } .facts b { font-weight: 600; }

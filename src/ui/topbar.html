@@ -4,7 +4,7 @@
 <style>
   #bar { position: fixed; inset: 0; height: 30px; display: flex; align-items: center; padding: 0 6px 0 4px; gap: 2px;
     color: #fff; font-size: 12.5px; --gx: 0px; --gy: 0px; border: 0; box-shadow: none;
-    border-bottom: 1px solid rgba(255,255,255,.07); animation: barIn 600ms var(--spring-soft) both; }
+    border-bottom: 1px solid rgba(255,255,255,.07); animation: barIn 220ms var(--ease-enter) both; }
   .light #bar { color: #1c1c22; border-bottom-color: rgba(0,0,0,.06); }
   #bar.glass::after { background: rgba(14,14,20,.55); }
   .light #bar.glass::after { background: rgba(250,250,252,.6); }
@@ -15,11 +15,15 @@
   .light .tb:hover, .light .tb.open { background: rgba(0,0,0,.07); }
   .tb:active { transform: scale(.95); }
   .tb svg { width: 15px; height: 15px; }
-  #logo img { width: 17px; height: 17px; transition: transform var(--t-slow) var(--spring); }
+  #logo img { width: 17px; height: 17px; transition: transform 300ms var(--spring-control); }
   #logo:hover img { transform: rotate(45deg) scale(1.08); }
   #app { font-weight: 600; padding: 0 8px; }
-  #app span { display: inline-block; animation: nameIn 300ms var(--spring-soft); }
-  @keyframes nameIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  #app span { display: inline-block; animation: nameIn 200ms var(--ease-enter); }
+  @keyframes nameIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  #time.tick { animation: clockTick 180ms var(--ease-enter); }
+  @keyframes clockTick { from { opacity: .55; transform: translateY(-2px); } to { opacity: 1; transform: none; } }
+  .tray-pop svg { animation: trayPop 220ms var(--spring-control); }
+  @keyframes trayPop { 0%,100% { transform: scale(1); } 45% { transform: scale(1.18); } }
   .m { color: rgba(255,255,255,.82); font-weight: 450; }
   .light .m { color: rgba(0,0,0,.7); }
   .sp { flex: 1; }
@@ -57,7 +61,10 @@ function tick() {
   const d = new Date();
   const date = d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }), time = L.time(d);
   if ($('date').textContent !== date) $('date').textContent = date;
-  if ($('time').textContent !== time) $('time').textContent = time;
+  if ($('time').textContent !== time) {
+    const el = $('time'); el.textContent = time;
+    el.classList.remove('tick'); void el.offsetWidth; el.classList.add('tick');
+  }
   const nextMinute = d.getTime() - d.getTime() % 60000 + 60000;
   clockTimer = setTimeout(tick, Math.max(1, nextMinute - Date.now()));
 }
@@ -77,7 +84,9 @@ function volIcon(a) { return L.icon(!a || !a.available || a.muted || a.volume ==
 const trayIcons = {};
 function setIcon(id, icon) {
   if (trayIcons[id] === icon) return;
-  $(id).innerHTML = icon; trayIcons[id] = icon;
+  const el = $(id);
+  el.innerHTML = icon; trayIcons[id] = icon;
+  el.classList.remove('tray-pop'); void el.offsetWidth; el.classList.add('tray-pop');
 }
 async function refresh() {
   if (!timersReady || document.hidden) return;
@@ -150,6 +159,12 @@ L.on('windows', onWindows);
 L.on('audio', a => { audioRevision++; setIcon('vol', volIcon(a)); });
 L.on('net', n => { netRevision++; setIcon('net', netIcon(n)); });
 L.on('settings', s => { document.body.classList.toggle('focus', !!s.focus); refreshTimers(); });
+// The shell lifts its boot curtain, then asks the bar to make an entrance.
+L.on('reveal', () => {
+  const b = $('bar');
+  if (!b) return;
+  b.style.animation = 'none'; void b.offsetWidth; b.style.animation = '';
+});
 document.addEventListener('visibilitychange', refreshTimers);
 L.init().then(s => {
   document.body.classList.toggle('focus', !!s.focus);

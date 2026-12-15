@@ -38,6 +38,24 @@ EDGES = {
 }
 
 
+def _software_gl():
+    """True when this machine has no GPU render node (llvmpipe/VM).
+
+    App windows do not composite the frosted wallpaper, so they can be forced
+    onto the software path safely; the shell cannot (that is what turned the
+    desktop black on llvmpipe), hence the check lives only here.
+    """
+    env = os.environ.get("LUMINA_GPU", "").lower()
+    if env == "always":
+        return False
+    if env == "never":
+        return True
+    try:
+        return not any(n.startswith("renderD") for n in os.listdir("/dev/dri"))
+    except Exception:
+        return False
+
+
 def pointer():
     seat = Gdk.Display.get_default().get_default_seat()
     _screen, x, y = seat.get_pointer().get_position()
@@ -78,17 +96,33 @@ class AppWindow(Gtk.ApplicationWindow):
         # 1.0.1 fix #8 tuning: no WebGL in app windows, document-viewer cache
         # model, and no file:// access (pages come from the local API server).
         st.set_enable_webgl(False)
-        st.set_cache_model(WebKit2.CacheModel.DOCUMENT_VIEWER)
+        # WebKitGTK 2.46 removed set_cache_model() and 2.54 renamed
+        # set_allow_modaldialogs() -> set_allow_modal_dialogs().  Calling either
+        # unconditionally raised AttributeError inside __init__, so *every* app
+        # window (Settings, Files, Welcome ...) died before it could be shown.
+        if hasattr(st, "set_cache_model"):
+            st.set_cache_model(WebKit2.CacheModel.DOCUMENT_VIEWER)
         st.set_allow_file_access_from_file_urls(False)
         st.set_allow_universal_access_from_file_urls(False)
         st.set_javascript_can_open_windows_automatically(False)
-        st.set_allow_modaldialogs(False)
-        st.set_hardware_acceleration_policy(
-            # 1.0.1 fix #8: NEVER must not be auto-selected (black-render risk
-            # on llvmpipe); WebKit falls back to software on its own.
-            # LUMINA_GPU=never remains an explicit opt-in.
-            WebKit2.HardwareAccelerationPolicy.NEVER if os.environ.get("LUMINA_GPU", "").lower() == "never"
-            else WebKit2.HardwareAccelerationPolicy.ALWAYS)
+        if hasattr(st, "set_allow_modal_dialogs"):
+            st.set_allow_modal_dialogs(False)
+        elif hasattr(st, "set_allow_modaldialogs"):  # WebKitGTK < 2.44
+            st.set_allow_modaldialogs(False)
+        if hasattr(st, "set_hardware_acceleration_policy"):
+            st.set_hardware_acceleration_policy(
+                # 1.0.1 fix #8: NEVER must not be auto-selected for the *shell*
+                # (black-render risk on llvmpipe), but app windows keep no
+                # frosted wallpaper layer, so there it is safe -- and it is the
+                # cure for the seam the software compositor paints across a
+                # window: a 13px, full-width strip where the window's backing
+                # store goes ~14% transparent and the dark desktop bleeds
+                # through as a hard "shadow line" in the middle of the app.
+                # Auto-picked when there is no DRM render node (i.e. llvmpipe);
+                # LUMINA_GPU=always forces acceleration back on.
+                WebKit2.HardwareAccelerationPolicy.NEVER if _software_gl()
+                or os.environ.get("LUMINA_GPU", "").lower() == "never"
+                else WebKit2.HardwareAccelerationPolicy.ALWAYS)
         self.view.set_settings(st)
         self.view.set_background_color(Gdk.RGBA(0, 0, 0, 0))
         self.view.connect("decide-policy", self.on_policy)
@@ -194,6 +228,8 @@ class AppWindow(Gtk.ApplicationWindow):
             x, y = pointer()
             self.begin_resize_drag(EDGES.get(m.get("edge"), Gdk.WindowEdge.SOUTH_EAST), 1, x, y, t)
         elif c == "minimize":
+            # pin the shrink toward the bottom-right (the dock end), macOS genie-style
+            self.set_gravity(Gdk.Gravity.SOUTH_EAST)
             self.iconify()
         elif c == "maximize":
             self.unmaximize() if self.maximized else self.maximize()
@@ -203,7 +239,10 @@ class AppWindow(Gtk.ApplicationWindow):
             self.close()
         elif c == "present":
             self.deiconify()
-            self.present_with_time(int(GLib.get_monotonic_time() / 1000) & 0xffffffff)
+            # GDK_CURRENT_TIME, not an invented value: xfwm4 drops present /
+            # activate requests stamped in the future, which is why a second
+            # launch of a running app never raised its window.
+            self.present_with_time(Gdk.CURRENT_TIME)
         elif c == "hold":  # page asks the user something before closing
             if getattr(self, "close_timer", None):
                 GLib.source_remove(self.close_timer)
@@ -235,7 +274,7 @@ class App(Gtk.Application):
     def do_command_line(self, cl):
         args = cl.get_arguments()[2:]
         if self.win:
-            self.win.present_with_time(Gtk.get_current_event_time() or int(GLib.get_monotonic_time() / 1000) & 0xffffffff)
+            self.win.present_with_time(Gtk.get_current_event_time() or Gdk.CURRENT_TIME)
             self.win.send("args", args)
         else:
             self.win = AppWindow(self, self.aid, args)

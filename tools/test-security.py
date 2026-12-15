@@ -77,7 +77,8 @@ class BaseApiTests(unittest.TestCase):
             # rate limiting state
             "RATE_LIMITS": {"default": {"max_requests": 60, "window_secs": 10},
                             "mutating": {"max_requests": 30, "window_secs": 10},
-                            "auth": {"max_requests": 10, "window_secs": 60}},
+                            "auth": {"max_requests": 10, "window_secs": 60},
+                            "asset": {"max_requests": 1200, "window_secs": 10}},
             "_rate_state": {}, "_rate_lock": threading.Lock(),
             "AUDIT_FILE": os.path.join(cls.tmp.name, "audit.log"),
             "HOME": cls.tmp.name,
@@ -175,6 +176,16 @@ class RateLimitTests(BaseApiTests):
         ip = "10.9.9.9"
         allowed = sum(1 for _ in range(35) if self.api["rate_check"](ip, "mutating"))
         self.assertEqual(allowed, 30)  # 31st request in the window is refused
+
+    def test_icons_and_wallpapers_have_their_own_budget(self):
+        # A screenful of <img> tags (dock + desktop icons + wallpaper + blur)
+        # must not consume the data endpoint budget; the old shared 60/10s
+        # bucket returned 429 for the tail of that burst, so the shell painted
+        # broken-image glyphs and a black desktop on every login.
+        ip = "10.9.9.10"
+        allowed = sum(1 for _ in range(600) if self.api["rate_check"](ip, "asset"))
+        self.assertEqual(allowed, 600)
+        self.assertTrue(self.api["rate_check"](ip, "default"))
 
 
 class PrivPrefixTests(BaseApiTests):

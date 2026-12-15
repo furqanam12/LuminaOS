@@ -8,14 +8,14 @@
 .disp { padding: 6px 12px 10px; text-align: right; }
 .expr { color: var(--fg-3); font-size: 13px; min-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; direction: rtl; text-align: right; }
 .val { font-size: 46px; font-weight: 600; letter-spacing: -.02em; white-space: nowrap; overflow: hidden; line-height: 1.15; transition: font-size 120ms; user-select: text; -webkit-user-select: text; }
-.val.pop { animation: valPop 220ms var(--spring); }
-@keyframes valPop { from { transform: scale(.96); opacity: .6; } to { transform: none; opacity: 1; } }
+.val.pop { animation: valPop 160ms var(--spring-control); }
+@keyframes valPop { from { transform: scale(.98); opacity: .72; } to { transform: none; opacity: 1; } }
 .mem { display: flex; gap: 2px; padding: 0 4px 4px; }
 .mem button { flex: 1; height: 28px; border: 0; background: transparent; border-radius: 5px; font-size: 12px; color: var(--fg-2); }
 .mem button:hover { background: var(--hover); }
 .keys { flex: 1; display: grid; gap: 3px; grid-template-columns: repeat(4, 1fr); }
 .sci .keys { grid-template-columns: repeat(5, 1fr); }
-.k { border: 0; border-radius: 6px; background: var(--card); color: var(--fg); font-size: 15px; transition: background var(--t-fast), transform 120ms var(--spring); min-height: 38px;
+.k { border: 0; border-radius: 6px; background: var(--card); color: var(--fg); font-size: 15px; transition: background var(--t-fast), transform 90ms var(--spring-control); min-height: 38px;
   box-shadow: inset 0 0 0 1px var(--line); }
 .k:hover { background: var(--card-h); }
 .k:active, .k.press { transform: scale(.94); background: var(--card-a); }
@@ -25,11 +25,11 @@
 .k.eq:hover { background: var(--accent-2); }
 .k.f { color: var(--fg-2); font-size: 14px; }
 .sciOnly { display: none; } .sci .sciOnly { display: block; }
-.hist { width: 0; overflow: hidden; transition: width var(--t) var(--spring-soft); border-left: 1px solid transparent; display: flex; flex-direction: column; }
+.hist { width: 0; overflow: hidden; transition: width 200ms var(--ease-standard); border-left: 1px solid transparent; display: flex; flex-direction: column; }
 .hist.on { width: 240px; border-left-color: var(--line); }
 .hist .h { padding: 8px 14px; font-weight: 600; }
 .hist .items { flex: 1; overflow-y: auto; padding: 0 6px; }
-.hist .hi { text-align: right; padding: 8px; border-radius: 6px; animation: slideUp 260ms var(--spring-soft); }
+.hist .hi { text-align: right; padding: 8px; border-radius: 6px; animation: slideUp 200ms var(--ease-enter); }
 .hist .hi:hover { background: var(--hover); }
 .hist .hi small { color: var(--fg-3); display: block; font-size: 12px; } .hist .hi b { font-size: 18px; font-weight: 600; }
 </style></head>
@@ -89,7 +89,7 @@ function press(k) {
     if (justEval) { expr = []; justEval = false; }
     const last = expr[expr.length - 1];
     if (fresh && OPS[last]) expr[expr.length - 1] = k; else { if (last !== ')' ) expr.push(num()); expr.push(k); }
-    entry = fmt(evalPartial()); fresh = true; return draw(true);
+    entry = fmt(evalPartial()); fresh = true; return draw();
   }
   const unary = { sq: x => x * x, sqrt: x => Math.sqrt(x), inv: x => 1 / x, neg: x => -x, abs: x => Math.abs(x), sin: x => Math.sin(x * Math.PI / 180), cos: x => Math.cos(x * Math.PI / 180),
     tan: x => Math.tan(x * Math.PI / 180), log: x => Math.log10(x), ln: x => Math.log(x), p10: x => Math.pow(10, x), fact: x => { if (x < 0 || x > 170 || x % 1) return NaN; let r = 1; for (let i = 2; i <= x; i++) r *= i; return r; },

@@ -1,5 +1,99 @@
 # Changelog
 
+## 1.1-acceptance UI follow-up (this tree, unreleased)
+
+- **An installed session now opens on the lock screen.** LuminaOS signs the
+  desktop user in automatically (the live ISO depends on it), so the desktop
+  used to appear with no password. `lumina-shell` now marks the overlay with
+  `lock=1` when `lockOnStartup` is on and the session is not the live ISO; the
+  overlay opens the Lumina lock layer and focuses the password field before
+  the desktop is usable. The clock, wallpaper and account name come from the
+  same session data as Super+L. Accounts gains a "Require password at
+  startup" switch. The lock also keeps the keyboard: a first-boot Welcome
+  window or an autostart app that maps behind it can no longer take focus,
+  and the first password can be typed without clicking the field (WebKit
+  gives the page focus after `showAuth()` and resets DOM focus to `<body>`;
+  the page now refocuses on focus and routes stray keys into the field).
+- **The boot curtain never drew on Debian 13.** `SplashWindow` called
+  `cairo.Context.set_source_pixbuf()`, which pycairo does not have; the draw
+  handler aborted every frame, so a fresh session showed a bare root window
+  until WebKit painted (measured 10-25 s on the 2 GB acceptance VM). It now
+  uses `Gdk.cairo_set_source_pixbuf`, goes true fullscreen (a positioned
+  splash window was pushed below the top bar strut, leaving a strip of
+  desktop visible), and with the startup lock the curtain stays up until the
+  lock page reports its own first paint (`lock-ready`) rather than fading on
+  the hidden desktop's paint; a 14 s safety still lifts it if the overlay is
+  broken.
+- **Selecting a wallpaper did nothing on the installed 1.0 desktop.** The
+  client's `post()` sent no API token, so `/api/settings` and
+  `/api/wallpaper/upload` answered 401 and the click handler discarded the
+  failure. The 1.1 client sends `X-Lumina-Token`, fetches `/api/auth/token`
+  once on the first 401 and retries.
+- **Own pictures were misrouted when the path was not absolute.** A target
+  like `~/Pictures/a.jpg` or `Pictures/a.jpg` fell into the bundled-name
+  branch, so a name that does not exist was saved and the desktop kept the
+  old background. `L.wallpaper()` now expands `~`, treats anything with a
+  directory component as a file, and resolves relative paths against the
+  home folder (Windows drive paths included for the test harness).
+- **User pictures showed as broken thumbnails in the picker.** They were
+  painted from token-protected `/api/fs/raw`, which an `<img>` cannot
+  authenticate. A new open, cached `/api/wallpaper/preview` endpoint serves
+  a 520x360 crop and is used by `/api/wallpapers`.
+- **A missing wallpaper is now an error, not a silent no-op.**
+  `set_settings` validates the target through `wallpaper_file()` and returns
+  "That picture could not be found". `wallpaper_file()` also confines
+  `user:` names to the wallpaper folder.
+- **This PC icon artwork.** The grey bar became a monitor showing a miniature
+  Lumina aurora wallpaper, with a coral power light and a proper stand. The
+  Devices and drives view uses a new matching disk icon (`drive.svg`) for
+  each drive instead of repeating the PC icon; `tools/gen-icons.py` generates
+  both.
+- **Renames finished.** Source root, both VirtualBox VMs/folders/configs, and
+  the SSH key now use LuminaOS names; the VM still boots as `luminaos-pc`.
+- Verified the full picker flow in Chromium against the real 1.1 API and a
+  clean profile: bundled tile, Browse photos with a `~/Pictures/...` path,
+  user thumbnail preview, invalid path error, and the desktop repainting over
+  SSE. No failed requests.
+- Tests: 146 pass (security 42, features 17, installer 8, release 7,
+  motion 14, performance 58) plus the import smoke test.
+
+## 1.1-acceptance UI repair (this tree, unreleased)
+
+Booted the 1.1 acceptance VM at 1920x1080 and fixed the defects visible on
+the first desktop (all reproduced in the live VM before and after the fix):
+
+- **The shell rate-limited itself.** All GETs shared one 60/10s per-IP bucket,
+  including the ~40 `<img>` requests the dock and desktop paint at login and
+  the wallpaper image. Measured on the VM: 60x200 then 20x429 within 10s. The
+  tail of the burst -- the icons and the wallpaper -- got 429, so WebKit drew
+  its broken-image glyph in every dock/desktop button and the desktop went
+  black. `/ui/*` is now unthrottled and icons/wallpapers/thumbnails/SSE use a
+  separate 1200/10s `asset` bucket; data endpoints keep the 60/10s limit.
+  Icons also retry a transient failure before falling back, and a wallpaper
+  that never loads falls back to a gradient instead of a black screen.
+- **The event streams starved ordinary requests.** Every one of the six shell
+  windows opened its own `/api/events`, and every app window added another.
+  WebKit allows six connections per host, so `/api/fs/places` and `/api/apps`
+  could hang forever (no desktop icons, a dock with only one or two buttons).
+  The desktop window now owns one stream and mirrors events to the other
+  windows over a `BroadcastChannel`.
+- **App windows and the shell crashed on WebKitGTK 2.54.** `Settings.set_cache_model`
+  was removed in 2.46 and `set_allow_modaldialogs` was renamed to
+  `set_allow_modal_dialogs`; either call raised `AttributeError` during window
+  construction. All version-specific setters are probed with `hasattr`.
+- **The first-run Welcome window painted only a small clipped box.** An endless
+  transform animation on a filtered logo and the animated `background-clip:text`
+  shimmer produced mis-sized composited layers on llvmpipe. Both effects were
+  replaced with static equivalents (glow via `text-shadow`); the window now
+  renders at its full 892x612 size with the footer buttons.
+- **The dock could stay blank or show a single button after a shell restart.**
+  The pill was permanently composited by `transform: translateX(-50%)` and
+  gained its items after the first paint. It is now centred by a flex wrapper,
+  and the shell periodically re-sends geometry/redraws its shell views so a
+  missed first paint self-heals.
+- Security suite: 42 tests (new asset-bucket regression test), import smoke,
+  feature suite and JS syntax checks all pass.
+
 ## 1.1-hardening (this tree, unreleased)
 
 Everything below was verified against the shipped 1.0.1 tarball

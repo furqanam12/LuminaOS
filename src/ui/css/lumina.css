@@ -10,7 +10,56 @@
   --spring-soft: cubic-bezier(.22, 1.1, .36, 1);
   --ease-out: cubic-bezier(.16, 1, .3, 1);
   --ease-in: cubic-bezier(.55, 0, .7, .2);
-  --t-fast: 140ms; --t: 260ms; --t-slow: 420ms;
+
+  /* ---- motion system (Phase 0) ---------------------------------------
+     Four timing tiers, four curves.  Feedback stays under 120ms so input
+     never feels delayed; navigation settles by 240ms; spatial transitions
+     (windows, sheets, task view) stop before 400ms.  Ambient motion is
+     reserved for boot and the lock screen. */
+  --m-feedback: 110ms;
+  --m-swift: 170ms;
+  --m-standard: 240ms;
+  --m-spatial: 380ms;
+  --m-screen: 460ms;
+  --m-stagger: 24ms;
+
+  --ease-standard: cubic-bezier(.2, .8, .2, 1);
+  --ease-enter: cubic-bezier(.16, 1, .3, 1);
+  --ease-exit: cubic-bezier(.4, 0, 1, 1);
+  --ease-spring: cubic-bezier(.34, 1.3, .64, 1);
+
+  /* Legacy aliases: existing surfaces inherit the new tiers without a
+     risky rewrite of every declaration. */
+  --t-fast: var(--m-feedback);
+  --t: var(--m-standard);
+  --t-slow: var(--m-spatial);
+
+  /* macOS traffic-light window buttons */
+  --tl-red: #ff5f56; --tl-red-rgb: 255, 95, 86;
+  --tl-yellow: #ffbd2e; --tl-yellow-rgb: 255, 189, 46;
+  --tl-green: #27c93f; --tl-green-rgb: 39, 201, 63;
+
+  /* window motion: closer to macOS window-open/close springs */
+  --win-open: cubic-bezier(.16, 1.2, .3, 1.08);
+  --win-close: cubic-bezier(.42, 0, .64, 1);
+
+  /* HarmonyOS-style glass blur radius (painted backdrop via --wall-blur) */
+  --glass-blur: 18px;
+
+  /* ---- motion system -------------------------------------------------
+     HarmonyOS / macOS style: continuous mass, no hard stops, springy entry,
+     decelerating exit.  Curves tuned so surfaces feel physical but never
+     overshoot into the wallpaper.  */
+  --ease-std: var(--ease-standard);                   /* standard surface move */
+  --ease-entrance: var(--ease-enter);                 /* decorative enter, quick settle */
+  --spring-ui: cubic-bezier(.28, 1.16, .38, 1);       /* sheets, panels with gentle bounce */
+  --spring-control: cubic-bezier(.34, 1.42, .48, 1);  /* controls, icons, dots, press feedback */
+  --dur-1: var(--m-feedback);   /* state change: hover, press, chip */
+  --dur-2: var(--m-swift);      /* small objects: tiles, chips, list rows, menu items */
+  --dur-3: var(--m-standard);   /* menus, dialogs, context menus */
+  --dur-4: var(--m-spatial);    /* panels, sheets, windows, control centre */
+  --dur-5: var(--m-screen);     /* full-screen layers, launchpad */
+  --scroll-smooth: smooth;
 }
 .dark {
   --fg: #f2f2f7; --fg-2: rgba(242,242,247,.72); --fg-3: rgba(242,242,247,.48); --fg-4: rgba(242,242,247,.28);
@@ -32,14 +81,60 @@
   --sel: rgba(var(--accent-rgb), .12); --hover: rgba(0,0,0,.045);
   color-scheme: light;
 }
-.reduce-motion *, .reduce-motion *::before, .reduce-motion *::after {
-  animation-duration: 1ms !important; animation-delay: 0ms !important;
+/* Reduced motion keeps comprehension: short opacity/colour crossfades stay,
+   while spatial movement, springs, parallax and loops are removed.  "Off"
+   collapses everything to an immediate state change.  The OS preference is
+   honoured even when the in-app setting is Full. */
+html.reduce-motion *,
+html.reduce-motion *::before,
+html.reduce-motion *::after {
+  animation-duration: 1ms !important;
+  animation-delay: 0ms !important;
   animation-iteration-count: 1 !important;
-  transition-duration: 1ms !important; transition-delay: 0ms !important;
+  transition-property: opacity, color, background-color, border-color, fill, stroke !important;
+  transition-duration: 120ms !important;
+  transition-delay: 0ms !important;
 }
+html.motion-off *,
+html.motion-off *::before,
+html.motion-off *::after {
+  animation-duration: 1ms !important;
+  animation-delay: 0ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 1ms !important;
+  transition-delay: 0ms !important;
+}
+html.reduce-motion, html.motion-off { --scroll-smooth: auto; }
+/* Only during an explicit theme/accent change: cross-fade surface colours
+   without making every hover pay for a colour transition. */
+html.theme-shift, html.theme-shift body, html.theme-shift .titlebar, html.theme-shift .side,
+html.theme-shift .main, html.theme-shift .card, html.theme-shift .row, html.theme-shift .glass,
+html.theme-shift .glass::after, html.theme-shift .tile, html.theme-shift .ccard,
+html.theme-shift .nitem, html.theme-shift .toast, html.theme-shift .menu {
+  transition: background-color 220ms var(--ease-standard), color 220ms var(--ease-standard),
+              border-color 220ms var(--ease-standard) !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  html:not(.motion-off) *,
+  html:not(.motion-off) *::before,
+  html:not(.motion-off) *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-property: opacity, color, background-color, border-color, fill, stroke !important;
+    transition-duration: 120ms !important;
+    transition-delay: 0ms !important;
+  }
+  html { --scroll-smooth: auto; }
+}
+/* Software renderers cannot afford the task-view 3D pass. */
+html.software-gpu .tw .th { transform: none !important; }
 .no-shadows { --shadow: 0 0 0 transparent; }
 
 * { box-sizing: border-box; }
+html { scroll-behavior: var(--scroll-smooth); }
+/* Smooth theme transitions (dark <-> light, accent changes) */
+html { transition: background-color var(--t-fast), color var(--t-fast); }
 html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; height: 100%; }
 body {
   font-family: var(--font); font-size: 13px; color: var(--fg); -webkit-font-smoothing: antialiased;
@@ -62,10 +157,22 @@ img { -webkit-user-drag: none; }
   border: 1px solid var(--glass-line);
   box-shadow: var(--shadow), inset 0 1px 0 rgba(255,255,255,.06);
   position: relative; isolation: isolate;
+  /* No live backdrop-filter: WebKitGTK on llvmpipe composites it against the
+     transparent view, not the screen contents, which paints a hard dark band
+     across the middle of every surface.  The frosted look is painted by
+     --wall-blur on .glass::before instead. */
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
+/* No live backdrop-filter anywhere.
+   WebKitGTK composites it against the transparent view, not against whatever
+   is actually on screen, so the "blurred" area came out as a pale wash on the
+   top bar and, on llvmpipe, as a hard dark band across the middle of every
+   window.  The frosted look is already painted by --wall-blur on .glass::before,
+   so dropping the filter costs nothing visually and removes the band. */
 .glass::before {
   content: ""; position: absolute; inset: 0; border-radius: inherit; z-index: -1;
-  background-image: var(--wall-blur); background-size: var(--scr-w) var(--scr-h);
+  background-image: var(--wall-blur); background-size: var(--scr-w) var(--scr-h); background-repeat: no-repeat;
   background-position: calc(var(--gx, 0px) * -1) calc(var(--gy, 0px) * -1);
   opacity: var(--glass-op, 1);
 }
@@ -100,7 +207,7 @@ img { -webkit-user-drag: none; }
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 32px; padding: 0 14px;
   border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--card); color: var(--fg);
-  transition: background var(--t-fast), transform var(--t-fast) var(--spring), border-color var(--t-fast);
+  transition: background var(--dur-1) var(--ease-std), transform var(--dur-1) var(--spring-control), border-color var(--dur-1) var(--ease-std), box-shadow var(--dur-2) var(--ease-std);
   white-space: nowrap; outline: none;
 }
 .btn:hover { background: var(--card-h); }
@@ -114,7 +221,7 @@ img { -webkit-user-drag: none; }
 .btn svg { width: 16px; height: 16px; }
 .icon-btn {
   width: 32px; height: 32px; display: inline-grid; place-items: center; border-radius: var(--r-sm); border: 0;
-  background: transparent; color: var(--fg-2); transition: background var(--t-fast), transform var(--t-fast) var(--spring);
+  background: transparent; color: var(--fg-2); transition: background var(--dur-1) var(--ease-std), transform var(--dur-1) var(--spring-control), color var(--dur-1) var(--ease-std);
 }
 .icon-btn:hover { background: var(--hover); color: var(--fg); }
 .icon-btn:active { transform: scale(.9); }
@@ -123,7 +230,7 @@ img { -webkit-user-drag: none; }
 /* inputs */
 .input {
   height: 32px; border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--input);
-  padding: 0 10px; outline: none; transition: border-color var(--t-fast), box-shadow var(--t-fast);
+  padding: 0 10px; outline: none; transition: border-color var(--dur-2) var(--ease-std), box-shadow var(--dur-2) var(--ease-std), background var(--dur-2) var(--ease-std);
   border-bottom-color: var(--line-2);
 }
 .input:focus { border-color: rgba(var(--accent-rgb), .8); box-shadow: 0 0 0 3px rgba(var(--accent-rgb), .18); }
@@ -263,8 +370,9 @@ select.input option { background: var(--bg); color: var(--fg); }
 
 /* Alt+Tab window switcher */
 .switcher { position: fixed; inset: 0; background: rgba(10,10,14,.6); display: grid; place-items: center;
-  z-index: 2100; opacity: 0; pointer-events: none; transition: opacity var(--t); backdrop-filter: blur(6px); }
+  z-index: 2100; opacity: 0; pointer-events: none; transition: opacity var(--t); }
 .switcher.on { opacity: 1; pointer-events: auto; }
+.switcher { background: rgba(8,8,12,.72); }
 .switcher-panel { display: flex; gap: 16px; padding: 24px; background: var(--bg-win); border: 1px solid var(--line-2);
   border-radius: 16px; box-shadow: var(--shadow); }
 .switch-item { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-radius: 10px;
@@ -279,8 +387,48 @@ select.input option { background: var(--bg); color: var(--fg); }
 .qbtn:hover { background: var(--hover); color: var(--fg); }
 .qs-panel { position: fixed; top: 34px; right: 12px; width: 260px; background: var(--glass-strong);
   border: 1px solid var(--line-2); border-radius: 12px; box-shadow: var(--shadow); padding: 10px;
-  display: none; flex-direction: column; gap: 10px; z-index: 1500; }
-.qs-panel.show { display: flex; }
+  display: none; flex-direction: column; gap: 10px; z-index: 1500; transform-origin: top right; }
+.qs-panel.show { display: flex; animation: menuIn 160ms var(--spring-soft); }
 .qs-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 12.5px; }
 .qs-row span:first-child { color: var(--fg-2); }
 .qs-slider { width: 120px; accent-color: var(--accent); }
+/* ---------- motion presets (HarmonyOS) ----------
+   Shared durations so every surface leaves and arrives on the same rhythm.
+   Reduced motion keeps short fades and drops spatial movement; Motion Off
+   collapses the same rules to an immediate state change. */
+.menu { border-radius: 14px; transform-origin: top left; animation: menuIn var(--dur-2) var(--spring-ui); }
+.menu.out { animation: menuOut 140ms var(--ease-exit) forwards; pointer-events: none; }
+@keyframes menuOut { to { opacity: 0; transform: scale(.96) translateY(-3px); } }
+.menu .mi { transition: background var(--dur-1) var(--ease-std); }
+.modal-bg { animation: scrimIn var(--dur-3) var(--ease-std); }
+.modal-bg.out { animation: scrimOut 160ms var(--ease-exit) forwards; pointer-events: none; }
+.modal { border-radius: 18px; animation: sheetIn var(--dur-4) var(--spring-ui); }
+.modal-bg.out .modal { animation: sheetOut 160ms var(--ease-exit) forwards; }
+@keyframes scrimIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes scrimOut { to { opacity: 0; } }
+@keyframes sheetIn { from { opacity: 0; transform: scale(.92) translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes sheetOut { to { opacity: 0; transform: scale(.95) translateY(6px); } }
+/* cards get the HarmonyOS 16-18px radius + a lifted transition instead of snapping */
+.card, .row { transition: background var(--dur-1) var(--ease-std), border-color var(--dur-1) var(--ease-std), box-shadow var(--dur-2) var(--spring-control); }
+.row.click:hover { box-shadow: 0 4px 14px rgba(0,0,0,.12); }
+/* tiles that respond to press: scale down on down, spring back on up */
+.pressable { transition: transform var(--dur-2) var(--spring-control), background var(--dur-1) var(--ease-std); }
+.pressable:active { transform: scale(.96); }
+.high-contrast .card, .high-contrast .row, .high-contrast .menu, .high-contrast .modal { border-width: 1.5px; }
+.high-contrast .menu .mi:hover, .high-contrast .row.click:hover { background: var(--hover); box-shadow: inset 0 0 0 1.5px var(--fg-3); }
+/* ---------- press feedback ----------
+   HarmonyOS acknowledges touch immediately: 100ms down, spring back on
+   release.  Applies to shell chrome; material lists opt in with .pressable. */
+.chip, .qbtn, .nav, .menu .mi, .row.click { transition: transform var(--dur-2) var(--spring-control), background var(--dur-1) var(--ease-std); }
+.chip:active, .qbtn:active, .nav:active, .row.click:active, .menu .mi:active { transform: scale(.97); }
+.menu .mi:active { background: var(--hover); }
+
+/* ---------- cost control ----------
+   Horizon/llvmpipe cannot afford a backdrop filter per surface on top of
+   the painted wallpaper blur, so the wallpaper already carries the frost. */
+.no-transparency .glass, .no-transparency .titlebar, .no-transparency .toast, .no-transparency .modal {
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; transition-duration: 1ms !important; }
+}

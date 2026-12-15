@@ -10,16 +10,22 @@
 .titlebar { background: transparent; }
 .stage { flex: 1; position: relative; overflow: hidden; }
 .step { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 10px 50px 80px; text-align: center;
-  opacity: 0; pointer-events: none; transform: translateX(60px); transition: opacity 420ms var(--ease-out), transform 520ms var(--spring-soft); }
+  opacity: 0; pointer-events: none; transform: translateX(36px); transition: opacity 260ms var(--ease-out), transform 320ms var(--ease-enter); }
 .step.on { opacity: 1; pointer-events: auto; transform: none; }
 .step.past { transform: translateX(-60px); }
 .step h1 { font-size: 34px; font-weight: 700; margin: 0 0 8px; letter-spacing: -.02em; }
 .step p { color: var(--fg-2); max-width: 520px; line-height: 1.55; margin: 0 0 22px; }
-.hello { font-size: 64px; font-weight: 700; letter-spacing: -.03em; background: linear-gradient(90deg, #ff9a9e, var(--accent), #a18cd1, #fbc2eb); background-size: 300% 100%;
-  -webkit-background-clip: text; color: transparent; animation: shimmer 6s linear infinite; }
-@keyframes shimmer { to { background-position: 300% 0; } }
-.logo { width: 96px; height: 96px; margin-bottom: 14px; animation: float 4s ease-in-out infinite; filter: drop-shadow(0 12px 30px rgba(var(--accent-rgb), .5)); }
-@keyframes float { 50% { transform: translateY(-8px) rotate(4deg); } }
+/* No background-clip:text + animated gradient here.  On WebKitGTK 2.54 with
+   llvmpipe (VirtualBox) that combination allocates the page's composited
+   surface at the size of this one text box, so the window shows a tiny slab of
+   "Hello" and nothing else.  A solid accent colour with a soft glow is the
+   same idea without a layer that can break the page. */
+.hello { font-size: 64px; font-weight: 700; letter-spacing: -.03em; color: var(--accent);
+  text-shadow: 0 8px 34px rgba(var(--accent-rgb), .45); }
+/* The logo used to run an endless transform animation on top of a drop-shadow
+   filter, which broke the page surface the same way; both are gone and the
+   logo still animates in with its step. */
+.logo { width: 96px; height: 96px; margin-bottom: 14px; }
 .opts { display: flex; gap: 16px; }
 .opt { width: 200px; border-radius: 14px; border: 2px solid var(--line-2); overflow: hidden; background: var(--card); transition: transform var(--t) var(--spring), border-color var(--t-fast); }
 .opt:hover { transform: translateY(-4px); } .opt.on { border-color: var(--accent); }

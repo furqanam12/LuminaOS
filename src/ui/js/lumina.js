@@ -172,16 +172,63 @@
         throw e;
       }
     },
+    /** Set the wallpaper from either a bundled name ("aurora.jpg") or a file
+     *  path ("/home/me/Pictures/x.jpg", "~/Pictures/x.jpg").  Resolves with
+     *  the applied name and rejects with a sentence that can be shown. */
+    async wallpaper(target) {
+      if (!target) throw new Error('No picture selected');
+      let t = String(target).trim().replace(/^file:\/\//i, '');
+      if (!t) throw new Error('No picture selected');
+      const home = ((this.sys || {}).home || '').replace(/\/+$/, '');
+      // Expand a leading ~ ourselves when we know the home folder; the API
+      // also expands it, but routing needs the slash to see a file path.
+      if (t === '~') t = home || t;
+      else if (/^~[\\/]/.test(t)) t = (home || '~') + t.slice(1);
+      // Anything with a directory component is a picture on disk, not a
+      // bundled name.  "~/Pictures/a.jpg" and "Pictures/a.jpg" used to fall
+      // into the bundled branch and silently apply a name that does not exist.
+      const isAbs = t.startsWith('/') || /^[A-Za-z]:[\\/]/.test(t);
+      const isPath = isAbs || /[\\/]/.test(t);
+      if (!isPath) {
+        await this.setSettings({ wallpaper: t });
+        return t;
+      }
+      if (home && !isAbs) t = home + '/' + t.replace(/^\.\//, '');
+      const r = await this.post('/api/wallpaper/upload', { path: t });
+      if (!r || !r.ok) throw new Error((r && r.error) || 'Could not set that picture');
+      const s = this.settings || {};
+      this.settings = Object.assign({}, s, { wallpaper: r.wallpaper });
+      this.applySettings();
+      this.emit('settings', this.settings);
+      return r.wallpaper;
+    },
 
     applyGeom() {
       const g = this.geom || { w: screen.width, h: screen.height };
       const r = document.documentElement.style;
       r.setProperty('--scr-w', g.w + 'px'); r.setProperty('--scr-h', g.h + 'px');
     },
+    motionLevel() {
+      const s = this.settings || {};
+      if (s.motionLevel === 'full' || s.motionLevel === 'subtle' || s.motionLevel === 'off') return s.motionLevel;
+      return s.reduceMotion ? 'off' : 'full';
+    },
+    motionOn() { return this.motionLevel() === 'full'; },
+    applySys() {
+      const gpu = (((this.sys || {}).gpu) || '').toString().toLowerCase();
+      const soft = /llvmpipe|softpipe|virgl|swiftshader|software|mesa offscreen/.test(gpu);
+      document.documentElement.classList.toggle('software-gpu', soft);
+    },
     applySettings() {
       const s = this.settings; if (!s) return;
       const h = document.documentElement;
-      h.classList.toggle('reduce-motion', s.reduceMotion === true);
+      const level = this.motionLevel();
+      // Subtle and Off both disable JS-driven motion (dock zoom, genie paths),
+      // while the CSS classes decide how much visual transition remains.
+      s.reduceMotion = level !== 'full';
+      h.classList.toggle('reduce-motion', level !== 'full');
+      h.classList.toggle('motion-subtle', level === 'subtle');
+      h.classList.toggle('motion-off', level === 'off');
       h.classList.toggle('dark', s.theme !== 'light');
       h.classList.toggle('light', s.theme === 'light');
       h.classList.toggle('no-transparency', s.transparency === false);
@@ -201,6 +248,13 @@
       const wv = encodeURIComponent(s.wallpaper);
       h.style.setProperty('--wall-blur', s.transparency === false ? 'none' : `url("/api/wallpaper/blur?name=${wv}&theme=${s.theme}")`);
       h.style.setProperty('--wall', `url("/api/wallpaper/file?name=${wv}")`);
+      const themeKey = s.theme + '|' + s.accent;
+      if (this._themeKey && this._themeKey !== themeKey) {
+        h.classList.add('theme-shift');
+        clearTimeout(this._themeTimer);
+        this._themeTimer = setTimeout(() => h.classList.remove('theme-shift'), 280);
+      }
+      this._themeKey = themeKey;
       this.applyGeom();
     },
     appIcon(app) {
@@ -212,7 +266,52 @@
       const ic = typeof app === 'string' ? '' : app.icon;
       return ic ? '/api/icon?size=128&name=' + encodeURIComponent(ic) : '/ui/img/apps/launchpad.svg';
     },
+    /* Icon/image loader that never leaves a broken-image glyph behind.
+       A single transient failure (a 429 while the session is still starting,
+       a thumbnail race) used to stick for the whole session, which is how the
+       dock ended up full of empty boxes.  Retry a few times with backoff, then
+       fall back to a generic icon. */
+    imgFail(img, fallback) {
+      const n = Number(img.dataset.retry || 0);
+      if (!img.dataset.src) img.dataset.src = img.getAttribute('src') || '';
+      if (n < 4) {
+        img.dataset.retry = n + 1;
+        const base = img.dataset.src.split('#')[0];
+        const url = base + (base.includes('?') ? '&' : '?') + 'r=' + (n + 1);
+        setTimeout(() => { img.src = url; }, 250 + n * 600);
+        return;
+      }
+      if (fallback && (img.getAttribute('src') || '').indexOf(fallback) < 0) img.src = fallback;
+    },
     connect() {
+      // ONE event stream per session, not one per window.
+      //
+      // WebKit keeps at most six HTTP/1.1 connections per host.  Six shell
+      // windows (desktop, topbar, dock, overlay, toasts, perf) plus every open
+      // app window each held an always-open /api/events stream, so all six
+      // sockets were parked on streams and ordinary requests queued forever:
+      // the desktop's /api/fs/places never returned (no desktop icons) and the
+      // dock's /api/apps sometimes never did either (a stub of a dock).
+      //
+      // The desktop window owns the single stream and mirrors every event to
+      // the other windows over a BroadcastChannel; app windows are followers
+      // too, so opening apps can no longer starve the shell.
+      if (this._streamStarted) return;
+      this._streamStarted = true;
+      let bc = null;
+      try { bc = new BroadcastChannel('lumina-events'); } catch (e) { bc = null; }
+      this._bc = bc;
+      const isOwner = this.win === 'desktop' || !bc;
+      if (bc && !isOwner) {
+        bc.onmessage = (ev) => {
+          const m = ev.data;
+          if (!m || typeof m !== 'object') return;
+          if (m.event === 'settings') { this.settings = m.data; this.applySettings(); }
+          this.emit(m.event, m.data);
+        };
+        this.emit('connected');
+        return;
+      }
       // EventSource cannot set headers, so the per-boot token goes in the
       // query string; the server never logs query strings.
       const tok = encodeURIComponent(localStorage.getItem('lumina-token') || '');
@@ -221,9 +320,24 @@
         let m; try { m = JSON.parse(e.data); } catch (_) { return; }
         if (m.event === 'settings') { this.settings = m.data; this.applySettings(); }
         this.emit(m.event, m.data);
+        if (bc) { try { bc.postMessage(m); } catch (_) { } }
       };
-      es.onerror = () => { es.close(); setTimeout(() => this.connect(), 1500); this.emit('disconnected'); };
-      es.onopen = () => this.emit('connected');
+      es.onerror = () => {
+        es.close();
+        this._streamStarted = false;
+        setTimeout(() => this.connect(), 1500);
+        this.emit('disconnected');
+      };
+      es.onopen = () => {
+        this.emit('connected');
+        // Re-read settings on every (re)connect: a change made while the
+        // stream was down -- a new wallpaper, a theme switch -- would
+        // otherwise never reach this window.
+        this.get('/api/settings').then(s => {
+          if (!s || typeof s.theme !== 'string') return;
+          this.settings = s; this.applySettings(); this.emit('settings', s);
+        }).catch(() => { });
+      };
     },
     async init() {
       for (let i = 0; i < 60; i++) {
@@ -233,7 +347,7 @@
       this.connect();
       this.native('ready');
       this.ready = true;
-      this.get('/api/sys').then(s => { this.sys = s; this.emit('sys', s); });
+      this.get('/api/sys').then(s => { this.sys = s; this.applySys(); this.emit('sys', s); });
       return this.settings;
     },
 
@@ -285,7 +399,9 @@
         m.appendChild(d);
       });
       document.body.appendChild(m);
-      const r = m.getBoundingClientRect();
+      // offsetWidth/Height: layout size, unaffected by the open animation
+      const r = { width: m.offsetWidth, height: m.offsetHeight };
+      m.style.transformOrigin = 'top left';
       if (x + r.width > innerWidth - 6) { x = Math.max(6, x - r.width); m.style.transformOrigin = 'top right'; }
       if (y + r.height > innerHeight - 6) { y = Math.max(6, y - r.height); }
       m.style.left = x + 'px'; m.style.top = y + 'px';
@@ -294,7 +410,14 @@
       return m;
     },
     closeMenu() {
-      if (L._menu) { L._menu.remove(); L._menu = null; document.removeEventListener('mousedown', L._menuOut); L._menuClose && L._menuClose(); }
+      const m = L._menu;
+      if (!m) return;
+      L._menu = null;
+      document.removeEventListener('mousedown', L._menuOut);
+      // fade before detaching; .out already drops pointer events
+      m.classList.add('out');
+      setTimeout(() => m.remove(), 150);
+      L._menuClose && L._menuClose();
     },
 
     /* modal dialog inside the current page */
@@ -314,8 +437,8 @@
           if (done) return;
           done = true;
           document.removeEventListener('keydown', onKey, true);
-          bg.style.animation = 'fadeIn 120ms reverse forwards';
-          setTimeout(() => bg.remove(), 120);
+          bg.classList.add('out');
+          setTimeout(() => bg.remove(), 160);
           res(v);
         }
         function pick(i) { close(i === 0 ? (inp ? inp.value : true) : (index ? i : null)); }

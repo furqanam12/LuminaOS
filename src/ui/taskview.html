@@ -4,24 +4,30 @@
 <style>
   body { margin: 0; background: #0a0a10; color: #fff; overflow: hidden; }
   #bg { position: fixed; inset: 0; background: var(--wall-blur) center/cover; filter: brightness(.5); z-index: -1; }
-  #wins { position: fixed; left: 60px; right: 60px; top: 64px; bottom: 40px; display: flex; flex-wrap: wrap;
-    align-content: center; justify-content: center; gap: 34px; overflow: auto; padding: 10px; }
-  .tw { width: 340px; display: flex; flex-direction: column; gap: 8px; animation: twIn 420ms var(--spring) both; cursor: pointer; }
+  #wins { position: fixed; left: 40px; right: 40px; top: 56px; bottom: 46px; display: flex; flex-wrap: wrap;
+    align-content: center; justify-content: center; gap: 46px; overflow: auto; padding: 14px; }
+  .tw { width: 380px; display: flex; flex-direction: column; gap: 10px; animation: twIn 340ms var(--spring-ui) both; cursor: pointer; }
   .tw .h { display: flex; align-items: center; gap: 8px; font-size: 12.5px; padding: 0 4px; }
   .tw .h img { width: 18px; height: 18px; }
   .tw .h span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tw .h .x { width: 24px; height: 24px; border-radius: 6px; display: grid; place-items: center; opacity: 0;
     background: rgba(255,255,255,.12); transition: opacity 120ms; }
   .tw:hover .h .x { opacity: 1; }
-  .tw .h .x:hover { background: #e81123; }
+  .tw .h .x:hover { background: var(--tl-red); }
   .tw .h .x svg { width: 13px; height: 13px; }
-  .tw .th { height: 200px; border-radius: 12px; overflow: hidden; background: rgba(30,30,40,.7);
-    border: 1px solid rgba(255,255,255,.12); display: grid; place-items: center; box-shadow: 0 16px 40px rgba(0,0,0,.4);
-    transition: transform 240ms var(--spring), border-color 200ms, box-shadow 200ms; }
-  .tw:hover .th { transform: scale(1.03); border-color: rgba(var(--accent-rgb), .9); }
-  .tw .th img.shot { width: 100%; height: 100%; object-fit: contain; }
-  .tw .th img.big { width: 72px; height: 72px; }
-  @keyframes twIn { from { opacity: 0; transform: scale(.9) translateY(16px); } to { opacity: 1; transform: none; } }
+  .tw .th { height: 230px; border-radius: 14px; overflow: hidden; background: rgba(30,30,40,.65);
+    border: 1px solid rgba(255,255,255,.14); display: grid; place-items: center; box-shadow: 0 20px 50px rgba(0,0,0,.5);
+    transition: transform 240ms var(--spring-ui), border-color 200ms, box-shadow 200ms;
+    transform: scale(.995); transform-origin: center; }
+  .tw:hover .th { transform: scale(1.035); border-color: rgba(var(--accent-rgb), .9); box-shadow: 0 24px 60px rgba(var(--accent-rgb), .25); }
+  /* a thumb is a scale model of the window: the screenshot keeps its own
+     aspect ratio, so a 16:9 window in this 1.65:1 frame leaves wallpaper bars
+     on both sides.  Crop instead. */
+  .tw .th img.shot { width: 100%; height: 100%; object-fit: cover; }
+  .tw .th img.big { width: 80px; height: 80px; filter: drop-shadow(0 4px 12px rgba(0,0,0,.4)); }
+  @keyframes twIn { from { opacity: 0; transform: scale(.9) translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes twOut { to { opacity: 0; transform: scale(.9) translateY(14px); } }
+.tw.out { animation: twOut 200ms var(--win-close) forwards; pointer-events: none; }
   .empty { position: fixed; inset: 0; display: grid; place-items: center; color: rgba(255,255,255,.7); font-size: 14px; }
   #hint { position: fixed; left: 0; right: 0; bottom: 14px; text-align: center; font-size: 12px; color: rgba(255,255,255,.55); }
 </style></head><body>
@@ -29,11 +35,12 @@
 <script src="js/lumina.js"></script>
 <script>
 const L = Lumina, $ = s => document.getElementById(s);
-let wins = [], closing = false;
+let wins = [], closing = false, winsSig = '', closeAt = 0;
 
 function close() {
-  if (closing) return; closing = true;
-  L.native('taskview', { show: false });
+  if (closing) return; closing = true; closeAt = Date.now();
+  document.querySelectorAll('.tw').forEach(el => el.classList.add('out'));
+  setTimeout(() => L.native('taskview', { show: false }), 200);
 }
 function render() {
   const box = $('wins');
@@ -43,8 +50,8 @@ function render() {
     const shot = w.minimized
       ? `<img class="big" src="${L.esc(icon)}">`
       : `<img class="shot" src="${L.tokenUrl('/api/winthumb?xid=' + w.xid + '&w=520&t=' + Date.now())}" onerror="this.className='big';this.src='${L.esc(icon)}'">`;
-    return `<div class="tw" data-i="${i}" style="animation-delay:${i * 35}ms">
-      <div class="h"><img src="${L.esc(icon)}" onerror="this.src='img/app-generic.svg'"><span>${L.esc(w.title || w.app || 'Window')}</span>
+    return `<div class="tw" data-i="${i}" style="animation-delay:${Math.min(i, 6) * 20}ms">
+      <div class="h"><img src="${L.esc(icon)}" onerror="Lumina.imgFail(this,'img/app-generic.svg')"><span>${L.esc(w.title || w.app || 'Window')}</span>
       <div class="x" data-x="${i}" title="Close">${L.icon('x')}</div></div>
       <div class="th">${shot}</div></div>`;
   }).join('');
@@ -63,7 +70,13 @@ function render() {
     x.closest('.tw').style.opacity = '.3';
   });
 }
-L.on('windows', ws => { wins = ws || []; render(); });
+L.on('windows', ws => {
+  if (Date.now() - closeAt > 500) closing = false;
+  wins = ws || [];
+  const sig = JSON.stringify(wins.map(w => [w.xid, w.title, w.minimized, w.active]));
+  if (sig === winsSig) return;
+  winsSig = sig; render();
+});
 document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
 document.addEventListener('mousedown', e => { if (!e.target.closest('.tw')) close(); });
 

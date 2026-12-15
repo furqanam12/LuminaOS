@@ -31,7 +31,7 @@ FILES = {
     "Keyboard shortcuts": "/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-keyboard-shortcuts.xml",
 }
 SETTING_KEYS = [
-    "theme", "accent", "wallpaper", "reduceMotion", "transparency", "dockMagnify",
+    "theme", "accent", "wallpaper", "reduceMotion", "motionLevel", "transparency", "dockMagnify",
     "perfShadows", "performancePreset", "uiScale", "highContrast", "strongFocus",
     "focus", "focusUntil", "quietStart", "quietEnd", "notificationRules", "widgets",
 ]

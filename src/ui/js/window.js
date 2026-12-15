@@ -13,8 +13,59 @@
     { cols: '1fr', rows: '1fr', cells: [['max', '1/2', '1/2']] },
   ];
 
+  const APP = (location.pathname.match(/apps\/([^./]+)\.html/) || [])[1] || '';
+  // Read the live setting: Lumina.settings is refreshed after init() resolves,
+  // so a cached copy captured at load time would stay stale.
+  const motionOn = () => !!(L.settings && (L.motionOn ? L.motionOn() : !L.settings.reduceMotion));
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  let winAnim = null;
+  const stopWinAnim = () => { try { if (winAnim) winAnim.cancel(); } catch (e) { } winAnim = null; };
+
+  // The dock publishes the screen-space centre of every icon.  Windows use it
+  // to collapse toward the real icon rather than a hard-coded point below the
+  // screen; the native window still clips the transform, so the target is used
+  // for direction/origin while the visible shrink stays in bounds.
+  L.dockIcons = L.dockIcons || {};
+  L.on('dockrect', d => { if (d && d.icons) L.dockIcons = d.icons; });
+  function dockIcon() {
+    let icons = L.dockIcons || {};
+    if (!Object.keys(icons).length) {
+      try { icons = (JSON.parse(localStorage.getItem('lumina-dock-icons') || '{}') || {}).icons || {}; } catch (e) { icons = {}; }
+    }
+    if (APP) {
+      const hit = Object.keys(icons).find(k => k === APP || k === 'lumina-' + APP + '.desktop' || k.indexOf('lumina-' + APP + '.') === 0);
+      if (hit) return icons[hit];
+    }
+    const keys = Object.keys(icons);
+    return keys.length ? icons[keys[keys.length - 1]] : null;
+  }
+  function launchOrigin() {
+    try {
+      const d = JSON.parse(localStorage.getItem('lumina-launch-origin') || '{}');
+      const match = d && (d.id === APP || d.id === 'lumina-' + APP + '.desktop' || (d.id || '').indexOf('lumina-' + APP + '.') === 0);
+      if (match && d.t && Date.now() - d.t < 6000) return d;
+    } catch (e) { }
+    return null;
+  }
+  function minimizeVector() {
+    const p = dockIcon();
+    const sx = window.screenX != null ? window.screenX : (window.screenLeft || 0);
+    const sy = window.screenY != null ? window.screenY : (window.screenTop || 0);
+    const ww = window.outerWidth || innerWidth, wh = window.outerHeight || innerHeight;
+    if (!p) return { x: 0, y: innerHeight * 0.55, ox: 50, oy: 95 };
+    const dx = p[0] - (sx + ww / 2), dy = p[1] - (sy + wh / 2);
+    return {
+      x: clamp(dx * 0.16, -innerWidth * 0.16, innerWidth * 0.16),
+      y: clamp(dy * 0.35, -innerHeight * 0.08, innerHeight * 0.55),
+      ox: dx < -ww * 0.12 ? 15 : dx > ww * 0.12 ? 85 : 50,
+      oy: dy > 0 ? 95 : 5,
+    };
+  }
+  // Exposed so shell pages (dock) can drive the one-shot icon animations from
+  // their own click handlers; L.ui events are async and can land mid-animation.
+  window.__luminaPulse = (id, cls, ms) => {};
   const W = window.LWin = {
-    args: ARGS, maximized: false, focused: true,
+    args: ARGS, maximized: false, focused: true, state: 'open',
     init(opts) {
       opts = opts || {};
       document.documentElement.style.setProperty('--m', M + 'px');
@@ -31,6 +82,16 @@
       content.forEach(n => wb.appendChild(n));
       if (opts.titlebar) document.getElementById('tbslot').innerHTML = opts.titlebar;
 
+      // Grow the window from the icon that launched it.
+      const lo = launchOrigin();
+      if (lo) {
+        const el = document.getElementById('win');
+        const sx = window.screenX != null ? window.screenX : (window.screenLeft || 0);
+        const sy = window.screenY != null ? window.screenY : (window.screenTop || 0);
+        const ww = window.outerWidth || innerWidth, wh = window.outerHeight || innerHeight;
+        el.style.transformOrigin = `${clamp((lo.x - sx) / ww * 100, 8, 92)}% ${clamp((lo.y - sy) / wh * 100, 8, 92)}%`;
+      }
+
       const tb = document.getElementById('tb');
       tb.addEventListener('mousedown', e => {
         if (e.button !== 0 || e.target.closest('button,input,.caps,.snapfly,.tab,.nodrag')) return;
@@ -38,6 +99,8 @@
         // do not start a move drag.  There is deliberately no separate dblclick
         // handler - two maximise calls in one double-click cancel each other.
         if (e.detail === 2) { L.native('maximize'); return; }
+        tb.classList.add('dragging');
+        setTimeout(() => tb.classList.remove('dragging'), 400);
         L.native('move', { x: e.screenX, y: e.screenY });
       });
       tb.querySelector('.mn').onclick = () => W.minimize();
@@ -58,35 +121,88 @@
       mx.addEventListener('mouseenter', show); mx.addEventListener('mouseleave', hide);
       fly.addEventListener('mouseenter', () => clearTimeout(ot)); fly.addEventListener('mouseleave', hide);
 
+      let stateReady = false;
       L.on('state', s => {
+        const wasMax = W.maximized;
         W.maximized = !!s.maximized; W.focused = s.focused !== false; W.minimized = !!s.minimized;
         document.documentElement.classList.toggle('maximized', W.maximized);
         document.documentElement.classList.toggle('inactive', !W.focused);
         mx.innerHTML = L.icon(W.maximized ? 'restore' : 'max');
         mx.title = W.maximized ? 'Restore down' : 'Maximise';
+        if (stateReady && wasMax !== W.maximized && motionOn()) {
+          // Native geometry snaps instantly; a very short content settle hides
+          // the seam without pretending the window itself was morphed.
+          try {
+            wb.animate([{ opacity: .92, transform: 'scale(.997)' }, { opacity: 1, transform: 'none' }],
+              { duration: 140, easing: 'cubic-bezier(.2,.8,.2,1)' });
+          } catch (e) { }
+        }
+        stateReady = true;
+        if (!W.minimized) W.state = W.maximized ? 'maximized' : 'open';
       });
       L.on('closing', () => W.close());
       L.on('restored', () => {
+        // Only animate/broadcast when undoing our own minimize.  Un-iconify can
+        // arrive on its own (a stale titlebar click, xfwm restore), and a dock
+        // pulse for a window that never left would be a phantom.
+        if (!W.minimizing || W._closing) return;
+        W.minimizing = false; W.state = 'open';
         const w = document.getElementById('win');
-        w.classList.remove('minimizing'); void w.offsetWidth; w.classList.add('restoring');
-        setTimeout(() => w.classList.remove('restoring'), 450);
+        stopWinAnim();
+        if (!w || !motionOn()) { if (APP) L.ui('win-restored', { id: APP }); return; }
+        const v = W._minVec || minimizeVector();
+        w.style.transformOrigin = `${v.ox}% ${v.oy}%`;
+        winAnim = w.animate([
+          { opacity: 0, transform: `translate(${v.x * 0.8}px, ${v.y * 0.8}px) scale(.34,.26)` },
+          { opacity: 1, transform: 'none' },
+        ], { duration: 340, easing: 'cubic-bezier(.16,1,.3,1)' });
+        winAnim.finished.catch(() => { });
+        if (APP) L.ui('win-restored', { id: APP });
       });
       L.on('args', a => { W.args = a || []; opts.onArgs && opts.onArgs(W.args); });
       document.addEventListener('keydown', e => {
         if (e.key === 'F11') { e.preventDefault(); L.native('maximize'); }
         if (e.ctrlKey && e.key.toLowerCase() === 'w' && opts.ctrlW !== false) { e.preventDefault(); W.close(); }
+        // Ctrl+M matches macOS Cmd+M: shrinks in place, does not fly to the dock
+        if (e.ctrlKey && e.key.toLowerCase() === 'm' && !e.shiftKey) { e.preventDefault(); W.minimize('keys'); }
       });
       return L.init().then(s => { opts.onReady && opts.onReady(W.args); return s; });
     },
     setTitle(t) { document.getElementById('tt').textContent = t; L.native('title', { title: t }); },
     close() {
-      if (W._closing) return; W._closing = true;
-      const w = document.getElementById('win'); w.classList.add('closing');
-      setTimeout(() => L.native('close-now'), L.settings && L.settings.reduceMotion ? 0 : 190);
+      if (W._closing) return;
+      W._closing = true; W.state = 'closing';
+      stopWinAnim();
+      const w = document.getElementById('win');
+      if (!w || !motionOn()) { L.native('close-now'); return; }
+      let sent = false;
+      const done = () => { if (sent) return; sent = true; L.native('close-now'); };
+      w.style.pointerEvents = 'none';
+      winAnim = w.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.98)' }],
+        { duration: 160, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' });
+      winAnim.finished.then(done).catch(done);
+      setTimeout(done, 260);
     },
-    minimize() {
-      const w = document.getElementById('win'); w.classList.remove('restoring'); w.classList.add('minimizing');
-      setTimeout(() => { L.native('minimize'); }, L.settings && L.settings.reduceMotion ? 0 : 280);
+    minimize(mode) {
+      if (W.minimizing || W._closing) return;
+      W.minimizing = true; W.state = 'minimizing';
+      stopWinAnim();
+      if (APP) L.ui('win-minimize', { id: APP });
+      const w = document.getElementById('win');
+      if (!w || !motionOn()) { L.native('minimize'); setTimeout(() => { W.minimizing = false; }, 3000); return; }
+      const v = minimizeVector(); W._minVec = v;
+      w.style.transformOrigin = `${v.ox}% ${v.oy}%`;
+      const keys = mode === 'keys';
+      const frames = keys
+        ? [{ opacity: 1, transform: 'none' }, { opacity: .9, transform: 'scale(.92)' }, { opacity: 0, transform: 'scale(.18)' }]
+        : [{ opacity: 1, transform: 'none' }, { opacity: .35, transform: `translate(${v.x * 0.45}px, ${v.y * 0.45}px) scale(.5,.4)` }, { opacity: 0, transform: `translate(${v.x}px, ${v.y}px) scale(.18,.14)` }];
+      winAnim = w.animate(frames, { duration: keys ? 300 : 340, easing: keys ? 'cubic-bezier(.4,0,1,1)' : 'cubic-bezier(.5,0,.75,0)', fill: 'forwards' });
+      let sent = false;
+      const done = () => { if (sent || W._closing || !W.minimizing) return; sent = true; L.native('minimize'); };
+      winAnim.finished.then(done).catch(done);
+      // never leave the window stuck invisible if the iconify request is lost
+      setTimeout(done, 420);
+      setTimeout(() => { if (W.minimizing) W.minimizing = false; }, 3000);
     },
   };
 })();

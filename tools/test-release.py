@@ -55,7 +55,9 @@ class ReleaseTests(unittest.TestCase):
 
     def test_guest_validator_is_read_only(self):
         source = (ROOT / "tools/validate-guest.py").read_text(encoding="utf-8")
-        for forbidden in ("urlopen(request", "Request(", "L.setSettings", "subprocess", "os.chmod", "os.remove"):
+        # urllib.request.Request with headers is the read-only GET path; a body,
+        # an explicit POST method or a mutating helper is what must not appear.
+        for forbidden in ('method="POST"', "data=", "L.setSettings", "subprocess", "os.chmod", "os.remove"):
             self.assertNotIn(forbidden, source)
 
     def test_wsl2_workflow_safety(self):

@@ -24,10 +24,10 @@ API = ROOT / "src/lib/lumina/api.py"
 TREE = ast.parse(API.read_text(encoding="utf-8"), filename=str(API))
 FUNCTIONS = {
     "performance_patch", "read_json", "write_json", "get_settings", "set_settings",
-    "cpu_load", "stats", "apply_window_shadows",
+    "wallpaper_file", "cpu_load", "stats", "apply_window_shadows",
 }
 GLOBALS = {
-    "DEFAULTS", "PERFORMANCE_PRESETS", "PERFORMANCE_KEYS", "_settings_lock",
+    "DEFAULTS", "PERFORMANCE_PRESETS", "PERFORMANCE_KEYS", "MOTION_LEVELS", "_settings_lock",
     "_shadow_lock", "_stats_lock", "_stats_cache", "_stats_time", "_cpu_previous", "_prev_io",
 }
 SELECTED = [n for n in TREE.body if
@@ -41,11 +41,12 @@ def location(name):
     return "src/lib/lumina/api.py:%s" % SOURCE_LINES[name]
 
 
-def load_api(settings_file, psutil=None):
+def load_api(settings_file, psutil=None, ui=None, home=None):
     namespace = {
         "__name__": "isolated_lumina_api", "json": json, "os": os,
         "threading": threading, "shutil": shutil, "time": time,
         "psutil": psutil or Mock(), "SETTINGS_FILE": str(settings_file),
+        "HOME": str(home or Path.home()), "UI": str(ui or (ROOT / "src/ui")),
         "HUB": types.SimpleNamespace(emit=Mock()), "apply_native_theme": Mock(), "sh": Mock(),
     }
     exec(compile(ast.Module(body=SELECTED, type_ignores=[]), str(API), "exec"), namespace)
@@ -59,7 +60,12 @@ class PerformanceTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory(prefix="lumina-performance-")
         self.addCleanup(self.temp.cleanup)
         self.file = Path(self.temp.name) / "settings.json"
-        self.api = load_api(self.file)
+        self.ui = Path(self.temp.name) / "ui"
+        (self.ui / "img" / "wallpapers").mkdir(parents=True)
+        (self.ui / "img" / "wallpapers" / "saved.jpg").write_bytes(b"test")
+        self.home = Path(self.temp.name) / "home"
+        self.home.mkdir()
+        self.api = load_api(self.file, ui=self.ui, home=self.home)
         self.write = Mock(wraps=self.api["write_json"])
         self.api["write_json"] = self.write
 
@@ -179,6 +185,23 @@ class PerformanceTests(unittest.TestCase):
         self.assertFalse(restarted["get_settings"]()["perfShadows"])
         self.assertEqual(restarted["get_settings"]()["performancePreset"], "balanced")
 
+    def test_wallpaper_must_name_a_real_picture(self):
+        """set_settings: a missing wallpaper is rejected instead of saved silently."""
+        with self.assertRaises(ValueError):
+            self.settings({"wallpaper": "missing.jpg"})
+        self.assertEqual(self.settings({"wallpaper": "saved.jpg"})["wallpaper"], "saved.jpg")
+        # Posting the same, valid value is a no-op, not an error.
+        self.settings({"wallpaper": "saved.jpg"})
+
+    def test_user_wallpaper_paths_stay_inside_their_folder(self):
+        """wallpaper_file: user: names cannot climb out of the wallpaper folder."""
+        wf = self.api["wallpaper_file"]
+        base = (self.home / ".local/share/lumina/wallpapers").resolve()
+        self.assertEqual(Path(wf("user:shot.jpg")), base / "shot.jpg")
+        self.assertEqual(Path(wf("user:../../etc/passwd")), base)
+        self.assertEqual(wf("/tmp/pic.jpg"), "/tmp/pic.jpg")
+        self.assertEqual(wf("aurora.jpg"), str(self.ui / "img" / "wallpapers" / "aurora.jpg"))
+
     def test_json_atomic_replace_and_malformed_fallback(self):
         """read_json/write_json: round-trip and corrupt/missing-file defaults."""
         default = {"sentinel": True}
@@ -227,7 +250,7 @@ class PerformanceTests(unittest.TestCase):
         shell = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "Shell")
         initial = next(n for n in shell.body if isinstance(n, ast.FunctionDef) and n.name == "apply_initial")
         namespace = {"api": types.SimpleNamespace(get_settings=self.api["get_settings"],
-                                                  apply_native_theme=Mock(), apply_brightness=Mock()),
+                                                  apply_native_theme=Mock(), apply_brightness=Mock(), apply_blank=Mock()),
                      "threading": threading}
         exec(compile(ast.Module(body=[initial], type_ignores=[]), str(shell_file), "exec"), namespace)
         for enabled in (False, True):

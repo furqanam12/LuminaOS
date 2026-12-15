@@ -3,7 +3,7 @@
 <link rel="stylesheet" href="/ui/css/lumina.css"><link rel="stylesheet" href="/ui/css/window.css">
 <style>
 .tsearch { position: absolute; left: 50%; transform: translateX(-50%); width: min(420px, 40%); height: 26px; border-radius: 6px; }
-.side { width: 210px; transition: width var(--t) var(--spring-soft); overflow: hidden; }
+.side { width: 210px; transition: width 200ms var(--ease-standard); overflow: hidden; }
 .side.mini { width: 54px; }
 .side.mini .nav span { opacity: 0; }
 .side .nav span { white-space: nowrap; transition: opacity var(--t-fast); }
@@ -73,7 +73,7 @@ const R = {
     const cmp = (a, b) => sortD * (sortK === 'name' ? nameOf(a).localeCompare(nameOf(b)) : (a[sortK] - b[sortK]));
     const apps = list.filter(p => p.app).sort(cmp), bg = list.filter(p => !p.app).sort(cmp);
     const maxMem = Math.max(...procs.map(p => p.mem), 1);
-    const tr = p => `<tr data-pid="${p.pid}" class="${sel === p.pid ? 'sel' : ''}"><td><img src="${iconOf(p)}" onerror="this.src='/ui/img/app-generic.svg'">${L.esc(nameOf(p))}</td>
+    const tr = p => `<tr data-pid="${p.pid}" class="${sel === p.pid ? 'sel' : ''}"><td><img src="${iconOf(p)}" onerror="Lumina.imgFail(this,'/ui/img/app-generic.svg')">${L.esc(nameOf(p))}</td>
       <td class="muted">${p.nice >= 19 ? 'Efficiency mode' : p.status === 'stopped' ? 'Suspended' : ''}</td><td class="num heat" style="${heat(p.cpu, 25)}">${p.cpu.toFixed(1)}%</td>
       <td class="num heat" style="${heat(p.mem, maxMem)}">${L.bytes(p.mem)}</td><td class="num">${L.bytes(p.io).replace(/ B$/, ' B')}</td></tr>`;
     const th = (k, t, sub) => `<th class="${['cpu', 'mem', 'io'].includes(k) ? 'num' : ''} ${sortK === k ? 'sorted' : ''}" data-k="${k}">${sub != null ? `<b>${sub}</b>` : ''}${t}${sortK === k ? (sortD > 0 ? ' ↑' : ' ↓') : ''}</th>`;

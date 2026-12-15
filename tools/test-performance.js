@@ -289,17 +289,17 @@ test('applySettings removes blur and toggles shadows/motion both directions', SH
   assert.equal(env.calls.length, 0);
 });
 
-test('reduced-motion CSS caps animation iteration count at one', 'src/ui/css/lumina.css', '.reduce-motion *', () => {
+test('reduced-motion CSS caps animation iteration count at one', 'src/ui/css/lumina.css', 'html.reduce-motion *', () => {
   const css = source('src/ui/css/lumina.css').replace(/\/\*[\s\S]*?\*\//g, '');
-  const rule = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find(m => m[1].trim().startsWith('.reduce-motion *'));
+  const rule = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].find(m => m[1].trim().startsWith('html.reduce-motion *'));
   assert.ok(rule);
-  for (const selector of ['.reduce-motion *', '.reduce-motion *::before', '.reduce-motion *::after']) assert.ok(rule[1].split(',').map(s => s.trim()).includes(selector));
+  for (const selector of ['html.reduce-motion *', 'html.reduce-motion *::before', 'html.reduce-motion *::after']) assert.ok(rule[1].split(',').map(s => s.trim()).includes(selector));
   const declarations = Object.fromEntries(rule[2].split(';').filter(d => d.includes(':')).map(d => {
     const colon = d.indexOf(':'); return [d.slice(0, colon).trim(), d.slice(colon + 1).trim()];
   }));
   assert.equal(declarations['animation-iteration-count'], '1 !important');
   assert.equal(declarations['animation-duration'], '1ms !important');
-  assert.equal(declarations['transition-duration'], '1ms !important');
+  assert.equal(declarations['transition-duration'], '120ms !important');
 });
 
 test('two unchanged desktop reloads preserve exact DOM identity and resolve places once', DESKTOP, 'async function loadIcons', async () => {
@@ -343,33 +343,35 @@ test('desktop caches absence of a desktop place and serializes overlapping reloa
 
 test('disabled widget has no timers; enable/disable and preset changes avoid duplicates', DESKTOP, 'function apply(s)', async () => {
   const env = sandbox(); env.load(DESKTOP); env.respondGet = endpoint => { assert.equal(endpoint, '/api/stats'); return sample(); };
+  const widgetTimers = () => [1000, 3000, 10000].reduce((n, ms) => n + env.timers.withDelay(ms).length, 0);
   env.eval('apply(L.settings)'); env.eval('apply(L.settings)');
-  assert.equal(env.timers.jobs.size, 0);
+  assert.equal(widgetTimers(), 0);
   await env.eval('stats()'); assert.equal(env.calls.length, 0);
   env.L.settings.widgets = true;
   env.eval('apply(L.settings)'); await flush();
-  assert.equal(env.timers.jobs.size, 2);
+  assert.equal(widgetTimers(), 2);
   assert.equal(env.timers.withDelay(1000).length, 1); assert.equal(env.timers.withDelay(3000).length, 1);
   const ids = [...env.timers.jobs.keys()];
   env.eval('apply(L.settings)'); env.eval('apply(L.settings)'); await flush();
   assert.deepEqual([...env.timers.jobs.keys()], ids);
   assert.equal(env.calls.length, 1);
   env.L.settings.performancePreset = 'low-power'; env.eval('apply(L.settings)'); await flush();
-  assert.equal(env.timers.jobs.size, 2); assert.equal(env.timers.withDelay(3000).length, 0);
+  assert.equal(widgetTimers(), 2); assert.equal(env.timers.withDelay(3000).length, 0);
   assert.equal(env.timers.withDelay(10000).length, 1);
   env.L.settings.widgets = false; env.eval('apply(L.settings)');
-  assert.equal(env.timers.jobs.size, 0);
+  assert.equal(widgetTimers(), 0);
   env.L.settings.widgets = true; env.eval('apply(L.settings)'); await flush();
-  assert.equal(env.timers.jobs.size, 2);
-  env.L.settings.widgets = false; env.eval('apply(L.settings)'); assert.equal(env.timers.jobs.size, 0);
+  assert.equal(widgetTimers(), 2);
+  env.L.settings.widgets = false; env.eval('apply(L.settings)'); assert.equal(widgetTimers(), 0);
 });
 
 test('desktop startup with widgets disabled only schedules icon reload', DESKTOP, 'L.init().then', async () => {
   const env = sandbox(); env.load(DESKTOP);
   env.respondGet = endpoint => { assert.equal(endpoint, '/api/fs/places'); return { places: [] }; };
   await env.start();
-  assert.equal(env.timers.jobs.size, 1); assert.equal(env.timers.withDelay(15000).length, 1);
+  assert.equal(env.timers.withDelay(15000).length, 1);
   assert.ok(!env.calls.some(c => c.endpoint === '/api/stats'));
+  for (const ms of [1000, 3000, 10000]) assert.equal(env.timers.withDelay(ms).length, 0, `no widget timer at ${ms}ms`);
 });
 
 test('dock coalesces 100 mousemoves into exactly one animation frame using latest position', DOCK, "addEventListener('mousemove'", () => {

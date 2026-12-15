@@ -31,6 +31,7 @@ def shot(page, name, open_=None, theme="dark", w=1920, h=1080, wait=2600, events
     cmd = [CHROME, "--headless=new", "--disable-gpu", "--hide-scrollbars",
            "--force-device-scale-factor=1", "--window-size=%d,%d" % (w, h),
            "--user-data-dir=" + prof,
+           "--virtual-time-budget=%d" % max(2500, wait),
            "--screenshot=" + out, url]
     subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120)
     print(("OK  " if os.path.exists(out) else "FAIL") + " " + out)
