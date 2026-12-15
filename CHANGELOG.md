@@ -1,5 +1,40 @@
 # Changelog
 
+## 1.1 daily-driver work suite (this tree, unreleased)
+
+- **Preinstalled work apps.** The ISO now ships LibreOffice (Writer, Calc,
+  Impress, Draw, GTK3, en-GB), Thunderbird, VLC, Evince, Simple Scan/SANE,
+  GIMP, Transmission, FileZilla, Remmina (RDP/VNC), OpenSSH, Git,
+  build-essential, Python pip/venv, Node.js/npm, vim, nano, tmux, htop, zip,
+  CUPS + printer drivers + system-config-printer, BlueZ, pavucontrol,
+  xdg-desktop-portal(-gtk), Samba/CIFS, exFAT/NTFS, OpenVPN/WireGuard, UFW,
+  Intel/Realtek/Atheros/non-free firmware, Intel/AMD microcode, Wine/Wine64,
+  Winetricks, binfmt-support and Weston.  `build.sh` enables `cups` and
+  `bluetooth`, refreshes MIME/desktop caches.
+- **File associations** for Office documents, PDF, video/audio, archives,
+  Windows `.exe`/`.msi`, `mailto:`, torrents and RDP/VNC/SSH schemes in both
+  `mimeapps.list` files.
+- **Working Settings pages.** Printers (list, add, set default, remove,
+  discover network printers), Bluetooth & devices (radio toggle, paired
+  devices, connect/disconnect/remove, scan and pair), Sound (output device
+  selector), Accounts (create with full name and password, change password,
+  delete).  All privileged actions run through new validated `lumina-pkg`
+  helper commands (`printer-setup|add|default|remove|uri`, `audio-devices`,
+  `audio-sink`, `bt-setup|enable|disable|pair|connect|disconnect|remove`,
+  `user-add|remove|passwd`); the API no longer calls `useradd`/`userdel`/
+  `lpadmin` directly.
+- **Android on X11.** New `lumina-android` launcher (nested Weston on X11,
+  `.apk` install, app list), `android-setup` downloads the Waydroid image and
+  registers the container service, Compatibility Wizard has an "Open Android
+  apps" button and reports image/session state.
+- **System Check.** New Start → System Check app (`lumina-app check`) backed
+  by `GET /api/readiness`: grouped readiness report for System, Work, Media,
+  Compatibility, Hardware and Security with hints for missing items.
+- **API additions:** `/api/readiness`, `/api/printers/{add,default,remove,discover}`,
+  `/api/audio/outputs`, `/api/audio/output/set`, `/api/users/{list,password}`,
+  Bluetooth device actions on `POST /api/bt`, printer/Bluetooth setup in
+  `/api/compat/setup`.  Tests, UI harness, UI audit cases and docs updated.
+
 ## 1.1 platform & release improvements (this tree, unreleased)
 
 - **Unified local test runner** (`tools/run-tests.sh`) runs syntax checks and

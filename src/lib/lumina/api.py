@@ -1116,9 +1116,15 @@ def open_path(path):
             notify("AppImage launch error", str(e), "lumina-store", "AppImage")
             return {"ok": False, "error": str(e)}
     if low.endswith(".apk"):
-        if shutil.which("waydroid"):
-            spawn(["waydroid", "app", "install", path])
+        if shutil.which("waydroid") and not os.path.exists("/run/live/medium"):
+            spawn(["lumina-android", "install", path] if os.path.exists("/usr/bin/lumina-android")
+                  else ["waydroid", "app", "install", path])
             return {"ok": True, "via": "waydroid"}
+        if shutil.which("waydroid"):
+            notify("Android apps are unavailable in the live session",
+                   "Install LuminaOS to disk, then open Android setup in Compatibility Wizard.",
+                   "lumina-android", "Android")
+            return {"ok": False, "error": "waydroid requires an installed system"}
         spawn(["lumina-app", "compat", "--setup-android"])
         notify("Android apps aren't set up", "Open Compatibility Wizard to set up Android support.",
                "lumina-android", "Android")
@@ -1329,22 +1335,225 @@ def net_get():
     res["ip"] = ip
     return res
 
+def bt_devices():
+    """Paired Bluetooth devices from bluetoothctl (name, address, connected)."""
+    if not shutil.which("bluetoothctl"):
+        return []
+    out = sh(["bluetoothctl", "devices", "Paired"])
+    devs = []
+    for line in out.splitlines():
+        parts = line.strip().split(None, 2)
+        if len(parts) >= 2 and parts[0] == "Device":
+            addr = parts[1]
+            name = parts[2] if len(parts) > 2 else addr
+            devs.append({"address": addr, "name": name, "connected": False})
+    info = sh(["bluetoothctl", "info"])
+    # A single info dump lists every known device; mark connected ones.
+    cur = None
+    for line in info.splitlines():
+        s = line.strip()
+        if s.startswith("Device "):
+            cur = s.split()[1]
+            for d in devs:
+                if d["address"] == cur:
+                    break
+        elif cur and s.startswith("Connected: yes"):
+            for d in devs:
+                if d["address"] == cur:
+                    d["connected"] = True
+            cur = None
+    return devs
+
 def bt_get():
-    has = os.path.isdir("/sys/class/bluetooth") and bool(os.listdir("/sys/class/bluetooth"))
+    has_radio = os.path.isdir("/sys/class/bluetooth") and bool(os.listdir("/sys/class/bluetooth"))
+    has_tool = bool(shutil.which("bluetoothctl"))
+    has = has_radio or has_tool
     enabled = False
-    if has and shutil.which("rfkill"):
+    if has_radio and shutil.which("rfkill"):
         out = sh(["rfkill", "list", "bluetooth"])
         enabled = bool(out) and "Soft blocked: yes" not in out and "Hard blocked: yes" not in out
-    return {"available": has, "enabled": enabled}
+    if not enabled and has_tool:
+        out = sh(["bluetoothctl", "show"], 5)
+        enabled = "Powered: yes" in out
+    return {"available": has, "enabled": enabled, "devices": bt_devices()}
 
 def bt_set(enabled):
     """Power the Bluetooth radio on or off (the switch on the Bluetooth page)."""
-    if not shutil.which("rfkill"):
-        return {"ok": False, "error": "rfkill is not installed"}
-    rc, msg = sh_rc(["rfkill", "unblock" if enabled else "block", "bluetooth"])
+    used = False
+    last_err = ""
+    if shutil.which("bluetoothctl"):
+        rc, msg = sh_rc(["bluetoothctl", "power", "on" if enabled else "off"], 15)
+        used = True
+        if rc != 0:
+            last_err = msg
+    if shutil.which("rfkill"):
+        rc2, msg2 = sh_rc(["rfkill", "unblock" if enabled else "block", "bluetooth"], 10)
+        used = True
+        if rc2 != 0 and not last_err:
+            last_err = msg2
+    if not used:
+        return {"ok": False, "error": "BlueZ (bluetoothctl) and rfkill are not installed",
+                "available": False, "enabled": False, "devices": []}
     state = bt_get()
-    state.update({"ok": rc == 0 and state["enabled"] == bool(enabled), "error": "" if rc == 0 else msg})
+    state.update({"ok": state["enabled"] == bool(enabled), "error": "" if state["enabled"] == bool(enabled) else last_err})
     return state
+
+def bt_action(action, address=""):
+    """Pair, connect, disconnect or forget a Bluetooth device via the helper."""
+    address = (address or "").strip()
+    valid = bool(re.fullmatch(r"(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}", address))
+    cmd_map = {
+        "pair": (["bt-pair", address], 90),
+        "connect": (["bt-connect", address], 40),
+        "disconnect": (["bt-disconnect", address], 30),
+        "remove": (["bt-remove", address], 30),
+    }
+    if action in cmd_map:
+        if not valid:
+            return {"ok": False, "error": "Invalid Bluetooth address"}
+        args, timeout = cmd_map[action]
+        rc, out = sh_rc(priv_prefix() + args, timeout)
+        return {"ok": rc == 0, "msg": out, "devices": bt_devices()}
+    if action == "scan":
+        if not shutil.which("bluetoothctl"):
+            return {"ok": False, "error": "BlueZ is not installed", "found": []}
+        out = sh(["bluetoothctl", "--timeout", "6", "scan", "on"], 12)
+        paired = {d["address"] for d in bt_devices()}
+        found, seen = [], set()
+        for line in out.splitlines():
+            m = re.search(r"\[NEW\] Device ([0-9A-Fa-f:]{17}) (.+)$", line)
+            if m and m.group(1) not in seen and m.group(1) not in paired:
+                seen.add(m.group(1))
+                found.append({"address": m.group(1), "name": m.group(2).strip()})
+        return {"ok": True, "found": found}
+    return {"ok": False, "error": "Unknown Bluetooth action"}
+
+def compat_info():
+    """Installed compatibility layers and platform capabilities for the wizard and check page."""
+    kali_repo = os.path.exists("/etc/apt/sources.list.d/kali.list")
+    tools = [t for t in ("nmap", "wireshark", "metasploit-framework", "burpsuite", "john", "hydra", "aircrack-ng", "sqlmap") if shutil.which(t)]
+    session = os.environ.get("XDG_SESSION_TYPE") or ("wayland" if os.environ.get("WAYLAND_DISPLAY") else "x11")
+    return {
+        "wine": bool(shutil.which("wine")),
+        "wineVersion": sh(["wine", "--version"]) if shutil.which("wine") else "",
+        "winePrefix": os.path.isdir(os.path.join(HOME, ".wine")),
+        "bottles": bool(shutil.which("bottles")) or os.path.exists("/var/lib/flatpak/app/com.usebottles.bottles"),
+        "proton": bool(shutil.which("steam")),
+        "waydroid": bool(shutil.which("waydroid")),
+        "waydroidImage": os.path.exists("/var/lib/waydroid/waydroid.cfg"),
+        "waydroidLive": bool(shutil.which("waydroid")) and os.path.exists("/run/live/medium"),
+        "binder": os.path.exists("/dev/binder") or "binder" in sh(["cat", "/proc/filesystems"], 5),
+        "flatpak": bool(shutil.which("flatpak")),
+        "sessionType": session,
+        "wayland": bool(os.environ.get("WAYLAND_DISPLAY")),
+        "weston": bool(shutil.which("weston")),
+        "snap": bool(shutil.which("snap")),
+        "appimage": bool(shutil.which("appimaged")) or os.path.isdir(os.path.join(HOME, "Applications")),
+        "darling": bool(shutil.which("darling")),
+        "alien": bool(shutil.which("alien")),
+        "kali": kali_repo or bool(tools),
+        "kaliTools": tools,
+    }
+
+def system_check():
+    """Scan what this PC can do today: document, media, compatibility and system work."""
+    def has(name):
+        return bool(shutil.which(name))
+    def add(cat, name, ok, detail, hint=""):
+        checks.append({"cat": cat, "name": name, "ok": bool(ok), "detail": str(detail), "hint": hint})
+    checks = []
+    live = os.path.exists("/run/live/medium")
+    base = installed_boot_checks()
+    add("System", "Installed system", not live, "Running from disk" if not live else "Running the live ISO",
+        "Install LuminaOS to disk for full support")
+    add("System", "Desktop shell", os.path.exists("/usr/bin/lumina-shell"), "/usr/bin/lumina-shell")
+    add("System", "Core system checks", base.get("ok"), "%d/%d checks OK" % (
+        sum(1 for c in base.get("checks", []) if c.get("ok")), len(base.get("checks", []))))
+    # Internet + work
+    browser = next((b for b in ("firefox-esr", "firefox", "chromium", "chromium-browser") if has(b)), "")
+    add("Work", "Web browser", browser, browser or "No browser installed", "Get Firefox from the Store")
+    add("Work", "Office suite (Writer, Calc, Impress)", has("libreoffice") or os.path.exists("/usr/bin/libreoffice"),
+        "LibreOffice installed" if has("libreoffice") else "Not installed", "Install LibreOffice from the Store")
+    add("Work", "Email & calendar", has("thunderbird") or has("evolution"), "Thunderbird" if has("thunderbird") else "Not installed",
+        "Install Thunderbird from the Store")
+    add("Work", "PDF and document viewer", has("evince") or has("okular"), "Evince" if has("evince") else "Not installed",
+        "Install Document Viewer from the Store")
+    add("Work", "Plain-text editor", has("lumina-app") or has("gedit") or has("mousepad"),
+        "Lumina Notepad" if os.path.exists("/usr/share/lumina/ui/apps/notepad.html") else "Available",
+        "Built-in Notepad opens text files")
+    add("Work", "Scanner", has("simple-scan") or has("xsane") or has("scanimage"),
+        "Simple Scan" if has("simple-scan") else "Not installed", "Install Document Scanner from the Store")
+    add("Work", "Printer (CUPS)", has("lpstat") and has("cupsd"), "CUPS ready" if has("lpstat") else "Not installed",
+        "Settings > Printers & scanners")
+    # Media
+    add("Media", "Video & music player", has("vlc") or has("mpv") or has("totem"),
+        "VLC" if has("vlc") else "Not installed", "Install VLC from the Store")
+    add("Media", "Image editor", has("gimp") or has("krita"), "GIMP" if has("gimp") else "Not installed",
+        "Install GIMP from the Store")
+    add("Media", "Photos viewer", os.path.exists("/usr/share/lumina/ui/apps/photos.html"), "Lumina Photos")
+    # Compatibility
+    compat = compat_info()
+    add("Compatibility", "Windows programs (Wine)", compat["wine"], compat["wineVersion"] or "Not installed",
+        "Compatibility Wizard > Set up Wine")
+    add("Compatibility", "Linux apps (Flatpak / Flathub)", compat["flatpak"], "Installed" if compat["flatpak"] else "Not installed",
+        "Compatibility Wizard > Configure Flatpak")
+    add("Compatibility", "Portable Linux apps (AppImage)", has("fusermount3") or os.path.exists("/dev/fuse"),
+        "FUSE ready" if has("fusermount3") or os.path.exists("/dev/fuse") else "FUSE missing",
+        "Compatibility Wizard > Enable AppImage Runner")
+    add("Compatibility", "Android apps (Waydroid)", compat["waydroid"] and compat["binder"] and not live,
+        "Ready" if (compat["waydroid"] and compat["binder"] and not live) else
+        ("Live session" if live else ("Missing binder kernel support" if not compat["binder"] else "Not installed")),
+        "Compatibility Wizard > Set up Android")
+    add("Compatibility", "Remote desktop & SSH", has("remmina") or has("ssh"),
+        "Remmina / OpenSSH" if has("remmina") or has("ssh") else "Not installed", "Install from the Store")
+    # Hardware
+    add("Hardware", "Bluetooth", has("bluetoothctl"), "BlueZ installed" if has("bluetoothctl") else "Not installed",
+        "Compatibility Wizard or Settings > Bluetooth")
+    add("Hardware", "Audio (PipeWire / PulseAudio)", has("wpctl") or has("pactl"),
+        "PipeWire" if has("wpctl") else ("PulseAudio" if has("pactl") else "Not installed"))
+    add("Hardware", "Display & brightness", has("xrandr"), "xrandr ready" if has("xrandr") else "Not installed")
+    add("Hardware", "Wireless drivers", has("nmcli"), "NetworkManager ready" if has("nmcli") else "Not installed")
+    # Security
+    add("Security", "Firewall (UFW)", has("ufw"), "Installed" if has("ufw") else "Not installed", "Install ufw from the Store")
+    add("Security", "Disk encryption (LUKS)", os.path.exists("/usr/sbin/cryptsetup") or has("cryptsetup"),
+        "cryptsetup available" if os.path.exists("/usr/sbin/cryptsetup") or has("cryptsetup") else "Not installed",
+        "Choose encryption in the installer")
+    add("Security", "Automatic updates", os.path.exists("/usr/lib/systemd/system/lumina-auto-updates.timer"),
+        "Timer installed" if os.path.exists("/usr/lib/systemd/system/lumina-auto-updates.timer") else "Not installed")
+    cats = []
+    for c in checks:
+        if c["cat"] not in cats:
+            cats.append(c["cat"])
+    return {"ok": all(c["ok"] or not c["hint"] for c in checks), "checks": checks, "categories": cats}
+
+def audio_outputs():
+    """List PulseAudio/PipeWire output sinks and the default sink."""
+    try:
+        out = sh(["pactl", "list", "short", "sinks"], 6)
+        desc = sh(["pactl", "list", "sinks"], 6)
+    except Exception:
+        return []
+    names = {}
+    cur, buf = None, []
+    for line in desc.splitlines():
+        s = line.strip()
+        if s.startswith("Name:"):
+            if cur:
+                names[cur] = " ".join(buf).strip() or cur
+            cur = s.split(":", 1)[1].strip()
+            buf = []
+        elif cur and s.startswith("Description:"):
+            buf.append(s.split(":", 1)[1].strip())
+    if cur:
+        names[cur] = " ".join(buf).strip() or cur
+    default = sh(["pactl", "get-default-sink"], 4)
+    res = []
+    for line in out.splitlines():
+        p = line.split("\t")
+        if len(p) >= 2:
+            res.append({"name": p[1], "description": names.get(p[1], p[1]),
+                        "state": p[4] if len(p) > 4 else "", "default": p[1] == default})
+    return res
 
 def display_get():
     out = sh(["xrandr", "--query"])
@@ -1736,6 +1945,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, first_run_status())
         if p == "/api/system/check":
             return self._send(200, installed_boot_checks())
+        if p == "/api/readiness":
+            return self._send(200, system_check())
         if p == "/api/sys":
             return self._send(200, sysinfo())
         if p == "/api/stats":
@@ -1890,26 +2101,7 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/api/snapshots":
             return self._send(200, snapshots_info())
         if p == "/api/compat":
-            kali_repo = os.path.exists("/etc/apt/sources.list.d/kali.list")
-            tools = [t for t in ("nmap", "wireshark", "metasploit-framework", "burpsuite", "john", "hydra", "aircrack-ng", "sqlmap") if shutil.which(t)]
-            return self._send(200, {
-                "wine": bool(shutil.which("wine")),
-                "wineVersion": sh(["wine", "--version"]) if shutil.which("wine") else "",
-                "winePrefix": os.path.isdir(os.path.join(HOME, ".wine")),
-                "bottles": bool(shutil.which("bottles")) or os.path.exists("/var/lib/flatpak/app/com.usebottles.bottles"),
-                "proton": bool(shutil.which("steam")),
-                "waydroid": bool(shutil.which("waydroid")),
-                "binder": os.path.exists("/dev/binder") or "binder" in open("/proc/filesystems", errors="ignore").read(),
-                "flatpak": bool(shutil.which("flatpak")),
-                "sessionType": os.environ.get("XDG_SESSION_TYPE") or ("wayland" if os.environ.get("WAYLAND_DISPLAY") else "x11"),
-                "wayland": bool(os.environ.get("WAYLAND_DISPLAY")),
-                "snap": bool(shutil.which("snap")),
-                "appimage": bool(shutil.which("appimaged")) or os.path.isdir(os.path.join(HOME, "Applications")),
-                "darling": bool(shutil.which("darling")),
-                "alien": bool(shutil.which("alien")),
-                "kali": kali_repo or bool(tools),
-                "kaliTools": tools,
-            })
+            return self._send(200, compat_info())
         if p == "/api/terminal/status":
             terms = [t for t in ("xfce4-terminal", "gnome-terminal", "xterm", "lxterminal", "mate-terminal", "alacritty", "kitty") if shutil.which(t)]
             return self._send(200, {
@@ -1944,21 +2136,31 @@ class Handler(BaseHTTPRequestHandler):
                 import pwd as _pwd
                 for ent in _pwd.getpwall():
                     if ent.pw_uid >= 1000:
-                        users.append({"name": ent.pw_name, "uid": ent.pw_uid, "home": ent.pw_dir, "shell": ent.pw_shell})
+                        users.append({"name": ent.pw_name, "uid": ent.pw_uid, "home": ent.pw_dir,
+                                      "shell": ent.pw_shell,
+                                      "fullname": (ent.pw_gecos.split(",")[0] or ent.pw_name)})
             except Exception:
                 pass
             return self._send(200, {"users": users})
+        if p == "/api/audio/outputs":
+            return self._send(200, {"outputs": audio_outputs()})
         if p == "/api/printers/list":
             printers = []
+            default = ""
             try:
                 import subprocess as _sp
-                r = _sp.run(["lpstat", "-p"], capture_output=True, text=True)
+                r = _sp.run(["lpstat", "-d", "-p"], capture_output=True, text=True, timeout=5)
                 for line in r.stdout.splitlines():
-                    if line.startswith("printer "):
-                        printers.append({"name": line.split()[1]})
+                    if line.startswith("system default destination:"):
+                        default = line.split(":", 1)[1].strip()
+                    elif line.startswith("printer "):
+                        parts = line.split(None, 2)
+                        printers.append({"name": parts[1], "default": parts[1] == default,
+                                         "status": parts[2] if len(parts) > 2 else ""})
             except Exception:
                 pass
-            return self._send(200, {"printers": printers})
+            return self._send(200, {"printers": printers, "available": bool(shutil.which("lpstat")),
+                                    "default": default})
         if p == "/api/clipboard/history":
             return self._send(200, {"items": clipboard_history()})
         return self._send(404, {"error": "unknown endpoint " + p})
@@ -2108,7 +2310,17 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, mount_dev(b["dev"]))
         if p == "/api/audio":
             return self._send(200, audio_set(b.get("volume"), b.get("muted")))
+        if p == "/api/audio/output/set":
+            sink = str(b.get("device", "")).strip()
+            if sink and any(s["name"] == sink for s in audio_outputs()):
+                rc, out = sh_rc(priv_prefix() + ["audio-sink", sink], 20)
+                if rc != 0:
+                    rc, out = sh_rc(["pactl", "set-default-sink", sink], 10)
+                return self._send(200, {"ok": rc == 0, "msg": out, "outputs": audio_outputs()})
+            return self._send(200, {"ok": False, "error": "Unknown output device", "outputs": audio_outputs()})
         if p == "/api/bt":
+            if b.get("action"):
+                return self._send(200, bt_action(b.get("action"), b.get("address", "")))
             return self._send(200, bt_set(bool(b.get("enabled"))))
         if p == "/api/net":
             if "enabled" in b:
@@ -2148,8 +2360,8 @@ class Handler(BaseHTTPRequestHandler):
             user = pwd.getpwuid(os.getuid()).pw_name
             if not pam_auth(user, b.get("old", "")):
                 return self._send(200, {"ok": False, "error": "Current password is wrong."})
-            rc, out = sh_rc(["passwd"], 20, "%s\n%s\n%s\n" % (b["old"], b["new"], b["new"]))
-            return self._send(200, {"ok": rc == 0, "error": out if rc else ""})
+            rc, out = sh_rc(priv_prefix() + ["user-passwd", user, str(b.get("new", ""))], 30)
+            return self._send(200, {"ok": rc == 0, "error": "" if rc == 0 else out})
         if p == "/api/notify":
             return self._send(200, notify(b.get("title", ""), b.get("body", ""), b.get("icon", ""), b.get("app", "LuminaOS")))
         if p == "/api/clipboard/copy":
@@ -2253,7 +2465,11 @@ class Handler(BaseHTTPRequestHandler):
             elif what == "terminal-fix":
                 spawn(sudo_cmd + ["terminal-fix"])
             elif what == "android":
-                spawn(["lumina-app", "store", "--android"])
+                spawn(["sh", "-c", "sudo -n /usr/libexec/lumina/lumina-pkg android-setup > /tmp/lumina-android-setup.log 2>&1; rc=$?; if [ $rc -eq 0 ]; then notify-send -i lumina-about 'Android support ready' 'Open Android apps from the Start menu.'; else notify-send -i lumina-about 'Android setup' \"$(tail -n 1 /tmp/lumina-android-setup.log)\"; fi"])
+            elif what == "printer-setup":
+                spawn(sudo_cmd + ["printer-setup"])
+            elif what == "bt-setup":
+                spawn(sudo_cmd + ["bt-setup"])
             elif what == "darling":
                 notify("macOS Darling Layer", "Darling runs macOS command-line apps and Mach-O binaries.", "lumina-about", "macOS")
             return self._send(200, {"ok": True})
@@ -2343,33 +2559,59 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"ok": False, "error": str(e)})
         # ---------------------------------------------------------------- user accounts (5.7)
         if p == "/api/users/add":
-            name = b.get("name", "")
-            if not re.fullmatch(r"[a-z_][a-z0-9_-]*", name):
-                return self._send(200, {"ok": False, "error": "invalid username"})
-            try:
-                import subprocess as _sp
-                _sp.run(["useradd", "-m", name], capture_output=True)
-                return self._send(200, {"ok": True})
-            except Exception as e:
-                return self._send(200, {"ok": False, "error": str(e)})
+            name = str(b.get("name", "")).strip()
+            full = str(b.get("fullname", "")).strip()
+            password = str(b.get("password", ""))
+            if not re.fullmatch(r"[a-z_][a-z0-9_-]{0,31}", name):
+                return self._send(200, {"ok": False, "error": "Use lowercase letters, digits, _ or - (max 32)."})
+            if name in ("root", "lumina"):
+                return self._send(200, {"ok": False, "error": "That account name is reserved."})
+            if not password:
+                return self._send(200, {"ok": False, "error": "A password is required."})
+            rc, out = sh_rc(priv_prefix() + ["user-add", name, full, password], 60)
+            return self._send(200, {"ok": rc == 0, "msg": out, "error": "" if rc == 0 else out})
         if p == "/api/users/remove":
-            name = b.get("name", "")
-            try:
-                import subprocess as _sp
-                _sp.run(["userdel", "-r", name], capture_output=True)
-                return self._send(200, {"ok": True})
-            except Exception as e:
-                return self._send(200, {"ok": False, "error": str(e)})
+            name = str(b.get("name", "")).strip()
+            if not re.fullmatch(r"[a-z_][a-z0-9_-]{0,31}", name):
+                return self._send(200, {"ok": False, "error": "Invalid username."})
+            if name == session_user() or name == "lumina":
+                return self._send(200, {"ok": False, "error": "You cannot remove the signed-in account."})
+            rc, out = sh_rc(priv_prefix() + ["user-remove", name], 60)
+            return self._send(200, {"ok": rc == 0, "msg": out, "error": "" if rc == 0 else out})
+        if p == "/api/users/password":
+            name = str(b.get("name", "")).strip()
+            password = str(b.get("password", ""))
+            if not re.fullmatch(r"[a-z_][a-z0-9_-]{0,31}", name) or not password:
+                return self._send(200, {"ok": False, "error": "Enter a valid username and password."})
+            rc, out = sh_rc(priv_prefix() + ["user-passwd", name, password], 30)
+            return self._send(200, {"ok": rc == 0, "msg": out, "error": "" if rc == 0 else out})
         # ---------------------------------------------------------------- printers (5.8)
         if p == "/api/printers/add":
-            uri = b.get("uri", "")
-            name = b.get("name", "Printer")
-            try:
-                import subprocess as _sp
-                _sp.run(["lpadmin", "-p", name, "-v", uri, "-E"], capture_output=True)
-                return self._send(200, {"ok": True})
-            except Exception as e:
-                return self._send(200, {"ok": False, "error": str(e)})
+            uri = str(b.get("uri", "")).strip()
+            name = str(b.get("name", "")).strip()
+            rc, out = sh_rc(priv_prefix() + ["printer-add", name, uri], 60)
+            return self._send(200, {"ok": rc == 0, "msg": out, "error": "" if rc == 0 else out})
+        if p == "/api/printers/default":
+            name = str(b.get("name", "")).strip()
+            rc, out = sh_rc(priv_prefix() + ["printer-default", name], 30)
+            return self._send(200, {"ok": rc == 0, "msg": out, "error": "" if rc == 0 else out})
+        if p == "/api/printers/remove":
+            name = str(b.get("name", "")).strip()
+            rc, out = sh_rc(priv_prefix() + ["printer-remove", name], 30)
+            return self._send(200, {"ok": rc == 0, "msg": out, "error": "" if rc == 0 else out})
+        if p == "/api/printers/discover":
+            rc, out = sh_rc(priv_prefix() + ["printer-uri", str(b.get("uri", "")).strip()], 30)
+            found, capturing = [], False
+            for line in out.splitlines():
+                if "== Now" in line:
+                    capturing = True
+                elif "== Done" in line:
+                    capturing = False
+                elif capturing and line.strip():
+                    parts = line.strip().split(None, 1)
+                    if len(parts) == 2:
+                        found.append({"uri": parts[1], "kind": parts[0]})
+            return self._send(200, {"ok": rc == 0, "found": found, "msg": out if rc != 0 else ""})
         return self._send(404, {"error": "unknown endpoint " + p})
 
 # ----------------------------------------------------------------- clipboard history (4.5)

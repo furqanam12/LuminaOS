@@ -10,6 +10,7 @@ modify settings, install packages, run a VM, or access the internet.
 import argparse
 import json
 import os
+import shutil
 import sys
 import urllib.error
 import urllib.request
@@ -29,7 +30,14 @@ FILES = {
     "GRUB theme": "/boot/grub/themes/lumina/theme.txt",
     "Recovery hook": "/etc/grub.d/45_lumina_recovery",
     "Keyboard shortcuts": "/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-keyboard-shortcuts.xml",
+    "System Check app": "/usr/share/lumina/ui/apps/check.html",
+    "Android launcher": "/usr/bin/lumina-android",
+    "Android launcher entry": "/usr/share/applications/lumina-android.desktop",
+    "System Check entry": "/usr/share/applications/lumina-check.desktop",
+    "MIME defaults": "/etc/xdg/mimeapps.list",
 }
+DAILY_APPS = ["libreoffice", "thunderbird", "vlc", "evince", "gimp", "remmina", "ssh", "git",
+              "lpstat", "cupsd", "bluetoothctl", "pactl"]
 SETTING_KEYS = [
     "theme", "accent", "wallpaper", "reduceMotion", "motionLevel", "transparency", "dockMagnify",
     "perfShadows", "performancePreset", "uiScale", "highContrast", "strongFocus",
@@ -73,6 +81,10 @@ def main():
         apps = api("/api/apps")
         zones = api("/api/timezones")
         notifications = api("/api/notifications")
+        readiness = api("/api/readiness")
+        printers = api("/api/printers/list")
+        audio_outputs = api("/api/audio/outputs")
+        users = api("/api/users/list")
     except Exception as e:
         print(json.dumps({"ok": False, "error": "Local API unavailable: " + str(e),
                           "checks": results}, indent=2))
@@ -95,6 +107,24 @@ def main():
     check("App catalogue", len(apps) > 0, "%s apps" % len(apps))
     check("Time zones", len(zones.get("zones") or []) > 0, str(zones.get("current", "")))
     check("Notification centre", isinstance(notifications, list), "%s notifications" % len(notifications))
+    check("Readiness API", isinstance(readiness.get("checks"), list) and len(readiness.get("checks")) > 0,
+          "%s checks" % len(readiness.get("checks") or []))
+    check("Printers API", "printers" in printers and "available" in printers,
+          "%s printers" % len(printers.get("printers") or []))
+    check("Audio outputs API", isinstance(audio_outputs.get("outputs"), list),
+          "%s outputs" % len(audio_outputs.get("outputs") or []))
+    check("Users API", isinstance(users.get("users"), list), "%s users" % len(users.get("users") or []))
+    missing_apps = [a for a in DAILY_APPS if not shutil.which(a)]
+    check("Daily-driver apps installed", not missing_apps,
+          "missing: " + ", ".join(missing_apps) if missing_apps else "office, media, printing, Bluetooth, audio")
+    mime_ok = False
+    try:
+        mime = open(FILES["MIME defaults"], encoding="utf-8", errors="ignore").read()
+        mime_ok = all(m in mime for m in ("application/pdf=org.gnome.Evince.desktop",
+                                          "text/plain=lumina-notepad.desktop"))
+    except Exception:
+        pass
+    check("File associations", mime_ok, FILES["MIME defaults"])
 
     for name, path in FILES.items():
         check(name, os.path.exists(path), path)

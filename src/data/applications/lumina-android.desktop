@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Android apps
+GenericName=Android container
+Comment=Run Android apps with Waydroid (uses nested Weston on X11)
+Exec=lumina-android
+Icon=lumina-android
+Categories=System;Utility;
+Keywords=android;waydroid;apk;apps;
+StartupWMClass=lumina-android
+StartupNotify=true
+Terminal=false

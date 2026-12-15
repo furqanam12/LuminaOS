@@ -91,6 +91,57 @@ See `SECURITY.md` for the full model and reporting policy.
   installed from its signed Debian repository with a documented Wayland /
   nested-Weston requirement.
 
+## Daily-driver work suite
+
+LuminaOS ships the tools most people need on a normal working day instead of
+asking them to install basics first:
+
+- **Documents & office** — LibreOffice Writer, Calc, Impress and Draw (with
+  English (UK) language pack), Thunderbird with English (UK) language pack,
+  Evince PDF viewer, Simple Scan with SANE and eSCL/AirScan drivers, GIMP.
+- **Media** — VLC (Qt UI), Transmission, GNOME image viewer and the built-in
+  Photos/Notepad apps.
+- **Development & remote** — Git, `build-essential`, Python `pip`/`venv`,
+  Node.js and npm, vim, nano, tmux, htop, zip/unzip, OpenSSH client, Remmina
+  with RDP/VNC plugins, FileZilla, Samba and CIFS utilities.
+- **Filesystems & network** — exFAT, NTFS (ntfs-3g), OpenVPN and WireGuard
+  tools, NetworkManager OpenVPN editor, UFW helper.
+- **Hardware** — CUPS printing stack with `printer-driver-all` and
+  `system-config-printer`, BlueZ Bluetooth service, PipeWire/PulseAudio tools
+  including `pavucontrol`, xdg-desktop-portal (GTK), firmware for Intel Wi-Fi,
+  Realtek, Atheros and common non-free hardware, Intel/AMD microcode.
+- **File associations** — `system/etc/xdg/mimeapps.list` and
+  `system/usr/share/applications/mimeapps.list` map Office documents to
+  LibreOffice, PDFs to Evince, video/audio to VLC, archives to Files, Windows
+  executables to Wine, `mailto:` to Thunderbird, torrents to Transmission and
+  RDP/VNC/SSH to Remmina.  `build.sh` refreshes the MIME and desktop caches.
+- **Printers** — Settings → Printers lists CUPS printers, sets the default,
+  removes printers and discovers network printers through the privileged
+  helper (`printer-setup`, `printer-add`, `printer-default`, `printer-remove`,
+  `printer-uri`).
+- **Bluetooth** — Settings → Bluetooth & devices shows the radio state, paired
+  devices, connect/disconnect/remove and scans/pairs new devices through
+  `bt-setup`, `bt-enable`, `bt-disable`, `bt-pair`, `bt-connect`,
+  `bt-disconnect`, `bt-remove`.
+- **Sound output** — Settings → Sound picks the default output sink through
+  `audio-devices` / `audio-sink` (PipeWire or PulseAudio).
+- **User accounts** — Settings → Accounts creates real sudo-capable accounts
+  with a full name and password, changes passwords and deletes accounts via
+  `user-add`, `user-remove`, `user-passwd` (never raw `useradd`/`userdel` in
+  the API).
+- **Android on X11** — the `lumina-android` launcher starts Waydroid with a
+  nested Weston window on an X11 desktop, can install `.apk` files and lists
+  installed Android apps.  `lumina-pkg android-setup` downloads the Android
+  image during setup; it refuses the live session and kernels without binder.
+- **System Check** — a built-in app (Start → System Check, `lumina-app check`)
+  and `GET /api/readiness` report, grouped by System / Work / Media /
+  Compatibility / Hardware / Security, what this PC can do today and what to
+  install for anything missing.
+- **Power-button & service wiring** — `build.sh` enables `cups` and `bluetooth`
+  alongside NetworkManager, LightDM, the auto-update timer and VirtualBox
+  services, and installs the `lumina-android` and `lumina-check` desktop
+  entries.
+
 ## History
 
 - **1.0** — first release (see `REPORT.md`)
@@ -103,5 +154,8 @@ See `SECURITY.md` for the full model and reporting policy.
 
 - Native Wayland / GTK4 / WebKitGTK 6.0 session (the shell currently targets
   X11 + GTK3 + WebKitGTK 4.1; a full GTK4 rewrite is a separate project)
-- Guest validation of the LUKS, btrfs snapshot, Orca and Waydroid flows on a
-  built ISO (no ISO has been built from this tree yet in this environment)
+- Guest validation of the LUKS, btrfs snapshot, Orca, Waydroid, CUPS printing,
+  Bluetooth pairing, audio output switching, user creation, Wine and the
+  daily-driver application launch flows on a built ISO (no ISO has been built
+  from this tree yet in this environment, and no virtual machine has been
+  booted)

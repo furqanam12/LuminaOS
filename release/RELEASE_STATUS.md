@@ -12,7 +12,7 @@
 - VM creator examples updated to `LuminaOS-1.1-amd64.iso`.
 - Release notes, QA matrix, build guide, checklist and sign-off template written.
 - Automated source validation:
-  - `tools/test-features.py`: 20/20 passed.
+  - `tools/test-features.py`: 26/26 passed.
   - `tools/test-installer.py`: 8/8 passed.
   - `tools/test-security.py`: 42/42 passed.
   - `tools/test-release.py`: 8/8 passed.
@@ -25,6 +25,12 @@
   - btrfs snapshots (`lumina-snapshot`, `/api/snapshots`, Settings → Storage)
   - Orca screen reader + AT-SPI stack and Accessibility toggle
   - Flatpak system remote, hardened Wine failure detection, signed Waydroid repo setup
+- Daily-driver work suite wired in source (guest validation pending):
+  - Preinstalled office/media/dev/remote/printing/Bluetooth/firmware/Wine packages
+  - File associations for Office, PDF, media, archives, Windows programs, mail, remote desktop
+  - Working Settings pages: Printers (add/default/remove/discover), Bluetooth (pair/connect/remove/scan), Sound output device, Accounts (create with password, change password, delete) via `lumina-pkg` helper commands
+  - Android launcher (`lumina-android`, nested Weston on X11) and Waydroid image initialization
+  - System Check app and `GET /api/readiness`; `cups`/`bluetooth` enabled in `build.sh`
 
 ## Not completed
 

@@ -7,6 +7,7 @@ HDR=""
 cmd="${1:-start}"; arg="${2:-}"
 case "$cmd" in
   files|settings|taskmgr|store|notepad|calculator|about|welcome|setup|compat) exec lumina-app "$cmd" ;;
+  check) exec lumina-app check ;;
   terminal) exec x-terminal-emulator ;;
   snip) exec curl -s -m 3 -X POST -H 'Content-Type: application/json' $HDR -d "{\"mode\":\"${arg:-region}\"}" http://127.0.0.1:7700/api/snip >/dev/null ;;
 esac

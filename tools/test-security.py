@@ -387,7 +387,10 @@ class SourceContractTests(unittest.TestCase):
         self.assertIn("re.fullmatch", API_SRC)
 
     def test_priv_prefix_wired_into_routes(self):
-        self.assertEqual(API_SRC.count("priv_prefix("), 1 + 6)  # def + 6 call sites
+        # def + call sites; every privileged operation must go through the helper.
+        self.assertEqual(API_SRC.count("priv_prefix("), 1 + 16)
+        for bad in ('"useradd"', '"userdel"', '"lpadmin"', '"chpasswd"'):
+            self.assertNotIn(bad, API_SRC, "privileged command %s must run through lumina-pkg" % bad)
 
     def test_lumina_ctl_sends_token(self):
         self.assertIn("api-token", CTL)

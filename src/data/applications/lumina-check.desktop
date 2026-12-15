@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=System Check
+GenericName=Compatibility Check
+Comment=Check whether this PC can run every kind of work
+Exec=lumina-app check
+Icon=lumina-about
+Categories=System;Utility;
+Keywords=check;system;compatibility;diagnostics;
+StartupWMClass=lumina-check
+StartupNotify=false
+Terminal=false

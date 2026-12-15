@@ -99,7 +99,7 @@ class SourceTests(unittest.TestCase):
         app = self.read("src/bin/lumina-app")
         self.assertIn('"setup": (860, 640)', app)
         self.assertIn('"setup": "LuminaOS Setup"', app)
-        self.assertIn('"snip", "setup", "compat"}', app)
+        self.assertIn('"snip", "setup", "compat", "check"}', app)
         self.assertIn("welcome|setup|compat) exec lumina-app", self.read("src/bin/lumina-ctl"))
         api_source = API.read_text(encoding="utf-8")
         for endpoint in ("/api/first-run/status", "/api/first-run/complete", "/api/system/check"):
@@ -121,8 +121,12 @@ class SourceTests(unittest.TestCase):
 
     def test_shell_syntax(self):
         scripts = [ROOT / "build.sh", ROOT / "src/bin/lumina-install", ROOT / "src/bin/lumina-ctl",
-                   ROOT / "src/bin/lumina-session", ROOT / "system/usr/lib/live/config/2000-lumina",
+                   ROOT / "src/bin/lumina-session", ROOT / "src/bin/lumina-android",
+                   ROOT / "src/libexec/lumina-pkg", ROOT / "system/usr/lib/live/config/2000-lumina",
                    ROOT / "system/etc/grub.d/45_lumina_recovery"]
+        build = self.read("build.sh")
+        self.assertIn("lumina-android", build)
+        self.assertIn("systemctl enable cups bluetooth", build)
         for path in scripts:
             shell = "bash" if path.name == "build.sh" else "sh"
             result = subprocess.run([shell, "-n", str(path)], capture_output=True, text=True)

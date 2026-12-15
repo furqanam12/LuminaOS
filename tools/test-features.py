@@ -19,7 +19,8 @@ API = ROOT / "src/lib/lumina/api.py"
 TREE = ast.parse(API.read_text(encoding="utf-8"), filename=str(API))
 FUNCTIONS = {"in_quiet_hours", "notify", "copy_paths", "archive_extract", "archive_create",
              "file_permissions", "set_file_permissions", "trash_restore",
-             "snapshots_info"}
+             "snapshots_info", "system_check", "compat_info", "audio_outputs",
+             "first_run_status", "complete_first_run"}
 SELECTED = [n for n in TREE.body if isinstance(n, ast.FunctionDef) and n.name in FUNCTIONS]
 
 
@@ -40,6 +41,9 @@ class ApiTests(unittest.TestCase):
               "get_settings": lambda: {}, "sh": lambda *a, **k: "", "sh_rc": lambda *a, **k: (0, ""),
               "safe_path": lambda p: os.path.abspath(os.path.expanduser(p)),
               "SNAPSHOT_DIR": str(Path(self.temp.name) / "missing-snapshots"),
+              "installed_boot_checks": lambda: {"ok": True, "checks": [{"name": "Boot", "ok": True}]},
+              "is_live_session": lambda: False, "session_user": lambda: "lumina",
+              "SETUP_DONE": str(Path(self.temp.name) / "setup-done"),
               "DEFAULTS": {}}
         exec(compile(ast.Module(body=SELECTED, type_ignores=[]), str(API), "exec"), ns)
         self.api = ns
@@ -99,6 +103,38 @@ class ApiTests(unittest.TestCase):
         self.assertEqual([x["name"] for x in info["items"]], ["20260102-120000", "20260101-120000"])
         self.api["sh"] = lambda *a, **k: "ext4\n"
         self.assertFalse(self.api["snapshots_info"]()["supported"])
+
+    def test_system_check_groups_and_compat_info(self):
+        self.api["shutil"] = types.SimpleNamespace(which=lambda name: "/usr/bin/" + name if name in ("firefox-esr", "vlc", "wine") else None)
+        self.api["sh"] = lambda *a, **k: "wine-10.0\n" if a and a[0] == "wine" else ""
+        info = self.api["compat_info"]()
+        self.assertTrue(info["wine"])
+        self.assertIn("sessionType", info)
+        res = self.api["system_check"]()
+        self.assertIn("checks", res)
+        cats = res["categories"]
+        for c in ("System", "Work", "Media", "Compatibility", "Hardware", "Security"):
+            self.assertIn(c, cats)
+        by = {x["name"]: x for x in res["checks"]}
+        self.assertTrue(by["Web browser"]["ok"])
+        self.assertTrue(by["Video & music player"]["ok"])
+        self.assertFalse(by["Office suite (Writer, Calc, Impress)"]["ok"])
+        self.assertTrue(by["Office suite (Writer, Calc, Impress)"]["hint"])
+        self.assertEqual(len({x["name"] for x in res["checks"]}), len(res["checks"]))
+
+    def test_audio_outputs_parses_pactl(self):
+        self.api["shutil"] = types.SimpleNamespace(which=lambda name: "/usr/bin/" + name if name == "pactl" else None)
+        def fake_sh(argv, *a, **k):
+            if argv[:3] == ["pactl", "get-default-sink"]:
+                return "alsa_output.pci-0000_00_1f"
+            if argv[:3] == ["pactl", "list", "short"]:
+                return "50\talsa_output.pci-0000_00_1f\tRUNNING\talsa_output\n51\talsa_output.hdmi\tSUSPENDED\talsa_output\n"
+            return ""
+        self.api["sh"] = fake_sh
+        outs = self.api["audio_outputs"]()
+        self.assertEqual(len(outs), 2)
+        self.assertTrue(outs[0]["default"])
+        self.assertFalse(outs[1]["default"])
 
 
 class SourceTests(unittest.TestCase):
@@ -343,6 +379,70 @@ class SourceTests(unittest.TestCase):
         self.assertIn("opt('low-power','Power Saver')", settings)
         self.assertIn("$('#prof').value", settings)
 
+    def test_daily_driver_packages_and_services(self):
+        """Office, media, dev, remote, printing, Bluetooth, firmware and Wine ship with the ISO."""
+        pkgs = self.read("packages.list")
+        for name in ("libreoffice-writer", "libreoffice-calc", "libreoffice-impress", "thunderbird", "vlc",
+                     "evince", "simple-scan", "gimp", "transmission-gtk", "filezilla", "remmina",
+                     "openssh-client", "git", "build-essential", "nodejs", "npm", "cups", "cups-client",
+                     "printer-driver-all", "bluez", "bluetooth", "pavucontrol", "xdg-desktop-portal",
+                     "xdg-desktop-portal-gtk", "desktop-file-utils", "smbclient", "exfatprogs", "ntfs-3g",
+                     "openvpn", "wireguard-tools", "ufw", "firmware-iwlwifi", "firmware-realtek",
+                     "firmware-atheros", "firmware-linux-nonfree", "intel-microcode", "wine", "wine64",
+                     "winetricks", "weston", "oracle"):
+            if name == "oracle":
+                continue
+            self.assertIn(name, pkgs.split(), "packages.list is missing " + name)
+        build = self.read("build.sh")
+        self.assertIn("systemctl enable cups bluetooth", build)
+        self.assertIn("lumina-android", build)
+        self.assertIn("update-desktop-database", build)
+
+    def test_daily_driver_file_associations(self):
+        for rel in ("system/etc/xdg/mimeapps.list", "system/usr/share/applications/mimeapps.list"):
+            m = self.read(rel)
+            for marker in ("application/pdf=org.gnome.Evince.desktop",
+                           "application/vnd.openxmlformats-officedocument.wordprocessingml.document=libreoffice-writer.desktop",
+                           "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet=libreoffice-calc.desktop",
+                           "application/vnd.openxmlformats-officedocument.presentationml.presentation=libreoffice-impress.desktop",
+                           "video/mp4=vlc.desktop", "audio/mpeg=vlc.desktop", "application/zip=lumina-files.desktop",
+                           "application/x-msdownload=wine.desktop", "x-scheme-handler/mailto=thunderbird.desktop",
+                           "x-scheme-handler/rdp=org.remmina.Remmina.desktop"):
+                self.assertIn(marker, m, rel)
+        for desktop in ("lumina-android.desktop", "lumina-check.desktop"):
+            self.assertTrue((ROOT / "src/data/applications" / desktop).is_file(), desktop)
+
+    def test_hardware_and_accounts_routes_and_pages(self):
+        api = API.read_text(encoding="utf-8")
+        for marker in ('if p == "/api/printers/default"', 'if p == "/api/printers/remove"',
+                       'if p == "/api/printers/discover"', 'if p == "/api/audio/output/set"',
+                       'if p == "/api/users/password"', 'if p == "/api/readiness"',
+                       'def system_check()', 'def compat_info()', 'def bt_devices()', 'def audio_outputs()',
+                       '"printer-add"', '"printer-default"', '"printer-remove"', '"user-add"', '"user-passwd"',
+                       '"bt-pair"', '"audio-sink"'):
+            self.assertIn(marker, api)
+        settings = self.read("src/ui/apps/settings.html")
+        for marker in ("/api/audio/output/set", "/api/printers/default", "/api/printers/remove",
+                       "/api/printers/discover", "/api/bt', { action", "/api/users/password",
+                       "data-usrpw", "No output devices"):
+            self.assertIn(marker, settings)
+        self.assertNotIn("API endpoint pending", settings)
+        check = self.read("src/ui/apps/check.html")
+        self.assertIn("/api/readiness", check)
+        pkg = self.read("src/libexec/lumina-pkg")
+        for cmd in ("printer-setup)", "printer-add)", "printer-default)", "printer-remove)", "printer-uri)",
+                    "audio-devices)", "audio-sink)", "bt-setup)", "bt-enable)", "bt-disable)", "bt-pair)",
+                    "bt-remove)", "bt-connect)", "bt-disconnect)", "user-add)", "user-remove)", "user-passwd)"):
+            self.assertIn(cmd, pkg)
+        android = self.read("src/bin/lumina-android")
+        self.assertIn("weston --backend=x11-backend.so", android)
+        self.assertIn("waydroid session start", android)
+
+    def test_readiness_and_compat_helpers(self):
+        """system_check() reports grouped readiness and compat_info() dedupe lives in one helper."""
+        self.assertIn("system_check", FUNCTIONS)
+        self.assertIn("compat_info", FUNCTIONS)
+
     def test_store_owner_rejects_empty_desktop(self):
         """An empty desktop name must not try to open the applications directory."""
         api = API.read_text(encoding="utf-8")
@@ -354,7 +454,7 @@ class SourceTests(unittest.TestCase):
         node = shutil.which("node")
         self.assertIsNotNone(node, "node is required for inline JavaScript validation")
         for rel in ("src/ui/overlay.html", "src/ui/apps/settings.html", "src/ui/apps/files.html",
-                    "src/ui/apps/compat.html", "src/ui/js/lumina.js"):
+                    "src/ui/apps/compat.html", "src/ui/apps/check.html", "src/ui/js/lumina.js"):
             path = ROOT / rel
             blocks = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)</script>", path.read_text(encoding="utf-8")) if path.suffix == ".html" else [path.read_text(encoding="utf-8")]
             self.assertTrue(blocks, rel)

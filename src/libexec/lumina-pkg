@@ -9,6 +9,33 @@ online() { getent hosts deb.debian.org >/dev/null 2>&1 || getent hosts flathub.o
 
 cmd="$1"; shift || true
 
+# Printer argument validation (called from the printer-* commands).
+printer_name() {
+  case "$1" in
+    ""|.*|*[!A-Za-z0-9._@-]*) echo "invalid printer name: $1"; exit 2;;
+  esac
+  [ "${#1}" -le 120 ] || { echo "printer name too long"; exit 2; }
+}
+printer_uri() {
+  case "$1" in
+    ""|*[!A-Za-z0-9._:/@?=%+\&-]*) echo "invalid printer URI: $1"; exit 2;;
+  esac
+  case "$1" in
+    *://*|/*) ;;  # network URI or absolute device path
+    *) echo "invalid printer URI: $1"; exit 2;;
+  esac
+  [ "${#1}" -le 512 ] || { echo "printer URI too long"; exit 2; }
+}
+
+# pkexec allows the caller to choose the environment; only the Lumina session
+# (or an interactive root shell) may run this helper through pkexec.
+if [ -n "${PKEXEC_UID:-}" ]; then
+  case "${XDG_CURRENT_DESKTOP:-}" in
+    Lumina*|*Lumina*) ;;
+    *) [ -n "${DISPLAY:-}" ] || [ -n "${WAYLAND_DISPLAY:-}" ] || { echo "lumina-pkg: refusing pkexec without a desktop session"; exit 13; };;
+  esac
+fi
+
 # Sanitized extraction for user-supplied archives.  Refuses absolute paths
 # and .. traversal outright, extracts without restoring root ownership, and
 # keeps everything inside a fresh destination directory.
@@ -172,6 +199,14 @@ EOF
     
   android-setup)
     online || { echo "No internet connection"; exit 3; }
+    if [ -e /run/live/medium ]; then
+      echo "Android (Waydroid) cannot run in the live session. Install LuminaOS to disk and run setup again."
+      exit 6
+    fi
+    if [ ! -e /dev/binder ] && ! grep -qw binder /proc/filesystems 2>/dev/null; then
+      echo "This kernel does not expose binder. Android needs a kernel built with binder support."
+      exit 7
+    fi
     $APT install curl ca-certificates gnupg
     . /etc/os-release 2>/dev/null || true
     suite="${VERSION_CODENAME:-bookworm}"
@@ -192,7 +227,10 @@ EOF
         echo "Waydroid installation failed"; exit 5
       fi
     fi
-    echo "Waydroid installed. Use it from a Wayland session (or nested Weston on X11)." ;;
+    # Download the Android system image now so the first launch is ready to use.
+    waydroid init -f || { echo "Waydroid installed, but the Android image could not be downloaded. Run Android setup again when online."; exit 5; }
+    systemctl enable --now waydroid-container 2>/dev/null || true
+    echo "Waydroid installed. Use the Android apps launcher in Start (runs nested Weston on X11)." ;;
 
   snapshot-create)
     name="${1:-$(date +%Y%m%d-%H%M%S)}"
@@ -218,6 +256,144 @@ EOF
     btrfs subvolume delete "/.snapshots/$name" >/dev/null || { echo "Snapshot deletion failed"; exit 4; }
     echo "Deleted snapshot: $name" ;;
 
+  printer-setup)
+    online || { echo "No internet connection"; exit 3; }
+    apt-get update -o APT::Status-Fd=1 || true
+    $APT install cups cups-client printer-driver-all cups-pk-helper system-config-printer
+    systemctl enable --now cups 2>/dev/null || true
+    echo "Printing support installed and CUPS is running." ;;
+
+  printer-add)
+    name="${1:-}"; uri="${2:-}"
+    printer_name "$name"; printer_uri "$uri"
+    command -v lpadmin >/dev/null 2>&1 || { echo "lpadmin is not installed; install CUPS first"; exit 3; }
+    lpadmin -p "$name" -v "$uri" -E -m everywhere 2>/dev/null || lpadmin -p "$name" -v "$uri" -E || {
+      echo "Could not add printer: $name"; exit 4; }
+    lpadmin -d "$name" 2>/dev/null || true
+    echo "Added printer: $name" ;;
+
+  printer-default)
+    name="${1:-}"; printer_name "$name"
+    command -v lpadmin >/dev/null 2>&1 || { echo "lpadmin is not installed; install CUPS first"; exit 3; }
+    lpadmin -d "$name" || { echo "Could not set default printer: $name"; exit 4; }
+    echo "Default printer: $name" ;;
+
+  printer-remove)
+    name="${1:-}"; printer_name "$name"
+    command -v lpadmin >/dev/null 2>&1 || { echo "lpadmin is not installed; install CUPS first"; exit 3; }
+    lpadmin -x "$name" || { echo "Could not remove printer: $name"; exit 4; }
+    echo "Removed printer: $name" ;;
+
+  printer-uri)
+    uri="${1:-}"
+    command -v lpinfo >/dev/null 2>&1 || { echo "== Now %s"; echo "== Done %s"; exit 0; }
+    echo "== Now %s"
+    if [ -n "$uri" ]; then lpinfo -v 2>/dev/null | grep -F -- "$uri" | grep 'direct' || true; else lpinfo -v 2>/dev/null | grep 'direct' || true; fi
+    echo "== Done %s" ;;
+
+  # ---------------------------------------------------------- audio devices
+  audio-devices)
+    echo "== Now %s"
+    if command -v pactl >/dev/null 2>&1; then
+      echo "== DefaultSink $(pactl get-default-sink 2>/dev/null || true)"
+      pactl list short sinks 2>/dev/null | while IFS=$'\t' read -r id name _state rest; do
+        desc=$(pactl list sinks 2>/dev/null | awk -v n="$name" '
+          $1=="Name:" { found = ($2==n) }
+          found && $1=="Description:" { sub(/^[ \t]*Description:[ \t]*/, ""); print; exit }')
+        printf '== AudioSink\t%s\t%s\n' "$name" "${desc:-$name}"
+      done
+    fi
+    echo "== Done %s" ;;
+
+  audio-sink)
+    name="${1:-}"
+    case "$name" in ""|*[!A-Za-z0-9._:@-]*) echo "invalid audio sink"; exit 2;; esac
+    command -v pactl >/dev/null 2>&1 || { echo "pactl is not installed"; exit 3; }
+    pactl set-default-sink "$name" || { echo "Could not set default output device"; exit 4; }
+    mkdir -p /var/lib/lumina && printf '%s\n' "$name" > /var/lib/lumina/default-sink || true
+    echo "Default output: $name" ;;
+
+  # ---------------------------------------------------------- Bluetooth (BlueZ)
+  bt-setup)
+    online || { echo "No internet connection"; exit 3; }
+    apt-get update -o APT::Status-Fd=1 || true
+    $APT install bluez bluetooth
+    systemctl enable --now bluetooth 2>/dev/null || true
+    echo "Bluetooth support installed and the service is running." ;;
+
+  bt-enable)
+    command -v bluetoothctl >/dev/null 2>&1 || { echo "bluez is not installed"; exit 3; }
+    rfkill unblock bluetooth 2>/dev/null || true
+    systemctl start bluetooth 2>/dev/null || true
+    bluetoothctl power on 2>/dev/null || bluetoothctl power on >/dev/null 2>&1 || true
+    echo "Bluetooth enabled" ;;
+
+  bt-disable)
+    command -v bluetoothctl >/dev/null 2>&1 || { echo "bluez is not installed"; exit 3; }
+    bluetoothctl power off >/dev/null 2>&1 || true
+    rfkill block bluetooth 2>/dev/null || true
+    echo "Bluetooth disabled" ;;
+
+  bt-pair)
+    mac="${1:-}"
+    printf '%s\n' "$mac" | grep -Eq '^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$' || { echo "invalid Bluetooth address"; exit 2; }
+    command -v bluetoothctl >/dev/null 2>&1 || { echo "bluez is not installed"; exit 3; }
+    bluetoothctl power on >/dev/null 2>&1 || true
+    bluetoothctl pair "$mac" >/dev/null 2>&1 || { echo "Pairing failed (make sure the device is in pairing mode)"; exit 4; }
+    bluetoothctl trust "$mac" >/dev/null 2>&1 || true
+    bluetoothctl connect "$mac" >/dev/null 2>&1 || true
+    echo "Paired with $mac" ;;
+
+  bt-remove)
+    mac="${1:-}"
+    printf '%s\n' "$mac" | grep -Eq '^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$' || { echo "invalid Bluetooth address"; exit 2; }
+    command -v bluetoothctl >/dev/null 2>&1 || { echo "bluez is not installed"; exit 3; }
+    bluetoothctl disconnect "$mac" >/dev/null 2>&1 || true
+    bluetoothctl remove "$mac" >/dev/null 2>&1 || { echo "Could not remove device"; exit 4; }
+    echo "Removed $mac" ;;
+
+  bt-connect)
+    mac="${1:-}"
+    printf '%s\n' "$mac" | grep -Eq '^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$' || { echo "invalid Bluetooth address"; exit 2; }
+    command -v bluetoothctl >/dev/null 2>&1 || { echo "bluez is not installed"; exit 3; }
+    bluetoothctl connect "$mac" >/dev/null 2>&1 || { echo "Could not connect"; exit 4; }
+    echo "Connected to $mac" ;;
+
+  bt-disconnect)
+    mac="${1:-}"
+    printf '%s\n' "$mac" | grep -Eq '^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$' || { echo "invalid Bluetooth address"; exit 2; }
+    command -v bluetoothctl >/dev/null 2>&1 || { echo "bluez is not installed"; exit 3; }
+    bluetoothctl disconnect "$mac" >/dev/null 2>&1 || { echo "Could not disconnect"; exit 4; }
+    echo "Disconnected $mac" ;;
+
+  # ---------------------------------------------------------- user accounts
+  user-add)
+    name="${1:-}"; full="${2:-}"; pass="${3:-}"
+    printf '%s\n' "$name" | grep -Eq '^[a-z_][a-z0-9_-]{0,31}$' || { echo "Invalid username. Use lowercase letters, digits, _ or -."; exit 2; }
+    id "$name" >/dev/null 2>&1 && { echo "User already exists"; exit 4; }
+    [ -n "$pass" ] || { echo "A password is required"; exit 2; }
+    useradd -m -s /bin/bash -G sudo,audio,video,plugdev "$name" || { echo "Could not create user"; exit 4; }
+    printf '%s:%s\n' "$name" "$pass" | chpasswd || { userdel -r "$name" 2>/dev/null || true; echo "Could not set password"; exit 4; }
+    [ -n "$full" ] && chfn -f "$full" "$name" >/dev/null 2>&1 || true
+    echo "Created user: $name" ;;
+
+  user-remove)
+    name="${1:-}"
+    printf '%s\n' "$name" | grep -Eq '^[a-z_][a-z0-9_-]{0,31}$' || { echo "Invalid username"; exit 2; }
+    id "$name" >/dev/null 2>&1 || { echo "User not found"; exit 4; }
+    [ "$name" = "lumina" ] && { echo "The main desktop account cannot be removed"; exit 4; }
+    if [ -n "${SUDO_USER:-}" ] && [ "$name" = "$SUDO_USER" ]; then echo "Cannot remove the signed-in account"; exit 4; fi
+    userdel -r "$name" || { echo "Could not remove user"; exit 4; }
+    echo "Removed user: $name" ;;
+
+  user-passwd)
+    name="${1:-}"; pass="${2:-}"
+    printf '%s\n' "$name" | grep -Eq '^[a-z_][a-z0-9_-]{0,31}$' || { echo "Invalid username"; exit 2; }
+    [ -n "$pass" ] || { echo "A password is required"; exit 2; }
+    id "$name" >/dev/null 2>&1 || { echo "User not found"; exit 4; }
+    printf '%s:%s\n' "$name" "$pass" | chpasswd || { echo "Could not set password"; exit 4; }
+    echo "Password updated for $name" ;;
+
   *)
-    echo "usage: lumina-pkg install|remove|install-file|flatpak-install|flatpak-remove|flatpak-setup|wine-setup|appimage-setup|snap-setup|kali-setup|kali-install|terminal-fix|check|upgrade|android-setup|snapshot-create|snapshot-delete"; exit 1 ;;
+    echo "usage: lumina-pkg install|remove|install-file|flatpak-install|flatpak-remove|flatpak-setup|wine-setup|appimage-setup|snap-setup|kali-setup|kali-install|terminal-fix|check|upgrade|android-setup|snapshot-create|snapshot-delete|printer-setup|printer-add|printer-default|printer-remove|printer-uri|audio-devices|audio-sink|bt-setup|bt-enable|bt-disable|bt-pair|bt-remove|bt-connect|bt-disconnect|user-add|user-remove|user-passwd"; exit 1 ;;
 esac

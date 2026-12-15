@@ -75,7 +75,7 @@ echo "==> Installing Lumina shell, apps and system config"
 L="$CH/usr/share/lumina"
 sudo rm -rf "$L"; sudo mkdir -p "$L" "$CH/usr/libexec/lumina"
 sudo rsync -a --exclude __pycache__ "$SRC/ui" "$SRC/lib" "$SRC/data" "$L/"
-for b in lumina-shell lumina-app lumina-ctl lumina-session lumina-install lumina-terminal lumina-snapshot; do sudo install -m 755 "$SRC/bin/$b" "$CH/usr/bin/$b"; done
+for b in lumina-shell lumina-app lumina-ctl lumina-session lumina-install lumina-terminal lumina-snapshot lumina-android; do sudo install -m 755 "$SRC/bin/$b" "$CH/usr/bin/$b"; done
 sudo install -m 755 "$SRC/libexec/lumina-pkg" "$CH/usr/libexec/lumina/lumina-pkg"
 # auto-updates units (the shipped 1.1 tree never installed them)
 sudo install -m 644 "$SRC/libexec/lumina-auto-updates.service" "$CH/usr/lib/systemd/system/lumina-auto-updates.service"
@@ -171,9 +171,14 @@ gtk-update-icon-cache -f /usr/share/icons/hicolor >/dev/null 2>&1 || true
 gtk-update-icon-cache -f /usr/share/icons/Papirus-Dark >/dev/null 2>&1 || true
 fc-cache -f >/dev/null 2>&1 || true
 update-desktop-database /usr/local/share/applications /usr/share/applications 2>/dev/null || true
+# File associations: refreshed MIME database and desktop caches for the daily-driver apps.
+update-mime-database /usr/share/mime 2>/dev/null || true
+update-desktop-database /usr/share/applications 2>/dev/null || true
 glib-compile-schemas /usr/share/glib-2.0/schemas 2>/dev/null || true
 python3 -m compileall -q /usr/share/lumina/lib >/dev/null 2>&1 || true
 systemctl enable NetworkManager lightdm lumina-autologin >/dev/null 2>&1 || true
+# Daily-driver services: printing (CUPS) and Bluetooth (BlueZ)
+systemctl enable cups bluetooth >/dev/null 2>&1 || true
 # daily security updates (enable the timer, not the oneshot service)
 systemctl enable lumina-auto-updates.timer >/dev/null 2>&1 || true
 # Flatpak is preinstalled; register the system-wide Flathub remote so the

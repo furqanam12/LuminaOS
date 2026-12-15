@@ -230,10 +230,23 @@ const PAGES = {
     const a = await L.get('/api/audio');
     pg.innerHTML = head() + `<div class="h2">Output</div>${a.available ? row(a.muted ? 'volumex' : 'volume', 'Volume', 'Default output device', slider('vol', a.volume) + `<button class="icon-btn" id="mute" title="Mute">${I(a.muted ? 'volumex' : 'volume')}</button>`)
       : row('volumex', 'No output devices found', 'In VirtualBox, enable Audio in the VM settings (Intel HD Audio).')}
+      ${a.available ? row('volume', 'Output device', 'Speakers, headphones or monitor audio', `<select class="input" id="out-dev" style="width:220px"></select>`) : ''}
       <div class="h2">Advanced</div>${row('sliders', 'System sounds', 'Play a sound for notifications', sw('snd', S().sounds !== false))}`;
     on('vol', 'input', L.debounce(e => L.post('/api/audio', { volume: +e.target.value }), 60));
     on('mute', 'click', async () => { await L.post('/api/audio', { muted: !a.muted }); render(); });
     on('snd', 'change', e => L.setSettings({ sounds: e.target.checked }));
+    const outd = async () => {
+      const d = await L.get('/api/audio/outputs').catch(() => ({ outputs: [] }));
+      const sel = $('#out-dev'); if (!sel) return;
+      const list = d.outputs || [];
+      if (!list.length) { sel.innerHTML = '<option value="">No output devices</option>'; sel.disabled = true; return; }
+      sel.innerHTML = list.map(x => `<option value="${L.esc(x.name)}" ${x.default ? 'selected' : ''}>${L.esc(x.description || x.name)}</option>`).join('');
+    };
+    outd();
+    on('out-dev', 'change', async e => {
+      const r = await L.post('/api/audio/output/set', { device: e.target.value });
+      if (!r.ok) { L.notify('Sound output', r.error || 'Could not switch output device', 'lumina-settings', 'Settings'); outd(); }
+    });
   },
   async notifications(pg) {
     const n = await L.get('/api/notifications'), s = S();
@@ -255,29 +268,39 @@ const PAGES = {
   },
   async printers(pg) {
     const pr = await L.get('/api/printers/list');
-    pg.innerHTML = head('Printers & scanners') + `<div class=\"muted\" style=\"margin-bottom:10px\">Connect, manage and set default printers.</div>`
-      + (pr.printers.length ? pr.printers.map((p, i) =>
-          `<div class=\"card\" style=\"padding:12px;margin-bottom:8px\"><div style=\"display:flex;justify-content:space-between;align-items:center\"><b style=\"font-weight:600\">${L.esc(p.name)}</b><span class=\"muted\" style=\"font-size:11px\">${i+1}/${pr.printers.length}</span></div>`
-          + '<div style=\"margin-top:6px\"><button class="btn small" id="prm-' + i + '">Set as default</button></div></div>'
-        ).join('') : '<div class=\"card empty\">No printers configured. Add one below.</div>')
-      + `<div class=\"h2\">Add printer</div>`
-      + `<div class=\"row\"><div class=\"rt\"><b>Printer name</b></div><input class=\"input\" id=\"pnm\" style=\"width:220px\" placeholder=\"My Printer\"></div>`
-      + `<div class=\"row\"><div class=\"rt\"><b>Device/URI</b></div><input class=\"input\" id=\"puri\" style=\"width:220px\" placeholder=\"socket://localhost:9100\"></div>`
-      + `<div style=\"margin-top:6px\"><button class="btn primary" id=\"padd\">Add printer</button></div>`;
+    const list = pr.printers || [];
+    pg.innerHTML = head('Printers') + `<div class="muted" style="margin-bottom:10px">Connect, manage and set the default printer. Document Viewer and LibreOffice open the print dialog with Ctrl+P.</div>`
+      + (list.length ? list.map(p => `<div class="card" style="padding:12px;margin-bottom:8px"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-weight:600">${L.esc(p.name)}</b><span class="pill ${p.default ? 'ok' : ''}">${p.default ? 'Default' : (p.status ? L.esc(p.status) : 'Ready')}</span></div>`
+          + `<div style="margin-top:6px;display:flex;gap:6px"><button class="btn small" data-prdef="${L.esc(p.name)}" ${p.default ? 'disabled' : ''}>Set as default</button><button class="btn small danger" data-prdel="${L.esc(p.name)}">Remove</button></div></div>`).join('')
+        : `<div class="card empty">${pr.available ? 'No printers configured. Add one below.' : 'Printing (CUPS) is not installed. Install it from the Store or Compatibility Wizard.'}</div>`)
+      + `<div class="h2">Add printer</div>`
+      + `<div class="row"><div class="rt"><b>Printer name</b><small>Letters, digits and hyphens</small></div><input class="input" id="pnm" style="width:220px" placeholder="Office-Printer"></div>`
+      + `<div class="row"><div class="rt"><b>Device or network address</b><small>socket://, ipp://, lpd:// or a USB /dev/usb/lp0 path</small></div><input class="input" id="puri" style="width:260px" placeholder="ipp://printer.local/ipp/print"></div>`
+      + `<div style="margin-top:6px;display:flex;gap:8px"><button class="btn primary" id="padd">Add printer</button><button class="btn" id="pfind">Find network printers</button></div><div id="pfound"></div>`;
     on('padd', 'click', async () => {
-      const name = $('#pnm').value.trim();
-      const uri = $('#puri').value.trim();
-      if (!name || !uri) return L.dialog({ title: 'Missing fields', text: 'Enter a printer name and device URI.' });
+      const name = $('#pnm').value.trim(), uri = $('#puri').value.trim();
+      if (!name || !uri) return L.dialog({ title: 'Missing fields', text: 'Enter a printer name and a device or network address.' });
       const r = await L.post('/api/printers/add', { name, uri });
-      if (r.ok) L.notify('Printer added', name, 'printer', 'Settings');
-      else L.dialog({ title: 'Failed', text: r.error || 'Could not add printer.' });
+      if (r.ok) { L.notify('Printer added', name, 'printer', 'Settings'); render(); }
+      else L.dialog({ title: 'Could not add printer', text: r.error || r.msg || 'Check the name and address.' });
     });
-    pg.querySelectorAll('[id^="prm-"]').forEach(b => b.onclick = async () => {
-      const i = b.id.split('-')[1];
-      if (pr.printers.length) {
-        // Not implemented in API yet - placeholder
-        L.notify('Printer', 'Set as default (API endpoint pending)', 'printer', 'Settings');
-      }
+    on('pfind', 'click', async () => {
+      const box = $('#pfound'); box.innerHTML = '<div class="spinner" style="margin:8px auto"></div>';
+      const r = await L.post('/api/printers/discover', {});
+      const f = r.found || [];
+      box.innerHTML = f.length ? f.map(x => `<div class="row"><div class="rt"><b>${L.esc(x.uri.split('/').pop() || x.uri)}</b><small>${L.esc(x.uri)}</small></div><button class="btn small primary" data-pick="${L.esc(x.uri)}">Use</button></div>`).join('')
+        : '<div class="card empty">No network printers found. Check that the printer is on the same network.</div>';
+      box.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { $('#puri').value = b.dataset.pick; $('#pnm').focus(); });
+    });
+    pg.querySelectorAll('[data-prdef]').forEach(b => b.onclick = async () => {
+      const r = await L.post('/api/printers/default', { name: b.dataset.prdef });
+      if (r.ok) { L.notify('Default printer', b.dataset.prdef, 'printer', 'Settings'); render(); }
+      else L.dialog({ title: 'Could not set default', text: r.error || r.msg });
+    });
+    pg.querySelectorAll('[data-prdel]').forEach(b => b.onclick = async () => {
+      if (!(await L.dialog({ title: 'Remove printer?', text: `Remove ${b.dataset.prdel}?`, buttons: ['Remove', 'Cancel'] }))) return;
+      const r = await L.post('/api/printers/remove', { name: b.dataset.prdel });
+      if (r.ok) render(); else L.dialog({ title: 'Could not remove', text: r.error || r.msg });
     });
   },
   async power(pg) {
@@ -363,20 +386,43 @@ const PAGES = {
   },
   async bluetooth(pg) {
     const b = await L.get('/api/bt');
-    const devList = b.available ? `<div class="h2">Paired devices</div><div class="card" id="bt-devices"><div class="muted" style="padding:14px">No devices paired yet. Put your device in pairing mode and it will appear here.</div></div>` : '';
+    const devs = b.devices || [];
+    const devRows = devs.map(d => `<div class="row"><div class="ri">${I(d.connected ? 'bluetooth' : 'mouse')}</div><div class="rt"><b>${L.esc(d.name)}</b><small>${L.esc(d.address)}${d.connected ? ' · Connected' : ''}</small></div><div class="ctl"><button class="btn small" data-btact="${d.connected ? 'disconnect' : 'connect'}" data-addr="${L.esc(d.address)}">${d.connected ? 'Disconnect' : 'Connect'}</button><button class="btn small danger" data-btact="remove" data-addr="${L.esc(d.address)}">Remove</button></div></div>`).join('');
+    const devList = b.available ? `<div class="h2">Paired devices</div><div id="bt-devices">${devRows || '<div class="card empty">No devices paired yet. Put your device in pairing mode and choose Scan.</div>'}</div>`
+      + `<div style="margin-bottom:12px"><button class="btn small" id="btscan">Scan for devices</button></div><div id="btfound"></div>` : '';
     pg.innerHTML = head('Bluetooth & devices') + (b.available ? row('bluetooth', 'Bluetooth', 'Discoverable as "' + L.esc(SYS.hostname) + '"', sw('bt', b.enabled !== false))
       : row('bluetooth', 'Bluetooth', 'No Bluetooth adapter was found on this device. VirtualBox can pass a USB Bluetooth adapter through to the VM.', '<span class="pill">Unavailable</span>'))
       + devList
       + `<div class="h2">Input devices</div>` + row('mouse', 'Mouse & touchpad', 'Pointer speed, scrolling', `<input type="range" class="slider" id="ptr" min="-10" max="10" value="${S().pointer || 0}" style="--v:${((S().pointer || 0) + 10) * 5}%">`)
       + row('keyboard', 'Keyboard', 'Layout and shortcuts: Super opens Start, Super+A Control Centre, Super+E File Explorer', `<button class="btn small" id="kb">Shortcuts</button>`)
-      + row('printer', 'Printers & scanners', 'Add a printer through CUPS', `<button class="btn small" id="pr">Open</button>`);
+      + row('printer', 'Printers', 'Manage CUPS printers', `<button class="btn small" id="pr">Open</button>`);
     on('bt', 'change', async e => {
       const r = await L.post('/api/bt', { enabled: e.target.checked });
       if (!r.ok) { e.target.checked = !e.target.checked; L.notify('Bluetooth', r.error || 'Could not change the radio state', 'lumina-settings', 'Settings'); }
     });
+    pg.querySelectorAll('[data-btact]').forEach(btn => btn.onclick = async () => {
+      btn.disabled = true;
+      const r = await L.post('/api/bt', { action: btn.dataset.btact, address: btn.dataset.addr });
+      if (!r.ok) L.notify('Bluetooth', r.msg || r.error || 'Bluetooth action failed', 'lumina-settings', 'Settings');
+      if (r.ok && btn.dataset.btact !== 'remove') L.notify('Bluetooth', btn.dataset.btact === 'connect' ? 'Connected to ' + btn.dataset.addr : 'Disconnected', 'lumina-settings', 'Settings');
+      render();
+    });
+    on('btscan', 'click', async () => {
+      const box = $('#btfound'); box.innerHTML = '<div class="spinner" style="margin:8px auto"></div>';
+      const r = await L.post('/api/bt', { action: 'scan' });
+      const f = r.found || [];
+      box.innerHTML = f.length ? f.map(x => `<div class="row"><div class="rt"><b>${L.esc(x.name)}</b><small>${L.esc(x.address)}</small></div><button class="btn small primary" data-btact="pair" data-addr="${L.esc(x.address)}">Pair</button></div>`).join('')
+        : '<div class="card empty">No new devices found. Make sure your device is discoverable.</div>';
+      box.querySelectorAll('[data-btact]').forEach(btn => btn.onclick = async () => {
+        btn.disabled = true; btn.textContent = 'Pairing…';
+        const r2 = await L.post('/api/bt', { action: 'pair', address: btn.dataset.addr });
+        if (r2.ok) { L.notify('Bluetooth', 'Paired successfully', 'lumina-settings', 'Settings'); render(); }
+        else { btn.disabled = false; btn.textContent = 'Pair'; L.notify('Bluetooth', r2.msg || r2.error || 'Pairing failed', 'lumina-settings', 'Settings'); }
+      });
+    });
     on('ptr', 'change', e => { L.setSettings({ pointer: +e.target.value }); L.post('/api/run', { cmd: `xinput list --id-only 2>/dev/null | while read i; do xinput set-prop $i 'libinput Accel Speed' ${(+e.target.value / 10).toFixed(2)} 2>/dev/null; done` }); });
     on('kb', 'click', () => L.app('welcome', ['shortcuts']));
-    on('pr', 'click', () => L.post('/api/run', { cmd: 'system-config-printer || xdg-open http://localhost:631' }));
+    on('pr', 'click', () => go('printers'));
   },
   async network(pg) {
     pg.innerHTML = head('Network & internet') + '<div class="card empty"><div class="spinner" style="margin:0 auto"></div></div>';
@@ -475,36 +521,44 @@ const PAGES = {
   },
   async users(pg) {
     const u = await L.get('/api/users/list');
-    pg.innerHTML = head('User accounts') + `<div class="muted" style="margin-bottom:12px">Create additional user accounts and manage who can sign into this computer.</div>`
+    const self = SYS.user || 'lumina';
+    pg.innerHTML = head('User accounts') + `<div class="muted" style="margin-bottom:12px">Create additional user accounts and manage who can sign into this computer. Accounts created here are administrators (sudo).</div>`
       + (u.users.length ? u.users.map(x =>
           `<div class="card" style="padding:12px;margin-bottom:8px"><div style="display:flex;justify-content:space-between;align-items:center">
-            <b style="font-weight:600">${L.esc(x.name)}</b>
-            <span class="muted" style="font-size:11px">UID ${x.uid} • ${x.shell}</span>
+            <b style="font-weight:600">${L.esc(x.fullname || x.name)}</b>
+            <span class="muted" style="font-size:11px">${L.esc(x.name)} • UID ${x.uid} • ${L.esc(x.shell)}</span>
           </div>
-          <div style="margin-top:6px"><button class="btn small" id="usr-del-${x.uid}" ${x.name === 'lumina' ? 'disabled' : ''}>Delete</button></div>
+          <div style="margin-top:6px;display:flex;gap:6px"><button class="btn small" data-usrpw="${L.esc(x.name)}">Change password</button><button class="btn small danger" data-usrdel="${L.esc(x.name)}" ${x.name === self || x.name === 'lumina' ? 'disabled' : ''}>Delete</button></div>
         </div>`).join('') : '<div class="card empty">No additional users found.</div>')
       + `<div class="h2">Create new account</div>`
-      + `<div class="row"><div class="rt"><b>Username</b></div><input class="input" id="uname" style="width:220px" placeholder="newuser"></div>`
+      + `<div class="row"><div class="rt"><b>Username</b><small>Lowercase letters, digits, _ or -</small></div><input class="input" id="uname" style="width:220px" placeholder="newuser"></div>`
+      + `<div class="row"><div class="rt"><b>Full name</b><small>Shown on the sign-in screen</small></div><input class="input" id="ufull" style="width:220px" placeholder="Alex Morgan"></div>`
       + `<div class="row"><div class="rt"><b>Password</b></div><input class="input" id="upass" style="width:220px" type="password" placeholder="Choose a password"></div>`
       + `<div class="row"><div class="rt"><b>Confirm</b></div><input class="input" id="upass2" style="width:220px" type="password" placeholder="Repeat password"></div>`
-      + `<div style="margin-top:6px"><button class="btn primary" id="uadd">Create</button></div>`;
+      + `<div style="margin-top:6px"><button class="btn primary" id="uadd">Create account</button></div>`;
     on('uadd', 'click', async () => {
-      const name = $('#uname').value.trim();
-      const pass = $('#upass').value;
-      const pass2 = $('#upass2').value;
-      if (!name || !pass || pass !== pass2) return L.dialog({ title: 'Invalid input', text: 'Enter a username and matching passwords.' });
-      const r = await L.post('/api/users/add', { name });
-      if (r.ok) L.notify('User created', name + ' can now sign in.', 'user', 'Settings');
-      else L.dialog({ title: 'Failed', text: r.error || 'Could not create user.' });
+      const name = $('#uname').value.trim(), full = $('#ufull').value.trim();
+      const pass = $('#upass').value, pass2 = $('#upass2').value;
+      if (!name || !pass) return L.dialog({ title: 'Invalid input', text: 'Enter a username and a password.' });
+      if (pass !== pass2) return L.dialog({ title: 'Passwords do not match', text: 'Type the same password in both boxes.' });
+      const r = await L.post('/api/users/add', { name, fullname: full, password: pass });
+      if (r.ok) { L.notify('Account created', name + ' can now sign in at the lock screen.', 'lumina-settings', 'Settings'); render(); }
+      else L.dialog({ title: 'Could not create account', text: r.error || r.msg || 'Try another username.' });
     });
-    pg.querySelectorAll('[id^="usr-del-"]').forEach(b => b.onclick = async () => {
-      const uid = b.id.split('-')[2];
-      const name = u.users.find(x => x.uid == uid)?.name;
-      if (!name || name === 'lumina') return;
-      if (await L.dialog({ title: 'Delete user', text: 'Delete ' + name + ' and their home folder?', buttons: ['Delete', 'Cancel'] })) {
+    pg.querySelectorAll('[data-usrpw]').forEach(b => b.onclick = async () => {
+      const pw = await L.dialog({ title: 'New password for ' + b.dataset.usrpw, text: 'The account will use this password the next time it signs in.', input: 'password', buttons: ['Set password', 'Cancel'] });
+      if (!pw) return;
+      const r = await L.post('/api/users/password', { name: b.dataset.usrpw, password: pw });
+      if (r.ok) L.notify('Password updated', b.dataset.usrpw, 'lumina-settings', 'Settings');
+      else L.dialog({ title: 'Could not change password', text: r.error || r.msg });
+    });
+    pg.querySelectorAll('[data-usrdel]').forEach(b => b.onclick = async () => {
+      const name = b.dataset.usrdel;
+      if (name === self || name === 'lumina') return;
+      if (await L.dialog({ title: 'Delete user?', text: 'Delete ' + name + ' and their home folder?', buttons: ['Delete', 'Cancel'] })) {
         const r = await L.post('/api/users/remove', { name });
-        if (r.ok) L.notify('Deleted', name + ' removed.', 'user', 'Settings');
-        else L.dialog({ title: 'Failed', text: r.error || 'Could not delete user.' });
+        if (r.ok) { L.notify('Deleted', name + ' removed.', 'lumina-settings', 'Settings'); render(); }
+        else L.dialog({ title: 'Could not delete user', text: r.error || r.msg });
       }
     });
   },
@@ -662,7 +716,7 @@ function search(q) {
   wire($('#main'));
 }
 const PAGE_ARG = { system: 'system', display: 'display', sound: 'sound', notifications: 'notifications', bluetooth: 'bluetooth', network: 'network', personalisation: 'personalisation',
-  personalization: 'personalisation', wallpaper: 'walls', walls: 'walls', background: 'walls', dock: 'dock', apps: 'apps', startup: 'startup', accounts: 'accounts', time: 'time', compat: 'compat', android: 'compat',
+  personalization: 'personalisation', wallpaper: 'walls', walls: 'walls', background: 'walls', dock: 'dock', apps: 'apps', startup: 'startup', accounts: 'accounts', users: 'users', time: 'time', compat: 'compat', android: 'compat', printers: 'printers', printer: 'printers', bluetooth: 'bluetooth',
   update: 'update', about: 'about', storage: 'storage', power: 'power', performance: 'performance',
   accessibility: 'accessibility', a11y: 'accessibility' };
 LWin.init({ icon: '/ui/img/apps/settings.svg', onArgs: a => go(PAGE_ARG[(a[0] || '').replace(/^--/, '')] || page) }).then(async () => {

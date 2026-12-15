@@ -73,3 +73,76 @@ speech-dispatcher
 espeak-ng
 # Waydroid needs a Wayland compositor; weston provides a nested fallback on X11
 weston
+# --- Daily-driver workstation suite (preinstalled so work files open offline) ---
+# Office, documents, email, media, images, scanning
+libreoffice-writer
+libreoffice-calc
+libreoffice-impress
+libreoffice-draw
+libreoffice-gtk3
+libreoffice-l10n-en-gb
+thunderbird
+thunderbird-l10n-en-gb
+vlc
+vlc-plugin-qt
+evince
+simple-scan
+sane-utils
+sane-airscan
+gimp
+transmission-gtk
+filezilla
+# Remote desktop (connect to Windows / Linux machines) and SSH
+remmina
+remmina-plugin-rdp
+remmina-plugin-vnc
+openssh-client
+# Development and terminal tooling
+git
+build-essential
+python3-pip
+python3-venv
+nodejs
+npm
+vim
+nano
+unzip
+zip
+tmux
+htop
+# Printing, peripherals and Bluetooth
+cups
+cups-client
+cups-filters
+printer-driver-all
+cups-pk-helper
+system-config-printer
+bluez
+bluetooth
+pavucontrol
+# Portals (Flatpak file pickers / screen sharing), archives and filesystems
+xdg-desktop-portal
+xdg-desktop-portal-gtk
+desktop-file-utils
+smbclient
+cifs-utils
+exfatprogs
+ntfs-3g
+libfuse2t64
+# VPN / networking security
+openvpn
+wireguard-tools
+network-manager-openvpn-gnome
+ufw
+# Hardware firmware and CPU microcode (non-free-firmware is enabled in build.sh)
+firmware-linux-nonfree
+firmware-iwlwifi
+firmware-realtek
+firmware-atheros
+intel-microcode
+amd64-microcode
+# Windows applications work out of the box (Wine + binfmt for double-click)
+wine
+wine64
+winetricks
+binfmt-support

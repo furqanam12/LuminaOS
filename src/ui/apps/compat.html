@@ -110,10 +110,11 @@
     <!-- Section 6: Android applications -->
     <div class="card tab-sec" data-cat="android">
       <h2>6. Android applications (Waydroid)</h2>
-      <p>Waydroid needs binder kernel support and a Wayland session. It is not available in the live session.</p>
+      <p>Waydroid runs Android apps in a container. It needs binder kernel support and works on an installed system. On an X11 desktop LuminaOS opens a nested Weston window automatically through the Android apps launcher. It is not available in the live session.</p>
       <div id="android"></div>
       <div class="acts">
-        <button class="btn" id="androidset">Set up Android support</button>
+        <button class="btn primary" id="androidset">Set up Android support</button>
+        <button class="btn" id="androidopen">Open Android apps</button>
       </div>
     </div>
 
@@ -161,8 +162,9 @@ async function refresh() {
       + row('Mac Native Alternatives', true, '1-click Linux ports available in Store');
 
     $('#android').innerHTML = row('Waydroid Container', c.waydroid, c.waydroid ? 'Installed' : 'Not installed')
+      + row('Android system image', c.waydroidImage, c.waydroidImage ? 'Initialised' : 'Run "Set up Android support" on an installed system')
       + row('Kernel binder', c.binder, c.binder ? 'Available' : 'Missing')
-      + row('Wayland session', c.wayland, c.wayland ? 'Wayland active' : `Running ${c.sessionType || 'x11'}; nested Weston fallback`)
+      + row('Wayland session', c.wayland || c.weston, c.wayland ? 'Wayland active' : (c.weston ? `Running ${c.sessionType || 'x11'}; nested Weston fallback ready` : `Running ${c.sessionType || 'x11'}; nested Weston needed`))
       + row('Live session', !sys.live, sys.live ? 'Android is unavailable here' : 'Supported session');
 
     $('#summary').textContent = (c.wine ? 'Windows ready. ' : '') + (c.kali ? 'Kali suite ready. ' : '') + (c.flatpak ? 'Flatpak ready.' : 'Ready to configure.');
@@ -221,6 +223,7 @@ $('#macextract').onclick = () => { L.app('files', ['home:']); L.notify('Inspect 
 $('#macalt').onclick = () => L.app('store');
 
 $('#androidset').onclick = () => setup('android', 'Android Waydroid setup');
+$('#androidopen').onclick = () => L.launch('lumina-android');
 $('#termquick').onclick = async () => {
   try { await L.post('/api/terminal', { mode: 'standard' }); success('Terminal opened.'); }
   catch(e) { error(e); }

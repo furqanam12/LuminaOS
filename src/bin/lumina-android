@@ -1,0 +1,93 @@
+#!/bin/sh
+# LuminaOS Android app launcher (Waydroid).
+# Usage: lumina-android [ui | install <file.apk> | list]
+# On an X11 session Waydroid needs a Wayland compositor, so this launcher
+# starts a nested Weston window and runs Waydroid inside it.  On Wayland it
+# uses the active compositor directly.
+set -eu
+
+say() {
+  if command -v notify-send >/dev/null 2>&1; then
+    notify-send -i lumina-android "$1" "${2:-}" 2>/dev/null || true
+  fi
+  echo "$1${2:+: $2}" >&2
+}
+
+if ! command -v waydroid >/dev/null 2>&1; then
+  say "Android support is not installed" "Open Compatibility Wizard to set up Waydroid."
+  exit 1
+fi
+
+if [ ! -e /dev/binder ] && ! grep -qw binder /proc/filesystems 2>/dev/null; then
+  say "Android needs kernel binder support" "The running kernel does not expose binder."
+  exit 1
+fi
+
+if [ "$(id -u)" -eq 0 ]; then
+  echo "Run lumina-android as your desktop user, not root." >&2
+  exit 2
+fi
+
+if [ ! -f /var/lib/waydroid/waydroid.cfg ] && [ ! -f "${HOME:-/nonexistent}/.local/share/waydroid/waydroid.cfg" ]; then
+  say "Android support is not initialised" "Run Set up Android support in the Compatibility Wizard first."
+  exit 1
+fi
+
+RUNTIME="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+NESTED_PID=""
+cleanup() {
+  [ -n "$NESTED_PID" ] && kill "$NESTED_PID" 2>/dev/null || true
+}
+trap cleanup EXIT INT TERM
+
+if [ -z "${WAYLAND_DISPLAY:-}" ]; then
+  if ! command -v weston >/dev/null 2>&1; then
+    say "A Wayland compositor is required" "Install weston or sign in to a Wayland session."
+    exit 1
+  fi
+  SOCK="wayland-lumina-android"
+  rm -f "$RUNTIME/$SOCK"
+  weston --backend=x11-backend.so --socket="$SOCK" --width=1280 --height=800 >/dev/null 2>&1 &
+  NESTED_PID=$!
+  i=0
+  while [ "$i" -lt 50 ] && [ ! -S "$RUNTIME/$SOCK" ]; do
+    sleep 0.2
+    i=$((i + 1))
+  done
+  if [ ! -S "$RUNTIME/$SOCK" ]; then
+    say "Could not start the nested Wayland display" "Ensure weston is installed."
+    exit 1
+  fi
+  if ! kill -0 "$NESTED_PID" 2>/dev/null; then
+    say "Could not start the nested Wayland display" "Ensure weston is installed."
+    exit 1
+  fi
+  export WAYLAND_DISPLAY="$SOCK"
+fi
+
+# A Waydroid session is per user; start one if it is not already running.
+if ! pgrep -u "$(id -u)" -f 'waydroid session' >/dev/null 2>&1; then
+  waydroid session start >/dev/null 2>&1 &
+  sleep 2
+fi
+
+case "${1:-ui}" in
+  ui|show-full-ui)
+    waydroid show-full-ui || { say "Android did not start" "Run Android setup in the Compatibility Wizard."; exit 1; }
+    ;;
+  install)
+    apk="${2:-}"
+    [ -f "$apk" ] || { echo "usage: lumina-android install <file.apk>" >&2; exit 2; }
+    waydroid app install "$apk" || { say "Could not install APK" "$(basename "$apk")"; exit 1; }
+    # Keep the compositor and Waydroid session alive until the UI window closes.
+    waydroid show-full-ui || true
+    [ -n "$NESTED_PID" ] && wait "$NESTED_PID" 2>/dev/null || true
+    ;;
+  list)
+    waydroid app list
+    ;;
+  *)
+    echo "usage: lumina-android [ui | install <file.apk> | list]" >&2
+    exit 2
+    ;;
+esac

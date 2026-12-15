@@ -83,6 +83,10 @@ Names must match `[A-Za-z0-9._-]{1,64}` and cannot start with a dot. `supported`
 |----------|--------|-------------|
 | `/api/audio` | GET | Get volume/muted state |
 | `/api/audio` | POST | Set volume/muted (body: `{volume?, muted?}`) |
+| `/api/audio/input` | GET | List input devices |
+| `/api/audio/input/set` | POST | Set default input device (body: `{device}`) |
+| `/api/audio/outputs` | GET | List output sinks with descriptions and the default sink |
+| `/api/audio/output/set` | POST | Switch default output sink (body: `{device}`; runs `lumina-pkg audio-sink`) |
 
 ## Network
 
@@ -95,7 +99,25 @@ Names must match `[A-Za-z0-9._-]{1,64}` and cannot start with a dot. `supported`
 
 | Endpoint | Method | Description |
 |----------|--------|-------------|
-| `/api/bt` | GET | Bluetooth availability |
+| `/api/bt` | GET | Bluetooth availability, radio state and paired devices (`devices`: `{address, name, connected}`) |
+| `/api/bt` | POST | Enable/disable radio (`{enabled}`) or device action (`{action: "pair|connect|disconnect|remove|scan", address?}`; runs `lumina-pkg bt-*`) |
+
+## Printers
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/api/printers/list` | GET | CUPS printers (`printers`: `{name, default, status}`), `available`, `default` |
+| `/api/printers/add` | POST | Add a printer and make it default (body: `{name, uri}`; `lumina-pkg printer-add`) |
+| `/api/printers/default` | POST | Set the default printer (body: `{name}`; `lumina-pkg printer-default`) |
+| `/api/printers/remove` | POST | Remove a printer (body: `{name}`; `lumina-pkg printer-remove`) |
+| `/api/printers/discover` | POST | Discover network printers (body `{uri?}`; returns `found`: `{uri, kind}[]`) |
+
+## System readiness
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/api/readiness` | GET | Grouped daily-driver readiness check (`ok`, `checks`: `{cat, name, ok, detail, hint}[]`, `categories`); powers Start → System Check |
+| `/api/system/check` | GET | Installed-boot checks used by the first-run setup (kept unchanged) |
 
 ## Display
 
@@ -115,8 +137,12 @@ Names must match `[A-Za-z0-9._-]{1,64}` and cannot start with a dot. `supported`
 | Endpoint | Method | Description |
 |----------|--------|-------------|
 | `/api/users` | GET | List logged-in users with memory/process counts |
+| `/api/users/list` | GET | Local accounts (UID ≥ 1000) with `name`, `uid`, `home`, `shell`, `fullname` |
+| `/api/users/add` | POST | Create an account (body: `{name, fullname?, password}`; `lumina-pkg user-add`, sudo group) |
+| `/api/users/remove` | POST | Delete an account and its home (body: `{name}`; refuses the signed-in account) |
+| `/api/users/password` | POST | Set another user's password (body: `{name, password}`; `lumina-pkg user-passwd`) |
 | `/api/auth` | POST | Verify password (body: `{password}`) |
-| `/api/password` | POST | Change password (body: `{old, new}`) |
+| `/api/password` | POST | Change password (body: `{old, new}`; `lumina-pkg user-passwd`) |
 
 ## File System
 
@@ -162,8 +188,8 @@ Names must match `[A-Za-z0-9._-]{1,64}` and cannot start with a dot. `supported`
 | `/api/store/install` | POST | Install/remove packages or flatpaks (body: `{ids, remove?, file?, pkgs?}`) |
 | `/api/update/check` | POST | Check for system updates (returns a job) |
 | `/api/update/install` | POST | Install system updates (returns a job) |
-| `/api/compat` | GET | Wine/Waydroid/flatpak availability |
-| `/api/compat/setup` | POST | Setup Wine / Android (body: `{what: "wine|winecfg|android"}`) |
+| `/api/compat` | GET | Wine/Waydroid/flatpak availability (`compat_info()`; adds `waydroidImage`, `waydroidLive`, `weston`) |
+| `/api/compat/setup` | POST | Setup Wine / Android / printers / Bluetooth (body: `{what: "wine|winecfg|winetricks|wine-install|android|printer-setup|bt-setup|flatpak-setup|appimage-setup|snap-setup|kali-setup|kali-top10|terminal-fix|darling"}`) |
 
 Jobs are tracked under `STORE_JOBS` and announced via the SSE hub as `job` events. Progress is emitted as percentages.
 

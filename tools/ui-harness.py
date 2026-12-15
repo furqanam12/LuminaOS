@@ -210,7 +210,37 @@ class H(BaseHTTPRequestHandler):
             return self._json({"available": True, "enabled": True,
                                "primary": {"type": "wifi", "connection": "Home Wi-Fi"}})
         if p == "/api/bt":
-            return self._json({"available": True, "enabled": True})
+            return self._json({"available": True, "enabled": True, "devices": [
+                {"address": "AA:BB:CC:DD:EE:01", "name": "WH-1000XM5", "connected": True},
+                {"address": "AA:BB:CC:DD:EE:02", "name": "MX Master 3S", "connected": False}]})
+        if p == "/api/audio/outputs":
+            return self._json({"outputs": [
+                {"name": "alsa_output.pci-0000_00_1f", "description": "Built-in Speakers", "default": True},
+                {"name": "alsa_output.hdmi", "description": "HDMI / DisplayPort", "default": False}]})
+        if p == "/api/printers/list":
+            return self._json({"available": True, "default": "Office-Printer", "printers": [
+                {"name": "Office-Printer", "default": True, "status": "idle"},
+                {"name": "PDF", "default": False, "status": "idle"}]})
+        if p == "/api/users/list":
+            return self._json({"users": [
+                {"name": "lumina", "uid": 1000, "home": "/home/lumina", "shell": "/bin/bash", "fullname": "Lumina User"},
+                {"name": "alex", "uid": 1001, "home": "/home/alex", "shell": "/bin/bash", "fullname": "Alex Morgan"}]})
+        if p == "/api/readiness":
+            return self._json({"ok": False, "categories": ["System", "Work", "Media", "Compatibility", "Hardware", "Security"],
+                               "checks": [
+                                   {"cat": "System", "name": "Installed system", "ok": True, "detail": "Running from disk", "hint": ""},
+                                   {"cat": "Work", "name": "Web browser", "ok": True, "detail": "firefox-esr", "hint": ""},
+                                   {"cat": "Work", "name": "Office suite (Writer, Calc, Impress)", "ok": True, "detail": "LibreOffice installed", "hint": ""},
+                                   {"cat": "Media", "name": "Video & music player", "ok": True, "detail": "VLC", "hint": ""},
+                                   {"cat": "Compatibility", "name": "Windows programs (Wine)", "ok": True, "detail": "wine-10.0", "hint": ""},
+                                   {"cat": "Compatibility", "name": "Android apps (Waydroid)", "ok": False, "detail": "Live session", "hint": "Compatibility Wizard > Set up Android"},
+                                   {"cat": "Hardware", "name": "Bluetooth", "ok": True, "detail": "BlueZ installed", "hint": ""},
+                                   {"cat": "Security", "name": "Firewall (UFW)", "ok": True, "detail": "Installed", "hint": ""}]})
+        if p == "/api/compat":
+            return self._json({"wine": True, "wineVersion": "wine-10.0", "winePrefix": True, "bottles": False,
+                               "proton": False, "waydroid": True, "waydroidImage": False, "waydroidLive": False,
+                               "binder": True, "flatpak": True, "sessionType": "x11", "wayland": False, "weston": True,
+                               "snap": False, "appimage": True, "darling": False, "alien": False, "kali": False, "kaliTools": []})
         if p == "/api/stats":
             return self._json({"cpu": 14.2, "percpu": [12.0, 16.0, 9.5, 18.4],
                                "mem": {"used": 3.4 * 2**30, "total": 8 * 2**30, "percent": 41.0},
