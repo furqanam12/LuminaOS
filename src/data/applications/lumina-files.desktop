@@ -11,3 +11,5 @@ StartupWMClass=lumina-files
 StartupNotify=false
 Terminal=false
 MimeType=inode/directory;
+Name[ur]=فائلز
+Comment[ur]=فائلوں کا انتظام

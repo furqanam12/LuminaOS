@@ -11,3 +11,5 @@ Keywords=install;setup;calamares;
 StartupWMClass=calamares
 StartupNotify=true
 Terminal=false
+Name[ur]=لومینا او ایس انسٹال کریں
+Comment[ur]=لومینا او ایس انسٹالیشن

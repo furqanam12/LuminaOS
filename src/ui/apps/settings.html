@@ -79,9 +79,14 @@ const SECTIONS = [
   ['personalisation', 'Personalisation', 'palette'], ['accessibility', 'Accessibility', 'access'],
   ['apps', 'Apps', 'apps'], ['accounts', 'Accounts', 'user'],
   ['time', 'Time & language', 'language'], ['compat', 'Windows programs & Android', 'windows'], ['update', 'Update & drivers', 'update'],
+  ['security', 'Security', 'shield'], ['privacy', 'Privacy', 'eye'], ['spaces', 'Spaces', 'layout'],
+  ['lens', 'Lumina Lens', 'search'], ['data-saver', 'Data Saver', 'leaf'], ['maintenance', 'Maintenance', 'gear'],
 ];
 const SUB = { display: ['system', 'Display'], sound: ['system', 'Sound'], notifications: ['system', 'Notifications'], power: ['system', 'Power & battery'],
-  performance: ['system', 'Performance'], storage: ['system', 'Storage'], about: ['system', 'About'], dock: ['personalisation', 'Dock & taskbar'], startup: ['apps', 'Startup'], walls: ['personalisation', 'Background'] };
+  performance: ['system', 'Performance'], storage: ['system', 'Storage'], about: ['system', 'About'], dock: ['personalisation', 'Dock & taskbar'], startup: ['apps', 'Startup'], walls: ['personalisation', 'Background'],
+  security: ['security', 'Security Centre'], privacy: ['privacy', 'Privacy Centre'],
+  spaces: ['spaces', 'Spaces'], lens: ['lens', 'Lumina Lens'], dataSaver: ['system', 'Data Saver'],
+  maintenance: ['maintenance', 'Maintenance & Recovery'] };
 const ACCENTS = ['#ff375f', '#ff453a', '#ff9f0a', '#ffd60a', '#30d158', '#00c7be', '#0a84ff', '#5e5ce6', '#bf5af2', '#ff2d92', '#8e8e93', '#ac8e68'];
 const INDEX = [ // searchable settings
   ['Display', 'brightness resolution night light screen', 'display'], ['Sound', 'volume speaker mute audio', 'sound'], ['Notifications', 'do not disturb focus alerts', 'notifications'],
@@ -97,6 +102,11 @@ const INDEX = [ // searchable settings
   ['Dock & taskbar', 'dock size magnification taskbar pinned', 'dock'], ['Installed apps', 'apps uninstall programs', 'apps'], ['Startup apps', 'autostart startup login', 'startup'],
   ['Your info', 'account user name', 'accounts'], ['Password', 'password sign-in security', 'accounts'], ['Date & time', 'time zone clock 24-hour', 'time'],
   ['Windows programs', 'wine exe msi windows', 'compat'], ['Android apps', 'android apk waydroid', 'compat'], ['Updates', 'update upgrade drivers', 'update'],
+  ['Security Centre', 'security firewall updates status', 'security'], ['Privacy Centre', 'privacy permissions clipboard thumbnails history clear traces', 'privacy'],
+  ['Spaces', 'spaces work study development creative gaming presentation workspace', 'spaces'],
+  ['Lumina Lens', 'search calculator convert units actions local privacy', 'lens'],
+  ['Data Saver', 'bandwidth metered low bandwidth offline downloads', 'dataSaver'],
+  ['Maintenance', 'backup restore recovery system', 'maintenance'],
 ];
 let page = 'system', SYS = {}, timers = [];
 const S = () => L.settings;
@@ -144,7 +154,7 @@ const PAGES = {
       ${link('monitor', 'Display', 'Brightness, resolution, night light', 'display')}${link('volume', 'Sound', 'Volume, output devices', 'sound')}
       ${link('bell', 'Notifications', 'Alerts from apps, do not disturb', 'notifications')}${link('power', 'Power & battery', 'Power mode, screen and sleep, lock screen', 'power')}
       ${link('leaf', 'Performance', 'VM/low-power preset, animations, transparency and shadows', 'performance')}
-      ${link('hdd', 'Storage', `${L.bytes(d.disk.total - d.disk.used)} free of ${L.bytes(d.disk.total)}`, 'storage')}${link('info', 'About', 'Device name, processor, memory, version', 'about')}`;
+      ${link('hdd', 'Storage', `${L.bytes(d.disk.total - d.disk.used)} free of ${L.bytes(d.disk.total)}`, 'storage')}${link('info', 'About', 'Device name, processor, memory, version', 'about')}${link('shield', 'Security Centre', 'View security status', 'security')}${link('maintenance', 'Maintenance', 'Backup, restore and system maintenance', 'maintenance')}`;
     on('ren', 'click', rename);
   },
   async performance(pg) {
@@ -155,6 +165,7 @@ const PAGES = {
       + row('layout', 'Transparency & blur', 'Use solid panels instead of blurred wallpaper', sw('perf-glass', s.transparency !== false))
       + row('zoomin', 'Dock magnification', 'Grow icons under the pointer; requires Full motion', sw('perf-dock', s.dockMagnify !== false))
       + row('window', 'Window shadows', 'Native and built-in app shadows; compositing stays enabled', sw('perf-shadow', s.perfShadows !== false))
+      + `<div class="muted" style="margin-top:10px;font-size:12px;line-height:1.55">Power Saver limits animation workload without changing your accessibility Motion preference. Effective motion: <b id="perf-eff">${L.esc(s.effectiveMotionLevel || s.motionLevel || 'full')}</b></div>`
       + `<div class="muted" style="margin-top:16px" id="perf-status" role="status" aria-live="polite"></div>`;
     syncPerformance();
     const save = async patch => {
@@ -199,7 +210,16 @@ const PAGES = {
         : '<div class="card empty">No displays detected</div>')
       + `<div class="h2">Motion</div>`
       + row('access', 'Motion', 'Full, Subtle or Off for window, menu and dock animation', motionSelect('anim'));
-    on('br', 'change', e => L.setSettings({ brightness: +e.target.value }));
+    on('br', 'change', async e => {
+      const want = +e.target.value;
+      const r = await L.post('/api/display/brightness', { level: want });
+      if (!r || !r.ok) {
+        // Never fake success: explain and restore the saved value on the slider.
+        e.target.value = S().brightness ?? 100;
+        e.target.style.setProperty('--v', ((+e.target.value - e.target.min) / (e.target.max - e.target.min) * 100) + '%');
+        L.dialog({ title: 'Brightness not changed', text: (r && r.error) || 'This display does not support brightness control.' });
+      }
+    });
     on('nl', 'change', e => L.setSettings({ nightLight: e.target.checked }));
     on('thm', 'change', e => L.setSettings({ theme: e.target.value }));
     on('anim', 'change', e => L.setSettings({ motionLevel: e.target.value }));
@@ -420,7 +440,7 @@ const PAGES = {
         else { btn.disabled = false; btn.textContent = 'Pair'; L.notify('Bluetooth', r2.msg || r2.error || 'Pairing failed', 'lumina-settings', 'Settings'); }
       });
     });
-    on('ptr', 'change', e => { L.setSettings({ pointer: +e.target.value }); L.post('/api/run', { cmd: `xinput list --id-only 2>/dev/null | while read i; do xinput set-prop $i 'libinput Accel Speed' ${(+e.target.value / 10).toFixed(2)} 2>/dev/null; done` }); });
+    on('ptr', 'change', e => { L.setSettings({ pointer: +e.target.value }); L.post('/api/input/accel', { value: +e.target.value }); });
     on('kb', 'click', () => L.app('welcome', ['shortcuts']));
     on('pr', 'click', () => go('printers'));
   },
@@ -437,7 +457,7 @@ const PAGES = {
       <div class="h2">More</div>${row('sliders', 'Advanced network settings', 'IP, DNS and proxy', '<button class="btn small" id="adv">Open</button>')}`;
     const toggle = async en => { await L.post('/api/net', { enabled: en }); setTimeout(render, 1200); };
     on('neten', 'change', e => toggle(e.target.checked)); on('air', 'change', e => toggle(!e.target.checked));
-    on('adv', 'click', () => L.post('/api/run', { cmd: 'nm-connection-editor' }));
+    on('adv', 'click', () => L.post('/api/network/editor', {}));
     pg.querySelectorAll('[data-ssid]').forEach(b => b.onclick = async () => {
       let pw = '';
       if (b.dataset.sec === '1') { pw = await L.dialog({ title: 'Connect to ' + b.dataset.ssid, text: 'Enter the network security key', input: 'password', buttons: ['Connect', 'Cancel'] }); if (pw == null) return; }
@@ -510,6 +530,8 @@ const PAGES = {
       <div class="h2">Keyboard</div>
       ${row('access', 'Strong focus indicator', 'Show a thick outline around the focused control', sw('focus-ring', s.strongFocus))}
       ${row('keyboard', 'Command palette', 'Open the command palette with Ctrl + K', '<button class="btn small" id="cmdhelp">Show commands</button>')}
+      <div class="h2">Input &amp; assistive tools</div>
+      <div id="acc-backends" class="muted" style="font-size:12px">Checking available tools…</div>
       <div class="muted" style="line-height:1.7;margin-top:12px">Use Tab and Shift+Tab to move between controls, Enter or Space to activate them, and Esc to close menus and overlays. The File Explorer supports Ctrl+T for a new tab, F2 to rename, and Ctrl+L to edit the address.</div>`;
     on('scale', 'change', e => L.setSettings({ uiScale: +e.target.value }));
     on('hc', 'change', e => L.setSettings({ highContrast: e.target.checked }));
@@ -518,6 +540,21 @@ const PAGES = {
     on('sr', 'change', e => L.setSettings({ screenReader: e.target.checked }));
     on('focus-ring', 'change', e => L.setSettings({ strongFocus: e.target.checked }));
     on('cmdhelp', 'click', () => L.ui('command'));
+    L.get('/api/accessibility/status').then(a => {
+      const box = $('#acc-backends'); if (!box) return;
+      box.innerHTML = `<div style="display:grid;gap:8px;margin-top:8px">
+        ${a.onboard.available ? row('keyboard', 'On-screen keyboard', 'Onboard virtual keyboard', `<button class="btn small" id="acc-onboard">${a.onboard.running ? 'Close' : 'Start'}</button>`) : ''}
+        ${a.stickyKeys.available ? row('keyboard', 'Sticky keys', 'Modifier keys latch for one action', `<button class="btn small" id="acc-sticky">${a.stickyKeys.enabled ? 'Disable' : 'Enable'}</button>`) : `<div class="muted">Sticky keys: ${L.esc(a.stickyKeys.note)}</div>`}
+        ${a.magnifier.available ? row('zoomin', 'Screen magnifier (xmag)', a.magnifier.note, `<button class="btn small" id="acc-mag">${a.magnifier.running ? 'Close' : 'Start'}</button>`) : '<div class="muted">Screen magnifier: xmag is not installed.</div>'}
+        ${row('keyboard', 'Keyboard layout', 'Switch between English and Urdu (Alt+Shift)', `<select class="input" id="acc-kbd" style="width:150px"><option value="us" ${a.keyboard.layout === 'us' ? 'selected' : ''}>English (US)</option><option value="us,pk" ${a.keyboard.layout.includes('pk') ? 'selected' : ''}>English + Urdu</option><option value="pk" ${a.keyboard.layout === 'pk' ? 'selected' : ''}>Urdu (PK)</option></select>`)}
+        ${row('mouse', 'Pointer size', 'Cursor size in pixels', `<select class="input" id="acc-cur" style="width:100px">${[24,32,48,64].map(n => `<option value="${n}" ${String(a.cursorSize).includes(' ' + n) ? 'selected' : ''}>${n}px</option>`).join('')}</select>`)}
+      </div><div class="muted" style="margin-top:8px">${L.esc(a.note)}</div>`;
+      const onb = $('#acc-onboard'); if (onb) onb.onclick = async () => { const r = await L.post('/api/accessibility/onboard', { enable: !a.onboard.running }); if (r.ok) PAGES.accessibility(pg); else L.dialog({ title: 'Unavailable', text: r.error }); };
+      const st = $('#acc-sticky'); if (st) st.onclick = async () => { const r = await L.post('/api/accessibility/sticky', { enable: !a.stickyKeys.enabled }); if (r.ok) PAGES.accessibility(pg); else L.dialog({ title: 'Unavailable', text: r.error }); };
+      const mg = $('#acc-mag'); if (mg) mg.onclick = async () => { const r = await L.post('/api/accessibility/magnifier', { enable: !a.magnifier.running }); if (r.ok) PAGES.accessibility(pg); else L.dialog({ title: 'Unavailable', text: r.error }); };
+      const kb = $('#acc-kbd'); if (kb) kb.onchange = async e => { const r = await L.post('/api/accessibility/keyboard', { layout: e.target.value }); if (!r.ok) L.dialog({ title: 'Keyboard layout', text: r.error }); };
+      const cu = $('#acc-cur'); if (cu) cu.onchange = async e => { const r = await L.post('/api/accessibility/cursor-size', { size: +e.target.value }); if (!r.ok) L.dialog({ title: 'Pointer size', text: r.error }); };
+    }).catch(() => { if ($('#acc-backends')) $('#acc-backends').textContent = 'Could not read accessibility status.'; });
   },
   async users(pg) {
     const u = await L.get('/api/users/list');
@@ -584,7 +621,7 @@ const PAGES = {
     pg.innerHTML = head('Accounts') + `<div class="hero"><div class="av" style="width:80px;height:80px;font-size:32px">${L.esc((SYS.fullname || 'U')[0].toUpperCase())}</div><div><h2>${L.esc(SYS.fullname)}</h2><div class="muted">${L.esc(SYS.user)} · Local account · Administrator</div></div></div>
       <div class="h2">Account settings</div>${row('user', 'Your info', 'Name and picture', '')}
       ${row('lock', 'Password', SYS.live ? 'The live session password is "live"' : 'Change the password you use to sign in', '<button class="btn small" id="pwb">Change</button>')}
-      ${row('lock', 'Require password at startup', SYS.live ? 'The live session opens directly to the desktop' : 'Show the lock screen before the desktop appears', sw('los', S().lockOnStartup !== false))}
+      ${row('lock', 'Lock after sign-in', SYS.live ? 'The live session opens directly to the desktop' : 'Ask the trusted session locker (light-locker) to lock again after sign-in', sw('los', S().lockOnStartup === true))}
       ${row('lock', 'Lock automatically', 'Show the lock screen when waking from sleep', sw('al', S().autolock !== false))}
       ${row('sparkle', 'First-run setup', 'Review your password, device name, time zone and appearance', '<button class="btn small" id="setup">Open</button>')}`;
     on('los', 'change', e => L.setSettings({ lockOnStartup: e.target.checked }));
@@ -626,13 +663,24 @@ const PAGES = {
   },
   async time(pg) {
     const tz = await L.get('/api/timezones');
+    const s = S();
     pg.innerHTML = head('Time & language') + `<div class="hero"><div><div style="font-size:44px;font-weight:300;letter-spacing:-.02em" id="clk">${L.time(new Date(), true)}</div><div class="muted" id="dt">${new Date().toLocaleDateString('en-GB', { dateStyle: 'full' })}</div></div></div>
       ${row('globe', 'Time zone', 'Currently ' + L.esc(tz.current), `<select class="input" id="tz" style="width:240px">${tz.zones.map(z => `<option ${z === tz.current ? 'selected' : ''}>${z}</option>`).join('')}</select>`)}
-      ${row('clock', '24-hour clock', '', sw('c24', S().clock24 !== false))}
-      ${row('language', 'Language', 'English (United Kingdom)', '<span class="pill">More languages after install</span>')}`;
+      ${row('clock', '24-hour clock', '', sw('c24', s.clock24 !== false))}
+      ${row('language', 'Language', s.language === 'ur' ? 'اردو (Urdu)' : 'English (United Kingdom)', `<select class="input" id="lang" style="width:240px"><option value="en" ${s.language === 'ur' ? '' : 'selected'}>English</option><option value="ur" ${s.language === 'ur' ? 'selected' : ''}>اردو (Urdu)</option></select>`)}
+      ${row('keyboard', 'Keyboard layout', 'Switch between English and Urdu with Alt+Shift', `<select class="input" id="kbl" style="width:240px"><option value="us">English (US)</option><option value="us,pk">English + Urdu (Alt+Shift)</option><option value="pk">Urdu (PK)</option></select>`)}
+      <div class="muted" style="padding:0 20px 10px;font-size:12px">Urdu uses right-to-left (RTL) layout, Noto Nastaliq Urdu font and isolated LTR technical paths. Some apps may need to be reopened for changes to apply.</div>`;
+    L.get('/api/accessibility/status').then(a => { if ($('#kbl') && a.keyboard.layout) $('#kbl').value = a.keyboard.layout.includes('pk') ? 'us,pk' : 'us'; }).catch(() => {});
+    on('kbl', 'change', async e => { const r = await L.post('/api/accessibility/keyboard', { layout: e.target.value }); if (!r.ok) L.dialog({ title: 'Keyboard layout', text: r.error }); });
     timers.push(setInterval(() => { const c = $('#clk'); if (c) c.textContent = L.time(new Date(), true); }, 1000));
     on('tz', 'change', async e => { const r = await L.post('/api/timezone', { zone: e.target.value }); if (!r.ok) L.dialog({ title: "Couldn't set time zone", text: r.msg }); });
     on('c24', 'change', e => L.setSettings({ clock24: e.target.checked }));
+    on('lang', 'change', e => {
+      const newLang = e.target.value;
+      L.setSettings({ language: newLang }).then(() => {
+        L.notify('Language changed', newLang === 'ur' ? 'زبان تبدیل ہو گئی۔ کچھ ایپس کو دوبارہ کھولنے کی ضرورت ہو سکتی ہے۔' : 'Language changed. Some apps may need to be reopened.', 'language', 'Settings');
+      });
+    });
   },
   async compat(pg) {
     const c = await L.get('/api/compat');
@@ -660,7 +708,19 @@ const PAGES = {
       <button class="btn primary" id="chk">Check for updates</button><button class="btn" id="ins" style="display:${localStorage.upCount ? '' : 'none'}">Install all</button></div>
       <div class="h2">Drivers</div>${row('monitor', 'Graphics', L.esc(SYS.gpu || 'Unknown'), '<span class="pill ok">In use</span>')}
       ${row('puzzle', 'VirtualBox Guest Additions', 'Shared clipboard, display resizing, shared folders', `<span class="pill ${/virtualbox|innotek/i.test(SYS.vendor + SYS.product) ? 'ok' : ''}">${/virtualbox|innotek/i.test(SYS.vendor + SYS.product) ? 'Active' : 'Not a VirtualBox VM'}</span>`)}
-      ${row('cpu', 'Firmware & microcode', 'Provided by the Linux kernel ' + L.esc(SYS.kernel), '<span class="pill ok">Built in</span>')}`;
+      ${row('cpu', 'Firmware & microcode', 'Provided by the Linux kernel ' + L.esc(SYS.kernel), '<span class="pill ok">Built in</span>')}`
+      + `<div style="margin:10px 0"><button class="btn small" id="open-uc">${I('external')} Open Update Centre</button></div>`
+      + `<div class="card" id="upd-rec" style="display:none;margin-top:14px;padding:14px 16px;border-color:var(--warn)"><b>Interrupted update detected</b><div class="muted" style="margin:4px 0 10px;font-size:12px">A previous update did not finish. Package consistency can be checked and repaired without touching your personal files.</div><button class="btn primary small" id="upd-repair">Repair package updates</button><div class="muted" id="upd-rec-msg" style="margin-top:8px;font-size:12px"></div></div>`;
+    L.get('/api/update/history').then(h => {
+      if (h && h.recoveryNeeded && $('#upd-rec')) $('#upd-rec').style.display = '';
+    }).catch(() => {});
+    on('open-uc', 'click', () => L.app('updates'));
+    on('upd-repair', 'click', async () => {
+      const m = $('#upd-rec-msg'); if (m) m.textContent = 'Checking and repairing packages…';
+      const r = await L.post('/api/update/recover', {});
+      if (m) m.textContent = r.ok ? (r.msg || 'Package database repaired.') : (r.msg || r.error || 'Repair failed.');
+      if (r.ok && $('#upd-rec')) $('#upd-rec').style.display = 'none';
+    });
     const upd = j => {
       if (j.kind !== 'update') return;
       const bar = $('#up'); if (!bar) return; bar.style.display = j.state === 'running' ? '' : 'none'; bar.firstElementChild.style.width = (j.progress || 5) + '%';
@@ -674,23 +734,232 @@ const PAGES = {
     on('ins', 'click', async () => { const j = await L.post('/api/update/install'); upd(j); });
   },
   async backup(pg) {
-    const b = S();
-    pg.innerHTML = head('Backup & restore') + `<div class="card" style="padding:18px;margin-bottom:12px"><div class="muted" style="line-height:1.6">Backup and restore your settings, applications and configuration to keep your LuminaOS setup.</div></div>`
-      + `<div class="h2">Create backup</div>` + row('backup', 'Backup now', 'Copy settings, apps, configs to a tar.gz file', '<button class="btn primary" id="creat">Create</button>')
-      + `<div class="h2">Restore backup</div>` + row('restore', 'Restore from file', 'Import a previous backup', '<button class="btn primary" id="rest">Choose file</button>')
-      + `<div class="h2">Auto-updates</div>` + row('clock', 'Automatic updates', 'Daily security updates at random time', sw('au', !b.autoUpdate))
-      + `<div class="h2">Advanced</div>` + row('trash', 'Clear clipboard history', 'Delete all saved clipboard entries', '<button class="btn small danger" id="clb">Clear all</button>');
+    pg.innerHTML = head('Backup & restore')
+      + `<div class="muted" style="margin-bottom:12px;line-height:1.6">A personal backup saves your selected folders (settings, and optionally Documents / Pictures / Desktop) into one verified archive. It is separate from system snapshots and never includes API keys or tokens.</div>`
+      + `<div class="h2">Create backup</div>` + row('backup', 'Backup now', 'Save settings & preferences to ~/lumina-backup-<date>.tar.gz', '<button class="btn primary" id="creat">Create</button>')
+      + `<div class="h2">Restore backup</div>` + row('restore', 'Restore from file', 'Replace files from a previous personal backup', '<button class="btn primary" id="rest">Restore…</button>')
+      + `<div class="h2">Auto-updates</div>` + row('clock', 'Automatic security updates', 'Determined from lumina-auto-updates.timer', sw('au', false))
+      + `<div class="h2">Settings history & recovery</div>` + row('clock', 'Settings revisions', 'Every change is saved as a reversible revision', '<button class="btn small" id="revs">View history</button>')
+      + row('filetext', 'Import settings', 'Load a LuminaOS settings export (JSON)', '<button class="btn small" id="imp-s">Import…</button>')
+      + row('restore', 'Restore default settings', 'Reset all settings to defaults (reversible)', '<button class="btn small danger" id="reset-s">Restore defaults</button>')
+      + `<div class="h2">Advanced</div>` + row('trash', 'Clear clipboard history', 'Delete all saved clipboard entries', '<button class="btn small danger" id="clb">Clear all</button>')
+      + `<div class="card" id="revs-box" style="display:none;padding:4px 14px;margin-top:10px"></div>`
+      + `<div class="muted" id="bkmsg" style="margin-top:10px;font-size:12.5px"></div>`;
+    const msg = (t, err) => { const el = $('#bkmsg'); if (el) { el.textContent = t || ''; el.style.color = err ? '#ff6b6b' : ''; } };
+    const au = await L.get('/api/update/auto/get').catch(() => ({}));
+    if ($('#au')) $('#au').checked = !!au.enabled;
     on('creat', 'click', async () => {
-      const r = await L.post('/api/backup/create', { dest: '~/lumina-backup-' + new Date().toISOString().slice(0,10) + '.tar.gz' });
-      if (r.ok) L.notify('Backup created', 'Saved to ' + r.dest, 'backup', 'Settings');
-      else L.dialog({ title: 'Backup failed', text: r.error || 'Could not create backup.' });
+      msg('Creating backup…');
+      const r = await L.runOp('/api/backup/create', { dest: '~/lumina-backup-' + new Date().toISOString().slice(0, 10) + '.tar.gz', scopes: ['settings'] });
+      if (r.ok) { msg('Backup created: ' + (r.dest || '') + (r.files != null ? ' (' + r.files + ' files)' : '')); L.notify('Backup created', 'Saved to ' + r.dest, 'backup', 'Settings'); }
+      else msg((r.error || 'Could not create backup.') + (r.preserved ? ' ' + r.preserved : ''), true);
     });
     on('rest', 'click', async () => {
-      const r = await L.dialog({ title: 'Restore backup', text: 'Choose a previous backup file (.tar.gz):', input: 'text', buttons: ['Restore', 'Cancel'] });
-      if (r) { const res = await L.post('/api/backup/restore', { src: r }); if (res.ok) L.notify('Restored', 'Settings restored from backup.', 'backup', 'Settings'); else L.dialog({ title: 'Restore failed', text: res.error || 'Could not restore.' }); }
+      const p = await L.dialog({ title: 'Restore personal backup', text: 'Enter the path of a LuminaOS backup (.tar.gz):', input: 'text', buttons: ['Continue', 'Cancel'] });
+      if (!p) return;
+      const ok = await L.dialog({ title: 'Restore this backup?', text: 'Files in the backed-up folders will be replaced by the backup versions. Files created after the backup are kept. If applying fails, overwritten files are restored from a rollback copy.', buttons: ['Restore', 'Cancel'] });
+      if (ok !== true) return;
+      msg('Restoring backup…');
+      const res = await L.runOp('/api/backup/restore', { src: String(p).trim() });
+      if (res.ok) { msg('Restore finished.'); L.notify('Restored', 'Settings restored from backup.', 'backup', 'Settings'); }
+      else msg((res.error || 'Restore failed.') + (res.preserved ? ' ' + res.preserved : ''), true);
     });
-    on('au', 'change', e => L.post('/api/update/auto', { enable: e.target.checked }));
-    on('clb', 'click', async () => { if (await L.dialog({ title: 'Clear clipboard?', text: 'Delete all clipboard history entries?', buttons: ['Clear', 'Cancel'] })) { await L.post('/api/clipboard/clear', { all: true }); L.notify('Cleared', 'Clipboard history is empty.', 'clipboard', 'Settings'); } });
+    on('au', 'change', async e => {
+      const want = e.target.checked;
+      const r = await L.post('/api/update/auto', { enable: want });
+      if (!r || !r.ok) { e.target.checked = !want; msg((r && (r.error || r.msg)) || 'Could not change automatic updates.', true); }
+      else msg('Automatic security updates ' + (want ? 'enabled.' : 'disabled.'));
+    });
+    on('revs', 'click', async () => {
+      const box = $('#revs-box'); if (!box) return;
+      const r = await L.get('/api/settings/revisions').catch(() => ({}));
+      const items = (r && r.items) || [];
+      box.style.display = box.style.display === 'none' ? '' : 'none';
+      box.innerHTML = '<div class="h2" style="margin:10px 0 6px">Recent settings revisions</div>' + (
+        items.length ? items.slice(0, 10).map(x => `<div class="row"><span><b>Revision ${x.rev}</b><small>${new Date((x.time || 0) * 1000).toLocaleString()}${x.changed && x.changed.length ? ' · ' + L.esc(x.changed.join(', ')) : ''}</small></span><button class="btn small" data-rev="${x.rev}">Restore</button></div>`).join('')
+          : '<div class="muted" style="padding:10px">No revisions yet.</div>');
+      box.querySelectorAll('[data-rev]').forEach(b => b.onclick = async () => {
+        if (await L.dialog({ title: 'Restore revision ' + b.dataset.rev + '?', text: 'Your current settings will be saved as a new revision first.', buttons: ['Restore', 'Cancel'] }) !== true) return;
+        const res = await L.post('/api/settings/restore', { rev: +b.dataset.rev });
+        msg(res.ok ? 'Settings restored from revision ' + b.dataset.rev + '.' : (res.error || 'Could not restore.'), !res.ok);
+        PAGES.backup(pg);
+      });
+    });
+    on('imp-s', 'click', async () => {
+      const p = await L.dialog({ title: 'Import settings', text: 'Path to a LuminaOS settings export (.json):', input: 'text', buttons: ['Import', 'Cancel'] });
+      if (!p) return;
+      const raw = await L.get('/api/fs/read', { path: String(p).trim() });
+      if (raw.error) { msg(raw.error, true); return; }
+      let data; try { data = JSON.parse(raw.text); } catch (e) { msg('That file is not valid JSON.', true); return; }
+      const r = await L.post('/api/settings/import', { format: data.format, settings: data.settings });
+      msg(r.ok ? 'Settings imported (' + (r.applied || []).length + ' keys).' : (r.error || 'Import failed.'), !r.ok);
+    });
+    on('reset-s', 'click', async () => {
+      if (await L.dialog({ title: 'Restore default settings?', text: 'All settings return to defaults. Your previous configuration is saved as a revision so you can undo this.', buttons: ['Restore defaults', 'Cancel'] }) !== true) return;
+      const r = await L.post('/api/settings/reset', {});
+      msg(r.ok ? 'Default settings restored (revision ' + ((r.settings || {}).revision || '?') + ').' : (r.error || 'Could not reset.'), !r.ok);
+    });
+    on('clb', 'click', async () => { if (await L.dialog({ title: 'Clear clipboard?', text: 'Delete all clipboard history entries?', buttons: ['Clear', 'Cancel'] }) === true) { await L.post('/api/clipboard/clear', { all: true }); L.notify('Cleared', 'Clipboard history is empty.', 'clipboard', 'Settings'); } });
+  },
+  async security(pg) {
+    const sec = await L.get('/api/security/status').catch(() => ({}));
+    const checks = Array.isArray(sec.checks) ? sec.checks : [];
+    const passed = checks.filter(c => c.ok).length;
+    pg.innerHTML = head('Security Centre') + `<div class="muted" style="margin-bottom:16px">Verified conditions with plain-language explanations — no arbitrary security percentage.</div>`
+      + `<div class="card" style="padding:16px;margin-bottom:12px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><span class="muted">Conditions met</span><span class="pill ${passed === checks.length && checks.length ? 'ok' : 'no'}">${passed} of ${checks.length}</span></div><div style="display:grid;gap:10px">
+        ${checks.map(c => `<div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--line)"><span><b style="font-weight:500">${L.esc(c.name)}</b><div class="muted" style="font-size:11.5px">${L.esc(c.detail || '')}</div>${c.action ? `<div class="muted" style="font-size:11.5px">Next: ${L.esc(c.action)}</div>` : ''}</span><span class="pill ${c.ok ? 'ok' : (c.level === 'warn' ? 'warn' : 'no')}">${L.esc(c.status || (c.ok ? 'OK' : (c.level === 'warn' ? 'Attention' : 'Issue')))}</span></div>`).join('') || '<div class="muted">No security data available</div>'}
+      </div></div>`
+      + `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" id="opensc">${I('external')} Open Security Centre</button><button class="btn" id="openpc">${I('eye')} Privacy Centre</button><button class="btn" id="sec-exp">${I('info')} Export diagnostics</button></div>`;
+    on('opensc', 'click', () => L.app('security'));
+    on('openpc', 'click', () => go('privacy'));
+    on('sec-exp', 'click', async () => { const r = await L.post('/api/diagnostics/export', {}); if (r.ok) L.notify('Diagnostics saved', r.path || '', 'info', 'Settings'); });
+  },
+  async privacy(pg) {
+    const rep = await L.get('/api/privacy/report').catch(() => null);
+    if (!rep || !rep.ok) { pg.innerHTML = head('Privacy Centre') + `<div class="card empty">Could not load privacy report.</div>`; return; }
+    const s = S();
+    const controls = (rep.controls || []).map(c => row(c.key === 'privacyClipboard' ? 'copy' : c.key === 'privacyThumbnails' ? 'image' : 'filetext', L.esc(c.label), L.esc(c.description), sw(c.key, s[c.key] !== undefined ? s[c.key] : c.default))).join('');
+    const items = (rep.items || []).map(it => {
+      const size = it.size ? (L.bytes ? L.bytes(it.size) : it.size + ' B') : '';
+      const state = it.exists ? `${it.count} item(s)${size ? ' · ' + size : ''}` : (it.note && it.note.startsWith('Not stored') ? 'Not stored' : 'Nothing stored');
+      const where = it.where ? `<div class="muted" style="font-size:11.5px">${L.esc(it.where)}${it.note ? ' — ' + L.esc(it.note) : ''}</div>` : '';
+      const btn = it.clearable ? `<button class="btn small" data-clear="${L.esc(it.key)}">Clear</button>` : '';
+      return `<div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--line)"><span><b style="font-weight:500">${L.esc(it.label)}</b><div class="muted" style="font-size:11.5px">${L.esc(state)} — ${L.esc(it.description)}</div>${where}</span><span style="display:flex;gap:8px;align-items:center">${it.enabled === false ? '<span class="pill warn">Recording off</span>' : ''}${btn}</span></div>`;
+    }).join('');
+    const ne = (rep.notEnforceable || []).map(x => `<div style="padding:9px 0;border-bottom:1px solid var(--line)"><b style="font-weight:500">${L.esc(x.feature)}</b><div class="muted" style="font-size:11.5px">${L.esc(x.reason)}</div><div class="muted" style="font-size:11.5px">Alternative: ${L.esc(x.alternative)}</div></div>`).join('');
+    pg.innerHTML = head('Privacy Centre')
+      + `<div class="muted" style="margin-bottom:14px;line-height:1.6">${L.esc(rep.policy || 'Only controls LuminaOS can enforce are shown as switches.')}</div>`
+      + `<div class="h2">Controls that are enforced</div><div class="card" style="padding:4px 16px">${controls}</div>`
+      + `<div class="h2">What LuminaOS stores</div><div class="card" style="padding:4px 16px">${items}</div>`
+      + `<div class="h2">Not enforceable in the current architecture (shown honestly)</div><div class="card" style="padding:4px 16px">${ne || '<div class="muted" style="padding:8px 0">None</div>'}</div>`
+      + `<div class="muted" style="margin-top:10px;font-size:12px" id="pcmsg"></div>`;
+    ['privacyClipboard', 'privacyThumbnails', 'privacyDiagnostics'].forEach(k => {
+      on(k, 'change', async e => {
+        const r = await L.setSettings({ [k]: e.target.checked });
+        const m = document.getElementById('pcmsg');
+        if (m) m.textContent = e.target.checked ? 'Enabled.' : 'Disabled.';
+        if (k === 'privacyClipboard' || k === 'privacyThumbnails') PAGES.privacy(pg);
+      });
+    });
+    pg.querySelectorAll('[data-clear]').forEach(b => b.onclick = async () => {
+      const it = (rep.items || []).find(x => x.key === b.dataset.clear);
+      const ok = await L.dialog({ title: 'Clear ' + (it ? it.label : 'item') + '?', text: (it ? it.description : '') + '\n\nThis cannot be undone.', buttons: ['Clear', 'Cancel'] });
+      if (ok !== true) return;
+      const r = await L.post('/api/privacy/clear', { key: b.dataset.clear });
+      const m = document.getElementById('pcmsg');
+      if (m) m.textContent = r.ok ? (r.message || 'Cleared.') : (r.error || 'Could not clear.');
+      if (r.ok) PAGES.privacy(pg);
+    });
+  },
+  async spaces(pg) {
+    const st = await L.get('/api/spaces').catch(() => ({}));
+    const list = st.spaces || [];
+    pg.innerHTML = head('Spaces') + `<div class="muted" style="margin-bottom:12px;line-height:1.6">${L.esc(st.policy || 'Organizational workspace profiles.')}</div>`
+      + `<div class="card" style="padding:0">${list.map(sp => `<div class="row" style="align-items:center">
+          <div class="ri">${I(sp.icon || 'layout')}</div><div class="rt"><b>${L.esc(sp.name)}${st.active === sp.id ? ' <span class="pill ok">Active</span>' : ''}</b><small>${L.esc(sp.description || '')}</small></div>
+          <div class="ctl" style="display:flex;gap:6px"><button class="btn small ${st.active === sp.id ? '' : 'primary'}" data-act="${L.esc(sp.id)}">Activate</button><button class="btn small" data-save="${L.esc(sp.id)}">Save current</button>${sp.id === 'personal' || sp.id === 'work' || sp.id === 'study' || sp.id === 'development' || sp.id === 'creative' || sp.id === 'gaming' || sp.id === 'presentation' ? '' : `<button class="btn small danger" data-del="${L.esc(sp.id)}">Delete</button>`}</div>
+        </div>`).join('')}</div>`
+      + `<div style="display:flex;gap:8px;margin-top:12px"><input class="input" id="sp-new" placeholder="New Space name" style="width:220px"><button class="btn small" id="sp-create">Create Space</button></div>`
+      + `<div class="muted" id="sp-msg" style="margin-top:10px;font-size:12.5px"></div>`;
+    const msg = t => { const m = $('#sp-msg'); if (m) m.textContent = t || ''; };
+    pg.querySelectorAll('[data-act]').forEach(b => b.onclick = async () => {
+      const r = await L.post('/api/spaces/activate', { id: b.dataset.act });
+      if (r.ok) { await L.setSettings(r.settingsPatch || {}); msg('Activated ' + b.dataset.act + '.'); PAGES.spaces(pg); }
+      else msg(r.error || 'Could not activate Space.', true);
+    });
+    pg.querySelectorAll('[data-save]').forEach(b => b.onclick = async () => {
+      const s = S();
+      const r = await L.post('/api/spaces/save', { id: b.dataset.save, profile: { wallpaper: s.wallpaper, pinned: s.pinned, focus: s.focus, performancePreset: s.performancePreset } });
+      msg(r.ok ? 'Current desktop saved to this Space.' : (r.error || 'Could not save.'), !r.ok);
+    });
+    pg.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
+      if (await L.dialog({ title: 'Delete Space?', text: 'Remove this custom Space profile?', buttons: ['Delete', 'Cancel'] }) !== true) return;
+      const r = await L.post('/api/spaces/delete', { id: b.dataset.del });
+      msg(r.ok ? 'Space deleted.' : (r.error || 'Could not delete.'), !r.ok);
+      PAGES.spaces(pg);
+    });
+    $('#sp-create').onclick = async () => {
+      const name = $('#sp-new').value.trim(); if (!name) return;
+      const r = await L.post('/api/spaces/create', { name });
+      msg(r.ok ? 'Space created.' : (r.error || 'Could not create.'), !r.ok);
+      if (r.ok) PAGES.spaces(pg);
+    };
+  },
+  async lens(pg) {
+    const st = await L.get('/api/lens/status').catch(() => ({}));
+    const s = S();
+    pg.innerHTML = head('Lumina Lens') + `<div class="muted" style="margin-bottom:14px;line-height:1.6">${L.esc(st.privacyNote || 'Local, deterministic search across apps, files, settings, calculations and actions.')}</div>`
+      + row('search', 'Search history', 'Queries are not saved by default', sw('lh', !!s.lensHistory))
+      + row('filetext', 'Background content indexing', 'Off by default; no expensive background indexing', sw('lci', !!s.lensContentIndexing))
+      + row('folder', 'Filename search', 'Bounded search of your folders respecting permissions', sw('lfs', s.lensFileSearch !== false))
+      + `<div class="h2">Excluded directories</div><div class="card" style="padding:12px 16px"><div class="muted" style="font-size:12px">${L.esc((st.excludedDirs || []).join(', '))}</div></div>`
+      + `<div class="h2">Try Lens</div><div style="display:flex;gap:8px"><input class="input" id="lens-q" placeholder="e.g. 125 x 16, 10 km to mi, Open Downloads" style="flex:1"><button class="btn primary small" id="lens-go">Search</button></div>`
+      + `<div id="lens-res" style="margin-top:10px"></div>`
+      + `<div style="display:flex;gap:8px;margin-top:14px"><button class="btn small" id="lens-clear">Clear search history</button></div>`
+      + `<div class="muted" style="margin-top:10px;font-size:12px">${L.esc(st.onlineSearch || '')}</div>`;
+    on('lh', 'change', e => L.setSettings({ lensHistory: e.target.checked }));
+    on('lci', 'change', e => L.setSettings({ lensContentIndexing: e.target.checked }));
+    on('lfs', 'change', e => L.setSettings({ lensFileSearch: e.target.checked }));
+    on('lens-clear', 'click', async () => { const r = await L.post('/api/lens/clear-history', {}); L.notify('Lens', r.message || 'Done.'); });
+    const run = async () => {
+      const q = $('#lens-q').value.trim(); if (!q) return;
+      const r = await L.get('/api/lens/search', { q });
+      $('#lens-res').innerHTML = (r.results || []).length ? (r.results || []).map(x =>
+        `<div class="row"><span><b>${L.esc(x.title)}</b><small>${L.esc(x.subtitle || x.kind)}</small></span><span class="pill">${L.esc(x.kind)}</span></div>`).join('')
+        : '<div class="muted" style="padding:8px">No local results.</div>';
+    };
+    on('lens-go', 'click', run);
+    on('lens-q', 'keydown', e => { if (e.key === 'Enter') run(); });
+  },
+  async dataSaver(pg) {
+    const r = await L.get('/api/data-saver').catch(() => ({}));
+    const s = S();
+    pg.innerHTML = head('Data Saver') + `<div class="muted" style="margin-bottom:14px;line-height:1.6">${L.esc(r.policy || 'Reduce optional traffic while keeping security updates visible.')}</div>`
+      + `<div class="card" style="padding:12px 16px;margin-bottom:12px"><b>Metered connection:</b> ${r.metered ? '<span class="pill warn">Metered</span>' : '<span class="pill">Not reported as metered</span>'}`
+      + `<div class="muted" style="font-size:12px;margin-top:6px">${(r.interfaces || []).map(i => L.esc(i.device) + ' (' + (i.metered ? 'metered' : 'unmetered') + ')').join(', ') || 'NetworkManager metered state unavailable'}</div></div>`
+      + (r.controls || []).map(c => row('leaf', c.label, c.description, sw(c.key, s[c.key] !== undefined ? s[c.key] : c.default))).join('')
+      + `<div class="h2">Data usage</div><div class="card" style="padding:12px 16px"><div class="muted" style="font-size:12px">${r.traffic && r.traffic.ok ? Object.entries(r.traffic.interfaces).map(([k, v]) => `${L.esc(k)}: ↓${L.bytes(v.rxBytes)} ↑${L.bytes(v.txBytes)}`).join('<br>') : L.esc((r.traffic && r.traffic.note) || 'Counters unavailable')}</div></div>`
+      + `<div class="muted" style="margin-top:10px;font-size:12px">Security updates are always shown; Data Saver never turns off update security.</div>`;
+    (r.controls || []).forEach(c => on(c.key, 'change', e => L.post('/api/data-saver', { [c.key]: e.target.checked })));
+  },
+  async maintenance(pg) {
+    pg.innerHTML = head('Maintenance & Recovery') + `<div class="muted" style="margin-bottom:16px">Personal backups, system snapshots and recovery tools.</div>`
+      + `<div class="quick"><div class="q" data-go="backup"><div class="ri" style="background:var(--accent);color:#fff;display:grid;place-items:center">${I('backup')}</div><div><b style="font-weight:500">Backup & restore</b><div class="muted" style="font-size:11.5px">Create and restore personal backups</div></div></div></div>`
+      + `<div class="card" style="padding:16px;margin-bottom:12px"><div style="display:grid;gap:10px">
+        ${row('backup', 'Create backup', 'Save your settings & preferences', '<button class="btn small primary" id="mkb">Create</button>')}
+        ${row('restore', 'Restore backup', 'Restore from a personal backup file', '<button class="btn small" id="rst">Restore…</button>')}
+        ${row('timer', 'Auto-updates', 'Loading…', sw('mau', false))}
+      </div></div>`
+      + `<div style="display:flex;gap:8px"><button class="btn" id="openm">${I('external')} Open Maintenance &amp; Recovery</button></div>`
+      + `<div class="muted" id="mtmsg" style="margin-top:10px;font-size:12.5px"></div>`;
+    const msg = (t, err) => { const el = $('#mtmsg'); if (el) { el.textContent = t || ''; el.style.color = err ? '#ff6b6b' : ''; } };
+    const au = await L.get('/api/update/auto/get').catch(() => ({}));
+    if ($('#mau')) $('#mau').checked = !!au.enabled;
+    const rowEl = $('#mau') ? $('#mau').closest('div[style*="display:flex"]') || $('#mau').parentElement : null;
+    if (rowEl) { const d = rowEl.querySelector('.muted'); if (d) d.textContent = au.enabled ? 'Enabled (lumina-auto-updates.timer)' : 'Disabled (lumina-auto-updates.timer)'; }
+    on('mkb', 'click', async () => {
+      msg('Creating backup…');
+      const r = await L.runOp('/api/backup/create', { dest: '~/lumina-backup-' + new Date().toISOString().slice(0, 10) + '.tar.gz', scopes: ['settings'] });
+      if (r.ok) { msg('Backup created: ' + (r.dest || '')); L.notify('Backup created', 'Saved to ' + r.dest, 'backup', 'Maintenance'); }
+      else msg((r.error || 'Could not create backup.') + (r.preserved ? ' ' + r.preserved : ''), true);
+    });
+    on('rst', 'click', async () => {
+      const p = await L.dialog({ title: 'Restore personal backup', text: 'Enter backup file path:', input: 'text', buttons: ['Continue', 'Cancel'] });
+      if (!p) return;
+      const ok = await L.dialog({ title: 'Restore this backup?', text: 'Files in the backed-up folders will be replaced by the backup versions. Files created after the backup are kept. If applying fails, overwritten files are restored from a rollback copy.', buttons: ['Restore', 'Cancel'] });
+      if (ok !== true) return;
+      msg('Restoring backup…');
+      const r = await L.runOp('/api/backup/restore', { src: String(p).trim() });
+      if (r.ok) { msg('Backup restored.'); L.notify('Restored', 'Backup restored', 'backup', 'Maintenance'); }
+      else msg((r.error || 'Restore failed.') + (r.preserved ? ' ' + r.preserved : ''), true);
+    });
+    on('mau', 'change', async e => {
+      const want = e.target.checked;
+      const r = await L.post('/api/update/auto', { enable: want });
+      if (!r || !r.ok) { e.target.checked = !want; msg((r && (r.error || r.msg)) || 'Could not change automatic updates.', true); }
+      else msg('Automatic security updates ' + (want ? 'enabled.' : 'disabled.'));
+    });
+    on('openm', 'click', () => L.app('maintenance'));
   },
 };
 function syncPerformance() {
@@ -702,6 +971,7 @@ function syncPerformance() {
   $('#perf-dock').checked = s.dockMagnify !== false;
   $('#perf-dock').disabled = motion !== 'full';
   $('#perf-shadow').checked = s.perfShadows !== false;
+  const eff = $('#perf-eff'); if (eff) eff.textContent = s.effectiveMotionLevel || s.motionLevel || 'full';
 }
 async function rename() {
   const n = await L.dialog({ title: 'Rename your PC', text: 'You can use letters, numbers and hyphens.', input: 'text', value: SYS.hostname, buttons: ['Rename', 'Cancel'] });
@@ -718,7 +988,7 @@ function search(q) {
 const PAGE_ARG = { system: 'system', display: 'display', sound: 'sound', notifications: 'notifications', bluetooth: 'bluetooth', network: 'network', personalisation: 'personalisation',
   personalization: 'personalisation', wallpaper: 'walls', walls: 'walls', background: 'walls', dock: 'dock', apps: 'apps', startup: 'startup', accounts: 'accounts', users: 'users', time: 'time', compat: 'compat', android: 'compat', printers: 'printers', printer: 'printers', bluetooth: 'bluetooth',
   update: 'update', about: 'about', storage: 'storage', power: 'power', performance: 'performance',
-  accessibility: 'accessibility', a11y: 'accessibility' };
+  accessibility: 'accessibility', a11y: 'accessibility', security: 'security', maintenance: 'maintenance' };
 LWin.init({ icon: '/ui/img/apps/settings.svg', onArgs: a => go(PAGE_ARG[(a[0] || '').replace(/^--/, '')] || page) }).then(async () => {
   SYS = await L.get('/api/sys');
   $('#av').textContent = (SYS.fullname || 'U')[0].toUpperCase(); $('#uname').textContent = SYS.fullname; $('#fic').innerHTML = I('search');

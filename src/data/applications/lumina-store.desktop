@@ -11,3 +11,5 @@ StartupWMClass=lumina-store
 StartupNotify=false
 Terminal=false
 MimeType=application/vnd.debian.binary-package;application/vnd.flatpak.ref;
+Name[ur]=لومینا اسٹور
+Comment[ur]=سافٹ ویئر اسٹور

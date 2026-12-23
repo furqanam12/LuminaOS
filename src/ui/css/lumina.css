@@ -432,3 +432,75 @@ select.input option { background: var(--bg); color: var(--fg); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; transition-duration: 1ms !important; }
 }
+
+/* ---------- RTL (Urdu) support ----------
+   Right-to-left layout for Urdu and other RTL languages.
+   Mirrors layout, margins, paddings and text alignment. */
+[dir="rtl"] {
+  direction: rtl;
+  text-align: right;
+}
+[dir="rtl"] .side { border-left: 1px solid var(--line); border-right: none; }
+[dir="rtl"] .main { padding-left: 34px; padding-right: 22px; }
+[dir="rtl"] .crumbs { flex-direction: row-reverse; }
+[dir="rtl"] .crumbs a { margin-left: 0; margin-right: 8px; }
+[dir="rtl"] .row { flex-direction: row-reverse; }
+[dir="rtl"] .row .ri { margin-right: 0; margin-left: 12px; }
+[dir="rtl"] .row .ctl { margin-left: 0; margin-right: auto; }
+[dir="rtl"] .row.sub { padding-right: 58px; padding-left: 16px; }
+[dir="rtl"] .hero { flex-direction: row-reverse; text-align: right; }
+[dir="rtl"] .hero .prev { margin-right: 0; margin-left: 18px; }
+[dir="rtl"] .quick { flex-direction: row-reverse; }
+[dir="rtl"] .quick .q { flex-direction: row-reverse; }
+[dir="rtl"] .quick .q .ri { margin-right: 0; margin-left: 10px; }
+[dir="rtl"] .themes { direction: ltr; }
+[dir="rtl"] .walls { direction: ltr; }
+[dir="rtl"] .kv { direction: ltr; }
+[dir="rtl"] .mem { direction: ltr; }
+[dir="rtl"] .phead { flex-direction: row-reverse; }
+[dir="rtl"] .phead h1 { margin-right: 0; margin-left: auto; }
+[dir="rtl"] table.list { direction: ltr; }
+[dir="rtl"] .findbar { flex-direction: row-reverse; }
+[dir="rtl"] .findbar #fc { margin-right: auto; margin-left: 0; text-align: left; }
+[dir="rtl"] .btns { flex-direction: row-reverse; }
+[dir="rtl"] .meta { direction: ltr; }
+[dir="rtl"] .cores { direction: ltr; }
+[dir="rtl"] input[type="range"] { direction: ltr; }
+[dir="rtl"] select, [dir="rtl"] input[type="text"], [dir="rtl"] input[type="password"] {
+  text-align: right;
+}
+[dir="rtl"] .card.empty, [dir="rtl"] .empty { text-align: center; }
+
+/* ------------------------------------------------------------------ Lumina Prism
+   Design tokens (Master Plan section 28.2). Logical units; scalable with UI scale. */
+:root {
+  --prism-space-1: 4px; --prism-space-2: 8px; --prism-space-3: 16px;
+  --prism-space-4: 24px; --prism-space-5: 32px;
+  --prism-radius-sm: 6px; --prism-radius: 12px; --prism-radius-lg: 20px;
+  --prism-control-h: 38px; --prism-icon-sm: 20px; --prism-icon: 24px;
+  --prism-icon-desktop: 56px;
+  --prism-dur-feedback: 100ms; --prism-dur-toggle: 140ms;
+  --prism-dur-menu: 170ms; --prism-dur-window: 210ms;
+  --prism-dur-workspace: 250ms;
+}
+html.reduce-motion { --prism-dur-feedback: 0ms; --prism-dur-toggle: 0ms;
+  --prism-dur-menu: 0ms; --prism-dur-window: 0ms; --prism-dur-workspace: 0ms; }
+html.motion-subtle { --prism-dur-window: 120ms; --prism-dur-workspace: 140ms; }
+
+/* Strong, predictable focus indicators (accessibility part of the architecture) */
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible,
+textarea:focus-visible, [tabindex]:focus-visible, .click:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+html.strong-focus button:focus-visible, html.strong-focus a:focus-visible,
+html.strong-focus input:focus-visible, html.strong-focus select:focus-visible {
+  outline: 3px solid var(--accent); outline-offset: 3px; box-shadow: 0 0 0 5px rgba(255,55,95,.25);
+}
+html.high-contrast { --fg-2: #e8e8ee; --fg-3: #cfcfd8; --line: #6a6a78; }
+
+/* Urdu / Nastaliq typography and mixed-direction text (Master Plan 41.2) */
+html[lang="ur"] { font-family: 'Noto Nastaliq Urdu', 'Noto Sans Arabic', 'Segoe UI', sans-serif; line-height: 1.85; }
+html[lang="ur"] h1, html[lang="ur"] h2, html[lang="ur"] h3, html[lang="ur"] b { line-height: 1.7; }
+/* Technical paths, numbers, URLs, package names and code always stay LTR inside RTL */
+bdi, code, .ltr, input[type="text"][dir="ltr"], [data-ltr] { direction: ltr; unicode-bidi: isolate; }
+[dir="rtl"] .statusbar, [dir="rtl"] .kv, [dir="rtl"] .facts, [dir="rtl"] .op-bar { direction: ltr; }
