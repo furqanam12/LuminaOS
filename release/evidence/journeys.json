@@ -1,0 +1,413 @@
+{
+ "ok": true,
+ "format": "lumina-journey-report",
+ "version": 1,
+ "journeys": [
+  {
+   "id": 1,
+   "title": "First-time user",
+   "status": "runtime-pending",
+   "steps": [
+    {
+     "step": 1,
+     "description": "Boot ISO",
+     "status": "runtime-pending",
+     "evidence": "Live ISO boot on a Debian build host"
+    },
+    {
+     "step": 2,
+     "description": "Open Welcome",
+     "status": "source-verified",
+     "evidence": "src/ui/apps/welcome.html"
+    },
+    {
+     "step": 3,
+     "description": "Select language (English / Urdu)",
+     "status": "source-verified",
+     "evidence": "src/ui/apps/settings.html + src/data/i18n/ur.json"
+    },
+    {
+     "step": 4,
+     "description": "Connect to network",
+     "status": "source-verified",
+     "evidence": "api.py /api/net"
+    },
+    {
+     "step": 5,
+     "description": "Open Files",
+     "status": "source-verified",
+     "evidence": "api.py /api/fs/list"
+    },
+    {
+     "step": 6,
+     "description": "Launch Settings",
+     "status": "source-verified",
+     "evidence": "api.py /api/app/open"
+    },
+    {
+     "step": 7,
+     "description": "Change theme",
+     "status": "source-verified",
+     "evidence": "api.py apply_native_theme"
+    },
+    {
+     "step": 8,
+     "description": "Install a supported application",
+     "status": "source-verified",
+     "evidence": "api.py store_install via lumina-pkg"
+    },
+    {
+     "step": 9,
+     "description": "Open the application",
+     "status": "source-verified",
+     "evidence": "api.py /api/launch"
+    },
+    {
+     "step": 10,
+     "description": "Shut down normally",
+     "status": "source-verified",
+     "evidence": "api.py /api/power shutdown"
+    }
+   ],
+   "pendingStepNumbers": [
+    1
+   ]
+  },
+  {
+   "id": 2,
+   "title": "Installed daily-use system",
+   "status": "runtime-pending",
+   "steps": [
+    {
+     "step": 1,
+     "description": "Install onto a disposable test disk",
+     "status": "runtime-pending",
+     "evidence": "Calamares installation on test hardware"
+    },
+    {
+     "step": 2,
+     "description": "Remove installation media",
+     "status": "runtime-pending",
+     "evidence": "Physical/VM media removal"
+    },
+    {
+     "step": 3,
+     "description": "Reboot",
+     "status": "runtime-pending",
+     "evidence": "Reboot into installed disk"
+    },
+    {
+     "step": 4,
+     "description": "Sign in with the new account",
+     "status": "source-verified",
+     "evidence": "LightDM + polkit + per-session API token"
+    },
+    {
+     "step": 5,
+     "description": "Create a document",
+     "status": "source-verified",
+     "evidence": "api.py /api/fs/write"
+    },
+    {
+     "step": 6,
+     "description": "Save it",
+     "status": "source-verified",
+     "evidence": "api.py atomic write_json"
+    },
+    {
+     "step": 7,
+     "description": "Restart",
+     "status": "runtime-pending",
+     "evidence": "Restart with unsaved/saved state"
+    },
+    {
+     "step": 8,
+     "description": "Confirm the document remains available",
+     "status": "runtime-pending",
+     "evidence": "Runtime persistence check after reboot"
+    },
+    {
+     "step": 9,
+     "description": "Confirm personal settings persist",
+     "status": "source-verified",
+     "evidence": "settings.json + revisions"
+    },
+    {
+     "step": 10,
+     "description": "Confirm live-session defaults are absent",
+     "status": "source-verified",
+     "evidence": "live_policy.py + lumina-live-cleanup"
+    }
+   ],
+   "pendingStepNumbers": [
+    1,
+    2,
+    3,
+    7,
+    8
+   ]
+  },
+  {
+   "id": 3,
+   "title": "Student workflow",
+   "status": "runtime-pending",
+   "steps": [
+    {
+     "step": 1,
+     "description": "Download a PDF",
+     "status": "runtime-pending",
+     "evidence": "Browser/network download"
+    },
+    {
+     "step": 2,
+     "description": "Open it",
+     "status": "source-verified",
+     "evidence": "mimeapps.list PDF association"
+    },
+    {
+     "step": 3,
+     "description": "Create notes",
+     "status": "source-verified",
+     "evidence": "notepad.html draft autosave"
+    },
+    {
+     "step": 4,
+     "description": "Save a document",
+     "status": "source-verified",
+     "evidence": "notepad.html save"
+    },
+    {
+     "step": 5,
+     "description": "Use Calculator",
+     "status": "runtime-pending",
+     "evidence": "calculator.html"
+    },
+    {
+     "step": 6,
+     "description": "Organize files",
+     "status": "source-verified",
+     "evidence": "api.py /api/fs/copy"
+    },
+    {
+     "step": 7,
+     "description": "Connect a USB drive",
+     "status": "source-verified",
+     "evidence": "api.py /api/fs/places (udisks2)"
+    },
+    {
+     "step": 8,
+     "description": "Copy the assignment",
+     "status": "source-verified",
+     "evidence": "api.py /api/fs/copy"
+    },
+    {
+     "step": 9,
+     "description": "Safely eject the drive",
+     "status": "runtime-pending",
+     "evidence": "Runtime udisks2 eject on physical USB"
+    },
+    {
+     "step": 10,
+     "description": "Resume the work after reboot",
+     "status": "runtime-pending",
+     "evidence": "Runtime draft/session recovery after reboot"
+    }
+   ],
+   "pendingStepNumbers": [
+    1,
+    5,
+    9,
+    10
+   ]
+  },
+  {
+   "id": 4,
+   "title": "Performance profile",
+   "status": "runtime-pending",
+   "steps": [
+    {
+     "step": 1,
+     "description": "Select Balanced",
+     "status": "source-verified",
+     "evidence": "PERFORMANCE_PRESETS balanced"
+    },
+    {
+     "step": 2,
+     "description": "Enable accessibility reduced motion",
+     "status": "source-verified",
+     "evidence": "performance_patch motionLevel validation"
+    },
+    {
+     "step": 3,
+     "description": "Select Low-power",
+     "status": "source-verified",
+     "evidence": "PERFORMANCE_PRESETS low-power"
+    },
+    {
+     "step": 4,
+     "description": "Restart the session",
+     "status": "runtime-pending",
+     "evidence": "Session restart on booted system"
+    },
+    {
+     "step": 5,
+     "description": "Confirm effective settings",
+     "status": "source-verified",
+     "evidence": "_effective_motion + /api/settings/state"
+    },
+    {
+     "step": 6,
+     "description": "Return to Balanced",
+     "status": "source-verified",
+     "evidence": "balanced powerMotionCap"
+    },
+    {
+     "step": 7,
+     "description": "Confirm accessibility preferences remain respected",
+     "status": "source-verified",
+     "evidence": "test_accessibility_motion_survives_power_profiles"
+    },
+    {
+     "step": 8,
+     "description": "Verify standard desktop operation",
+     "status": "runtime-pending",
+     "evidence": "Visual/interaction check on real display"
+    }
+   ],
+   "pendingStepNumbers": [
+    4,
+    8
+   ]
+  },
+  {
+   "id": 5,
+   "title": "Update recovery",
+   "status": "runtime-pending",
+   "steps": [
+    {
+     "step": 1,
+     "description": "Establish a known working test installation",
+     "status": "runtime-pending",
+     "evidence": "Clean installed ISO"
+    },
+    {
+     "step": 2,
+     "description": "Apply a controlled test update",
+     "status": "source-verified",
+     "evidence": "api.py updates_install journal"
+    },
+    {
+     "step": 3,
+     "description": "Verify application compatibility",
+     "status": "runtime-pending",
+     "evidence": "Runtime app launch verification after update"
+    },
+    {
+     "step": 4,
+     "description": "Validate recovery from a simulated interrupted update",
+     "status": "runtime-pending",
+     "evidence": "update journal + repair UI"
+    },
+    {
+     "step": 5,
+     "description": "Confirm package consistency",
+     "status": "source-verified",
+     "evidence": "lumina-pkg recover"
+    },
+    {
+     "step": 6,
+     "description": "Reboot",
+     "status": "runtime-pending",
+     "evidence": "Reboot after repair"
+    },
+    {
+     "step": 7,
+     "description": "Confirm user data remains intact",
+     "status": "runtime-pending",
+     "evidence": "Runtime personal-data verification"
+    }
+   ],
+   "pendingStepNumbers": [
+    1,
+    3,
+    4,
+    6,
+    7
+   ]
+  },
+  {
+   "id": 6,
+   "title": "Laptop workflow",
+   "status": "runtime-pending",
+   "steps": [
+    {
+     "step": 1,
+     "description": "Connect Wi-Fi",
+     "status": "source-verified",
+     "evidence": "NetworkManager integration"
+    },
+    {
+     "step": 2,
+     "description": "Open several applications",
+     "status": "source-verified",
+     "evidence": "api.py /api/app/open"
+    },
+    {
+     "step": 3,
+     "description": "Connect an external display",
+     "status": "runtime-pending",
+     "evidence": "api.py /api/display"
+    },
+    {
+     "step": 4,
+     "description": "Disconnect AC power",
+     "status": "runtime-pending",
+     "evidence": "lifecycle.py battery_saving state"
+    },
+    {
+     "step": 5,
+     "description": "Close the lid",
+     "status": "source-verified",
+     "evidence": "lumina-session xss-lock + light-locker"
+    },
+    {
+     "step": 6,
+     "description": "Resume",
+     "status": "runtime-pending",
+     "evidence": "Physical lid suspend/resume"
+    },
+    {
+     "step": 7,
+     "description": "Change display configuration",
+     "status": "source-verified",
+     "evidence": "api.py /api/display"
+    },
+    {
+     "step": 8,
+     "description": "Reconnect Wi-Fi",
+     "status": "runtime-pending",
+     "evidence": "Physical Wi-Fi reconnection"
+    },
+    {
+     "step": 9,
+     "description": "Verify audio",
+     "status": "source-verified",
+     "evidence": "api.py audio output switching"
+    },
+    {
+     "step": 10,
+     "description": "Confirm unsaved work remains available",
+     "status": "source-verified",
+     "evidence": "drafts API + Notepad recovery"
+    }
+   ],
+   "pendingStepNumbers": [
+    3,
+    4,
+    6,
+    8
+   ]
+  }
+ ],
+ "note": "A journey passes only when every step works on a real image, through real sessions and across a reboot. 'source-verified' steps are NOT runtime passes; any pending step keeps the whole journey runtime-pending."
+}

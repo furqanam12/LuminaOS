@@ -1,0 +1,4 @@
+NOTE: dpkg-dev not installed; generating Packages with dpkg-deb -f fallback
+WARNING: LUMINA_REPO_GPG_KEY is unset — this repository is UNSIGNED.
+Do not add it to /etc/apt/sources.list.d as a trusted source; set a key and re-run.
+Repository ready: /tmp/lumina-verify/work/repo (6 packages)

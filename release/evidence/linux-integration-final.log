@@ -1,0 +1,77 @@
+=== NODE ===
+v22.14.0
+=== FULL LOCAL TEST SUITE (Debian 13 Linux) ===
+test_python_028 [tools/test-performance.py:472] tools/test-features.py:1 Python syntax compilation (no bytecode writes) ... ok
+test_python_029 [tools/test-performance.py:472] tools/test-import-smoke.py:1 Python syntax compilation (no bytecode writes) ... ok
+test_python_030 [tools/test-performance.py:472] tools/test-installer.py:1 Python syntax compilation (no bytecode writes) ... ok
+test_python_031 [tools/test-performance.py:472] tools/test-journeys.py:1 Python syntax compilation (no bytecode writes) ... ok
+test_python_032 [tools/test-performance.py:472] tools/test-motion.py:1 Python syntax compilation (no bytecode writes) ... ok
+test_python_033 [tools/test-performance.py:472] tools/test-performance.py:1 Python syntax compilation (no bytecode writes) ... ok
+test_python_034 [tools/test-performance.py:472] tools/test-platform.py:1 Python syntax compilation (no bytecode writes) ... ok
+test_python_035 [tools/test-performance.py:472] tools/test-pyramid.py:1 Python syntax compilation (no bytecode writes) ... ok
+test_python_036 [tools/test-performance.py:472] tools/test-release.py:1 Python syntax compilation (no bytecode writes) ... ok
+test_python_037 [tools/test-performance.py:472] tools/test-security-policy.py:1 Python syntax compilation (no bytecode writes) ... ok
+test_python_038 [tools/test-performance.py:472] tools/test-security.py:1 Python syntax compilation (no bytecode writes) ... ok
+test_python_039 [tools/test-performance.py:472] tools/test-stage2.py:1 Python syntax compilation (no bytecode writes) ... ok
+test_python_040 [tools/test-performance.py:472] tools/test-stage3.py:1 Python syntax compilation (no bytecode writes) ... ok
+test_python_041 [tools/test-performance.py:472] tools/test-stage4.py:1 Python syntax compilation (no bytecode writes) ... ok
+test_python_042 [tools/test-performance.py:472] tools/test-stage5.py:1 Python syntax compilation (no bytecode writes) ... ok
+test_python_043 [tools/test-performance.py:472] tools/test-stage6.py:1 Python syntax compilation (no bytecode writes) ... ok
+test_python_044 [tools/test-performance.py:472] tools/ui-audit.py:1 Python syntax compilation (no bytecode writes) ... ok
+test_python_045 [tools/test-performance.py:472] tools/ui-harness.py:1 Python syntax compilation (no bytecode writes) ... ok
+test_python_046 [tools/test-performance.py:472] tools/ui-shot.py:1 Python syntax compilation (no bytecode writes) ... ok
+test_python_047 [tools/test-performance.py:472] tools/validate-guest.py:1 Python syntax compilation (no bytecode writes) ... ok
+test_python_048 [tools/test-performance.py:472] tools/verify-installed-system.py:1 Python syntax compilation (no bytecode writes) ... ok
+
+----------------------------------------------------------------------
+Ran 98 tests in 1.762s
+
+OK
+Python SUMMARY: 98 tests, 98 passed, 0 failures/errors
+==> Performance tests (JavaScript)
+PASS preset response replaces optimism with authoritative server effects [src/ui/js/lumina.js:214]
+PASS network errors roll back settings and classes without emitting success [src/ui/js/lumina.js:223]
+PASS invalid or error responses roll back instead of reporting a save [src/ui/js/lumina.js:219]
+PASS failed older save cannot overwrite a newer authoritative settings event [src/ui/js/lumina.js:223]
+PASS applySettings removes blur and toggles shadows/motion both directions [src/ui/js/lumina.js:283]
+PASS reduced-motion CSS caps animation iteration count at one [src/ui/css/lumina.css:88]
+PASS two unchanged desktop reloads preserve exact DOM identity and resolve places once [src/ui/desktop.html:118]
+PASS desktop caches absence of a desktop place and serializes overlapping reloads [src/ui/desktop.html:119]
+PASS disabled widget has no timers; enable/disable and preset changes avoid duplicates [src/ui/desktop.html:229]
+PASS desktop startup with widgets disabled only schedules icon reload [src/ui/desktop.html:244]
+PASS dock coalesces 100 mousemoves into exactly one animation frame using latest position [src/ui/dock.html:279]
+PASS dock schedules zero frames when reduced motion or magnification disabled [src/ui/dock.html:238]
+PASS dock reset cancels pending magnification and restores unit scales [src/ui/dock.html:267]
+PASS full dock frame performs all geometry reads before any style write [src/ui/dock.html:249]
+PASS updateGlass batches dock and bell geometry before style mutations [src/ui/dock.html:290]
+PASS topbar clock schedules exact minute boundaries and avoids unchanged text writes [src/ui/topbar.html:58]
+PASS topbar stops both timers and polling while hidden, resumes on visibility [src/ui/topbar.html:111]
+PASS topbar status timer waits for both requests, avoids overlap and recovers rejection [src/ui/topbar.html:91]
+PASS topbar low-power uses sixty-second awaited status interval without duplicates [src/ui/topbar.html:107]
+PASS topbar unchanged tray icons have no repeated innerHTML writes and events beat stale responses [src/ui/topbar.html:85]
+PASS topbar hiding in-flight status suppresses stale DOM and resuming still refreshes [src/ui/topbar.html:99]
+PASS taskmgr poll skips hidden, minimized and every non-monitoring page [src/ui/apps/taskmgr.html:200]
+PASS taskmgr ignores concurrent polls including awaited process fetches [src/ui/apps/taskmgr.html:201]
+PASS taskmgr rejection releases poll lock and state/visibility resume monitoring [src/ui/apps/taskmgr.html:214]
+PASS taskmgr history remains capped at sixty actual samples [src/ui/apps/taskmgr.html:205]
+JS SUMMARY: 25 tests, 25 passed, 0 failed
+==> All local tests passed
+=== REPO BUILDER (dpkg-deb fallback) ===
+NOTE: dpkg-dev not installed; generating Packages with dpkg-deb -f fallback
+WARNING: LUMINA_REPO_GPG_KEY is unset — this repository is UNSIGNED.
+Do not add it to /etc/apt/sources.list.d as a trusted source; set a key and re-run.
+Repository ready: /tmp/lumina-verify/work/repo (6 packages)
+=== PACKAGE CHECKSUMS ===
+b58eda2b4880fb11058b898110e11473001423a109b2bd860414095f45e980b5  work/packages/lumina-apps_1.1.0+local_amd64.deb
+503fde261b22270ef0b2e6dfd8356e4d07e56376a9701014f8cb772274f61230  work/packages/lumina-core_1.1.0+local_amd64.deb
+d9d569b9195fe49dec1897e7d774aac992866da00217988985d145ac7203c59d  work/packages/lumina-desktop_1.1.0+local_all.deb
+006c475b76ca0a311b8b9d5ba25fbab5e100e52f50570f6827f35fb2a7785b58  work/packages/lumina-live-config_1.1.0+local_amd64.deb
+0aa0210fd171eb86813274c9bb328f0cb73620518ce7ba29da0aba5a0d8d37a2  work/packages/lumina-shell_1.1.0+local_amd64.deb
+7ee04bf16bdca2929283a09be80bfcbbafb3c4141d0746c7fa2c26e079a8b5af  work/packages/lumina-ui_1.1.0+local_amd64.deb
+=== SHELL SYNTAX (dash/sh, Python CLI excluded) ===
+FAIL build.sh
+build.sh: 17: Syntax error: "(" unexpected
+tools/build-repo.sh: 18: Syntax error: "(" unexpected
+FAIL tools/build-repo.sh
+SHELL_SYNTAX_OK
+=== FINAL_GUEST_CHECKS_DONE ===

@@ -159,3 +159,54 @@ asking them to install basics first:
   daily-driver application launch flows on a built ISO (no ISO has been built
   from this tree yet in this environment, and no virtual machine has been
   booted)
+
+## Current status (23 December 2026)
+
+```
+Implementation:               In progress (security, reliability, packaging complete in source)
+Automated source tests:       Passed locally (369 checks via tools/run-tests.sh)
+Linux runtime verification:   Pending (Debian 13 build host / VM run required)
+VM validation:                Pending (installed VM is an older 1.1 build)
+Physical hardware validation: Pending
+Release approval:             Pending
+```
+
+See `KNOWN-ISSUES.md` for honest disclosure of every open gate.
+
+## The Ten Principles of LuminaOS
+
+1. **User data comes first.** No visual or performance improvement justifies preventable data loss.
+2. **Security is continuous.** Every release must consider permissions, dependencies, authentication and update safety.
+3. **Performance must be measured.** No unsupported speed or efficiency claims.
+4. **The desktop must remain usable without visual effects.**
+5. **Every major feature must have a defined failure state.**
+6. **Users should understand what their operating system is doing.**
+7. **Essential functionality should not require unnecessary internet access.**
+8. **Accessibility is part of the architecture, not an optional decoration.**
+9. **Existing reliable technology should be integrated rather than unnecessarily reinvented.**
+10. **Every release must be maintainable after publication.**
+
+## Engineering documentation
+
+- `docs/PRISM-DESIGN-SYSTEM.md` — Lumina Prism tokens, components, RTL/Urdu rules.
+- `docs/GRAPHICS-COMPATIBILITY.md` — 9-environment matrix, 5 fallback levels, capability seam.
+- `docs/PACKAGING.md` — desktop-first build loop and versioned `.deb` package set.
+- `docs/OWNERSHIP.md` + `CODEOWNERS` — subsystem ownership and 12-field task record.
+- `docs/architecture/ADR-001..010` — architectural decision records.
+- `docs/security/` — 10 living security policy documents.
+- `docs/ROADMAP.md` — 1.0 to 3.0 maturity milestones; `KNOWN-ISSUES.md` — open gates.
+- `docs/USER-GUIDE.md` / `docs/USER-GUIDE-UR.md` — offline English and Urdu guides.
+- `docs/TECHNICAL-DELIVERABLES.md` — implementation traceability against both PDF reports.
+
+## Verification and build commands
+
+```sh
+bash tools/run-tests.sh                       # full local test pyramid (Windows or Linux)
+python3 tools/release-gate.py                 # 71-check release gate with honest Pending status
+python3 tools/endurance.py --duration 5       # short endurance smoke (Linux)
+python3 tools/luminabench.py --quick          # LuminaBench independent /proc measurement
+packaging/build-packages.sh                   # versioned .deb packages (Debian host)
+LUMINA_REPO_GPG_KEY=<key> tools/build-repo.sh # signed local APT repository prototype
+sudo bash build.sh                            # full ISO on Debian/Ubuntu (>= 8 GB free)
+tools/verify-release.sh LuminaOS-1.1-amd64.iso
+```

@@ -1,0 +1,26 @@
+{
+ "ok": false,
+ "violations": [
+  {
+   "path": "etc/sudoers.d/lumina",
+   "reason": "Legacy live passwordless lumina-pkg rule"
+  },
+  {
+   "path": "etc/live",
+   "reason": "live-config configuration directory"
+  },
+  {
+   "path": "usr/lib/live/config/2000-lumina",
+   "reason": "Live boot hook that creates the demo user"
+  },
+  {
+   "path": "etc/lightdm/lightdm.conf.d/50-lumina.conf",
+   "reason": "Automatic sign-in is configured on an installed system without explicit user opt-in"
+  }
+ ],
+ "autologin": null,
+ "autologinDropins": [
+  "etc/lightdm/lightdm.conf.d/50-lumina.conf",
+  "etc/lightdm/lightdm.conf.d/60-lumina-autologin.conf"
+ ]
+}

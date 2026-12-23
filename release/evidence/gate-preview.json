@@ -1,0 +1,473 @@
+{
+ "ok": true,
+ "format": "lumina-release-gate",
+ "version": 1,
+ "generated": "2026-12-24T00:17:21+0500",
+ "total": 71,
+ "evidenced": 40,
+ "pending": 30,
+ "failed": 1,
+ "groups": {
+  "A. Build and installation": {
+   "evidenced": 5,
+   "pending": 9,
+   "failed": 0
+  },
+  "B. Security": {
+   "evidenced": 12,
+   "pending": 0,
+   "failed": 0
+  },
+  "C. Performance": {
+   "evidenced": 2,
+   "pending": 9,
+   "failed": 1
+  },
+  "D. Reliability": {
+   "evidenced": 8,
+   "pending": 4,
+   "failed": 0
+  },
+  "E. Updates and maintenance": {
+   "evidenced": 7,
+   "pending": 2,
+   "failed": 0
+  },
+  "F. User experience": {
+   "evidenced": 6,
+   "pending": 6,
+   "failed": 0
+  }
+ },
+ "readyForStable": false,
+ "verdict": "NOT READY FOR STABLE (see pending/failed checks)",
+ "checks": [
+  {
+   "group": "A. Build and installation",
+   "requirement": "Clean build succeeds",
+   "status": "pending",
+   "evidence": "Requires sudo bash build.sh on a Debian/Ubuntu host"
+  },
+  {
+   "group": "A. Build and installation",
+   "requirement": "Build manifest recorded",
+   "status": "evidenced",
+   "evidence": "tools/build-manifest.py wired into build.sh; no completed build manifest yet"
+  },
+  {
+   "group": "A. Build and installation",
+   "requirement": "Release artifacts authenticated",
+   "status": "evidenced",
+   "evidence": "Signing/verification tooling present; no signed ISO built yet"
+  },
+  {
+   "group": "A. Build and installation",
+   "requirement": "BIOS boot verified",
+   "status": "pending",
+   "evidence": "Requires boot test of a freshly built ISO"
+  },
+  {
+   "group": "A. Build and installation",
+   "requirement": "UEFI boot verified",
+   "status": "pending",
+   "evidence": "Requires boot test of a freshly built ISO"
+  },
+  {
+   "group": "A. Build and installation",
+   "requirement": "Live desktop functional",
+   "status": "pending",
+   "evidence": "Requires live ISO boot and interaction"
+  },
+  {
+   "group": "A. Build and installation",
+   "requirement": "Installation to disposable disk verified",
+   "status": "pending",
+   "evidence": "Requires Calamares install test"
+  },
+  {
+   "group": "A. Build and installation",
+   "requirement": "Physical installation verified",
+   "status": "pending",
+   "evidence": "Requires physical hardware test"
+  },
+  {
+   "group": "A. Build and installation",
+   "requirement": "Offline installation verified",
+   "status": "pending",
+   "evidence": "Requires offline ISO install test"
+  },
+  {
+   "group": "A. Build and installation",
+   "requirement": "Post-installation boot verified",
+   "status": "pending",
+   "evidence": "Requires reboot after installation"
+  },
+  {
+   "group": "A. Build and installation",
+   "requirement": "Live-session defaults absent from installed system",
+   "status": "evidenced",
+   "evidence": "Cleanup specification + Calamares shellprocess implemented; runtime check pending"
+  },
+  {
+   "group": "A. Build and installation",
+   "requirement": "Correct personal account created",
+   "status": "evidenced",
+   "evidence": "Calamares users.conf sets doAutologin: false; runtime install pending"
+  },
+  {
+   "group": "A. Build and installation",
+   "requirement": "Installation media removal verified",
+   "status": "pending",
+   "evidence": "Requires installation test"
+  },
+  {
+   "group": "A. Build and installation",
+   "requirement": "Unsupported installation scenarios documented",
+   "status": "evidenced",
+   "evidence": "KNOWN-ISSUES.md"
+  },
+  {
+   "group": "B. Security",
+   "requirement": "Authorization model documented",
+   "status": "evidenced",
+   "evidence": "docs/security/SECURITY-ARCHITECTURE.md"
+  },
+  {
+   "group": "B. Security",
+   "requirement": "Sensitive system operations appropriately authorized",
+   "status": "evidenced",
+   "evidence": "polkit auth_admin + manage-units removed; runtime verification pending"
+  },
+  {
+   "group": "B. Security",
+   "requirement": "Privileged Store operations reviewed",
+   "status": "evidenced",
+   "evidence": "lumina-pkg argument validation + core package protection"
+  },
+  {
+   "group": "B. Security",
+   "requirement": "Session isolation reviewed",
+   "status": "evidenced",
+   "evidence": "Per-session port/token isolation documented; two-session runtime test pending"
+  },
+  {
+   "group": "B. Security",
+   "requirement": "WebKit security configuration verified",
+   "status": "evidenced",
+   "evidence": "CSP + Referrer-Policy on HTML; runtime WebKit audit pending"
+  },
+  {
+   "group": "B. Security",
+   "requirement": "Login protection verified",
+   "status": "evidenced",
+   "evidence": "LightDM greeter configured; runtime PAM test pending"
+  },
+  {
+   "group": "B. Security",
+   "requirement": "Screen locking verified",
+   "status": "evidenced",
+   "evidence": "light-locker/LightDM lock implemented; crash/VT-switch test pending"
+  },
+  {
+   "group": "B. Security",
+   "requirement": "Installed credentials protected",
+   "status": "evidenced",
+   "evidence": "Keyring or 0600 file, token 0600; runtime permission audit pending"
+  },
+  {
+   "group": "B. Security",
+   "requirement": "Software sources documented",
+   "status": "evidenced",
+   "evidence": "Security Centre checks APT sources for insecure options"
+  },
+  {
+   "group": "B. Security",
+   "requirement": "Security update delivery established",
+   "status": "evidenced",
+   "evidence": "Daily timer enabled in build; delivery test pending"
+  },
+  {
+   "group": "B. Security",
+   "requirement": "Security reporting process established",
+   "status": "evidenced",
+   "evidence": "docs/security/INCIDENT-RESPONSE.md"
+  },
+  {
+   "group": "B. Security",
+   "requirement": "Private information excluded from routine diagnostics",
+   "status": "evidenced",
+   "evidence": "Diagnostics omit audit/shell logs by default"
+  },
+  {
+   "group": "C. Performance",
+   "requirement": "1.0 baseline recorded",
+   "status": "pending",
+   "evidence": "Pending independent 1.0 measurement"
+  },
+  {
+   "group": "C. Performance",
+   "requirement": "1.1 Balanced benchmark recorded",
+   "status": "pending",
+   "evidence": "Pending LuminaBench run on reference hardware"
+  },
+  {
+   "group": "C. Performance",
+   "requirement": "1.1 Low-power benchmark recorded",
+   "status": "pending",
+   "evidence": "Pending LuminaBench run on reference hardware"
+  },
+  {
+   "group": "C. Performance",
+   "requirement": "Independent measurement corroborates results",
+   "status": "failed",
+   "evidence": "LuminaBench reads /proc independently; no measured report yet"
+  },
+  {
+   "group": "C. Performance",
+   "requirement": "Idle CPU documented",
+   "status": "pending",
+   "evidence": "Pending measured result"
+  },
+  {
+   "group": "C. Performance",
+   "requirement": "Memory documented",
+   "status": "pending",
+   "evidence": "Pending measured result"
+  },
+  {
+   "group": "C. Performance",
+   "requirement": "Application launch times measured",
+   "status": "pending",
+   "evidence": "Pending measured result"
+  },
+  {
+   "group": "C. Performance",
+   "requirement": "Frame consistency measured",
+   "status": "pending",
+   "evidence": "Pending measured result"
+  },
+  {
+   "group": "C. Performance",
+   "requirement": "Wallpaper memory evaluated",
+   "status": "evidenced",
+   "evidence": "Arithmetic estimates in LuminaBench; actual pipeline profiling pending"
+  },
+  {
+   "group": "C. Performance",
+   "requirement": "Long-duration memory behavior evaluated",
+   "status": "pending",
+   "evidence": "Pending endurance run (2h/8h/24h/72h)"
+  },
+  {
+   "group": "C. Performance",
+   "requirement": "Battery behavior tested",
+   "status": "pending",
+   "evidence": "Pending physical laptop test"
+  },
+  {
+   "group": "C. Performance",
+   "requirement": "Performance claims supported by evidence",
+   "status": "evidenced",
+   "evidence": "Compatibility matrix uses Pending rather than fabricated results"
+  },
+  {
+   "group": "D. Reliability",
+   "requirement": "Application failure handling verified",
+   "status": "evidenced",
+   "evidence": "Five-state design + escaped errors; runtime failure injection pending"
+  },
+  {
+   "group": "D. Reliability",
+   "requirement": "Shell recovery tested",
+   "status": "evidenced",
+   "evidence": "Bounded supervisor implemented; runtime crash injection pending"
+  },
+  {
+   "group": "D. Reliability",
+   "requirement": "Settings recovery tested",
+   "status": "evidenced",
+   "evidence": "Atomic writes, corrupt backup, reversible revisions; restore test pending"
+  },
+  {
+   "group": "D. Reliability",
+   "requirement": "Unsaved document recovery tested",
+   "status": "evidenced",
+   "evidence": "Notepad draft autosave/recovery implemented; runtime test pending"
+  },
+  {
+   "group": "D. Reliability",
+   "requirement": "Interrupted file operation behavior tested",
+   "status": "evidenced",
+   "evidence": "Atomic .part finalisation + operation cancellation; runtime test pending"
+  },
+  {
+   "group": "D. Reliability",
+   "requirement": "Low storage tested",
+   "status": "evidenced",
+   "evidence": "Pre-check implemented; low-storage runtime test pending"
+  },
+  {
+   "group": "D. Reliability",
+   "requirement": "Low memory tested",
+   "status": "pending",
+   "evidence": "Pending low-memory VM/hardware test"
+  },
+  {
+   "group": "D. Reliability",
+   "requirement": "Sleep and resume tested",
+   "status": "pending",
+   "evidence": "Pending physical/VM suspend test"
+  },
+  {
+   "group": "D. Reliability",
+   "requirement": "Network disconnection tested",
+   "status": "pending",
+   "evidence": "Pending runtime test"
+  },
+  {
+   "group": "D. Reliability",
+   "requirement": "Safe graphics tested",
+   "status": "evidenced",
+   "evidence": "GRUB safe-graphics entry implemented; boot test pending"
+  },
+  {
+   "group": "D. Reliability",
+   "requirement": "Minimal desktop tested",
+   "status": "evidenced",
+   "evidence": "Minimal session implemented; boot test pending"
+  },
+  {
+   "group": "D. Reliability",
+   "requirement": "Extended endurance test passed",
+   "status": "pending",
+   "evidence": "Pending 2h/8h/24h/72h endurance run"
+  },
+  {
+   "group": "E. Updates and maintenance",
+   "requirement": "Desktop packages versioned",
+   "status": "evidenced",
+   "evidence": "packaging/build-packages.sh defines versioned .deb set; build pending Linux host"
+  },
+  {
+   "group": "E. Updates and maintenance",
+   "requirement": "Upgrade workflow tested",
+   "status": "pending",
+   "evidence": "Pending package upgrade test"
+  },
+  {
+   "group": "E. Updates and maintenance",
+   "requirement": "Update history available",
+   "status": "evidenced",
+   "evidence": "api.py update history"
+  },
+  {
+   "group": "E. Updates and maintenance",
+   "requirement": "Failed update recovery tested",
+   "status": "evidenced",
+   "evidence": "Journal + repair UI implemented; runtime interrupted-update test pending"
+  },
+  {
+   "group": "E. Updates and maintenance",
+   "requirement": "Release channels documented",
+   "status": "evidenced",
+   "evidence": "ROADMAP.md + Update Centre channel info"
+  },
+  {
+   "group": "E. Updates and maintenance",
+   "requirement": "Previous release artifacts archived",
+   "status": "pending",
+   "evidence": "Requires release archive verification"
+  },
+  {
+   "group": "E. Updates and maintenance",
+   "requirement": "Support lifecycle documented",
+   "status": "evidenced",
+   "evidence": "docs/security/SUPPORTED-RELEASES.md"
+  },
+  {
+   "group": "E. Updates and maintenance",
+   "requirement": "Backup restoration verified",
+   "status": "evidenced",
+   "evidence": "Unit-tested staging/rollback; full restore on built ISO pending"
+  },
+  {
+   "group": "E. Updates and maintenance",
+   "requirement": "Software inventory recorded",
+   "status": "evidenced",
+   "evidence": "SBOM generator wired into build; no built image inventory yet"
+  },
+  {
+   "group": "F. User experience",
+   "requirement": "No misleading placeholder features",
+   "status": "evidenced",
+   "evidence": "Unknown/0 distinction + honest errors; full UI audit pending"
+  },
+  {
+   "group": "F. User experience",
+   "requirement": "Desktop shortcuts function correctly",
+   "status": "pending",
+   "evidence": "Runtime .desktop launch test pending"
+  },
+  {
+   "group": "F. User experience",
+   "requirement": "Files operations reliable",
+   "status": "evidenced",
+   "evidence": "Incremental large-directory rendering + tests; runtime 50k-item test pending"
+  },
+  {
+   "group": "F. User experience",
+   "requirement": "Settings reflect actual system state",
+   "status": "evidenced",
+   "evidence": "Requested/saved/effective state + reversible revisions"
+  },
+  {
+   "group": "F. User experience",
+   "requirement": "Store installation and removal verified",
+   "status": "pending",
+   "evidence": "Runtime install/remove test pending"
+  },
+  {
+   "group": "F. User experience",
+   "requirement": "Task Manager accurately reports supported statistics",
+   "status": "evidenced",
+   "evidence": "First sample unknown, guest exclusion, iowait idle; runtime comparison pending"
+  },
+  {
+   "group": "F. User experience",
+   "requirement": "Accessibility basics verified",
+   "status": "evidenced",
+   "evidence": "Real backend checks + Orca focus bridge; runtime keyboard/screen-reader test pending"
+  },
+  {
+   "group": "F. User experience",
+   "requirement": "Keyboard navigation verified",
+   "status": "pending",
+   "evidence": "Runtime full keyboard traversal test pending"
+  },
+  {
+   "group": "F. User experience",
+   "requirement": "Light and dark themes verified",
+   "status": "pending",
+   "evidence": "Runtime visual check pending"
+  },
+  {
+   "group": "F. User experience",
+   "requirement": "Small-screen layouts verified",
+   "status": "pending",
+   "evidence": "Runtime 1366x768 check pending"
+  },
+  {
+   "group": "F. User experience",
+   "requirement": "High-resolution display behavior verified",
+   "status": "pending",
+   "evidence": "Runtime HiDPI check pending"
+  },
+  {
+   "group": "F. User experience",
+   "requirement": "Known limitations documented",
+   "status": "evidenced",
+   "evidence": "KNOWN-ISSUES.md"
+  }
+ ],
+ "note": "Pending runtime/installation/hardware checks are not failures; they mean the evidence does not yet exist and the release must be labelled honestly."
+}

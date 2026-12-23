@@ -1,0 +1,115 @@
+{
+ "ok": true,
+ "format": "lumina-endurance-report",
+ "version": 1,
+ "generated": "2026-12-24T00:20:03+0500",
+ "platform": "Linux-6.12.117+deb13-amd64-x86_64-with-glibc2.41",
+ "procRoot": "/proc",
+ "signals": [
+  "cpu_percent",
+  "memory_bytes",
+  "process_count",
+  "fd_count",
+  "tmp_storage_bytes",
+  "log_volume_bytes",
+  "background_network_bps",
+  "rendering_responsiveness",
+  "application_recovery",
+  "timer_duplication",
+  "service_restart_frequency"
+ ],
+ "milestones": [
+  {
+   "name": "2h",
+   "seconds": 7200,
+   "reached": false
+  },
+  {
+   "name": "8h",
+   "seconds": 28800,
+   "reached": false
+  },
+  {
+   "name": "24h",
+   "seconds": 86400,
+   "reached": false
+  },
+  {
+   "name": "72h",
+   "seconds": 259200,
+   "reached": false
+  }
+ ],
+ "durationSeconds": 3.02,
+ "sampleCount": 4,
+ "summary": {
+  "cpuMedian": 5.29,
+  "cpuMax": 6.53,
+  "memoryStart": 1604317184,
+  "memoryEnd": 1604542464,
+  "memoryGrowthBytes": 225280,
+  "fdStart": 4320,
+  "fdEnd": 4320,
+  "fdGrowth": 0
+ },
+ "verdict": "inconclusive",
+ "note": "Short smoke run (3.0 s) \u2014 cannot certify endurance. Memory growth in caches is not necessarily a leak; run at least 2 h for the first milestone.",
+ "samples": [
+  {
+   "t": 1798053600.7,
+   "cpu_percent": null,
+   "memory_bytes": 1604317184,
+   "process_count": 147,
+   "fd_count": 4320,
+   "tmp_storage_bytes": 69907742,
+   "log_volume_bytes": 16139,
+   "background_network_bps": null,
+   "rendering_responsiveness": null,
+   "application_recovery": null,
+   "timer_duplication": null,
+   "service_restart_frequency": null
+  },
+  {
+   "t": 1798053601.71,
+   "cpu_percent": 4.06,
+   "memory_bytes": 1604313088,
+   "process_count": 147,
+   "fd_count": 4320,
+   "tmp_storage_bytes": 69907742,
+   "log_volume_bytes": 16139,
+   "background_network_bps": 0,
+   "rendering_responsiveness": null,
+   "application_recovery": null,
+   "timer_duplication": null,
+   "service_restart_frequency": null
+  },
+  {
+   "t": 1798053602.73,
+   "cpu_percent": 6.53,
+   "memory_bytes": 1604313088,
+   "process_count": 147,
+   "fd_count": 4320,
+   "tmp_storage_bytes": 69907742,
+   "log_volume_bytes": 16139,
+   "background_network_bps": 0,
+   "rendering_responsiveness": null,
+   "application_recovery": null,
+   "timer_duplication": null,
+   "service_restart_frequency": null
+  },
+  {
+   "t": 1798053603.69,
+   "cpu_percent": 5.29,
+   "memory_bytes": 1604542464,
+   "process_count": 147,
+   "fd_count": 4320,
+   "tmp_storage_bytes": 69907742,
+   "log_volume_bytes": 16190,
+   "background_network_bps": 0,
+   "rendering_responsiveness": null,
+   "application_recovery": null,
+   "timer_duplication": null,
+   "service_restart_frequency": null
+  }
+ ]
+}

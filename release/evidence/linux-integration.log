@@ -1,0 +1,155 @@
+=== GUEST ENV ===
+Linux luminaos-pc 6.12.117+deb13-amd64 #1 SMP PREEMPT_DYNAMIC Debian 6.12.117-1 (2026-11-12) x86_64 GNU/Linux
+Python 3.13.5
+Debian 'dpkg-deb' package archive backend version 1.22.22 (amd64).
+PRETTY_NAME="Debian GNU/Linux 13 (trixie)"
+=== PYTHON SYNTAX ===
+PY_SYNTAX_OK
+=== SHELL SYNTAX (dash/sh) ===
+src/libexec/lumina-rescue: 17: Syntax error: "(" unexpected
+FAIL src/libexec/lumina-rescue
+SHELL_SYNTAX_DONE
+=== PYTHON TEST SUITES ===
+tools/test-security.py                 OK
+tools/test-security-policy.py          OK
+tools/test-features.py                 FAILED
+test_this_pc_icon_art_and_drive_tiles (__main__.SourceTests.test_this_pc_icon_art_and_drive_tiles)
+This PC keeps the monitor art; each drive tile gets the disk art. ... ok
+test_trusted_session_lock (__main__.SourceTests.test_trusted_session_lock)
+Session locking must be a separate trusted process (Assessment 4.5). ... ok
+test_wallpaper_picker_applies_to_the_desktop (__main__.SourceTests.test_wallpaper_picker_applies_to_the_desktop)
+Background picker: bundled and own pictures both reach the desktop. ... ok
+
+======================================================================
+FAIL: test_inline_javascript_syntax (__main__.SourceTests.test_inline_javascript_syntax)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/lumina-verify/tools/test-features.py", line 432, in test_inline_javascript_syntax
+    self.assertIsNotNone(node, "node is required for inline JavaScript validation")
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: unexpectedly None : node is required for inline JavaScript validation
+
+----------------------------------------------------------------------
+Ran 28 tests in 0.592s
+
+FAILED (failures=1)
+tools/test-platform.py                 OK
+tools/test-stage2.py                   OK
+tools/test-stage3.py                   OK
+tools/test-stage4.py                   OK
+tools/test-stage5.py                   OK
+tools/test-stage6.py                   OK
+tools/test-pyramid.py                  OK
+tools/test-ai.py                       OK
+tools/test-installer.py                FAILED
+test_installed_boot_checks_detect_good_and_missing_system (__main__.ApiTests.test_installed_boot_checks_detect_good_and_missing_system) ... ok
+test_first_run_wiring (__main__.SourceTests.test_first_run_wiring) ... ok
+test_inline_setup_javascript_syntax (__main__.SourceTests.test_inline_setup_javascript_syntax) ... FAIL
+test_installed_recovery_is_built_and_validated (__main__.SourceTests.test_installed_recovery_is_built_and_validated) ... ok
+test_installer_launcher_is_branded_and_hides_generic_entries (__main__.SourceTests.test_installer_launcher_is_branded_and_hides_generic_entries) ... ok
+test_shell_syntax (__main__.SourceTests.test_shell_syntax) ... ok
+
+======================================================================
+FAIL: test_inline_setup_javascript_syntax (__main__.SourceTests.test_inline_setup_javascript_syntax)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/lumina-verify/tools/test-installer.py", line 145, in test_inline_setup_javascript_syntax
+    self.assertIsNotNone(node, "node is required for inline JavaScript validation")
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: unexpectedly None : node is required for inline JavaScript validation
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.042s
+
+FAILED (failures=1)
+tools/test-release.py                  OK
+tools/test-motion.py                   OK
+tools/test-performance.py              FAILED
+Traceback (most recent call last):
+  File "/tmp/lumina-verify/tools/test-performance.py", line 491, in check
+    self.assertIsNotNone(node, "node is required for UI syntax validation")
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: unexpectedly None : node is required for UI syntax validation
+
+======================================================================
+FAIL: test_inline_js_024 [tools/test-performance.py:490] src/ui/topbar.html:53 inline JS node --check stdin
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/tmp/lumina-verify/tools/test-performance.py", line 491, in check
+    self.assertIsNotNone(node, "node is required for UI syntax validation")
+    ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: unexpectedly None : node is required for UI syntax validation
+
+----------------------------------------------------------------------
+Ran 98 tests in 0.499s
+
+FAILED (failures=27)
+Python SUMMARY: 98 tests, 71 passed, 27 failures/errors
+PYTHON_SUITES_FAIL=1
+=== DEB PACKAGE BUILD ===
+Built: /tmp/lumina-verify/work/packages/lumina-core_1.1.0+local_amd64.deb
+Built: /tmp/lumina-verify/work/packages/lumina-shell_1.1.0+local_amd64.deb
+Built: /tmp/lumina-verify/work/packages/lumina-ui_1.1.0+local_amd64.deb
+Built: /tmp/lumina-verify/work/packages/lumina-apps_1.1.0+local_amd64.deb
+Built: /tmp/lumina-verify/work/packages/lumina-live-config_1.1.0+local_amd64.deb
+Built: /tmp/lumina-verify/work/packages/lumina-desktop_1.1.0+local_all.deb
+All Lumina Desktop packages built in /tmp/lumina-verify/work/packages
+=== SIGNED REPO PROTOTYPE ===
+ERROR: dpkg-dev is required
+=== SYSTEMD UNIT VERIFY ===
+-- src/libexec/lumina-auto-updates.service
+-- src/libexec/lumina-auto-updates.timer
+-- system/etc/systemd/system/lumina-autologin.service
+=== INSTALLED SYSTEM CHECK (older installed VM) ===
+{
+ "ok": false,
+ "violations": [
+  {
+   "path": "etc/sudoers.d/lumina",
+   "reason": "Legacy live passwordless lumina-pkg rule"
+  },
+  {
+   "path": "etc/live",
+   "reason": "live-config configuration directory"
+  },
+  {
+   "path": "usr/lib/live/config/2000-lumina",
+   "reason": "Live boot hook that creates the demo user"
+  },
+  {
+   "path": "etc/lightdm/lightdm.conf.d/50-lumina.conf",
+   "reason": "Automatic sign-in is configured on an installed system without explicit user opt-in"
+  }
+ ],
+ "autologin": null,
+ "autologinDropins": [
+  "etc/lightdm/lightdm.conf.d/50-lumina.conf",
+  "etc/lightdm/lightdm.conf.d/60-lumina-autologin.conf"
+ ]
+}
+=== LUMINABENCH (real /proc) ===
+JSON report: release/evidence/luminabench.json
+Markdown report: release/evidence/luminabench.md
+=== ENDURANCE SMOKE (real /proc) ===
+Endurance report written: release/evidence/endurance.json
+Duration: 3.0s, samples: 4, verdict: inconclusive
+Short smoke run (3.0 s) — cannot certify endurance. Memory growth in caches is not necessarily a leak; run at least 2 h for the first milestone.
+=== RELEASE GATE ===
+Release gate: 71 checks — 41 evidenced, 30 pending, 0 failed
+  A. Build and installation     5 evidenced,  9 pending,  0 failed
+  B. Security                  12 evidenced,  0 pending,  0 failed
+  C. Performance                3 evidenced,  9 pending,  0 failed
+  D. Reliability                8 evidenced,  4 pending,  0 failed
+  E. Updates and maintenance    7 evidenced,  2 pending,  0 failed
+  F. User experience            6 evidenced,  6 pending,  0 failed
+Verdict: NOT READY FOR STABLE (see pending/failed checks)
+=== JOURNEYS ===
+Journey report written: release/evidence/journeys.json
+Journey 1 — First-time user: 9/10 source-verified, status=runtime-pending
+Journey 2 — Installed daily-use system: 5/10 source-verified, status=runtime-pending
+Journey 3 — Student workflow: 6/10 source-verified, status=runtime-pending
+Journey 4 — Performance profile: 6/8 source-verified, status=runtime-pending
+Journey 5 — Update recovery: 2/7 source-verified, status=runtime-pending
+Journey 6 — Laptop workflow: 6/10 source-verified, status=runtime-pending
+Note: A journey passes only when every step works on a real image, through real sessions and across a reboot. 'source-verified' steps are NOT runtime passes; any pending step keeps the whole journey runtime-pending.
+GUEST_CHECKS_DONE

@@ -1,0 +1,14 @@
+# Subsystem ownership map (see docs/OWNERSHIP.md)
+# Owners are role placeholders for a solo/maintainer-led project; replace with
+# handles when collaborators join.
+/src/lib/lumina/            @lumina-platform
+/src/bin/                   @lumina-desktop
+/src/ui/                    @lumina-design @lumina-applications
+/src/libexec/               @lumina-security
+/system/                    @lumina-distribution
+/packaging/                 @lumina-release
+/build.sh                   @lumina-distribution @lumina-release
+/tools/                     @lumina-qa
+/docs/security/             @lumina-security
+/docs/architecture/         @lumina-platform
+/.github/workflows/         @lumina-release @lumina-qa
