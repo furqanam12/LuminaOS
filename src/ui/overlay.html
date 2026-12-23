@@ -64,15 +64,6 @@
 <!-- Task view -->
 <div id="taskview" class="layer"><div id="tvwins"></div><div id="tvdesks"></div></div>
 
-<!-- Lock screen -->
-<div id="lock" class="layer"><div class="bg"></div><div class="bgb"></div><div class="shade"></div>
-  <div class="clock"><div class="d" id="ld"></div><div class="t" id="lt">00:00</div></div>
-  <div class="hint">Click or press any key to unlock</div>
-  <div class="authp"><div class="avatar" id="av2">L</div><div class="nm" id="lname">Live User</div>
-    <div class="pw" id="pwbox"><input type="password" id="pw" placeholder="Password"><button id="pwgo"></button></div><div class="msg" id="lmsg"></div></div>
-  <div class="lpow"><button class="icon-btn" id="l-restart" title="Restart"></button><button class="icon-btn" id="l-off" title="Shut down"></button></div>
-</div>
-
 <!-- Power -->
 <div id="power" class="layer"><div class="pc">
   <div class="pb" data-a="lock"><i></i>Lock</div><div class="pb" data-a="suspend"><i></i>Sleep</div><div class="pb" data-a="logout"><i></i>Sign out</div>
@@ -96,7 +87,7 @@ const SETTINGS_PAGES = [
 // ---------- static icons
 $('s-ic').innerHTML = I('search'); $('s2-ic').innerHTML = I('search'); $('c-ic').innerHTML = I('bolt'); $('lp-ic').innerHTML = I('search');
 $('chev1').innerHTML = I('chevr'); $('chev2').innerHTML = I('chevr'); $('chev3').innerHTML = I('chevl');
-$('pwrbtn').innerHTML = I('power'); $('pwgo').innerHTML = I('right'); $('l-restart').innerHTML = I('restart'); $('l-off').innerHTML = I('power');
+$('pwrbtn').innerHTML = I('power');
 $('cprev').innerHTML = I('chevu'); $('cnext').innerHTML = I('chevd'); $('fic').innerHTML = I('focus');
 $('act-tab').innerHTML = I('activity');
 $('voli').innerHTML = I('volume'); $('bri').innerHTML = I('sun');
@@ -106,7 +97,7 @@ $('t-bt').querySelector('.tc').innerHTML = I('bluetooth'); $('t-focus').querySel
 document.querySelectorAll('.pb').forEach(b => b.querySelector('i').innerHTML = I({ lock: 'lock', suspend: 'sleep', logout: 'logout', reboot: 'restart', shutdown: 'power' }[b.dataset.a]));
 
 // ---------- mode management
-function el(m) { return { start: $('start'), cc: $('cc'), notifications: $('nc'), search: $('search'), command: $('command'), launchpad: $('launchpad'), taskview: $('taskview'), lock: $('lock'), power: $('power') }[m]; }
+function el(m) { return { start: $('start'), cc: $('cc'), notifications: $('nc'), search: $('search'), command: $('command'), launchpad: $('launchpad'), taskview: $('taskview'), power: $('power') }[m]; }
 function glassPos() {
   document.querySelectorAll('.glass').forEach(g => {
     let x = 0, y = 0, n = g; while (n) { x += n.offsetLeft; y += n.offsetTop; n = n.offsetParent; }
@@ -125,14 +116,13 @@ function inputRegion() {
   L.native('input', { rects });
 }
 function open(m, arg) {
-  if (mode === 'lock' && m !== 'lock') return;
-  if (mode === m && m !== 'lock') return close();
+  if (mode === m) return close();
   clearTimeout(hideT);
-  if (closingEl) { closingEl.classList.remove('vis', 'unlock', 'auth'); closingEl = null; }
+  if (closingEl) { closingEl.classList.remove('vis'); closingEl = null; }
   const prev = mode;
   if (prev) { const p = el(prev); if (p) { p.classList.remove('show'); if (p.classList.contains('layer')) p.classList.remove('vis'); } if (prev === 'menu') L.closeMenu(); }
   mode = m;
-  L.native('overlay', { show: true, full: m === 'lock' || m === 'power' });
+  L.native('overlay', { show: true, full: m === 'power' });
   const e = el(m);
   prepare(m, arg);
   if (e) { if (e.classList.contains('layer')) e.classList.add('vis'); glassPos(); requestAnimationFrame(() => requestAnimationFrame(() => e.classList.add('show'))); }
@@ -141,12 +131,12 @@ function open(m, arg) {
   setTimeout(() => focusFor(m), 60);
 }
 function close(cb) {
-  if (!mode || mode === 'lock' && !cb) return;
+  if (!mode) return;
   const m = mode, e = el(m); mode = null; closingEl = e && e.classList.contains('layer') ? e : null;
   if (e) e.classList.remove('show');
   if (m === 'menu') L.closeMenu();
   L.ui('overlay-state', { mode: null });
-  hideT = setTimeout(() => { closingEl = null; if (e && e.classList.contains('layer')) e.classList.remove('vis'); if (!mode) L.native('overlay', { show: false }); else L.native('overlay', { show: true, full: mode === 'lock' || mode === 'power' }); if (typeof cb === 'function') cb(); }, m === 'lock' ? 420 : 180);
+  hideT = setTimeout(() => { closingEl = null; if (e && e.classList.contains('layer')) e.classList.remove('vis'); if (!mode) L.native('overlay', { show: false }); else L.native('overlay', { show: true, full: mode === 'power' }); if (typeof cb === 'function') cb(); }, 180);
 }
 function focusFor(m) {
   if (m === 'start') { $('sq').value = ''; showPane('p-home'); $('sq').focus(); }
@@ -161,11 +151,10 @@ function prepare(m, arg) {
   if (m === 'command') renderCommands('');
   if (m === 'launchpad') renderLaunchpad('');
   if (m === 'taskview') renderTaskview();
-  if (m === 'lock') { $('lock').classList.remove('auth', 'unlock'); $('pw').value = ''; $('lmsg').textContent = ''; }
   if (m === 'menu') showMenu(arg);
 }
 document.addEventListener('mousedown', (e) => {
-  if (!mode || mode === 'lock') return;
+  if (!mode) return;
   const e2 = el(mode);
   if (mode === 'menu') return;
   if (mode === 'launchpad' && (e.target.id === 'lpgrid' || e.target.classList.contains('lpin'))) return close();
@@ -174,7 +163,6 @@ document.addEventListener('mousedown', (e) => {
   if (POPUPS.includes(mode) && e2 && !e2.contains(e.target) && !(L._menu && L._menu.contains(e.target))) close();
 });
 document.addEventListener('keydown', (e) => {
-  if (mode === 'lock') { if (!$('lock').classList.contains('auth')) { showAuth(); if (e.key.length === 1) { $('pw').value = ''; } } return; }
   if (e.key === 'Escape') { if (L._menu && mode !== 'menu') return L.closeMenu(); return close(); }
   if (mode === 'start' && document.activeElement !== $('sq') && e.key.length === 1 && !e.ctrlKey) $('sq').focus();
   if (mode === 'launchpad' && document.activeElement !== $('lpq') && e.key.length === 1) $('lpq').focus();
@@ -583,48 +571,6 @@ async function renderTaskview() {
   }
 }
 
-// ---------- Lock screen
-function lockTick() { const d = new Date(); $('lt').textContent = L.time(d); $('ld').textContent = d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }); }
-setInterval(lockTick, 1000); lockTick();
-function showAuth() {
-  $('lock').classList.add('auth');
-  const f = () => { try { $('pw').focus({ preventScroll: true }); } catch (e) { $('pw').focus(); } };
-  f(); setTimeout(f, 100); setTimeout(f, 320);
-  const n = sys.fullname || sys.user || 'User'; $('lname').textContent = n; $('av2').textContent = n[0].toUpperCase();
-  if (sys.live) $('lmsg').textContent = 'Live session — password is “live”';
-}
-// WebKitGTK may give the page keyboard focus after showAuth() already ran,
-// which resets DOM focus to <body>.  Re-focus the field whenever the page
-// becomes focused so the first typed password never disappears.
-addEventListener('focus', () => {
-  if (mode === 'lock') setTimeout(() => { try { $('pw').focus({ preventScroll: true }); } catch (e) { } }, 60);
-});
-$('lock').addEventListener('mousedown', (e) => { if (!$('lock').classList.contains('auth')) showAuth(); else if (!e.target.closest('.authp') && !e.target.closest('.lpow') && !$('pw').value) $('lock').classList.remove('auth'); });
-async function unlock() {
-  // The in-shell password overlay was retired: it was not a security
-  // boundary. Locking now uses the trusted light-locker / LightDM greeter.
-  realLock();
-}
-$('pw').onkeydown = (e) => { if (e.key === 'Enter') unlock(); if (e.key === 'Escape') { $('pw').value = ''; $('lock').classList.remove('auth'); } };
-// If the very first keystroke still lands on <body> (page focus arriving
-// after the field's focus()), put the caret in the field and keep the
-// character instead of dropping the whole password.  A lock screen should
-// accept typing without requiring a click.
-document.addEventListener('keydown', (e) => {
-  if (mode !== 'lock' || !$('lock').classList.contains('auth')) return;
-  const pw = $('pw');
-  if (document.activeElement === pw) return;
-  if (e.key === 'Escape') { pw.value = ''; $('lock').classList.remove('auth'); e.preventDefault(); return; }
-  pw.focus();
-  if (e.key === 'Enter') { e.preventDefault(); unlock(); return; }
-  if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (e.key.length === 1) { pw.value += e.key; e.preventDefault(); }
-  else if (e.key === 'Backspace') { pw.value = pw.value.slice(0, -1); e.preventDefault(); }
-}, true);
-$('pwgo').onclick = unlock;
-$('l-restart').onclick = () => L.post('/api/power', { action: 'reboot' });
-$('l-off').onclick = () => L.post('/api/power', { action: 'shutdown' });
-
 // ---------- Power
 document.querySelectorAll('.pb').forEach(b => b.onclick = () => {
   const a = b.dataset.a;
@@ -644,7 +590,8 @@ L.on('ui', m => {
   const c = m.cmd;
   if (c === 'dockrect') { dockRects = m.rects; if (POPUPS.includes(mode)) inputRegion(); return; }
   if (c === 'perf') { L.native('perf', { show: true }); return; }
-  if (['start', 'cc', 'notifications', 'search', 'command', 'launchpad', 'taskview', 'lock', 'power'].includes(c)) open(c);
+  if (c === 'lock') { realLock(); return; }
+  if (['start', 'cc', 'notifications', 'search', 'command', 'launchpad', 'taskview', 'power'].includes(c)) open(c);
   else if (c === 'menu') open('menu', m);
   else if (c === 'close') close();
 });
@@ -666,8 +613,8 @@ function afterApps() {
   else if (mode === 'launchpad') renderLaunchpad($('lpq').value || '');
 }
 // Real session lock: a separate trusted process (light-locker/LightDM greeter)
-// that survives a lumina-shell crash.  The HTML lock layer is NOT used as a
-// security boundary and cannot be opened from the UI.
+// that survives a lumina-shell crash.  The HTML lock layer was removed; locking
+// only ever goes through the trusted locker.
 async function realLock() {
   try {
     const r = await L.post('/api/power', { action: 'lock' });
@@ -677,24 +624,6 @@ async function realLock() {
   } catch (e) {
     L.notify('Could not lock the screen', 'The session locker did not respond.', 'lock', 'LuminaOS');
   }
-}
-function lockPainted() {
-  // Tell the shell the lock layer is actually on screen.  The desktop paints
-  // behind it much earlier, so the splash must not fade on the desktop's
-  // booted signal while this page's first (slow) WebKit paint is pending.
-  let sent = false;
-  const done = () => { if (sent) return; sent = true; L.native('lock-ready'); };
-  let bg = '';
-  try { bg = getComputedStyle(document.querySelector('#lock .bg')).backgroundImage || ''; } catch (e) { }
-  const m = /url\("?(.*?)"?\)/.exec(bg);
-  if (m && m[1]) {
-    const im = new Image();
-    im.onload = () => requestAnimationFrame(() => requestAnimationFrame(done));
-    im.onerror = () => requestAnimationFrame(done);
-    im.src = m[1];
-  }
-  // A missing or broken wallpaper must not hold the curtain.
-  setTimeout(done, 1200);
 }
 L.init().then(async () => {
   // No HTML startup lock gate: LightDM authenticates sign-in, and runtime

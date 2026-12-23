@@ -9,5 +9,6 @@ Categories=System;Settings;
 Keywords=maintenance;backup;restore;
 StartupWMClass=lumina-maintenance
 StartupNotify=false
-Terminal=falseName[ur]=دیکھ بھال اور بحالی
+Terminal=false
+Name[ur]=دیکھ بھال اور بحالی
 Comment[ur]=بیک اپ اور بحالی

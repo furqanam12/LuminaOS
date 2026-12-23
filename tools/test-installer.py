@@ -116,6 +116,10 @@ class SourceTests(unittest.TestCase):
         for marker in ("Current password", "Device name", "Time zone", "Performance", "System check"):
             self.assertIn(marker, setup)
         self.assertIn("L.app('store', ['--essentials'])", setup)
+        self.assertNotIn("/api/auth", setup)
+        self.assertIn("/api/password", setup)
+        self.assertIn("{ old: $('#cur').value, new: $('#pw1').value }", setup)
+        self.assertIn("changed.error || 'The password could not be changed.'", setup)
 
     def test_installed_recovery_is_built_and_validated(self):
         grub = self.read("system/etc/grub.d/45_lumina_recovery")
@@ -126,6 +130,37 @@ class SourceTests(unittest.TestCase):
         self.assertIn("chmod 0755 /etc/grub.d/45_lumina_recovery", build)
         self.assertIn("update-grub", build)
         self.assertIn("safe graphics", self.read("iso-grub.cfg"))
+
+    def test_grub_recovery_script_executes_under_dash(self):
+        script = ROOT / "system/etc/grub.d/45_lumina_recovery"
+        with tempfile.TemporaryDirectory(prefix="lumina-grub-") as tmp:
+            boot = Path(tmp) / "boot"
+            boot.mkdir()
+            for k in ("6.12.0", "6.12.1", "6.12.2"):
+                (boot / ("vmlinuz-" + k)).write_text("k", encoding="utf-8")
+                (boot / ("initrd.img-" + k)).write_text("i", encoding="utf-8")
+            (boot / "vmlinuz-6.13.0.old").write_text("old", encoding="utf-8")
+            (boot / "initrd.img-6.13.0.old").write_text("old", encoding="utf-8")
+            boot_arg = str(boot)
+            if os.name == "nt" and shutil.which("cygpath"):
+                boot_arg = subprocess.run(["cygpath", "-u", boot_arg], capture_output=True,
+                                          text=True).stdout.strip() or boot_arg
+            env = dict(os.environ, GRUB_DEVICE_UUID="1111-2222", LUMINA_BOOT_DIR=boot_arg)
+            shell = shutil.which("dash") or shutil.which("sh")
+            self.assertIsNotNone(shell)
+            result = subprocess.run([shell, str(script)], capture_output=True, text=True, env=env)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertNotIn("Bad substitution", result.stderr)
+            out = result.stdout
+            for entry in ("safe graphics", "minimal desktop / Rescue", "terminal Rescue", "previous kernel"):
+                self.assertIn("menuentry 'LuminaOS (" + entry + ")'", out)
+            self.assertIn("linux /vmlinuz-6.12.0 root=UUID=1111-2222", out)
+            self.assertIn("initrd /initrd.img-6.12.0", out)
+            self.assertIn("linux /vmlinuz-6.12.1 root=UUID=1111-2222", out)
+            self.assertIn("initrd /initrd.img-6.12.1", out)
+            self.assertNotIn("6.13.0", out)
+            self.assertNotIn("//boot", out)
+            self.assertNotRegex(script.read_text(encoding="utf-8"), r"\$\{[A-Za-z_]+/[^}]*\}")
 
     def test_shell_syntax(self):
         scripts = [ROOT / "build.sh", ROOT / "src/bin/lumina-install", ROOT / "src/bin/lumina-ctl",

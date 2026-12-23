@@ -598,7 +598,7 @@
       const s = e.metaKey || e.ctrlKey;
       if (e.key === 'Escape') { L.closeMenu(); return; }
       if (s && e.key.toLowerCase() === 'k') { e.preventDefault(); L.shortcuts(); return; }
-      if (e.metaKey && e.key.toLowerCase() === 'l') { e.preventDefault(); L.ui('lock'); return; }
+      if (e.metaKey && e.key.toLowerCase() === 'l') { e.preventDefault(); L.post('/api/power', { action: 'lock' }).then(r => { if (!r || !r.ok) L.notify('Could not lock the screen', (r && r.error) || 'No trusted session locker is available.', 'lock', 'LuminaOS'); }); return; }
       if (e.metaKey && e.key.toLowerCase() === 'd') { e.preventDefault(); L.ui('close'); return; }
       if (e.metaKey && e.key === 'Tab') { e.preventDefault(); L.native('taskview', { show: true }); return; }
     });

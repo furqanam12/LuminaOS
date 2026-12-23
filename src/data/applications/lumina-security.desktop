@@ -9,5 +9,6 @@ Categories=System;Security;
 Keywords=security;firewall;updates;
 StartupWMClass=lumina-security
 StartupNotify=false
-Terminal=falseName[ur]=سیکیورٹی سینٹر
+Terminal=false
+Name[ur]=سیکیورٹی سینٹر
 Comment[ur]=سیکیورٹی کی حیثیت

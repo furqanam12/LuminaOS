@@ -63,8 +63,28 @@
 <script src="/ui/js/lumina.js"></script><script src="/ui/js/window.js"></script>
 <script>
 const L = Lumina, $ = s => document.querySelector(s), esc = L.esc;
-let pending = [];
+let pending = [], installJob = null, installPoll = null;
 function setMsg(t, err) { const m = $('#msg'); m.textContent = t || ''; m.className = 'msg' + (err ? ' err' : ''); }
+async function finishJob(message, err) {
+  installJob = null;
+  if (installPoll) { clearInterval(installPoll); installPoll = null; }
+  await loadHistory();
+  await check();
+  setMsg(message, err);
+}
+function onJob(j) {
+  if (!installJob || !j || j.id !== installJob) return;
+  if (j.state === 'running') {
+    $('#bar').style.display = ''; $('#bar-fill').style.width = Math.max(8, Math.min(100, j.progress || 8)) + '%';
+    setMsg('Installing updates…' + (j.last ? ' ' + j.last : ''));
+  } else if (j.state === 'done') {
+    $('#bar-fill').style.width = '100%';
+    finishJob('Update finished.');
+  } else if (j.state === 'failed') {
+    $('#bar-fill').style.width = '100%';
+    finishJob('Update failed: ' + (j.last || 'check Update history for details.'), true);
+  }
+}
 function renderUpdates(r) {
   pending = (r && r.updates) || [];
   const n = pending.length, sec = (r && r.securityCount) || 0;
@@ -94,9 +114,15 @@ async function installAll() {
   setMsg('Installing updates…');
   $('#bar').style.display = ''; $('#bar-fill').style.width = '8%';
   const r = await L.post('/api/update/install', {});
-  $('#bar-fill').style.width = '100%';
-  setMsg(r && r.ok ? 'Update finished.' : ((r && r.msg) || (r && r.error) || 'Update failed.'), !(r && r.ok));
-  loadHistory(); check();
+  if (!r || !r.id) { setMsg((r && (r.error || r.msg)) || 'Update could not be started.', true); return; }
+  installJob = r.id;
+  onJob(r);
+  installPoll = setInterval(async () => {
+    if (!installJob) return;
+    const jobs = await L.get('/api/store/jobs').catch(() => []);
+    const j = Array.isArray(jobs) ? jobs.find(x => x.id === installJob) : null;
+    if (j) onJob(j);
+  }, 1500);
 }
 async function loadHistory() {
   const h = await L.get('/api/update/history').catch(() => ({}));
@@ -116,6 +142,7 @@ async function init() {
   $('#ins').innerHTML = L.icon('update') + ' Install all';
   $('#chk').onclick = check;
   $('#ins').onclick = installAll;
+  L.on('job', onJob);
   $('#repair').onclick = async () => {
     setMsg('Repairing package database…');
     const r = await L.post('/api/update/recover', {});

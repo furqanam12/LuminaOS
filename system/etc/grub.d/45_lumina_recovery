@@ -4,20 +4,21 @@
 ROOT_UUID="${GRUB_DEVICE_UUID:-}"
 [ -n "$ROOT_UUID" ] || exit 0
 BOOT_UUID="${GRUB_DEVICE_BOOT_UUID:-$ROOT_UUID}"
+BOOT_DIR="${LUMINA_BOOT_DIR:-/boot}"
 
 KERNEL=""
 INITRD=""
-for f in /boot/vmlinuz-*; do
+for f in "$BOOT_DIR"/vmlinuz-*; do
   [ -f "$f" ] || continue
   case "$f" in *.old) continue ;; esac
   KERNEL="$f"
-  INITRD="${f/vmlinuz-/initrd.img-}"
+  INITRD="$BOOT_DIR/initrd.img-${f#"$BOOT_DIR"/vmlinuz-}"
   break
 done
 [ -n "$KERNEL" ] && [ -f "$INITRD" ] || exit 0
 
-KPATH="/${KERNEL#/boot/}"
-IPATH="/${INITRD#/boot/}"
+KPATH="/${KERNEL#"$BOOT_DIR"/}"
+IPATH="/${INITRD#"$BOOT_DIR"/}"
 
 cat <<ENTRY
 menuentry 'LuminaOS (safe graphics)' --class lumina --class gnu-linux --class os {
@@ -51,14 +52,18 @@ menuentry 'LuminaOS (terminal Rescue)' --class lumina --class gnu-linux --class 
 }
 ENTRY
 
-# Previous working kernel (second sorted vmlinuz, if one exists)
+# Previous working kernel (second newest vmlinuz, if one exists)
 PREV=""
-for f in $(ls -1 /boot/vmlinuz-* 2>/dev/null | grep -v '\.old$' | sort -r | tail -n +2); do
-  PREV="$f"; break
+LAST=""
+for f in "$BOOT_DIR"/vmlinuz-*; do
+  [ -f "$f" ] || continue
+  case "$f" in *.old) continue ;; esac
+  PREV="$LAST"
+  LAST="$f"
 done
-if [ -n "$PREV" ] && [ -f "${PREV/vmlinuz-/initrd.img-}" ]; then
-  PKPATH="/${PREV#/boot/}"
-  PIPATH="/${PREV/vmlinuz-/initrd.img-}"
+if [ -n "$PREV" ] && [ -f "$BOOT_DIR/initrd.img-${PREV#"$BOOT_DIR"/vmlinuz-}" ]; then
+  PKPATH="/${PREV#"$BOOT_DIR"/}"
+  PIPATH="/initrd.img-${PREV#"$BOOT_DIR"/vmlinuz-}"
   cat <<ENTRY2
 menuentry 'LuminaOS (previous kernel)' --class lumina --class gnu-linux --class os {
     recordfail

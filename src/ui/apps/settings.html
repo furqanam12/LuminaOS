@@ -80,12 +80,12 @@ const SECTIONS = [
   ['apps', 'Apps', 'apps'], ['accounts', 'Accounts', 'user'],
   ['time', 'Time & language', 'language'], ['compat', 'Windows programs & Android', 'windows'], ['update', 'Update & drivers', 'update'],
   ['security', 'Security', 'shield'], ['privacy', 'Privacy', 'eye'], ['spaces', 'Spaces', 'layout'],
-  ['lens', 'Lumina Lens', 'search'], ['data-saver', 'Data Saver', 'leaf'], ['maintenance', 'Maintenance', 'gear'],
+  ['lens', 'Lumina Lens', 'search'], ['dataSaver', 'Data Saver', 'leaf'], ['maintenance', 'Maintenance', 'gear'],
 ];
 const SUB = { display: ['system', 'Display'], sound: ['system', 'Sound'], notifications: ['system', 'Notifications'], power: ['system', 'Power & battery'],
   performance: ['system', 'Performance'], storage: ['system', 'Storage'], about: ['system', 'About'], dock: ['personalisation', 'Dock & taskbar'], startup: ['apps', 'Startup'], walls: ['personalisation', 'Background'],
   security: ['security', 'Security Centre'], privacy: ['privacy', 'Privacy Centre'],
-  spaces: ['spaces', 'Spaces'], lens: ['lens', 'Lumina Lens'], dataSaver: ['system', 'Data Saver'],
+  spaces: ['spaces', 'Spaces'], lens: ['lens', 'Lumina Lens'], dataSaver: ['dataSaver', 'Data Saver mode'],
   maintenance: ['maintenance', 'Maintenance & Recovery'] };
 const ACCENTS = ['#ff375f', '#ff453a', '#ff9f0a', '#ffd60a', '#30d158', '#00c7be', '#0a84ff', '#5e5ce6', '#bf5af2', '#ff2d92', '#8e8e93', '#ac8e68'];
 const INDEX = [ // searchable settings
@@ -697,9 +697,9 @@ const PAGES = {
       <div class="h2">Security & Kali Suite</div>${row('terminal', 'Kali Tools & Terminal', c.kali ? 'Configured (Kali repos active)' : 'Available in Compatibility Wizard', st(c.kali, 'Ready', 'Optional'))}`;
     on('compat-wizard', 'click', () => L.app('compat'));
     on('wins', 'click', () => L.app('store', ['wine']));
-    on('wset', 'click', async () => { await L.post('/api/compat/setup', { what: 'wine' }); L.notify('Setting up Windows programs', 'This takes a minute.', 'lumina-windows', 'Settings'); });
-    on('wcfg', 'click', () => L.post('/api/compat/setup', { what: 'winecfg' }));
-    on('aset', 'click', () => L.post('/api/compat/setup', { what: 'android' }));
+    on('wset', 'click', async () => { const r = await L.post('/api/compat/setup', { what: 'wine' }); L.notify('Setting up Windows programs', r && r.ok ? 'This takes a minute.' : ((r && r.error) || 'Could not start Wine setup.'), 'lumina-windows', 'Settings'); });
+    on('wcfg', 'click', async () => { const r = await L.post('/api/compat/setup', { what: 'winecfg' }); if (!r || !r.ok) L.notify('Wine settings', (r && r.error) || 'Could not open Wine settings.', 'lumina-windows', 'Settings'); });
+    on('aset', 'click', async () => { const r = await L.post('/api/compat/setup', { what: 'android' }); if (!r || !r.ok) L.notify('Android setup', (r && r.error) || 'Could not start Android setup.', 'lumina-android', 'Settings'); });
   },
   async update(pg) {
     pg.innerHTML = head('Update & drivers') + `<div class="hero"><div class="ri" style="width:64px;height:64px;border-radius:18px;background:var(--accent);color:#fff;display:grid;place-items:center" id="uic">${I('update').replace('class="ic"', 'class="ic" style="width:30px;height:30px"')}</div>
@@ -915,8 +915,8 @@ const PAGES = {
     const r = await L.get('/api/data-saver').catch(() => ({}));
     const s = S();
     pg.innerHTML = head('Data Saver') + `<div class="muted" style="margin-bottom:14px;line-height:1.6">${L.esc(r.policy || 'Reduce optional traffic while keeping security updates visible.')}</div>`
-      + `<div class="card" style="padding:12px 16px;margin-bottom:12px"><b>Metered connection:</b> ${r.metered ? '<span class="pill warn">Metered</span>' : '<span class="pill">Not reported as metered</span>'}`
-      + `<div class="muted" style="font-size:12px;margin-top:6px">${(r.interfaces || []).map(i => L.esc(i.device) + ' (' + (i.metered ? 'metered' : 'unmetered') + ')').join(', ') || 'NetworkManager metered state unavailable'}</div></div>`
+      + `<div class="card" style="padding:12px 16px;margin-bottom:12px"><b>Metered connection:</b> ${r.metered === true ? '<span class="pill warn">Metered</span>' : r.metered === false ? '<span class="pill">Not reported as metered</span>' : '<span class="pill">Unknown</span>'}`
+      + `<div class="muted" style="font-size:12px;margin-top:6px">${(r.interfaces || []).map(i => L.esc(i.device) + ' (' + (i.metered ? 'metered' : 'unmetered') + ')').join(', ') || (r.meteredKnown === false ? 'NetworkManager (nmcli) is not available; metered state is unknown' : 'No NetworkManager interfaces reported')}</div></div>`
       + (r.controls || []).map(c => row('leaf', c.label, c.description, sw(c.key, s[c.key] !== undefined ? s[c.key] : c.default))).join('')
       + `<div class="h2">Data usage</div><div class="card" style="padding:12px 16px"><div class="muted" style="font-size:12px">${r.traffic && r.traffic.ok ? Object.entries(r.traffic.interfaces).map(([k, v]) => `${L.esc(k)}: ↓${L.bytes(v.rxBytes)} ↑${L.bytes(v.txBytes)}`).join('<br>') : L.esc((r.traffic && r.traffic.note) || 'Counters unavailable')}</div></div>`
       + `<div class="muted" style="margin-top:10px;font-size:12px">Security updates are always shown; Data Saver never turns off update security.</div>`;
@@ -986,10 +986,17 @@ function search(q) {
   wire($('#main'));
 }
 const PAGE_ARG = { system: 'system', display: 'display', sound: 'sound', notifications: 'notifications', bluetooth: 'bluetooth', network: 'network', personalisation: 'personalisation',
-  personalization: 'personalisation', wallpaper: 'walls', walls: 'walls', background: 'walls', dock: 'dock', apps: 'apps', startup: 'startup', accounts: 'accounts', users: 'users', time: 'time', compat: 'compat', android: 'compat', printers: 'printers', printer: 'printers', bluetooth: 'bluetooth',
+  personalization: 'personalisation', wallpaper: 'walls', walls: 'walls', background: 'walls', dock: 'dock', apps: 'apps', startup: 'startup', accounts: 'accounts', users: 'users', time: 'time', compat: 'compat', android: 'compat', printers: 'printers', printer: 'printers',
   update: 'update', about: 'about', storage: 'storage', power: 'power', performance: 'performance',
-  accessibility: 'accessibility', a11y: 'accessibility', security: 'security', maintenance: 'maintenance' };
-LWin.init({ icon: '/ui/img/apps/settings.svg', onArgs: a => go(PAGE_ARG[(a[0] || '').replace(/^--/, '')] || page) }).then(async () => {
+  accessibility: 'accessibility', a11y: 'accessibility', security: 'security', maintenance: 'maintenance',
+  privacy: 'privacy', spaces: 'spaces', lens: 'lens', dataSaver: 'dataSaver', 'data-saver': 'dataSaver', setup: 'accounts' };
+function resolvePage(args) {
+  const a = args || [];
+  const first = String(a[0] || '').replace(/^--/, '');
+  if (first === 'page') return PAGE_ARG[String(a[1] || '').replace(/^--/, '')] || '';
+  return PAGE_ARG[first] || '';
+}
+LWin.init({ icon: '/ui/img/apps/settings.svg', onArgs: a => { const p = resolvePage(a); if (p) go(p); } }).then(async () => {
   SYS = await L.get('/api/sys');
   $('#av').textContent = (SYS.fullname || 'U')[0].toUpperCase(); $('#uname').textContent = SYS.fullname; $('#fic').innerHTML = I('search');
   $('#find').oninput = L.debounce(e => search(e.target.value), 120);
@@ -997,6 +1004,6 @@ LWin.init({ icon: '/ui/img/apps/settings.svg', onArgs: a => go(PAGE_ARG[(a[0] ||
     if (page === 'performance') syncPerformance();
     if (['personalisation', 'walls'].includes(page)) { document.querySelectorAll('.prev,.tp').forEach(p => p.style.backgroundImage = 'var(--wall)'); }
   });
-  go(PAGE_ARG[(LWin.args[0] || '').replace(/^--/, '')] || 'system');
+  go(resolvePage(LWin.args) || 'system');
 });
 </script></body></html>

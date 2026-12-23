@@ -83,7 +83,8 @@ for b in lumina-shell lumina-app lumina-ctl lumina-session lumina-install lumina
 done
 install -m 644 "$ROOT/system/usr/share/xsessions/lumina.desktop" "$SHELL_DIR/usr/share/xsessions/"
 install -m 644 "$ROOT/system/etc/lightdm/lightdm.conf.d/50-lumina.conf" \
-               "$ROOT/system/etc/lightdm/slick-greeter.conf" "$SHELL_DIR/etc/lightdm/"
+               "$SHELL_DIR/etc/lightdm/lightdm.conf.d/"
+install -m 644 "$ROOT/system/etc/lightdm/slick-greeter.conf" "$SHELL_DIR/etc/lightdm/"
 install -m 755 "$ROOT/system/usr/libexec/lumina/lumina-autologin" \
                "$ROOT/system/usr/libexec/lumina/lumina-vbox-setup" "$SHELL_DIR/usr/libexec/lumina/"
 install -m 644 "$ROOT/system/etc/systemd/system/lumina-autologin.service" "$SHELL_DIR/usr/lib/systemd/system/"

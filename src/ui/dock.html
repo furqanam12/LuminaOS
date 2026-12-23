@@ -208,7 +208,7 @@ function ctx(e, it) {
     items.push({ label: 'Settings', icon: 'gear', action: () => L.app('settings', ['personalisation']) });
     items.push({ label: 'Task Manager', icon: 'activity', action: () => L.app('taskmgr') });
     items.push({ label: 'File Explorer', icon: 'folder', action: () => L.app('files') });
-    items.push('-', { label: 'Lock', icon: 'lock', action: () => L.ui('lock') }, { label: 'Power options', icon: 'power', action: () => L.ui('power') });
+    items.push('-', { label: 'Lock', icon: 'lock', action: () => L.post('/api/power', { action: 'lock' }).then(r => { if (!r || !r.ok) L.notify('Could not lock the screen', (r && r.error) || 'No trusted session locker is available.', 'lock', 'LuminaOS'); }) }, { label: 'Power options', icon: 'power', action: () => L.ui('power') });
   } else if (it.key === 'trash') {
     items.push({ label: 'Open', icon: 'external', action: () => L.app('files', ['trash:']) });
     items.push({ label: 'Empty Trash', icon: 'trash', danger: true, action: () => L.post('/api/fs/emptytrash') });

@@ -221,41 +221,6 @@ body { color: var(--fg); }
 .tvd.on .p { border-color: var(--accent); }
 .tvempty { color: rgba(255,255,255,.7); font-size: 14px; }
 
-/* ---------- Lock screen */
-#lock { background: #000; }
-#lock .bg, #lock .bgb { position: absolute; inset: 0; background-size: cover; background-position: center; transition: opacity 400ms ease, transform 700ms var(--ease-out); }
-#lock .bg { background-image: var(--wall); transform: scale(1.03); }
-#lock .bgb { background-image: var(--wall-blur); opacity: 0; }
-#lock .shade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.35), rgba(0,0,0,.05) 40%, rgba(0,0,0,.35)); }
-#lock.show .bg { transform: none; }
-#lock.auth .bgb { opacity: 1; }
-#lock .clock { position: absolute; left: 0; right: 0; top: 14%; text-align: center; color: #fff; transition: transform 380ms var(--spring-soft), opacity 260ms;
-  text-shadow: 0 2px 30px rgba(0,0,0,.25); }
-#lock .clock .d { font-size: 20px; font-weight: 500; opacity: .92; }
-#lock .clock .t { font-size: 128px; font-weight: 200; letter-spacing: -.03em; line-height: 1.05; font-variant-numeric: tabular-nums; }
-#lock.auth .clock { transform: translateY(-40px) scale(.62); opacity: .9; }
-#lock .hint { position: absolute; bottom: 52px; left: 0; right: 0; text-align: center; color: rgba(255,255,255,.75); font-size: 13px;
-  animation: breathe 2.6s ease-in-out 2; transition: opacity 300ms; }
-#lock.auth .hint { opacity: 0; }
-@keyframes breathe { 50% { opacity: .45; } }
-#lock .authp { position: absolute; left: 50%; top: 46%; transform: translate(-50%, 40px); opacity: 0; pointer-events: none; display: flex; flex-direction: column;
-  align-items: center; gap: 12px; color: #fff; transition: transform 340ms var(--spring), opacity 260ms; }
-#lock.auth .authp { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; }
-#lock .authp .avatar { width: 96px; height: 96px; font-size: 40px; font-weight: 500; box-shadow: 0 10px 40px rgba(0,0,0,.35); }
-#lock .authp .nm { font-size: 22px; font-weight: 500; }
-#lock .pw { display: flex; align-items: center; width: 280px; height: 38px; border-radius: 19px; background: rgba(255,255,255,.18); border: 1px solid rgba(255,255,255,.25);
-  padding: 0 4px 0 16px; margin-top: 6px; }
-#lock .pw input { flex: 1; background: transparent; border: 0; outline: 0; color: #fff; font-size: 14px; }
-#lock .pw input::placeholder { color: rgba(255,255,255,.65); }
-#lock .pw button { width: 30px; height: 30px; border-radius: 50%; border: 0; background: rgba(255,255,255,.25); color: #fff; display: grid; place-items: center; }
-#lock .pw button svg { width: 15px; height: 15px; }
-#lock .pw.shake { animation: shake 300ms; border-color: rgba(255,90,90,.8); }
-@keyframes shake { 20%,60% { transform: translateX(-8px); } 40%,80% { transform: translateX(8px); } }
-#lock .msg { font-size: 12px; color: rgba(255,255,255,.75); min-height: 16px; }
-#lock .lpow { position: absolute; right: 26px; bottom: 24px; display: flex; gap: 8px; }
-#lock .lpow .icon-btn { color: #fff; background: rgba(255,255,255,.12); width: 38px; height: 38px; border-radius: 50%; }
-#lock.unlock { transition: transform 420ms var(--ease-in), opacity 420ms ease; transform: translateY(-4%) scale(1.02); opacity: 0; }
-
 /* ---------- Power */
 #power { background: rgba(0,0,0,.45); opacity: 0; visibility: hidden; transition: opacity var(--dur-2) var(--ease-std), visibility var(--dur-2) var(--ease-std); }
 #power.vis { opacity: 1; visibility: visible; display: grid; place-items: center; }

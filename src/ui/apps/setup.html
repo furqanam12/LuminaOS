@@ -100,8 +100,6 @@ async function applyStep() {
     if (step === 0 && $('#pw1').value) {
       if ($('#pw1').value.length < 8) throw new Error('Use at least 8 characters for the new password.');
       if ($('#pw1').value !== $('#pw2').value) throw new Error('The new passwords do not match.');
-      const auth = await post('/api/auth', { password: $('#cur').value });
-      if (!auth.ok) throw new Error('Your current password is not correct.');
       const changed = await post('/api/password', { old: $('#cur').value, new: $('#pw1').value });
       if (!changed.ok) throw new Error(changed.error || 'The password could not be changed.');
       $('#cur').value = ''; $('#pw1').value = ''; $('#pw2').value = '';

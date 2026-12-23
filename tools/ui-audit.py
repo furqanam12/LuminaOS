@@ -27,7 +27,6 @@ CASES = [
     dict(name="overlay/launchpad", page="overlay.html", pre="open('launchpad');", target="launchpad"),
     dict(name="overlay/search", page="overlay.html", pre="open('search');", target="search"),
     dict(name="overlay/command", page="overlay.html", pre="open('command');", target="command"),
-    dict(name="overlay/lock", page="overlay.html", pre="open('lock');", target="lock"),
     dict(name="overlay/power", page="overlay.html", pre="open('power');", target="power"),
     dict(name="overlay/start/light", page="overlay.html", pre="open('start');", target="start", theme="light"),
     dict(name="overlay/start/subtle", page="overlay.html", pre="Lumina.settings=Object.assign({},Lumina.settings,{motionLevel:'subtle',reduceMotion:true});Lumina.applySettings();open('start');", target="start"),
