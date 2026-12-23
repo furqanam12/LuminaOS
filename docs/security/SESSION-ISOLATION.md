@@ -19,7 +19,10 @@
   rejected; POST/PUT/DELETE bodies must be JSON (blocks simple HTML form CSRF).
 - Tokenless GET access is limited to `/api/health`, and to same-origin browser loads
   (`Sec-Fetch-Site: same-origin` or a `Referer` starting with our origin) for
-  `/api/auth/token` and image/thumbnail routes consumed by `<img>`/CSS.
+  `/api/auth/token` and image/thumbnail routes consumed by `<img>`/CSS. Those headers
+  are forgeable by local processes: the token bootstrap is not a boundary against other
+  local processes of the same user or a local process that forges the header. The token
+  file is `0600`, so other OS users cannot read it from disk. See `KNOWN-ISSUES.md`.
 - Logout terminates the session's systemd-logind session, which ends the shell and its API.
 
 ## What is still needed before advertising full multi-user / fast user switching

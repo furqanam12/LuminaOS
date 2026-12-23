@@ -1,6 +1,6 @@
 # LuminaOS API Reference
 
-LuminaOS exposes a local HTTP + Server-Sent-Events API on `127.0.0.1:7700` (port configurable via `LUMINA_PORT`). The shell UI and all built-in apps communicate through it.
+LuminaOS exposes a local HTTP + Server-Sent-Events API on `127.0.0.1:7700` (port configurable via `LUMINA_PORT`; the shell falls back to the next free port and publishes the active port in `~/.cache/lumina/api-port`). The shell UI and all built-in apps communicate through it.
 
 ## Base URL
 
@@ -8,153 +8,121 @@ LuminaOS exposes a local HTTP + Server-Sent-Events API on `127.0.0.1:7700` (port
 http://127.0.0.1:7700
 ```
 
-All JSON endpoints return `application/json`. HTML UI pages are served under `/ui/`.
+All JSON endpoints return `application/json`. HTML UI pages are served under `/ui/` (and `/` serves `/ui/desktop.html`). This document is generated from the routes in `src/lib/lumina/api.py` (`route_get` / `route_post`).
 
-## Authentication
+## Authentication and request policy
 
-Mutating POST endpoints require an `X-Lumina-Token` header. The token is a per-boot random string stored in `~/.cache/lumina/api-token` (mode `0600`).
-
-- `GET /api/auth/token` — returns `{"token": "..."}`; call this once on page load and cache the value (e.g. in `localStorage`).
-- The JS client (`lumina.js`) `L.post()` automatically sends `X-Lumina-Token` from `localStorage.lumina-token`, and on a `401` response it fetches a fresh token and retries.
-
-Read-only GET endpoints do not require authentication.
+- **Per-session token.** Each `lumina-shell` rotates a random 256-bit token at session start (`ensure_token(rotate=True)`) and stores it in `~/.cache/lumina/api-token` (mode `0600`). Stale tokens from previous sessions are invalid.
+- **POST is default-deny.** Every `POST` route requires `X-Lumina-Token` (constant-time compare); unknown endpoints return `404`.
+- **Data GETs require the token** via `X-Lumina-Token` or `?token=` (the query form exists for `EventSource` and `<img>` consumers).
+- **Tokenless GETs** are limited to:
+  - `/api/health` — always open.
+  - `/api/auth/token` and the image/asset routes (`/api/icon`, `/api/fs/thumb`, `/api/winicon`, `/api/winthumb`, `/api/wallpaper/blur`, `/api/wallpaper/file`, `/api/wallpaper/preview`) — allowed without a token only when the request carries browser same-origin headers (`Sec-Fetch-Site: same-origin` or a `Referer` from an allowed origin).
+- **Honest boundary.** The token bootstrap is gated by those browser same-origin headers, which stops cross-site pages and DNS rebinding. The token file is `0600`, so other OS users cannot read it from disk. It is **not** a boundary against other local processes of the same user, or any local process that forges the header (for example `curl -H 'Sec-Fetch-Site: same-origin'`). See `KNOWN-ISSUES.md` for the planned per-user Unix-socket / `SO_PEERCRED` fix.
+- **Origin/Host gate** (before routing): `Host` must be a loopback name with the session port; a present `Origin` must be an allowed loopback origin; `Sec-Fetch-Site: cross-site` is refused; `POST`/`PUT`/`DELETE` bodies must be `application/json`.
+- **Rate limits** (sliding window per client IP): 60/10 s for data GETs, 1200/10 s for asset GETs and `/api/events`, 30/10 s for mutating POSTs, 10/60 s for `/api/password`.
+- **Audit log:** every request is logged (path only, never query strings) to `~/.cache/lumina/audit.log`.
+- **Client helper:** `lumina.js` `L.post()` sends `X-Lumina-Token` from `localStorage.lumina-token`; on `401` it fetches a fresh token from `/api/auth/token` and retries.
 
 ## Events (SSE)
 
-- `GET /api/events` — text/event-stream. Emits JSON messages like `data: {"event":"settings","data":{...}}\n\n`. Also sends `: ping\n\n` every 15 seconds as a keep-alive.
+- `GET /api/events` — `text/event-stream` (token via header or `?token=`). Emits `data: {"event":"<name>","data":{...}}\n\n` messages and a `: ping\n\n` keep-alive every 15 seconds. Event names include `settings`, `ui`, `job`, `notification`, `notification-action`, `notifications-changed`, `net`, `audio`, `brightness`, `power-profile`, `apps-changed`, `backup-done` and `ops`.
 
-## Health
+## Errors
 
-- `GET /api/health` — returns `{"ok":true,"service":"lumina-api","version":"1.0"}`. Use for liveness checks.
+All endpoints return JSON. Standard status codes:
 
-## System
+- `400` — bad request / validation error
+- `401` — authentication required (missing or invalid token)
+- `403` — forbidden origin (Host/Origin/Sec-Fetch-Site/JSON gate) or path traversal on `/ui/`
+- `404` — unknown endpoint or resource not found
+- `413` — file too large (`/api/fs/read` > 8 MB)
+- `429` — rate limited
+- `500` — internal server error (traceback printed to the shell log)
+- `503` — trusted session locker unavailable (`POST /api/power` lock/suspend)
+
+## CORS and headers
+
+There is **no wildcard CORS**. `Access-Control-Allow-Origin` is echoed only when the request `Origin` is one of the allowed loopback origins (`http://127.0.0.1:<port>`, `http://localhost:<port>`, `http://[::1]:<port>`); `OPTIONS` preflight is answered for those origins. JSON and file responses carry `X-Content-Type-Options: nosniff` and `Referrer-Policy: same-origin`; HTML responses also carry a hardened `Content-Security-Policy` (`frame-ancestors 'none'`).
+
+## Health and auth
 
 | Endpoint | Method | Description |
 |----------|--------|-------------|
-| `/api/sys` | GET | System info (vendor, product, os, version, kernel, cpu, cores, mem, disk, gpu, arch, hostname) |
-| `/api/stats` | GET | Live stats (cpu percent, memory, disk, net IO, top processes) |
+| `/api/health` | GET | Liveness check: `{"ok":true,"service":"lumina-api","version":"1.0"}`. Always open. |
+| `/api/auth/token` | GET | Returns `{"token":"..."}`. Requires the token or browser same-origin headers (see above). |
+
+## System and session
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/api/sys` | GET | System info: user, fullname, hostname, os, version, codename, kernel, cpu, cores, mem, disk, diskFree, vendor, product, gpu, gpuRenderer, softwareGL, uptime, live, arch, safeMode |
+| `/api/stats` | GET | Live stats (1 s cache): cpu, percpu, cpuReady, cpuAvailable, ioReady, mem, swap, diskRead/Write, netRecv/Sent, disk, top processes |
 | `/api/apps` | GET | List installed applications |
 | `/api/first-run/status` | GET | First-run setup status |
+| `/api/first-run/complete` | POST | Complete first-run setup (refused in the live session) |
+| `/api/system/check` | GET | Installed-boot checks used by first-run setup |
+| `/api/readiness` | GET | Grouped daily-driver readiness (`ok`, `checks`, `categories`); powers System Check |
+| `/api/policy` | GET | Lifecycle policy computed from settings and live stats |
+| `/api/live-policy` | GET | Live-session policy description (`live` plus policy fields) |
+| `/api/services` | GET | Service list |
+| `/api/startup` | GET | Autostart app list |
+| `/api/startup` | POST | Enable/disable an autostart app (body: `{id, enabled}`) |
+| `/api/service` | POST | `systemctl` action (body: `{action, name}`; action is start/stop/restart/reload/enable/disable/status) |
+| `/api/timezones` | GET | Time zones and current zone (`zones`, `current`) |
+| `/api/timezone` | POST | Set time zone (body: `{zone}`) |
+| `/api/hostname` | POST | Set hostname (body: `{name}`) |
+| `/api/terminal/status` | GET | Installed terminal emulators and Kali profile/repo state |
+| `/api/terminal` | POST | Launch a terminal (body: `{mode: "standard\|kali", cwd?}`) |
+| `/api/terminal/kali` | POST | Launch the Kali terminal profile |
+| `/api/input/accel` | POST | Set pointer speed (body: `{value}` from -10 to 10) |
+| `/api/network/editor` | POST | Launch `nm-connection-editor` |
+| `/api/diagnostics/export` | POST | Export diagnostics (logs omitted unless privacy setting allows) |
+| `/api/install/launch` | POST | Launch the installer (`lumina-install`) |
 
-## Settings
+## Settings and drafts
 
 | Endpoint | Method | Description |
 |----------|--------|-------------|
 | `/api/settings` | GET | Get all user settings |
 | `/api/settings` | POST | Update settings (body: JSON object). Validated via `performance_patch()`. |
+| `/api/settings/export` | GET | Settings export envelope (`format: "lumina-settings"`, `version`, `exported`, `settings`) |
+| `/api/settings/import` | POST | Import settings (body: `{settings: {...}}`; keys validated against defaults) |
+| `/api/settings/reset` | POST | Reset settings to defaults (removes the settings file and reapplies the native theme) |
+| `/api/settings/revisions` | GET | Settings revision list (`ok`, `current`, `items`: `{rev, time, changed}`) |
+| `/api/settings/restore` | POST | Restore a settings revision (body: `{rev}`) |
+| `/api/settings/state` | GET | Requested, saved and effective settings (`policy`, `brightness`, `revision`) |
+| `/api/drafts` | GET | Notepad drafts (`items`) |
+| `/api/drafts` | POST | Save/delete/clear a draft (body: `{action: "save\|delete\|clear", id?, path?, text?}`) |
 
-Known settings keys: `theme`, `accent`, `wallpaper`, `reduceMotion`, `motionLevel`, `transparency`, `dockSize`, `dockMagnify`, `clock24`, `focus`, `focusUntil`, `quietStart`, `quietEnd`, `notificationRules`, `widgets`, `pinned`, `startPinned`, `brightness`, `nightLight`, `uiScale`, `highContrast`, `strongFocus`, `screenReader`, `performancePreset`, `perfShadows`, `blank` (screen-off seconds), `autolock`.
+Known settings keys: `theme`, `accent`, `wallpaper`, `reduceMotion`, `motionLevel`, `transparency`, `dockSize`, `dockMagnify`, `clock24`, `focus`, `focusUntil`, `quietStart`, `quietEnd`, `notificationRules`, `widgets`, `pinned`, `startPinned`, `brightness`, `nightLight`, `uiScale`, `highContrast`, `strongFocus`, `screenReader`, `performancePreset`, `perfShadows`, `blank`, `autolock`, `language`, `dataSaver`, `privacyThumbnails`, `privacyDiagnostics`, `backupDir`.
 
-## Snapshots (btrfs)
-
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/api/snapshots` | GET | Snapshot readiness (`supported`, `filesystem`, `rootSubvolume`) and read-only snapshots in `/.snapshots` |
-| `/api/snapshots` | POST | Body `{action: "create", name?}` or `{action: "delete", name}`; runs through the privileged `lumina-pkg` helper and returns `{ok, msg, snapshots}` |
-
-Names must match `[A-Za-z0-9._-]{1,64}` and cannot start with a dot. `supported` is true only when `/` is a btrfs subvolume and `btrfs-progs` is installed.
-
-## Compatibility
-
-`GET /api/compat` reports `wine`, `wineVersion`, `winePrefix`, `flatpak`, `snap`, `appimage`, `waydroid`, `binder`, `sessionType` (`x11`/`wayland`) and `wayland` in addition to Kali and macOS helpers.
-
-## Windows & Workspaces
+## Windows, workspaces, processes
 
 | Endpoint | Method | Description |
 |----------|--------|-------------|
 | `/api/windows` | GET | List open windows (xid, title, class, geometry, state) |
-| `/api/winicon` | GET | Window icon PNG (`?xid=...`) |
-| `/api/winthumb` | GET | Window thumbnail JPEG (`?xid=...&w=480`) |
+| `/api/winicon` | GET | Window icon PNG (`?xid=...`; open with same-origin gate) |
+| `/api/winthumb` | GET | Window thumbnail JPEG (`?xid=...&w=480`; open with same-origin gate) |
 | `/api/workspaces` | GET | Workspace list (`{count, active}`) |
-| `/api/window` | POST | Window action (body: `{xid, action}` where action is move/resize/minimize/maximize/close/snap/present) |
+| `/api/window` | POST | Window action (body: `{xid, action}`; action is move/resize/minimize/maximize/close/snap/present) |
 | `/api/workspace` | POST | Switch workspace (body: `{n}`) |
-
-## Processes
-
-| Endpoint | Method | Description |
-|----------|--------|-------------|
 | `/api/procs` | GET | List processes (pid, name, cpu, mem, user) |
 | `/api/proc/kill` | POST | Terminate/kill a process (body: `{pid, force?}`) |
 | `/api/proc/efficiency` | POST | Set process nice level (body: `{pid, on?}`) |
+| `/api/icon` | GET | App icon (`?name=...&size=64`; open with same-origin gate) |
 
-## Audio
-
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/api/audio` | GET | Get volume/muted state |
-| `/api/audio` | POST | Set volume/muted (body: `{volume?, muted?}`) |
-| `/api/audio/input` | GET | List input devices |
-| `/api/audio/input/set` | POST | Set default input device (body: `{device}`) |
-| `/api/audio/outputs` | GET | List output sinks with descriptions and the default sink |
-| `/api/audio/output/set` | POST | Switch default output sink (body: `{device}`; runs `lumina-pkg audio-sink`) |
-
-## Network
+## File system
 
 | Endpoint | Method | Description |
 |----------|--------|-------------|
-| `/api/net` | GET | Network devices, Wi-Fi scan, connectivity |
-| `/api/net` | POST | Toggle networking (`{enabled}`) or connect to Wi-Fi (`{connect: SSID, password?}`) |
-
-## Bluetooth
-
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/api/bt` | GET | Bluetooth availability, radio state and paired devices (`devices`: `{address, name, connected}`) |
-| `/api/bt` | POST | Enable/disable radio (`{enabled}`) or device action (`{action: "pair|connect|disconnect|remove|scan", address?}`; runs `lumina-pkg bt-*`) |
-
-## Printers
-
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/api/printers/list` | GET | CUPS printers (`printers`: `{name, default, status}`), `available`, `default` |
-| `/api/printers/add` | POST | Add a printer and make it default (body: `{name, uri}`; `lumina-pkg printer-add`) |
-| `/api/printers/default` | POST | Set the default printer (body: `{name}`; `lumina-pkg printer-default`) |
-| `/api/printers/remove` | POST | Remove a printer (body: `{name}`; `lumina-pkg printer-remove`) |
-| `/api/printers/discover` | POST | Discover network printers (body `{uri?}`; returns `found`: `{uri, kind}[]`) |
-
-## System readiness
-
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/api/readiness` | GET | Grouped daily-driver readiness check (`ok`, `checks`: `{cat, name, ok, detail, hint}[]`, `categories`); powers Start → System Check |
-| `/api/system/check` | GET | Installed-boot checks used by the first-run setup (kept unchanged) |
-
-## Display
-
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/api/display` | GET | Connected outputs, current mode, available modes |
-| `/api/display` | POST | Set output mode (body: `{output, mode}`) |
-
-## Power
-
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/api/power` | POST | Power action (body: `{action}` where action is `lock`, `shutdown`, `reboot`, `suspend`, `logout`) |
-
-## Users
-
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/api/users` | GET | List logged-in users with memory/process counts |
-| `/api/users/list` | GET | Local accounts (UID ≥ 1000) with `name`, `uid`, `home`, `shell`, `fullname` |
-| `/api/users/add` | POST | Create an account (body: `{name, fullname?, password}`; `lumina-pkg user-add`, sudo group) |
-| `/api/users/remove` | POST | Delete an account and its home (body: `{name}`; refuses the signed-in account) |
-| `/api/users/password` | POST | Set another user's password (body: `{name, password}`; `lumina-pkg user-passwd`) |
-| `/api/auth` | POST | Verify password (body: `{password}`) |
-| `/api/password` | POST | Change password (body: `{old, new}`; `lumina-pkg user-passwd`) |
-
-## File System
-
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/api/fs/list` | GET | Directory listing (`?path=`) |
-| `/api/fs/places` | GET | Bookmarks and drives |
+| `/api/fs/list` | GET | Directory listing (`?path=...&hidden=1`) |
+| `/api/fs/places` | GET | Bookmarks, drives and home path |
 | `/api/fs/recent` | GET | Recent files (`?limit=12`) |
-| `/api/fs/search` | GET | File search (`?q=`) |
-| `/api/fs/raw` | GET | Download a file (`?path=`) |
-| `/api/fs/thumb` | GET | Thumbnail JPEG (`?path=`) |
-| `/api/fs/read` | GET | Read text file (`?path=`) |
+| `/api/fs/search` | GET | File search (`?q=...`) |
+| `/api/fs/raw` | GET | Download a file (`?path=...`) |
+| `/api/fs/thumb` | GET | Thumbnail JPEG (`?path=...`; open with same-origin gate; 404 when `privacyThumbnails` is off) |
+| `/api/fs/read` | GET | Read a text file (`?path=...`; 413 above 8 MB) |
 | `/api/fs/open` | POST | Open a path with the default app (body: `{path}`) |
 | `/api/fs/write` | POST | Write text to a file (body: `{path, text}`) |
 | `/api/fs/mkdir` | POST | Create a directory (body: `{path, name?}`) |
@@ -166,8 +134,8 @@ Names must match `[A-Za-z0-9._-]{1,64}` and cannot start with a dot. `supported`
 | `/api/fs/restore` | POST | Restore from trash (body: `{path}`) |
 | `/api/fs/copy` | POST | Copy/move (body: `{paths, dest, move?, conflict?}`) |
 | `/api/fs/archive/extract` | POST | Extract archive (body: `{path, dest?}`) |
-| `/api/fs/archive/create` | POST | Create zip (body: `{paths, dest, name?}`) |
-| `/api/fs/permissions` | GET/POST | Get/set file permissions (body: `{path, mode?}`) |
+| `/api/fs/archive/create` | POST | Create zip (body: `{paths, dest?, name?}`) |
+| `/api/fs/permissions` | POST | Get/set file permissions (body: `{path, mode?}`; returns `info`) |
 | `/api/fs/mount` | POST | Mount a device (body: `{dev}`) |
 
 ## Wallpapers
@@ -175,25 +143,162 @@ Names must match `[A-Za-z0-9._-]{1,64}` and cannot start with a dot. `supported`
 | Endpoint | Method | Description |
 |----------|--------|-------------|
 | `/api/wallpapers` | GET | List available wallpapers with credits |
-| `/api/wallpaper/file` | GET | Serve wallpaper image (`?name=`) |
-| `/api/wallpaper/blur` | GET | Blurred wallpaper variant (`?name=`) |
+| `/api/wallpaper/file` | GET | Serve wallpaper image (`?name=...`; defaults to current; open with same-origin gate) |
+| `/api/wallpaper/blur` | GET | Blurred wallpaper variant (`?name=...`; open with same-origin gate) |
+| `/api/wallpaper/preview` | GET | Cached 520x360 preview (`?name=...`; open with same-origin gate) |
 | `/api/wallpaper/upload` | POST | Copy a user image into wallpapers and set it (body: `{path}`) |
 
-## Store / Package Management
+## Audio, network, Bluetooth, display, power
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/api/audio` | GET | Get volume/muted state |
+| `/api/audio` | POST | Set volume/muted (body: `{volume?, muted?}`) |
+| `/api/audio/input` | GET | List input devices |
+| `/api/audio/input/set` | POST | Set default input source (body: `{device}`) |
+| `/api/audio/outputs` | GET | List output sinks with descriptions and the default sink |
+| `/api/audio/output/set` | POST | Switch default output sink (body: `{device}`; runs `lumina-pkg audio-sink`, falls back to `pactl`) |
+| `/api/net` | GET | Network devices, Wi-Fi scan, connectivity |
+| `/api/net` | POST | Toggle networking (`{enabled}`) or connect to Wi-Fi (`{connect: SSID, password?}`) |
+| `/api/bt` | GET | Bluetooth availability, radio state and paired devices (`devices`: `{address, name, connected}`) |
+| `/api/bt` | POST | Enable/disable radio (`{enabled}`) or device action (`{action: "pair\|connect\|disconnect\|remove\|scan", address?}`) |
+| `/api/display` | GET | Connected outputs, current mode, available modes |
+| `/api/display` | POST | Set output mode (body: `{output, mode}`) |
+| `/api/display/capabilities` | GET | Display capability description (10 capabilities, fallback levels) |
+| `/api/display/brightness/get` | GET | Brightness level, saved value, support and mechanism |
+| `/api/display/brightness` | POST | Set brightness (body: `{level}` from 0 to 100) |
+| `/api/power` | POST | Power action (body: `{action}`: `lock`, `shutdown`, `reboot`, `suspend`, `logout`). Lock/suspend use the trusted session locker and return `503` if none is available. |
+| `/api/power/profile/get` | GET | Current performance profile |
+| `/api/power/profile` | POST | Set performance profile (body: `{profile}`: `balanced`, `low-power`, `custom`, `powersaver`, `performance`) |
+| `/api/firewall/status` | GET | UFW status |
+| `/api/firewall/toggle` | POST | Enable/disable firewall (body: `{on}`; runs `lumina-pkg firewall-enable\|disable`) |
+
+## Printers
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/api/printers/list` | GET | CUPS printers (`printers`: `{name, default, status}`), `available`, `default` |
+| `/api/printers/add` | POST | Add a printer and make it default (body: `{name, uri}`; `lumina-pkg printer-add`) |
+| `/api/printers/default` | POST | Set the default printer (body: `{name}`; `lumina-pkg printer-default`) |
+| `/api/printers/remove` | POST | Remove a printer (body: `{name}`; `lumina-pkg printer-remove`) |
+| `/api/printers/discover` | POST | Discover network printers (body `{uri?}`; returns `found`: `{uri, kind}[]`) |
+
+## Users and password
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/api/users` | GET | List logged-in users with memory/process counts |
+| `/api/users/list` | GET | Local accounts (UID ≥ 1000) with `name`, `uid`, `home`, `shell`, `fullname` |
+| `/api/users/add` | POST | Create an account (body: `{name, fullname?, password}`; `lumina-pkg user-add`, sudo group) |
+| `/api/users/remove` | POST | Delete an account and its home (body: `{name}`; refuses the signed-in account) |
+| `/api/users/password` | POST | Set another user's password (body: `{name, password}`; `lumina-pkg user-passwd`) |
+| `/api/password` | POST | Change the signed-in user's password (body: `{old, new}`; verifies `old` via PAM, then `lumina-pkg user-passwd`) |
+
+## Store and updates
 
 | Endpoint | Method | Description |
 |----------|--------|-------------|
 | `/api/store` | GET | Store catalog (apps, categories, install status) |
-| `/api/store/owner` | GET | Package/desktop-file ownership info (`?desktop=`) |
+| `/api/store/owner` | GET | Package/desktop-file ownership info (`?desktop=...`) |
+| `/api/store/jobs` | GET | Store/update jobs (without log lines) |
+| `/api/store/history` | GET | Store history (last 50 items) |
 | `/api/store/install` | POST | Install/remove packages or flatpaks (body: `{ids, remove?, file?, pkgs?}`) |
-| `/api/update/check` | POST | Check for system updates (returns a job) |
-| `/api/update/install` | POST | Install system updates (returns a job) |
-| `/api/compat` | GET | Wine/Waydroid/flatpak availability (`compat_info()`; adds `waydroidImage`, `waydroidLive`, `weston`) |
-| `/api/compat/setup` | POST | Setup Wine / Android / printers / Bluetooth (body: `{what: "wine|winecfg|winetricks|wine-install|android|printer-setup|bt-setup|flatpak-setup|appimage-setup|snap-setup|kali-setup|kali-top10|terminal-fix|darling"}`) |
+| `/api/update/history` | GET | Update history (last 30), journal and `recoveryNeeded` |
+| `/api/updates/check` | GET | Check for updates (`?refresh=1` forces refresh) |
+| `/api/updates/info` | GET | Update channel information |
+| `/api/update/check` | POST | Start an update check job (returns a job dict; progress via SSE `job`) |
+| `/api/update/install` | POST | Start an update install job (returns a job dict; progress via SSE `job`) |
+| `/api/update/recover` | POST | Repair an interrupted update (`lumina-pkg recover`) |
+| `/api/update/auto/get` | GET | Automatic-update timer state |
+| `/api/update/auto` | POST | Enable/disable the automatic-update timer (body: `{enable}`) |
 
 Jobs are tracked under `STORE_JOBS` and announced via the SSE hub as `job` events. Progress is emitted as percentages.
 
-## Notifications
+## Backup and snapshots
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/api/backup/list` | GET | List personal backups |
+| `/api/backup/create` | POST | Start a backup operation (body: `{scopes?, dest?}`; returns `202` with `opId`) |
+| `/api/backup/restore` | POST | Start a restore operation (body: `{src}`; returns `202` with `opId`) |
+| `/api/backup/verify` | POST | Verify a backup file (body: `{src}`) |
+| `/api/snapshots` | GET | Snapshot readiness (`supported`, `filesystem`, `rootSubvolume`) and read-only snapshots in `/.snapshots` |
+| `/api/snapshots` | POST | Body `{action: "create", name?}` or `{action: "delete", name}`; runs through `lumina-pkg` and returns `{ok, msg, snapshots}` |
+
+Snapshot names must match `[A-Za-z0-9._-]{1,64}` and cannot start with a dot. `supported` is true only when `/` is a btrfs subvolume and `btrfs-progs` is installed.
+
+## Compatibility and hardware
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/api/compat` | GET | Wine/Waydroid/flatpak/snap/AppImage availability, session type and Wayland state |
+| `/api/compat/centre` | GET | Compatibility Centre overview |
+| `/api/compat/report` | GET | Compatibility report |
+| `/api/compat/setup` | POST | Setup Wine / Android / printers / Bluetooth / Flatpak / AppImage / Snap / Kali (body: `{what: "wine\|winecfg\|winetricks\|wine-install\|android\|printer-setup\|bt-setup\|flatpak-setup\|appimage-setup\|snap-setup\|kali-setup\|kali-top10\|terminal-fix\|darling"}`; `darling` reports not bundled) |
+| `/api/compat/profiles` | POST | Add a compatibility profile |
+| `/api/hardware/certification` | GET | Hardware certification database |
+| `/api/hardware/certification` | POST | Add a hardware certification record |
+
+## Privacy, security, accessibility, i18n, Spaces, Lens, Data Saver
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/api/privacy/report` | GET | Privacy Centre report (stored traces and enforceable controls) |
+| `/api/privacy/clear` | POST | Clear one privacy trace (body: `{key}`; whitelisted keys only) |
+| `/api/security/status` | GET | Security Centre checks with status, meaning, why, how, action and admin fields |
+| `/api/accessibility/status` | GET | Accessibility backends and current state |
+| `/api/accessibility/keyboard` | POST | Set keyboard layout (body: `{layout: "us\|us,pk\|pk\|us,ur"}`; Alt+Shift toggle) |
+| `/api/accessibility/onboard` | POST | Start/stop the on-screen keyboard (body: `{enable}`) |
+| `/api/accessibility/sticky` | POST | Enable/disable sticky keys (body: `{enable}`; `xkbset`) |
+| `/api/accessibility/magnifier` | POST | Start/stop the `xmag` magnifier window (body: `{enable}`) |
+| `/api/accessibility/cursor-size` | POST | Set cursor size (body: `{size}` from 16 to 96; `gsettings`) |
+| `/api/i18n` | GET | All translation bundles (`ok`, `rtl: ["ur"]`, `languages`) |
+| `/api/i18n/<lang>` | GET | One language bundle (`ok`, `language`, `rtl`, `translations`) |
+| `/api/spaces` | GET | Spaces state |
+| `/api/spaces/activate` | POST | Activate a space (body: `{id}`) |
+| `/api/spaces/save` | POST | Save a space profile (body: `{id, profile}`) |
+| `/api/spaces/create` | POST | Create a space (body: `{name}`) |
+| `/api/spaces/delete` | POST | Delete a space (body: `{id}`) |
+| `/api/lens/status` | GET | Lens status |
+| `/api/lens/search` | GET | Lens search (`?q=...`) |
+| `/api/lens/clear-history` | POST | Clear Lens search history |
+| `/api/data-saver` | GET | Data Saver report |
+| `/api/data-saver` | POST | Update Data Saver controls (boolean keys from the control list plus `dataSaver`) |
+| `/api/data-saver/traffic` | GET | Traffic counters |
+
+## AI Assistant
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/api/ai/status` | GET | Key configured, connectivity state, storage type (`?probe=1` probes the provider) |
+| `/api/ai/models` | GET | Provider model list (`?refresh=1`; empty with guidance without a key) |
+| `/api/ai/config` | GET | Has key, hint, storage label, privacy notice |
+| `/api/ai/config` | POST | Save/verify the API key (`{api_key}`) or remove it (`{clear: true}`) |
+| `/api/ai/chat` | POST | Chat completion (returns `ok: false` with a plain error on failure) |
+| `/api/ai/execute` | POST | Run one allowlisted local diagnostic action |
+
+AI runs in-process under the session token; the key is stored in the keyring or a `0600` file and is never returned by the API.
+
+## Operations (Activity Centre)
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/api/ops` | GET | List operations (`?limit=100&all=1`) or read one (`?id=...`) |
+| `/api/ops/summary` | GET | Operation summary |
+| `/api/ops/cancel` | POST | Cancel an operation (body: `{id}`) |
+| `/api/ops/retry` | POST | Retry an operation (body: `{id, params?}`) |
+
+## Rescue
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/api/rescue/overview` | GET | Rescue overview (backups, drafts, privacy, snapshots, recovery state) |
+| `/api/rescue/interface` | POST | Reset interface settings to safe defaults |
+| `/api/rescue/session` | POST | Session recovery (moves autostart entries, repairs settings) |
+| `/api/rescue/os` | POST | OS recovery action (body: `{action: "repair-packages\|kernels\|snapshot-info"}`) |
+| `/api/rescue/reinstall` | POST | Launch the installer after an exact confirmation phrase (body: `{confirm}`) |
+
+## Notifications, clipboard, misc
 
 | Endpoint | Method | Description |
 |----------|--------|-------------|
@@ -202,35 +307,16 @@ Jobs are tracked under `STORE_JOBS` and announced via the SSE hub as `job` event
 | `/api/notifications/action` | POST | Handle a notification action (body: `{cmd, ...}`) |
 | `/api/notifications/snooze` | POST | Snooze notifications (body: `{minutes}`) |
 | `/api/notifications/clear` | POST | Clear notifications (body: `{id?}`) |
-
-## Snip (Screenshot)
-
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/api/snip` | POST | Take a screenshot (body: `{mode: "full\|region\|window", delay?: number}`) |
-
-## Misc
-
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/api/run` | POST | Run a shell command (body: `{cmd}`) |
+| `/api/clipboard/history` | GET | Clipboard history (`items`) |
+| `/api/clipboard/image` | POST | Copy an image file to the clipboard (body: `{path}`) |
+| `/api/clipboard/copy` | POST | Copy a history item to the clipboard (body: `{index}`) |
+| `/api/clipboard/clear` | POST | Clear clipboard history (body: `{index?, all?}`) |
 | `/api/launch` | POST | Launch a Lumina app (body: `{id, args?}`) |
+| `/api/app/open` | POST | Open a built-in app (body: `{id, args?}`; id validated, launched via execve) |
+| `/api/open-url` | POST | Open an `http`/`https` URL (body: `{url}`) |
 | `/api/ui` | POST | Send a UI command to the shell (body: `{cmd, arg?}`) |
-| `/api/service` | POST | systemctl action (body: `{action, name}`) |
-| `/api/startup` | GET/POST | Autostart app list / enable-disable (body: `{id, enabled}`) |
-| `/api/timezone` | GET/POST | List/set time zones (POST body: `{zone}`) |
-| `/api/hostname` | POST | Set hostname (body: `{name}`) |
+| `/api/snip` | POST | Take a screenshot (body: `{mode: "full\|region\|window", delay?}`) |
 
-## Errors
+## Removed endpoints
 
-All endpoints return JSON. Errors use standard HTTP status codes:
-- `400` — bad request (validation error)
-- `401` — authentication required (mutating endpoints without valid token)
-- `403` — forbidden (path traversal attempt on `/ui/`)
-- `404` — unknown endpoint or resource not found
-- `413` — file too large (`/api/fs/read` > 8 MB)
-- `500` — internal server error (with stack trace printed to shell log)
-
-## CORS
-
-`Access-Control-Allow-Origin: *` is set on all responses. HTML pages also get a Content-Security-Policy header; JSON responses get `X-Content-Type-Options: nosniff`.
+`/api/auth` and `/api/run` are no longer routed and return `404 unknown endpoint`. Password changes use `POST /api/password`; app launching uses `POST /api/app/open` or `POST /api/launch`.

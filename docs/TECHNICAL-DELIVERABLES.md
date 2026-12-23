@@ -79,7 +79,7 @@ Evidence files: `release/evidence/linux-integration*.log`, `package-build.log`,
 | 36 | Task Manager | Honest unknown states, Lumina Desktop grouping, diagnostics export | Implemented |
 | 37–38 | Compatibility order & Centre | `catalog.py` `compat_overview`, Android gating, profiles, file associations | Implemented + tested |
 | 39–40 | Laptop support & hardware certification | `catalog.py` 18 fields/5 levels, `tools/hw-cert.py`, accessibility backends | Implemented; DB empty (no verified hardware yet) |
-| 41–42 | Urdu/English RTL & Data Saver | `i18n.py`, `en.json`/`ur.json` (77 keys), RTL CSS, `Name[ur]`, `data_saver.py`, Settings Data Saver | Implemented + tested |
+| 41–42 | Urdu/English RTL & Data Saver | `i18n.py`, `en.json`/`ur.json` (77-key English/Urdu catalogue), RTL/Nastaliq CSS, `Name[ur]` desktop entries (UI strings not yet wired to `L.t()`), `data_saver.py`, Settings Data Saver | Implemented + tested (catalogue/RTL only) |
 | 43–45 | Testing pyramid, journeys, endurance | `tools/run-tests.sh`, `test-journeys.py`, `endurance.py`, `test-pyramid.py` | Implemented + run on Windows & Linux |
 | 46–48 | Ownership, ADRs, repo organization | `docs/OWNERSHIP.md`, `CODEOWNERS`, `docs/architecture/ADR-001..010`, `packaging/` | Implemented |
 | 49–50 | Roadmap & 2.0 specification | `ROADMAP.md` (1.0→3.0), `README.md`, `docs/USER-GUIDE.md` | Implemented |
@@ -102,7 +102,7 @@ Evidence files: `release/evidence/linux-integration*.log`, `package-build.log`,
 | 11–12 | Built-in apps & new apps | Settings/Store/Taskmgr/Files/Notepad/Update Centre/Rescue | Implemented; runtime QA pending |
 | 13–14 | Store & compatibility | `catalog.py` verification records, Compatibility Centre, Android gating | Implemented + tested |
 | 15 | Hardware & drivers | `catalog.py` 18-field DB, `tools/hw-cert.py`, `packages.list` firmware | Implemented; DB pending physical tests |
-| 16 | Accessibility & i18n | `api.py` accessibility backends, `i18n.py`, 77 English/Urdu keys, RTL CSS | Implemented + tested |
+| 16 | Accessibility & i18n | `api.py` accessibility backends, `i18n.py`, 77-key English/Urdu catalogue, RTL/Nastaliq CSS, `Name[ur]` desktop entries (UI strings not yet wired to `L.t()`) | Implemented + tested (catalogue/RTL only) |
 | 17 | Privacy & optional AI | `privacy.py`, `ai_service.py` fixed allowlist, in-process `/api/ai/*` | Implemented + tested |
 | 18 | Unique LuminaOS features | Spaces, Lens, Rescue, Activity Centre | Implemented + tested |
 | 19–20 | Engineering improvements & report fixes | `tools/run-tests.sh`, CI, honest labels and Pending cells | Implemented |

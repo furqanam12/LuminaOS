@@ -24,7 +24,11 @@ session, not from a field a client chooses.
 
 ## Disadvantages
 Port discovery is a little more complex; clients must read `api-port` or
-inherit `LUMINA_PORT`.
+inherit `LUMINA_PORT`. The browser same-origin proof for `/api/auth/token`
+relies on forgeable request headers (`Sec-Fetch-Site` / `Referer`), so it
+stops cross-site pages and DNS rebinding but not a local process that forges
+them; a per-user Unix socket with `SO_PEERCRED` is the planned replacement
+(see `KNOWN-ISSUES.md`).
 
 ## Evidence
 `src/lib/lumina/api.py`, `src/bin/lumina-ctl`, `src/bin/lumina-shell`,

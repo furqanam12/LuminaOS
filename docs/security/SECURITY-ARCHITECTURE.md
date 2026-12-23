@@ -26,7 +26,9 @@ Protected operating system resources
    same-origin WebKit pages via Host/Origin/`Sec-Fetch-Site`/`Referer` checks.
 2. **Which session owns it?** Each `lumina-shell` rotates a per-session token (mode 0600),
    binds its own loopback port (free-port fallback if another user owns 7700), and publishes
-   it to `~/.cache/lumina/api-port`. Another local user cannot read the token or use the port.
+   it to `~/.cache/lumina/api-port`. Another local user cannot read the token file (mode
+   0600), but the token bootstrap is not a boundary against a local process that forges
+   the same-origin headers (see `KNOWN-ISSUES.md`).
 3. **What exact operation?** Every state-changing route is an explicit `/api/...` endpoint;
    unknown endpoints return 404; POST is default-deny.
 4. **What permission is required?** Data GETs and all POSTs require `X-Lumina-Token`
@@ -44,7 +46,7 @@ Protected operating system resources
 
 | Weakness found | Current design |
 |---|---|
-| `/api/auth/token` and asset GETs open to any local process | Tokenless GETs require browser same-origin proof (`Sec-Fetch-Site`/`Referer`); `/api/health` is the only open endpoint |
+| `/api/auth/token` and asset GETs open to any local process | Tokenless GETs require browser same-origin proof (`Sec-Fetch-Site`/`Referer`); `/api/health` is the only open endpoint. The headers are forgeable by local processes; see `KNOWN-ISSUES.md` |
 | Fixed port 7700 shared by all sessions | Per-session port selection + `LUMINA_PORT` export + `api-port` file |
 | Token never rotated, stale file persisted | `ensure_token(rotate=True)` on every session start, atomic 0600 write |
 | CSP only on dead `_send` branch | CSP + `Referrer-Policy: same-origin` sent on all HTML files |
@@ -58,4 +60,8 @@ Protected operating system resources
 - Native X11 applications are not sandboxed; per-app camera/mic controls are not enforceable
   and are listed honestly in the Privacy Centre.
 - Secure Boot is not yet claimed as tested; the Security Centre reports the firmware state.
+- The token bootstrap (`/api/auth/token`) is gated by forgeable browser same-origin
+  headers; it is not a boundary against other local processes of the same user or a local
+  process that forges the header. The token file is 0600, so other OS users cannot read it
+  from disk. See `KNOWN-ISSUES.md`.
 - The kernel, Debian packages and Flatpak carry their own security maintenance.

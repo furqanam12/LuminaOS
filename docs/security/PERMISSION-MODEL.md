@@ -9,8 +9,12 @@
 1. Desktop applications and built-in apps run as the **ordinary desktop user**. They never
    run as root.
 2. Built-in apps talk to `lumina-shell` over `http://127.0.0.1:<session-port>` with the
-   per-session token (`X-Lumina-Token`). The token is obtained by same-origin WebKit pages
-   from `/api/auth/token`; other local processes and other users cannot fetch it.
+   per-session token (`X-Lumina-Token`). The token bootstrap (`/api/auth/token`) is gated
+   by browser same-origin headers (`Sec-Fetch-Site: same-origin` or a matching `Referer`),
+   which stops cross-site pages and DNS rebinding, and the token file is `0600` so other
+   OS users cannot read it from disk. It is **not** a boundary against other local
+   processes of the same user or a local process that forges the header; see
+   `KNOWN-ISSUES.md`.
 3. **Privileged operations** (install/remove packages, update, firewall, automatic-update
    timer, users, printers, Bluetooth, snapshots, snapshot restore) go through
    `/usr/libexec/lumina/lumina-pkg` using `pkexec` (polkit action `org.luminaos.pkg`,
@@ -33,3 +37,5 @@
   by Flatpak and their permissions are managed by Flatpak/Store.
 - WebKitGTK pages are confined by CSP (`default-src 'self'`), disabled file:// access,
   disabled universal access and `frame-ancestors 'none'`.
+- The API token bootstrap is not a local-process boundary: a local process that forges
+  the browser same-origin headers can fetch the session token (see `KNOWN-ISSUES.md`).

@@ -36,7 +36,7 @@ Release approval:             Pending (71-check gate: 41 evidenced, 30 pending, 
 | Privacy & Security Centre | Enforceable-only Privacy Centre; diagnostics omit logs by default; 8 verified security fields with status/meaning/why/how/action and no arbitrary percentages |
 | Reliability | Persistent Operation Manager + Activity Centre UI; atomic settings + reversible revisions; Notepad draft autosave; bounded shell recovery; 5-level Lumina Rescue + GRUB recovery submenu; verified backup/restore with staging, rollback and whitelisted paths |
 | Packaging & updates | 6 versioned `.deb` packages (`packaging/build-packages.sh`, **built on Debian 13**), signed repo prototype, Update Centre with sizes and interrupted-update repair, SBOM/manifest tooling |
-| Desktop & UX | Prism tokens + `L.ui` components; Spaces; local deterministic Lens (AST-safe calculator); Data Saver; accessibility backends; 77-key English/Urdu i18n with RTL and Nastaliq fonts; Store verification records; Compatibility Centre; 18-field hardware certification DB |
+| Desktop & UX | Prism tokens + `L.ui` components; Spaces; local deterministic Lens (AST-safe calculator); Data Saver; accessibility backends; 77-key English/Urdu catalogue + RTL/Nastaliq + `Name[ur]` desktop entries (UI strings not yet wired to `L.t()`); Store verification records; Compatibility Centre; 18-field hardware certification DB |
 | Documentation | 10 ADRs, 10 security policies, Ownership/CODEOWNERS, Roadmap, Known Issues, Prism design system, Graphics compatibility matrix, English + Urdu user guides, 15-deliverable traceability report |
 
 ## Evidence (24 December 2026)

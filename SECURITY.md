@@ -8,10 +8,15 @@ user.  The protected-against adversaries are:
 
 1. **Web pages opened in any browser on the machine** (drive-by localhost
    attacks: cross-origin `fetch`, DNS rebinding, CSRF-style form posts)
-2. **Other local users' processes** connecting to the loopback port
+2. **Other local users' processes** reading the token file from disk (mode
+   `0600`) or calling data/POST endpoints without a token
 
 It is *not* a boundary against code already running as the desktop user —
-that user can read the token file by design.
+that user can read the token file by design. The token bootstrap
+(`GET /api/auth/token`) is gated only by browser same-origin headers
+(`Sec-Fetch-Site: same-origin` or a matching `Referer`), which stops
+cross-site pages and DNS rebinding, but any local process of any user that
+forges those headers can obtain the session token. See `KNOWN-ISSUES.md`.
 
 ## Controls
 
@@ -21,14 +26,14 @@ that user can read the token file by design.
 | Cross-origin reads | `Origin` allowlist; no wildcard `Access-Control-Allow-Origin` anywhere |
 | Cross-site requests | `Sec-Fetch-Site: cross-site` refused |
 | Form-post CSRF | POST/PUT/DELETE bodies must be `application/json` |
-| Data access | per-boot token (`X-Lumina-Token` header or `?token=`), created with `secrets.token_urlsafe(32)`, stored 0600, compared with `hmac.compare_digest` |
-| Endpoint coverage | POST is default-deny; data GETs require the token; only health/token and pixel endpoints (`/api/icon`, `/api/fs/thumb`, wallpapers, window icons) stay open for `<img>`/CSS consumers |
+| Data access | per-session token (`X-Lumina-Token` header or `?token=`), created with `secrets.token_urlsafe(32)` and rotated each session, stored 0600, compared with `hmac.compare_digest` |
+| Endpoint coverage | POST is default-deny; data GETs require the token; only `/api/health` is fully open, and `/api/auth/token` plus pixel endpoints (`/api/icon`, `/api/fs/thumb`, wallpapers, window icons) allow tokenless browser same-origin loads for `<img>`/CSS consumers |
 | Rate limiting | sliding window per client IP: 60/10 s default, 30/10 s mutating, 10/60 s auth |
 | Audit trail | every request logged (path only — never query strings) to `~/.cache/lumina/audit.log` |
 | Static files | `/ui/` confined via realpath + separator-safe prefix check |
 | Privileged code | single sudo-granted helper (`lumina-pkg`): package-name validation, archive member checks, `--no-same-owner`, AppImages to `~/.local/bin` |
 | Content headers | hardened CSP, `X-Content-Type-Options: nosniff` on every response |
-| Process spawning | `/api/app/open` validates app ids and uses execve; remaining `/api/run` uses are token-gated |
+| Process spawning | `/api/app/open` validates app ids and uses execve; `/api/launch` and `/api/open-url` are token-gated |
 
 ## Release integrity
 

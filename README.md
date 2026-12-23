@@ -60,9 +60,13 @@ The shell UI and every app talk to a local API on `127.0.0.1:7700`.
 - **Origin/Host policy** — requests with a non-loopback `Host` (DNS
   rebinding), a foreign `Origin`, `Sec-Fetch-Site: cross-site`, or a
   non-JSON POST body are refused with 403 before routing.
-- **Per-boot token** — every mutating request and every data GET requires
+- **Per-session token** — every mutating request and every data GET requires
   `X-Lumina-Token` (or `?token=` for the SSE stream and `<img>` endpoints).
-  The token is created at shell start, stored 0600 in `~/.cache/lumina`.
+  The token is rotated at shell start, stored 0600 in `~/.cache/lumina`.
+  The token bootstrap (`/api/auth/token`) is gated by browser same-origin
+  headers, which stops cross-site pages and DNS rebinding but is not a
+  boundary against other local processes of the same user or a local process
+  that forges the header (see `KNOWN-ISSUES.md`).
 - **Default-deny POST** — new endpoints require the token automatically.
 - **Privileged helper** — `lumina-pkg` is the only sudo-granted binary;
   package names are validated, archives are member-checked before

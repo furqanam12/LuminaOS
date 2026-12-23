@@ -16,9 +16,10 @@
   (`packaging/build-packages.sh`), repository prototype built (unsigned in the
   recorded run; signing supported via `LUMINA_REPO_GPG_KEY`), Update Centre with
   interrupted-update repair, SBOM/manifest tooling.
-- Desktop and apps: Prism design system, Spaces, Lens, English/Urdu i18n with
-  RTL, Data Saver, Store verification records, Compatibility Centre, 18-field
-  hardware certification DB.
+- Desktop and apps: Prism design system, Spaces, Lens, 77-key English/Urdu
+  catalogue with RTL/Nastaliq and `Name[ur]` desktop entries (UI strings not yet
+  wired to `L.t()`), Data Saver, Store verification records, Compatibility
+  Centre, 18-field hardware certification DB.
 - Documentation: 10 ADRs, 10 security policies, ownership/CODEOWNERS, roadmap,
   known issues, Prism design system, graphics compatibility matrix, English and
   Urdu user guides, technical deliverables traceability.

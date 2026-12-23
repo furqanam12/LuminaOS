@@ -24,7 +24,9 @@
 - Every POST requires `X-Lumina-Token` compared with `hmac.compare_digest`; data GETs
   require the token via header or `?token=` (EventSource cannot set headers).
 - Tokenless GETs are limited to `/api/health` and same-origin browser bootstrap/asset loads
-  (`Sec-Fetch-Site: same-origin` or `Referer` from our own origin).
+  (`Sec-Fetch-Site: same-origin` or `Referer` from our own origin). These headers are
+  forgeable by local processes; the bootstrap is not a boundary against other local
+  processes of the same user or a process that forges the header (see `KNOWN-ISSUES.md`).
 - Rate limits: 60 data requests/10 s, 30 mutations/10 s, 10 password attempts/60 s, separate
   1200/10 s asset budget.
 - Audit log (`~/.cache/lumina/audit.log`, mode 0600, rotated at 512 KB) records time,

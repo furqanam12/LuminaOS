@@ -5,7 +5,7 @@ never hidden behind a "stable" label (Master Plan section 53, Assessment section
 
 ## Release status
 LuminaOS 1.1 is **not a stable release**. The canonical source tree passes
-`tools/run-tests.sh` (377 local checks), but no ISO has been rebuilt or booted
+`tools/run-tests.sh` (384 local checks), but no ISO has been rebuilt or booted
 from this tree in this pass.
 
 ## P0 / release-blocking work still pending
@@ -40,6 +40,27 @@ from this tree in this pass.
   revision, build time and SBOM for comparison.
 - Endurance milestones (2/8/24/72 h) and LuminaBench full profiles require a
   booted reference machine and are reported Pending until measured.
+- **API token bootstrap is not a local-process boundary.** `GET /api/auth/token`
+  is gated only by browser same-origin headers (`Sec-Fetch-Site: same-origin` or
+  a matching `Referer`), which stops cross-site pages and DNS rebinding, and the
+  token file is `0600` so other OS users cannot read it from disk. However, any
+  local process of the same user — or any local process that forges the header
+  (for example `curl -H 'Sec-Fetch-Site: same-origin'`) — can fetch the session
+  token. Planned fix: a per-user Unix socket with `SO_PEERCRED` (or equivalent)
+  for token bootstrap and native clients.
+- **UI strings are not yet wired to the i18n catalogue.** `en.json`/`ur.json`
+  provide a 77-key English/Urdu catalogue served by `/api/i18n`, with RTL/Nastaliq
+  CSS and `Name[ur]` desktop entries, but `L.t()` is not called by the UI and
+  there are no `data-i18n` attributes; switching language currently flips
+  `dir`/`lang` and RTL styling only.
+
+## Minor wording / tooling notes
+- `tools/release-gate.py` labels some source-only checks as "evidenced" while
+  their notes say "runtime check pending", and `release/evidence/release-gate.md`
+  still says "build pending Linux host" for the package check even though 6
+  `.deb` packages were built on Debian 13 (`release/evidence/package-sha256.txt`).
+  These are wording items only; the gate itself remains honest (`NOT READY FOR
+  STABLE`).
 
 ## Verification approach
 Run `python3 tools/release-gate.py` to see the full 71-check status with
