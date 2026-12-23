@@ -33,7 +33,7 @@ def isolated_api():
     """Load only the settings/motion nodes so this test has no side effects."""
     tree = ast.parse(API_SRC, filename=str(API))
     functions = {"performance_patch"}
-    globals_ = {"DEFAULTS", "PERFORMANCE_PRESETS", "PERFORMANCE_KEYS", "MOTION_LEVELS"}
+    globals_ = {"DEFAULTS", "PERFORMANCE_PRESETS", "PERFORMANCE_KEYS", "BOOL_PERF_KEYS", "MOTION_LEVELS", "_MOTION_RANK"}
     selected = [n for n in tree.body
                 if (isinstance(n, ast.FunctionDef) and n.name in functions)
                 or (isinstance(n, ast.Assign)
@@ -124,26 +124,31 @@ class MotionContractTests(unittest.TestCase):
         self.assertIn("acc-motion", SETTINGS)
         self.assertIn("motionSelect('an')", SETTINGS)
         self.assertIn('"motionLevel": "full"', API_SRC)
-        self.assertIn('"low-power": {"reduceMotion": True, "motionLevel": "subtle"', API_SRC)
+        self.assertIn('"powerMotionCap": "subtle"', API_SRC)
+        self.assertIn("savedMotionLevel", API_SRC)
+        self.assertIn("effectiveMotionLevel", API_SRC)
         self.assertIn("MOTION_LEVELS", API_SRC)
 
     def test_performance_patch_motion_semantics(self):
         ns = isolated_api()
         patch = ns["performance_patch"]
+        # Power presets cap animation workload without overwriting the saved
+        # accessibility motion preference (Master Plan 39.2 / Journey 4).
         low = patch({"performancePreset": "low-power"}, ns["DEFAULTS"])
-        self.assertEqual(low["motionLevel"], "subtle")
-        self.assertTrue(low["reduceMotion"])
+        self.assertEqual(low["powerMotionCap"], "subtle")
+        self.assertNotIn("motionLevel", low)
+        self.assertNotIn("reduceMotion", low)
         balanced = patch({"performancePreset": "balanced"}, ns["DEFAULTS"])
-        self.assertEqual(balanced["motionLevel"], "full")
-        self.assertFalse(balanced["reduceMotion"])
+        self.assertEqual(balanced["powerMotionCap"], "full")
+        self.assertNotIn("motionLevel", balanced)
         subtle = patch({"motionLevel": "subtle"}, ns["DEFAULTS"])
         self.assertTrue(subtle["reduceMotion"])
-        self.assertEqual(subtle["performancePreset"], "custom")
+        self.assertNotIn("performancePreset", subtle)
         with self.assertRaises(ValueError):
             patch({"motionLevel": "cinematic"}, ns["DEFAULTS"])
         # Sending an unchanged legacy boolean must not silently reset a preset.
         current = dict(ns["DEFAULTS"], performancePreset="low-power", reduceMotion=True,
-                       motionLevel="subtle")
+                       motionLevel="off")
         self.assertNotIn("motionLevel", patch({"reduceMotion": True}, current))
 
     def test_no_old_long_entrances_remain_in_core_shell(self):

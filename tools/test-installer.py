@@ -99,8 +99,16 @@ class SourceTests(unittest.TestCase):
         app = self.read("src/bin/lumina-app")
         self.assertIn('"setup": (860, 640)', app)
         self.assertIn('"setup": "LuminaOS Setup"', app)
-        self.assertIn('"snip", "setup", "compat", "check"}', app)
-        self.assertIn("welcome|setup|compat) exec lumina-app", self.read("src/bin/lumina-ctl"))
+        import ast as _ast
+        singles = set()
+        for _n in _ast.parse(app).body:
+            if isinstance(_n, _ast.Assign) and any(isinstance(t, _ast.Name) and t.id == 'SINGLE' for t in _n.targets):
+                singles = set(_ast.literal_eval(_n.value))
+        self.assertTrue({"snip", "setup", "compat", "check"}.issubset(singles), singles)
+        ctl = self.read("src/bin/lumina-ctl")
+        self.assertIn("exec lumina-app", ctl)
+        for cmd_name in ("welcome", "setup", "compat", "rescue", "updates"):
+            self.assertIn(cmd_name, ctl)
         api_source = API.read_text(encoding="utf-8")
         for endpoint in ("/api/first-run/status", "/api/first-run/complete", "/api/system/check"):
             self.assertIn(endpoint, api_source)

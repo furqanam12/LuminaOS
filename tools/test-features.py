@@ -290,61 +290,38 @@ class SourceTests(unittest.TestCase):
         session = self.read("src/bin/lumina-session")
         self.assertIn("show_dock_shadow -s false", session)
 
-    def test_lock_screen_at_startup(self):
-        """Installed sessions must ask for a password before the desktop.
+    def test_trusted_session_lock(self):
+        """Session locking must be a separate trusted process (Assessment 4.5).
 
-        The shell marks the overlay with lock=1 when the setting is on and the
-        session is not the live ISO; the overlay then opens the lock layer and
-        shows the password field instead of waiting for a click.
+        The old in-shell HTML password overlay died with lumina-shell and was
+        not a security boundary. Locking now uses light-locker / the LightDM
+        greeter, which survives a shell crash, restart or VT switch.
         """
         shell = self.read("src/bin/lumina-shell")
-        self.assertIn('lock_at_start', shell)
-        self.assertIn('api.get_settings().get("lockOnStartup", True)', shell)
-        self.assertIn('not api.is_live_session()', shell)
-        self.assertIn('LUMINA_LOCK', shell)
-        self.assertIn('query="lock=1" if lock_at_start else ""', shell)
-        self.assertIn('url += "&" + query', shell)
-        self.assertIn("self.overlay_full = bool(show and m.get(\"full\"))", shell)
-        self.assertIn("self.set_chrome(not getattr(self, \"overlay_full\", False))", shell)
-        # The boot curtain must survive the hidden desktop's first paint; it
-        # is lifted by the lock page when the lock itself is on screen.
-        self.assertIn("self.startup_lock = lock_at_start", shell)
-        self.assertIn('elif cmd == "lock-ready":', shell)
-        self.assertIn('not getattr(self, "_lock_ready", False)', shell)
-        self.assertIn("GLib.timeout_add(14000 if lock_at_start else 7000, self._boot_safety)", shell)
-        # The top bar and dock stay unmapped while the startup lock (and the
-        # splash above it) owns the screen; unlocking maps them.
-        self.assertIn("if not lock_at_start:", shell)
-        self.assertIn("w.show_all()", shell)
-        # A welcome/setup window or autostart app mapping behind the lock must
-        # not steal the keyboard from the password field.
-        self.assertIn("def _refocus_lock", shell)
-        self.assertIn("self.overlay.view.grab_focus()", shell)
-        self.assertIn("GLib.timeout_add(180, self._refocus_lock)", shell)
-        # pycairo has no Context.set_source_pixbuf; the splash drew nothing on
-        # Debian 13 until the GDK bridge was used.
-        splash = shell[shell.index("class SplashWindow"):shell.index("class Shell:")]
-        self.assertIn("Gdk.cairo_set_source_pixbuf(cr, self.pix", splash)
-        self.assertNotIn("cr.set_source_pixbuf", splash)
-        self.assertIn("self.fullscreen()", splash)
+        self.assertIn("self.startup_lock = False", shell)
+        self.assertNotIn('query="lock=1" if lock_at_start else ""', shell)
+        self.assertIn("_request_real_lock", shell)
+        self.assertIn("light-locker-command", shell)
         api = API.read_text(encoding="utf-8")
-        self.assertIn('"lockOnStartup": True', api)
+        self.assertIn('"lockOnStartup": False', api)
+        self.assertIn("def real_session_lock():", api)
+        self.assertIn("light-locker-command", api)
+        self.assertIn('"mechanism": mech', api)
+        self.assertNotIn('if p == "/api/auth":', api)
         overlay = self.read("src/ui/overlay.html")
-        self.assertIn("L.qs.get('lock') === '1'", overlay)
-        self.assertIn("setTimeout(showAuth, 420)", overlay)
-        self.assertIn("if (typeof cb === 'function') cb();", overlay)
-        self.assertIn("lockPainted()", overlay)
-        self.assertIn("L.native('lock-ready')", overlay)
-        # WebKit can deliver keyboard focus after showAuth(), resetting the
-        # DOM focus to <body>; the lock must still take the first password
-        # without requiring a click.
-        self.assertIn("addEventListener('focus'", overlay)
-        self.assertIn("document.activeElement === pw", overlay)
-        gate = overlay.index("if (bootLock)")
-        self.assertLess(overlay.index("open('lock');", gate),
-                        overlay.index("await loadApps();", gate))
+        self.assertIn("function realLock()", overlay)
+        self.assertIn("L.post('/api/power', { action: 'lock' })", overlay)
+        self.assertNotIn("L.post('/api/auth'", overlay)
+        self.assertNotIn("action: () => open('lock')", overlay)
+        self.assertNotIn("$('b-lock').onclick = () => open('lock')", overlay)
+        session = self.read("src/bin/lumina-session")
+        self.assertIn("light-locker", session)
+        self.assertIn("xss-lock --transfer-sleep-lock -- lumina-ctl lock", session)
+        ctl = self.read("src/bin/lumina-ctl")
+        self.assertIn("light-locker-command --lock", ctl)
+        self.assertIn("dm-tool lock", ctl)
         settings = self.read("src/ui/apps/settings.html")
-        self.assertIn("Require password at startup", settings)
+        self.assertIn("Lock after sign-in", settings)
         self.assertIn("lockOnStartup: e.target.checked", settings)
 
     def test_no_unreachable_post_routes(self):
@@ -454,13 +431,60 @@ class SourceTests(unittest.TestCase):
         node = shutil.which("node")
         self.assertIsNotNone(node, "node is required for inline JavaScript validation")
         for rel in ("src/ui/overlay.html", "src/ui/apps/settings.html", "src/ui/apps/files.html",
-                    "src/ui/apps/compat.html", "src/ui/apps/check.html", "src/ui/js/lumina.js"):
+                    "src/ui/apps/compat.html", "src/ui/apps/check.html", "src/ui/apps/security.html",
+                    "src/ui/apps/maintenance.html", "src/ui/js/lumina.js"):
             path = ROOT / rel
             blocks = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)</script>", path.read_text(encoding="utf-8")) if path.suffix == ".html" else [path.read_text(encoding="utf-8")]
             self.assertTrue(blocks, rel)
             for block in blocks:
                 result = subprocess.run([node, "--check"], input=block, capture_output=True, text=True, encoding="utf-8")
                 self.assertEqual(result.returncode, 0, rel + ": " + result.stderr)
+
+    def test_security_and_maintenance_pages(self):
+        """Security Centre and Maintenance pages exist with valid structure."""
+        security = self.read("src/ui/apps/security.html")
+        maintenance = self.read("src/ui/apps/maintenance.html")
+        for marker in ("Security Centre", "/api/security/status", "lumina.js", "window.js"):
+            self.assertIn(marker, security, "security.html missing " + marker)
+        for marker in ("Maintenance", "Backup", "lumina.js", "window.js"):
+            self.assertIn(marker, maintenance, "maintenance.html missing " + marker)
+        # Icons exist
+        self.assertTrue((ROOT / "src/ui/img/apps/security.svg").is_file(), "security.svg missing")
+        self.assertTrue((ROOT / "src/ui/img/apps/maintenance.svg").is_file(), "maintenance.svg missing")
+        # Desktop entries exist
+        for name in ("lumina-security.desktop", "lumina-maintenance.desktop"):
+            path = ROOT / "src/data/applications" / name
+            self.assertTrue(path.is_file(), name + " missing")
+            d = configparser.RawConfigParser(strict=False)
+            d.read(path, encoding="utf-8")
+            self.assertEqual(d["Desktop Entry"]["Exec"], "lumina-app " + name.split("-")[1].split(".")[0])
+        # Settings links to new pages
+        settings = self.read("src/ui/apps/settings.html")
+        self.assertIn("security", settings)
+        self.assertIn("maintenance", settings)
+        # lumina-app recognizes new apps
+        app = self.read("src/bin/lumina-app")
+        for aid in ("security", "maintenance"):
+            self.assertIn('"' + aid + '"', app, "lumina-app missing " + aid)
+
+    def test_language_i18n_and_rtl_support(self):
+        """Urdu/English i18n with RTL layout support."""
+        # lumina.js has translation helper and RTL handling
+        js = self.read("src/ui/js/lumina.js")
+        for marker in ("TRANSLATIONS", "language", "'ur'", "'en'", "setAttribute('dir'"):
+            self.assertIn(marker, js, "lumina.js missing " + marker)
+        # Settings has language selector
+        settings = self.read("src/ui/apps/settings.html")
+        self.assertIn('id="lang"', settings)
+        self.assertIn("(Urdu)", settings)  # Check for Urdu reference
+        # API supports language setting
+        api = self.read("src/lib/lumina/api.py")
+        self.assertIn("language", api)
+        self.assertIn('"ur"', api)  # API uses double quotes
+        # CSS has RTL rules
+        css = self.read("src/ui/css/lumina.css")
+        for marker in ('[dir="rtl"]', "direction: rtl", "text-align: right"):
+            self.assertIn(marker, css, "lumina.css missing RTL rule: " + marker)
 
 
 if __name__ == "__main__":

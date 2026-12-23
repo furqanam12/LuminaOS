@@ -24,11 +24,12 @@ API = ROOT / "src/lib/lumina/api.py"
 TREE = ast.parse(API.read_text(encoding="utf-8"), filename=str(API))
 FUNCTIONS = {
     "performance_patch", "read_json", "write_json", "get_settings", "set_settings",
-    "wallpaper_file", "cpu_load", "stats", "apply_window_shadows",
+    "wallpaper_file", "cpu_load", "stats", "apply_window_shadows", "_effective_motion",
 }
 GLOBALS = {
-    "DEFAULTS", "PERFORMANCE_PRESETS", "PERFORMANCE_KEYS", "MOTION_LEVELS", "_settings_lock",
-    "_shadow_lock", "_stats_lock", "_stats_cache", "_stats_time", "_cpu_previous", "_prev_io",
+    "DEFAULTS", "PERFORMANCE_PRESETS", "PERFORMANCE_KEYS", "BOOL_PERF_KEYS", "MOTION_LEVELS",
+    "_MOTION_RANK", "_settings_lock", "_shadow_lock", "_stats_lock", "_stats_cache",
+    "_stats_time", "_cpu_previous", "_prev_io",
 }
 SELECTED = [n for n in TREE.body if
             isinstance(n, ast.FunctionDef) and n.name in FUNCTIONS or
@@ -80,12 +81,12 @@ class PerformanceTests(unittest.TestCase):
     def test_balanced_and_low_power_expand_authoritatively(self):
         """performance_patch: both presets override conflicting boolean effects."""
         expected = {
-            "balanced": dict(reduceMotion=False, transparency=True, dockMagnify=True, perfShadows=True),
-            "low-power": dict(reduceMotion=True, transparency=False, dockMagnify=False, perfShadows=False),
+            "balanced": dict(transparency=True, dockMagnify=True, perfShadows=True, powerMotionCap="full"),
+            "low-power": dict(transparency=False, dockMagnify=False, perfShadows=False, powerMotionCap="subtle"),
         }
         for preset, effects in expected.items():
             with self.subTest(preset=preset):
-                request = {"performancePreset": preset, **{k: not v for k, v in effects.items()}}
+                request = {"performancePreset": preset, **{k: (not v if isinstance(v, bool) else "off") for k, v in effects.items()}}
                 before = dict(request)
                 result = self.settings(request)
                 self.assertEqual(request, before)
@@ -107,15 +108,41 @@ class PerformanceTests(unittest.TestCase):
         self.assertTrue(custom["dockMagnify"])
         self.assertFalse(custom["transparency"])
 
+    def test_accessibility_motion_survives_power_profiles(self):
+        """Journey 4 / MP 39.2: power profiles never overwrite accessibility motion."""
+        self.settings({"performancePreset": "balanced"})
+        s = self.settings({"motionLevel": "off"})
+        self.assertEqual((s["motionLevel"], s["effectiveMotionLevel"], s["performancePreset"]), ("off", "off", "balanced"))
+        low = self.settings({"performancePreset": "low-power"})
+        self.assertEqual(low["motionLevel"], "off")          # saved accessibility choice untouched
+        self.assertEqual(low["effectiveMotionLevel"], "off")
+        self.assertEqual(low["powerMotionCap"], "subtle")
+        # Persisted across a restart
+        restarted = load_api(self.file)["get_settings"]()
+        self.assertEqual((restarted["motionLevel"], restarted["effectiveMotionLevel"]), ("off", "off"))
+        # Returning to Balanced keeps the accessibility preference respected
+        back = self.settings({"performancePreset": "balanced"})
+        self.assertEqual((back["motionLevel"], back["effectiveMotionLevel"], back["powerMotionCap"]), ("off", "off", "full"))
+        # A full-motion user gets power-capped in Low-power, restored in Balanced
+        self.settings({"motionLevel": "full"})
+        low2 = self.settings({"performancePreset": "low-power"})
+        self.assertEqual((low2["motionLevel"], low2["effectiveMotionLevel"]), ("full", "subtle"))
+        back2 = self.settings({"performancePreset": "balanced"})
+        self.assertEqual((back2["motionLevel"], back2["effectiveMotionLevel"]), ("full", "full"))
+        # Changing accessibility motion does not switch the preset label to custom
+        self.settings({"performancePreset": "low-power"})
+        self.assertEqual(self.settings({"motionLevel": "subtle"})["performancePreset"], "low-power")
+
     def test_manual_effect_resets_only_on_actual_change(self):
         """performance_patch: unchanged effects and unrelated changes retain preset."""
         for key in sorted(self.api["PERFORMANCE_KEYS"]):
             with self.subTest(effect=key):
                 current = self.settings({"performancePreset": "low-power"})
                 self.assertEqual(self.settings({key: current[key]})["performancePreset"], "low-power")
-                changed = self.settings({key: not current[key]})
+                new_value = (not current[key]) if isinstance(current[key], bool) else ("off" if current[key] != "off" else "full")
+                changed = self.settings({key: new_value})
                 self.assertEqual(changed["performancePreset"], "custom")
-                self.assertEqual(changed[key], not current[key])
+                self.assertEqual(changed[key], new_value)
         self.settings({"performancePreset": "balanced"})
         self.assertEqual(self.settings({"clock24": False})["performancePreset"], "balanced")
 
@@ -157,8 +184,8 @@ class PerformanceTests(unittest.TestCase):
         self.write.reset_mock()
         self.api["HUB"].emit.reset_mock()
         self.api["apply_native_theme"].reset_mock()
-        for request in ({}, {"performancePreset": "low-power"}, {"reduceMotion": True},
-                        {"dockMagnify": False, "perfShadows": False}):
+        for request in ({}, {"performancePreset": "low-power"}, {"reduceMotion": False},
+                        {"dockMagnify": False, "perfShadows": False, "powerMotionCap": "subtle"}):
             self.assertEqual(self.settings(request), saved)
         self.assertNoEffects()
         self.assertEqual(self.file.read_bytes(), content)
@@ -199,7 +226,8 @@ class PerformanceTests(unittest.TestCase):
         base = (self.home / ".local/share/lumina/wallpapers").resolve()
         self.assertEqual(Path(wf("user:shot.jpg")), base / "shot.jpg")
         self.assertEqual(Path(wf("user:../../etc/passwd")), base)
-        self.assertEqual(wf("/tmp/pic.jpg"), "/tmp/pic.jpg")
+        posix_abs = "/tmp/pic.jpg" if os.name == "posix" else os.path.abspath("pic.jpg")
+        self.assertEqual(wf(posix_abs), posix_abs)
         self.assertEqual(wf("aurora.jpg"), str(self.ui / "img" / "wallpapers" / "aurora.jpg"))
 
     def test_json_atomic_replace_and_malformed_fallback(self):
@@ -296,17 +324,20 @@ class StatsTests(unittest.TestCase):
         with concurrent.futures.ThreadPoolExecutor(max_workers=1) as executor:
             return executor.submit(lambda: (threading.current_thread(), self.api["stats"]())).result(timeout=5)
 
-    def test_first_sample_zero_and_shared_cpu_deltas_across_request_threads(self):
-        """stats: first sample is zero, later request threads share CPU baseline."""
+    def test_first_sample_unknown_then_shared_cpu_deltas_across_request_threads(self):
+        """MP 9.2: unknown is not zero; later request threads share the CPU baseline."""
         first_thread, first = self.threaded_sample()
-        self.assertEqual(first["cpu"], 0)
-        self.assertEqual(first["percpu"], [0, 0])
+        self.assertIsNone(first["cpu"])
+        self.assertFalse(first["cpuReady"])
+        self.assertTrue(first["cpuAvailable"])
+        self.assertEqual(first["percpu"], [None, None])
         for key in ("diskRead", "diskWrite", "netRecv", "netSent"):
-            self.assertEqual(first[key], 0)
+            self.assertIsNone(first[key])
         self.advance()
         second_thread, second = self.threaded_sample()
         self.assertIsNot(first_thread, second_thread)
         self.assertEqual(second["cpu"], 30)
+        self.assertTrue(second["cpuReady"])
         self.assertEqual(second["percpu"], [30, 30])
         self.advance()
         _, third = self.threaded_sample()
@@ -339,7 +370,7 @@ class StatsTests(unittest.TestCase):
         self.assertEqual(self.ps.cpu_times.call_count, 4)
 
     def test_cpu_guest_exclusion_iowait_and_reset(self):
-        """cpu_load: exclude guest fields from totals and treat iowait as idle."""
+        """cpu_load: exclude guest, iowait as idle, unknown/reset is None (not 0)."""
         load = self.api["cpu_load"]
         baseline = CPU()
         current = CPU(user=20, nice=10, system=10, idle=40, iowait=20, guest=500, guest_nice=700)
@@ -347,9 +378,26 @@ class StatsTests(unittest.TestCase):
         self.assertEqual(load(baseline, current._replace(guest=0, guest_nice=0)), 40)
         self.assertEqual(load(baseline, CPU(iowait=100)), 0)
         self.assertEqual(load(baseline, CPU(steal=100)), 100)
-        self.assertEqual(load(None, current), 0)
-        self.assertEqual(load(current, baseline), 0)
-        self.assertEqual(load(current, current), 0)
+        self.assertIsNone(load(None, current))          # first sample unknown
+        self.assertIsNone(load(current, baseline))      # counter reset -> unknown
+        self.assertIsNone(load(current, current))       # zero time delta -> unknown
+        self.assertIsNone(load(None, None))
+
+    def test_suspend_gap_and_hotplug_unknown_states(self):
+        """MP 9: first sample after suspend is unknown; hot-added core is unknown."""
+        self.api["stats"]()
+        self.advance()
+        self.assertEqual(self.api["stats"]()["cpu"], 30)
+        # Simulate a 300-second suspend gap
+        prev_cpu, prev_cores, prev_t = self.api["_cpu_previous"]
+        self.api["_cpu_previous"] = (prev_cpu, prev_cores, prev_t - 300)
+        self.advance(1)
+        resumed = self.api["stats"]()
+        self.assertIsNone(resumed["cpu"])
+        self.assertFalse(resumed["cpuReady"])
+        self.assertEqual(resumed["percpu"], [None, None])
+        self.advance(1)
+        self.assertEqual(self.api["stats"]()["cpu"], 30)  # recovers on next sample
 
     def test_disk_network_deltas_reset_missing_and_recovery(self):
         """stats: I/O deltas normalize elapsed time and never become negative."""
@@ -369,21 +417,21 @@ class StatsTests(unittest.TestCase):
             self.io = None if io_missing else types.SimpleNamespace(read_bytes=20, write_bytes=30)
             self.net = None if net_missing else types.SimpleNamespace(bytes_recv=40, bytes_sent=50)
             sample = self.api["stats"]()
-            self.assertTrue(all(sample[k] >= 0 for k in ("diskRead", "diskWrite", "netRecv", "netSent")))
+            self.assertTrue(all(sample[k] is None or sample[k] >= 0 for k in ("diskRead", "diskWrite", "netRecv", "netSent")))
             if io_missing:
-                self.assertEqual((sample["diskRead"], sample["diskWrite"]), (0, 0))
+                self.assertEqual((sample["diskRead"], sample["diskWrite"]), (None, None))
             if net_missing:
-                self.assertEqual((sample["netRecv"], sample["netSent"]), (0, 0))
+                self.assertEqual((sample["netRecv"], sample["netSent"]), (None, None))
 
-    def test_new_cpu_core_first_delta_zero_and_missing_frequency(self):
-        """stats: CPU hot-add and unavailable cpu_freq preserve valid samples."""
+    def test_new_cpu_core_first_delta_unknown_and_missing_frequency(self):
+        """stats: CPU hot-add core is unknown (not 0) and unavailable freq is None."""
         self.api["stats"]()
         self.advance()
         self.cores.append(CPU(user=900, idle=100))
         self.ps.cpu_freq.return_value = None
         sample = self.api["stats"]()
-        self.assertEqual(sample["percpu"], [30, 30, 0])
-        self.assertEqual(sample["freq"], 0)
+        self.assertEqual(sample["percpu"], [30, 30, None])
+        self.assertIsNone(sample["freq"])
 
 
 class ScriptParser(HTMLParser):

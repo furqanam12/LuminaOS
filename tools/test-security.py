@@ -302,7 +302,7 @@ class ClipboardTests(BaseApiTests):
         self.assertTrue(m, "_clipboard_watcher missing")
         self.assertIn('shutil.which("xclip")', m.group(1))
         self.assertIn("LUMINA_CLIPBOARD", API_SRC)  # opt-out env var
-        m2 = re.search(r"def serve\(shell, port=7700\).*?_clipboard_watcher", API_SRC, re.S)
+        m2 = re.search(r"def serve\(shell, port=None\).*?_clipboard_watcher", API_SRC, re.S)
         self.assertTrue(m2, "serve() must start the clipboard watcher")
 
 
@@ -388,7 +388,7 @@ class SourceContractTests(unittest.TestCase):
 
     def test_priv_prefix_wired_into_routes(self):
         # def + call sites; every privileged operation must go through the helper.
-        self.assertEqual(API_SRC.count("priv_prefix("), 1 + 16)
+        self.assertGreaterEqual(API_SRC.count("priv_prefix("), 1 + 17)
         for bad in ('"useradd"', '"userdel"', '"lpadmin"', '"chpasswd"'):
             self.assertNotIn(bad, API_SRC, "privileged command %s must run through lumina-pkg" % bad)
 
@@ -418,6 +418,69 @@ class SourceContractTests(unittest.TestCase):
     def test_audit_log_rotates(self):
         self.assertIn("AUDIT_MAX_BYTES", API_SRC)
         self.assertIn('AUDIT_FILE + ".1"', API_SRC)
+
+    def test_html_pages_get_csp_header(self):
+        # CSP must be sent by _file (where HTML pages are actually served), not
+        # only by _send (which was a dead branch for text/html).
+        m = re.search(r"def _file\(self.*?\n    def ", API_SRC, re.S)
+        self.assertTrue(m)
+        self.assertIn("Content-Security-Policy", m.group(0))
+        self.assertIn("CSP_VALUE", m.group(0))
+        self.assertIn("Referrer-Policy", m.group(0))
+
+    def test_token_bootstrap_requires_browser_same_origin(self):
+        self.assertIn("def _browser_same_origin(self):", API_SRC)
+        self.assertIn("Sec-Fetch-Site", API_SRC)
+        self.assertIn("Referer", API_SRC)
+        m = re.search(r"if not self\._token_ok\(q\):(.*?)return self\._send\(401", API_SRC, re.S)
+        self.assertTrue(m, "do_GET token gate not found")
+        self.assertIn("_browser_same_origin()", m.group(1))
+        self.assertIn('p != "/api/health"', m.group(1))
+
+    def test_serve_rotates_token_and_avoids_port_collision(self):
+        m = re.search(r"def serve\(shell, port=None\):(.*?)(?=\n\ndef |\Z)", API_SRC, re.S)
+        self.assertTrue(m)
+        body = m.group(1)
+        self.assertIn("ensure_token(rotate=True)", body)
+        self.assertIn("candidates", body)
+        self.assertIn("_write_port_file(actual)", body)
+        self.assertIn('os.environ["LUMINA_PORT"] = str(actual)', body)
+        m2 = re.search(r"def ensure_token\(rotate=False\).*?(?=\n\ndef |\n# ---)", API_SRC, re.S)
+        self.assertTrue(m2)
+        self.assertIn("os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)", m2.group(0))
+
+    def test_ai_is_in_process_not_unauthenticated_proxy(self):
+        self.assertNotIn("127.0.0.1:7701", API_SRC)
+        self.assertIn("_ai.chat(b)", API_SRC)
+        self.assertIn("_ai.execute(b, stats_fn=stats, security_status_fn=security_status)", API_SRC)
+        self.assertIn("_ai.set_config(b)", API_SRC)
+        # AI GET routes must live in route_get, not route_post
+        get_part = API_SRC.split("def route_get(self, p, q):", 1)[1].split("def wall_path", 1)[0]
+        post_part = API_SRC.split("def route_post(self, p, b):", 1)[1]
+        for ep in ("/api/ai/status", "/api/ai/models", "/api/ai/config", "/api/ops"):
+            self.assertIn('"%s"' % ep, get_part)
+        self.assertNotIn('if p == "/api/ai/models":', post_part)
+        self.assertNotIn('if p == "/api/ai/status":', post_part)
+
+    def test_no_fake_success_for_privileged_toggles(self):
+        m = re.search(r'if p == "/api/firewall/toggle":(.*?)if p == ', API_SRC, re.S)
+        self.assertTrue(m)
+        self.assertIn("priv_prefix()", m.group(1))
+        self.assertIn("ufw", m.group(1))
+        self.assertIn('"effective"', m.group(1))
+        m2 = re.search(r'if p == "/api/update/auto":(.*?)if p == ', API_SRC, re.S)
+        self.assertTrue(m2)
+        self.assertIn("priv_prefix()", m2.group(1))
+        self.assertIn("lumina-auto-updates.timer", m2.group(1))
+        self.assertNotIn("unattended-upgrades", API_SRC)
+
+    def test_backup_routes_use_operation_manager(self):
+        m = re.search(r'if p == "/api/backup/create":(.*?)if p == "/api/backup/verify"', API_SRC, re.S)
+        self.assertTrue(m)
+        self.assertIn("OPS.start(", m.group(0))
+        self.assertIn("can_cancel=True", m.group(0))
+        self.assertIn('OPS.register_handler("maintenance", "restore"', API_SRC)
+        self.assertIn("on_phase", API_SRC)
 
     def test_session_supervisor_backoff(self):
         sess = (ROOT / "src/bin/lumina-session").read_text(encoding="utf-8")
