@@ -1,6 +1,6 @@
 # LuminaOS 1.1 release kit
 
-This directory contains the release-readiness material for LuminaOS 1.1 “Aurora Update 1”.
+This directory contains the release-readiness material for LuminaOS 1.1 “Aurora”.
 
 | File | Purpose |
 |---|---|
@@ -14,6 +14,6 @@ This directory contains the release-readiness material for LuminaOS 1.1 “Auror
 
 ## Current status
 
-Source implementation and automated validation are complete. The ISO build and all guest acceptance items are pending because the preparation host did not have enough free workspace disk space or a detected VirtualBox installation.
+Source implementation and automated validation are complete (384 checks across 16 suites; 6 versioned `.deb` packages built on Debian 13). The ISO build and all guest acceptance items are still pending: no ISO has been built or booted from this tree yet. See `RELEASE_STATUS.md` for the current status and required next steps.
 
 Do not mark the release complete until `RELEASE_CHECKLIST.md` is finished and `SIGNOFF_TEMPLATE.md` is approved.

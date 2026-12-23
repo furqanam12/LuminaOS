@@ -1,6 +1,6 @@
-# LuminaOS 1.1 “Aurora Update 1” — release notes
+# LuminaOS 1.1 “Aurora” — release notes
 
-LuminaOS 1.1 is an update to the 1.0 Aurora release. It keeps the same design language and system architecture while adding performance controls, a cleaner installer experience, first-run setup, accessibility options, productivity improvements and compatibility tooling.
+LuminaOS 1.1 is an update to the 1.0 release. It keeps the same design language and system architecture while adding performance controls, a cleaner installer experience, first-run setup, accessibility options, productivity improvements and compatibility tooling.
 
 ## Highlights
 

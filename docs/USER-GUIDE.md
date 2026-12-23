@@ -55,4 +55,4 @@ switching (English + Urdu) is under Time & language / Accessibility (Alt+Shift).
 Reduces optional downloads on metered connections; security updates stay visible.
 
 ## Offline documentation
-Urdu guide: `/usr/share/doc/lumina-os/USER-GUIDE-UR.md` (also in `Docs/` in the source tree).
+Urdu guide: `/usr/share/doc/lumina-os/USER-GUIDE-UR.md` (also in `docs/` in the source tree).

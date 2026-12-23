@@ -1,13 +1,13 @@
 # LuminaOS 1.1 release validation checklist
 
-Use this file as the go/no-go record for the 1.1 “Aurora Update 1” release. Source-level checks are already complete. Every item marked **[GUEST]** requires a built ISO and a booted LuminaOS VM; those items are deliberately not marked complete in this package.
+Use this file as the go/no-go record for the 1.1 “Aurora” release. Source-level checks are already complete. Every item marked **[GUEST]** requires a built ISO and a booted LuminaOS VM; those items are deliberately not marked complete in this package.
 
 ## 0. Current status
 
 | Area                             | Status       | Evidence                                                       |
 | -------------------------------- | ------------ | -------------------------------------------------------------- |
 | Source implementation            | **Complete** | Combined source tree under `src/`, `system/`, `tools/`         |
-| Automated Python/syntax tests    | **Pass**     | `bash tools/run-tests.sh` (377 checks)                          |
+| Automated Python/syntax tests    | **Pass**     | `bash tools/run-tests.sh` (384 checks)                          |
 | Automated desktop behavior tests | **Pass**     | `test-performance.js`                                          |
 | ISO build                        | **Pending**  | Must run on Linux with >= 8 GiB free disk                      |
 | Guest VM acceptance              | **Pending**  | See `QA_MATRIX.md`                                             |

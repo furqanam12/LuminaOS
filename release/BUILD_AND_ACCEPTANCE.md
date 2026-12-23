@@ -9,10 +9,10 @@ If you are preparing the build from Windows, use the dedicated workflow in `rele
 Quick sequence:
 
 ```powershell
-cd "C:\Users\Muhammad Furqan Amin\Downloads\New folder\LuminaOS-performance"
+cd "E:\LuminaOS\Source\LuminaOS-1.1-tree"
 .\release\wsl2\prepare-wsl2.ps1
-.\release\wsl2\build-in-wsl.ps1
-.\release\wsl2\vm-acceptance.ps1
+.\release\wsl2\build-in-wsl.ps1 -Source (Get-Location).Path
+.\release\wsl2\vm-acceptance.ps1 -Source (Get-Location).Path
 ```
 
 ## Host requirements
@@ -28,7 +28,7 @@ The Windows host used to prepare this release kit had only about **7 GiB free** 
 ## Clean build
 
 ```bash
-cd /path/to/LuminaOS-performance
+cd /path/to/LuminaOS-1.1-tree
 bash tools/run-tests.sh
 bash build.sh          # uses sudo internally; keeps your gpg keyring for signing
 ```
@@ -41,7 +41,7 @@ chmod +x tools/build-release.sh
 ```
 
 The wrapper checks dependencies and disk space, runs `tools/run-tests.sh`
-(syntax checks and all eight test suites), starts the build, verifies the ISO
+(syntax checks and all 16 test suites), starts the build, verifies the ISO
 checksum, verifies the GPG signature when signing is enabled, and writes
 `release/build-manifest.json`.
 

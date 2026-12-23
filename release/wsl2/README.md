@@ -17,7 +17,7 @@ Open **PowerShell as Administrator** if WSL is not installed yet:
 
 ```powershell
 Set-ExecutionPolicy -Scope Process Bypass -Force
-cd "C:\Users\Muhammad Furqan Amin\Downloads\New folder\LuminaOS-performance"
+cd "E:\LuminaOS\Source\LuminaOS-1.1-tree"
 .\release\wsl2\prepare-wsl2.ps1
 ```
 
@@ -40,15 +40,15 @@ The script:
 ## Step 2 — build the ISO
 
 ```powershell
-cd "C:\Users\Muhammad Furqan Amin\Downloads\New folder\LuminaOS-performance"
-.\release\wsl2\build-in-wsl.ps1
+cd "E:\LuminaOS\Source\LuminaOS-1.1-tree"
+.\release\wsl2\build-in-wsl.ps1 -Source (Get-Location).Path
 ```
 
 The wrapper runs:
 
 - dependency installation inside WSL,
 - a timestamped source staging copy inside the WSL ext4 filesystem,
-- all four local test suites,
+- the full local test suite (`tools/run-tests.sh`),
 - `tools/build-release.sh`,
 - artifact copy-back to `E:\LuminaOS-Artifacts`.
 
@@ -65,7 +65,7 @@ E:\LuminaOS-Artifacts\build-manifest.json
 Install VirtualBox 7.x if needed. Then:
 
 ```powershell
-.\release\wsl2\vm-acceptance.ps1
+.\release\wsl2\vm-acceptance.ps1 -Source (Get-Location).Path
 ```
 
 The script refuses to overwrite an existing VM with the same name. Use `-VMName` to choose a different name.

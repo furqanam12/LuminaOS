@@ -8,7 +8,7 @@ and on a Debian 13 VirtualBox guest (Linux 6.12.117+deb13-amd64).
 
 ```
 Implementation:               In progress (all 7 implementation stages complete in source)
-Automated source tests:       Passed — 377 checks on Windows AND Debian 13 Linux
+Automated source tests:       Passed — 384 checks on Windows AND Debian 13 Linux
 Linux runtime verification:   Partial — 6 .deb packages built, systemd units verified,
                               /proc benchmarks + installed-system check run; no ISO rebuilt yet
 VM validation:                Partial — older installed VM booted over SSH; new ISO not built/booted
@@ -24,6 +24,12 @@ Release approval:             Pending (71-check gate: 41 evidenced, 30 pending, 
 > a broken `build.sh` install loop, LLM-output XSS, and an unsafe backup restore.
 > All of these are now fixed and regression-tested; see the table below and
 > `docs/TECHNICAL-DELIVERABLES.md`.
+>
+> **Independent audit (LUMI-4, 24 Dec 2026):** a read-only audit against the
+> Master Plan and Technical Assessment found 10 P1 and ~20 P2 issues. All code
+> items were fixed in commits `800a086` and `1adde57`; documentation items were
+> fixed in the follow-up documentation commit. The suite now reports 384 checks
+> across 16 suites.
 
 ## Summary of what was fixed and built
 
@@ -42,14 +48,14 @@ Release approval:             Pending (71-check gate: 41 evidenced, 30 pending, 
 ## Evidence (24 December 2026)
 
 ```
-tools/run-tests.sh (Windows host)         377 checks passed
-tools/run-tests.sh (Debian 13 guest)      377 checks passed
-tools/test-security.py                    48 OK   tools/test-security-policy.py  22 OK
+tools/run-tests.sh (Windows host)         384 checks passed
+tools/run-tests.sh (Debian 13 guest)      384 checks passed
+tools/test-security.py                    48 OK   tools/test-security-policy.py  23 OK
 tools/test-features.py                    28 OK   tools/test-platform.py         40 OK
 tools/test-stage2.py                      17 OK   tools/test-stage3.py           11 OK
-tools/test-stage4.py                       9 OK   tools/test-stage5.py           11 OK
-tools/test-stage6.py                      12 OK   tools/test-pyramid.py           4 OK
-tools/test-ai.py                          22 OK   tools/test-installer.py         8 OK
+tools/test-stage4.py                       9 OK   tools/test-stage5.py           12 OK
+tools/test-stage6.py                      16 OK   tools/test-pyramid.py           4 OK
+tools/test-ai.py                          22 OK   tools/test-installer.py         9 OK
 tools/test-release.py                      8 OK   tools/test-motion.py           14 OK
 tools/test-performance.py                 98 OK   tools/test-performance.js     25 OK
 packaging/build-packages.sh (Debian 13)   6 .deb packages built (dpkg-deb 1.22.22)

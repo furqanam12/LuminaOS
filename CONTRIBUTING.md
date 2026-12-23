@@ -21,7 +21,7 @@ GRUB ─► Plymouth ─► LightDM autologin ─► lumina-session
 ## Repository Layout
 
 ```
-LuminaOS-performance/
+LuminaOS-1.1-tree/
 ├── build.sh                  # ISO builder (debootstrap chroot → squashfs → grub-mkrescue)
 ├── iso-grub.cfg              # GRUB menu entries
 ├── packages.list             # Extra Debian packages for the live system

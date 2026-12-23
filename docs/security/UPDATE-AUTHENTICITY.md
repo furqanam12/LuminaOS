@@ -39,7 +39,7 @@ signature establishes who built the artifact.
 - Debian APT packages from signed Debian repositories; the Security Centre flags insecure
   APT options (`trusted=yes`, `allow-insecure`).
 - Lumina desktop packages are built from this tree as versioned `.deb` packages with a
-  locally signed APT repository (see `docs/PACKAGING.md` when added in Stage 4).
+  locally signed APT repository (see `docs/PACKAGING.md`).
 - Failed/interrupted updates leave a journal that drives the recovery UI
   (`/api/update/history` `recoveryNeeded`, `lumina-pkg recover`).
 

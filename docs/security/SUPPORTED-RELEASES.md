@@ -2,13 +2,13 @@
 
 **Owner:** Release subsystem owner
 **Review trigger:** every release; reviewed when a version reaches end of support.
-**Compliance tests:** `tools/test-release.py`, `docs/RELEASE-GATES` (release gate tool in Stage 7).
+**Compliance tests:** `tools/test-release.py`, `tools/release-gate.py`.
 
 ## Current status (23 Dec 2026)
 
 | Version | Codename | Status | Notes |
 |---|---|---|---|
-| 1.0 | Aurora | Archived | Original live/install ISO in `E://LuminaOS//ISO` |
+| 1.0 | Aurora | Archived | Original live/install ISO in `E:/LuminaOS/ISO` |
 | 1.0.1 | — | Archived fix pass | Ported into 1.1 tree |
 | 1.1 | Aurora | **Source patch stage — not a stable release** | Security, reliability, packaging work in progress; ISO must be rebuilt on Debian/Ubuntu |
 

@@ -42,8 +42,8 @@
   stages 2-6, QA pyramid, AI, installer, release, motion, Python performance
   and JavaScript performance.  CI, the release wrapper and the build docs now
   use it; the JS performance suite was updated for the new motion CSS/desktop
-  startup timers and all 25 JS / 98 Python performance checks pass (377 checks
-  total).
+  startup timers and all 25 JS / 98 Python performance checks pass (384 checks
+  total across 16 suites).
 - **GPG-signed ISO support.** `tools/sign-iso.sh` creates and verifies a
   detached ASCII-armored `.asc` signature.  `build.sh` and
   `tools/build-release.sh` sign when `LUMINA_GPG_KEY` is set; CI imports an
@@ -72,6 +72,10 @@
   requirement honestly.
 
 ## 1.1-acceptance UI follow-up (this tree, unreleased)
+
+> **Later change:** the in-shell HTML lock overlay described in this entry was
+> retired; session locking is now delegated to `light-locker` / the LightDM
+> greeter (see `docs/security/SESSION-ISOLATION.md`).
 
 - **An installed session now opens on the lock screen.** LuminaOS signs the
   desktop user in automatically (the live ISO depends on it), so the desktop

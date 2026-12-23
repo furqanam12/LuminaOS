@@ -168,7 +168,7 @@ asking them to install basics first:
 
 ```
 Implementation:               In progress (all 7 implementation stages complete in source)
-Automated source tests:       Passed — 377 checks on Windows AND Debian 13 Linux
+Automated source tests:       Passed — 384 checks on Windows AND Debian 13 Linux
 Linux runtime verification:   Partial — 6 .deb packages built, systemd units verified,
                               /proc benchmarks + installed-system check run; no ISO rebuilt yet
 VM validation:                Partial — older installed VM booted over SSH; new ISO not built/booted
@@ -199,7 +199,7 @@ See `KNOWN-ISSUES.md` for honest disclosure of every open gate.
 - `docs/OWNERSHIP.md` + `CODEOWNERS` — subsystem ownership and 12-field task record.
 - `docs/architecture/ADR-001..010` — architectural decision records.
 - `docs/security/` — 10 living security policy documents.
-- `docs/ROADMAP.md` — 1.0 to 3.0 maturity milestones; `KNOWN-ISSUES.md` — open gates.
+- `ROADMAP.md` — 1.0 to 3.0 maturity milestones; `KNOWN-ISSUES.md` — open gates.
 - `docs/USER-GUIDE.md` / `docs/USER-GUIDE-UR.md` — offline English and Urdu guides.
 - `docs/TECHNICAL-DELIVERABLES.md` — implementation traceability against both PDF reports.
 

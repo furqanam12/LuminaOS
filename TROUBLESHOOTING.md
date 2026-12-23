@@ -22,22 +22,18 @@ Common issues and how to fix them.
 **Fix:** Check `nmcli networking` output. Ensure `firmware-linux` and `firmware-iwlwifi` are installed (they are in the base package list). Try `sudo systemctl restart NetworkManager`.
 
 ### SSH not reachable from host
-**Cause:** The NAT port-forward rule hasn't been created, or sshd isn't running in the guest.
-**Fix:** Run `LuminaOS Terminal.cmd` from Windows — it sets up the port forward automatically. If that fails, inside the VM run:
-```
-curl -s 10.0.2.2:8000/lumina-ssh.sh | sh
-```
-(You need `python -m http.server 8000` serving `$env:TEMP\\opencode\\www` on the host.)
+**Cause:** LuminaOS ships only the OpenSSH client (`openssh-client`), not an SSH server, and a VirtualBox NAT adapter has no port-forward rule by default.
+**Fix:** Inside the guest, install and start an SSH server (`sudo apt install openssh-server && sudo systemctl enable --now ssh`). In VirtualBox, add a NAT port-forward rule (Settings → Network → Advanced → Port Forwarding, e.g. host port 2222 → guest port 22) or switch the adapter to Bridged, then connect with `ssh -p 2222 <user>@127.0.0.1`.
 
 ## Shell & UI
 
 ### Glass/transparency is slow or CPU-bound
 **Cause:** WebKit hardware acceleration is forcing GPU compositing on a VM without 3D.
-**Fix:** The shell now auto-detects VirtualBox/VMware/QEMU and sets `LUMINA_GPU=never`. To override, run:
+**Fix:** The shell keeps WebKit hardware acceleration on by default (`LUMINA_GPU=always`), including on VMs, because forcing `never` on llvmpipe made the compositor drop the wallpaper and frosted panels and render the desktop black. To force software rendering explicitly, run:
 ```
-LUMINA_GPU=always lumina-shell
+LUMINA_GPU=never lumina-shell
 ```
-or set `LUMINA_GPU=never` to force software rendering everywhere.
+or set `LUMINA_GPU=never` in the session environment. `LUMINA_GPU=always` is the default.
 
 ### Animations feel sluggish
 **Cause:** `reduceMotion` is off on slower hardware.
@@ -50,8 +46,8 @@ or set `LUMINA_GPU=never` to force software rendering everywhere.
 ## API
 
 ### `401 authentication required` from the API
-**Cause:** A mutating POST was made without a valid `X-Lumina-Token`.
-**Fix:** The JS client (`lumina.js`) handles this automatically — it fetches a token from `/api/auth/token` and retries. If calling the API manually, first GET `/api/auth/token`, then send `X-Lumina-Token` on subsequent POSTs.
+**Cause:** A POST or data GET was made without a valid `X-Lumina-Token`.
+**Fix:** The JS client (`lumina.js`) handles this automatically — it fetches a token from `/api/auth/token` and retries. If calling the API manually, read the per-session token from `~/.cache/lumina/api-token` (mode 0600) and send it as `X-Lumina-Token` (or `?token=` for SSE/`<img>` URLs).
 
 ### API endpoint returns 500
 **Cause:** A subprocess call failed (e.g. `nmcli`, `xrandr`, `systemctl` not available).
@@ -73,8 +69,8 @@ or set `LUMINA_GPU=never` to force software rendering everywhere.
 **Cause:** Missing build dependencies or no network access to Debian mirrors.
 **Fix:** Install the host tools listed in `build.sh` (`debootstrap`, `squashfs-tools`, `xorriso`, `grub-pc-bin`, etc.) and ensure you can reach `deb.debian.org`.
 
-### ISO is too large (784 MB)
-**Cause:** Firefox ESR and many packages are included.
+### ISO build is large or runs out of disk
+**Cause:** Firefox ESR and the full daily-driver package set are included; the build needs at least 8 GiB free on the build filesystem (see `README.md`).
 **Fix:** Remove optional packages from `packages.list` (e.g. `firefox-esr`) and rebuild.
 
 ## Logs
