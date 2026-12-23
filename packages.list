@@ -12,6 +12,7 @@ xdotool
 x11-utils
 x11-xserver-utils
 xinput
+xss-lock
 imagemagick
 papirus-icon-theme
 fonts-inter
@@ -41,6 +42,7 @@ plymouth
 plymouth-label
 lightdm
 slick-greeter
+light-locker
 calamares
 calamares-settings-debian
 firefox-esr
@@ -146,3 +148,18 @@ wine
 wine64
 winetricks
 binfmt-support
+# AI Assistant - Ollama for local LLM inference (Nous Hermes models)
+# Installed via script: curl -fsSL https://ollama.ai/install.sh | sh
+
+# Session lock (trusted LightDM greeter locker), Urdu/Arabic fonts, accessibility,
+# brightness control and screenshot OCR used by Settings / AI / Snip.
+fonts-noto-nastaliq-urdu
+fonts-noto-core
+onboard
+brightnessctl
+tesseract-ocr
+tesseract-ocr-eng
+tesseract-ocr-urd
+
+# Accessibility: sticky keys (xkbset)
+x11-xkb-utils

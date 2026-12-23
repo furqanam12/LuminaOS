@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Update Centre
+GenericName=System Updates
+Comment=Check and install system and security updates
+Exec=lumina-app updates
+Icon=lumina-updates
+Categories=System;Settings;
+Keywords=update;upgrades;security;packages;apt;
+StartupWMClass=lumina-updates
+StartupNotify=false
+Terminal=false
+Name[ur]=اپ ڈیٹ سینٹر
+Comment[ur]=سسٹم اپ ڈیٹس

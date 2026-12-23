@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html class="dark"><head><meta charset="utf-8"><title>Update Centre</title>
+<link rel="stylesheet" href="/ui/css/lumina.css"><link rel="stylesheet" href="/ui/css/window.css">
+<style>
+  .wrap { display: flex; flex-direction: column; height: 100%; background: var(--bg-win); }
+  .hero { padding: 18px 26px 14px; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 16px; }
+  .hero .icon { width: 52px; height: 52px; flex: none; }
+  .hero .icon img { width: 100%; height: 100%; }
+  .content { flex: 1; overflow-y: auto; padding: 16px 26px 24px; }
+  .item { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 9px 14px; border-bottom: 1px solid var(--line); font-size: 12.5px; }
+  .item:last-child { border-bottom: 0; }
+  .item b { font-weight: 500; }
+  .item .d { color: var(--fg-2); font-size: 11.5px; margin-top: 2px; }
+  .rowbtns { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .h2 { font-size: 13px; font-weight: 600; color: var(--fg-2); margin: 18px 0 8px; }
+  .banner { padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--card); margin-bottom: 12px; font-size: 12.5px; line-height: 1.55; }
+  .bar { height: 7px; border-radius: 4px; background: rgba(128,128,128,.22); overflow: hidden; margin-top: 8px; display: none; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .25s ease; }
+  .msg { margin-top: 10px; font-size: 12.5px; color: var(--fg-2); line-height: 1.5; }
+  .msg.err { color: #ff6b6b; }
+  .pill { padding: 2px 8px; border-radius: 999px; font-size: 11px; border: 1px solid var(--line); color: var(--fg-2); }
+  .pill.ok { color: #34c759; border-color: #34c75966; }
+  .pill.warn { color: #ff9f0a; border-color: #ff9f0a66; }
+  .pill.sec { color: #ff6b6b; border-color: #ff6b6b66; }
+  .btn svg { width: 14px; height: 14px; vertical-align: -2px; }
+</style></head>
+<body>
+<div class="wrap">
+  <div class="hero">
+    <div class="icon"><img src="/ui/img/apps/updates.svg" alt=""></div>
+    <div><h1>Update Centre</h1><div class="muted" id="sub">System and security updates</div></div>
+  </div>
+  <div class="content">
+    <div class="banner" id="channel-note">Checking release channel…</div>
+    <div class="rowbtns">
+      <button class="btn primary" id="chk">Check for updates</button>
+      <button class="btn" id="ins" style="display:none">Install all</button>
+      <label class="muted" style="font-size:12px;display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="prebak" checked> Create a personal backup first</label>
+    </div>
+    <div class="bar" id="bar"><i id="bar-fill"></i></div>
+    <div class="msg" id="msg" role="status"></div>
+
+    <div class="h2">Pending updates</div>
+    <div class="card" style="padding:0" id="pending"><div class="item"><span class="d">Checking…</span></div></div>
+
+    <div class="h2" id="rec-h" style="display:none">Interrupted update</div>
+    <div class="card" id="rec" style="display:none;padding:14px 16px;margin-bottom:12px">
+      <b>A previous update did not finish</b>
+      <div class="muted" style="margin:4px 0 10px;font-size:12px">Package consistency can be checked and repaired without touching your personal files.</div>
+      <button class="btn primary small" id="repair">Repair package updates</button>
+    </div>
+
+    <div class="h2">Automatic security updates</div>
+    <div class="card" style="padding:12px 14px"><div class="item" style="padding:0;border:0">
+      <span><b>Daily security updates</b><div class="d" id="au-mech">Checking…</div></span>
+      <input type="checkbox" id="au" aria-label="Automatic daily security updates">
+    </div></div>
+
+    <div class="h2">Update history</div>
+    <div class="card" style="padding:0" id="history"><div class="item"><span class="d">Loading…</span></div></div>
+  </div>
+</div>
+<script src="/ui/js/lumina.js"></script><script src="/ui/js/window.js"></script>
+<script>
+const L = Lumina, $ = s => document.querySelector(s), esc = L.esc;
+let pending = [];
+function setMsg(t, err) { const m = $('#msg'); m.textContent = t || ''; m.className = 'msg' + (err ? ' err' : ''); }
+function renderUpdates(r) {
+  pending = (r && r.updates) || [];
+  const n = pending.length, sec = (r && r.securityCount) || 0;
+  $('#sub').textContent = r && r.ok ? (n ? n + ' update(s) available' + (sec ? ', ' + sec + ' security' : '') : 'You are up to date') : 'Status unavailable';
+  $('#ins').style.display = n ? '' : 'none';
+  const size = r && r.downloadSize ? `<div class="d">Download size: ${esc(r.downloadSize)}${r.dataSaver ? ' · Data Saver reduces optional downloads; security updates remain visible' : ''}</div>` : '';
+  $('#pending').innerHTML = n ? `<div class="item"><span><b>${n} package(s)</b>${size}</span></div>` + pending.map(u =>
+    `<div class="item"><span><b>${esc(u.name)}</b><div class="d">${esc(u.from || '?')} → ${esc(u.to)}${u.security ? ' · security' : ''}</div></span>
+      ${u.security ? '<span class="pill sec">Security</span>' : '<span class="pill">Update</span>'}</div>`).join('')
+    : `<div class="item"><span class="d">${r && r.ok ? 'No pending updates.' : esc((r && r.error) || 'Could not check for updates while offline.')}</span></div>`;
+}
+async function check() {
+  setMsg('Checking for updates (simulation only)…');
+  const r = await L.get('/api/updates/check', { refresh: '1' });
+  renderUpdates(r);
+  setMsg(r && r.ok ? 'Checked ' + new Date().toLocaleTimeString() + '. Nothing has been installed yet.' : ((r && r.error) || 'Update check failed.'), !(r && r.ok));
+}
+async function installAll() {
+  if (!pending.length) return;
+  const ok = await L.dialog({ title: 'Install all updates?', text: pending.length + ' package(s) will be installed. ' + ($('#prebak').checked ? 'A personal backup will be created first.' : 'No backup will be created (not recommended).') + ' Security updates are never hidden by Data Saver.', buttons: ['Install', 'Cancel'] });
+  if (ok !== true) return;
+  if ($('#prebak').checked) {
+    setMsg('Creating a personal backup first…');
+    const b = await L.runOp('/api/backup/create', { dest: '~/lumina-backup-before-update.tar.gz', scopes: ['settings'] });
+    if (!b.ok) { setMsg('Backup failed: ' + (b.error || 'unknown') + '. Updates were not started.', true); return; }
+  }
+  setMsg('Installing updates…');
+  $('#bar').style.display = ''; $('#bar-fill').style.width = '8%';
+  const r = await L.post('/api/update/install', {});
+  $('#bar-fill').style.width = '100%';
+  setMsg(r && r.ok ? 'Update finished.' : ((r && r.msg) || (r && r.error) || 'Update failed.'), !(r && r.ok));
+  loadHistory(); check();
+}
+async function loadHistory() {
+  const h = await L.get('/api/update/history').catch(() => ({}));
+  const items = (h && h.history) || [];
+  $('#history').innerHTML = items.length ? items.slice(0, 12).map(x =>
+    `<div class="item"><span><b>${esc(x.kind || 'update')} — ${esc(x.state || '')}</b><div class="d">${new Date((x.time || 0) * 1000).toLocaleString()}${x.detail ? ' · ' + esc(x.detail) : ''}</div></span></div>`).join('')
+    : '<div class="item"><span class="d">No update history yet.</span></div>';
+  if (h && h.recoveryNeeded) { $('#rec').style.display = ''; $('#rec-h').style.display = ''; }
+}
+async function loadAuto() {
+  const r = await L.get('/api/update/auto/get').catch(() => ({}));
+  $('#au').checked = !!r.enabled;
+  $('#au-mech').textContent = (r.enabled ? 'Enabled' : 'Disabled') + ' — ' + (r.mechanism || 'lumina-auto-updates.timer');
+}
+async function init() {
+  $('#chk').innerHTML = L.icon('refresh') + ' Check for updates';
+  $('#ins').innerHTML = L.icon('update') + ' Install all';
+  $('#chk').onclick = check;
+  $('#ins').onclick = installAll;
+  $('#repair').onclick = async () => {
+    setMsg('Repairing package database…');
+    const r = await L.post('/api/update/recover', {});
+    setMsg(r.ok ? (r.msg || 'Repaired.') : (r.msg || r.error || 'Repair failed.'), !r.ok);
+    if (r.ok) { $('#rec').style.display = 'none'; $('#rec-h').style.display = 'none'; }
+    loadHistory();
+  };
+  $('#au').onchange = async e => {
+    const want = e.target.checked;
+    const r = await L.post('/api/update/auto', { enable: want });
+    if (!r || !r.ok) { e.target.checked = !want; setMsg((r && (r.error || r.msg)) || 'Could not change auto-updates.', true); }
+    else setMsg('Automatic security updates ' + (want ? 'enabled.' : 'disabled.'));
+    loadAuto();
+  };
+  const info = await L.get('/api/updates/info').catch(() => ({}));
+  const cur = (info.channels || []).find(c => c.id === info.current) || {};
+  $('#channel-note').innerHTML = '<b>Channel: ' + esc(cur.label || 'Stable') + '</b> — ' + esc(cur.description || '') + ' Security updates are always visible, including in Data Saver mode.';
+  await Promise.all([check(), loadHistory(), loadAuto()]);
+}
+LWin.init({ icon: '/ui/img/apps/updates.svg', title: 'Update Centre' }).then(init);
+</script>
+</body></html>

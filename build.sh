@@ -75,8 +75,16 @@ echo "==> Installing Lumina shell, apps and system config"
 L="$CH/usr/share/lumina"
 sudo rm -rf "$L"; sudo mkdir -p "$L" "$CH/usr/libexec/lumina"
 sudo rsync -a --exclude __pycache__ "$SRC/ui" "$SRC/lib" "$SRC/data" "$L/"
+# Offline user documentation (English + Urdu) and localization catalogues
+sudo mkdir -p "$CH/usr/share/doc/lumina-os"
+sudo install -m 644 "$HERE/docs/USER-GUIDE.md" "$HERE/docs/USER-GUIDE-UR.md" "$CH/usr/share/doc/lumina-os/"
 for b in lumina-shell lumina-app lumina-ctl lumina-session lumina-install lumina-terminal lumina-snapshot lumina-android; do sudo install -m 755 "$SRC/bin/$b" "$CH/usr/bin/$b"; done
 sudo install -m 755 "$SRC/libexec/lumina-pkg" "$CH/usr/libexec/lumina/lumina-pkg"
+# Optional standalone AI debug wrapper (never enabled as a system service).
+# Normal /api/ai/* endpoints are served in-process by api.py as the desktop user.
+sudo install -m 755 "$SRC/libexec/lumina-ai-service" "$CH/usr/libexec/lumina/lumina-ai-service"
+sudo mkdir -p "$CH/usr/lib/systemd/user"
+sudo install -m 644 "$SRC/libexec/lumina-ai-service.service" "$CH/usr/lib/systemd/user/lumina-ai.service"
 # auto-updates units (the shipped 1.1 tree never installed them)
 sudo install -m 644 "$SRC/libexec/lumina-auto-updates.service" "$CH/usr/lib/systemd/system/lumina-auto-updates.service"
 sudo install -m 644 "$SRC/libexec/lumina-auto-updates.timer" "$CH/usr/lib/systemd/system/lumina-auto-updates.timer"
@@ -85,7 +93,14 @@ sudo mkdir -p "$CH/usr/share/icons/hicolor/scalable/apps"
 for f in "$SRC"/ui/img/apps/*.svg; do sudo install -m 644 "$f" "$CH/usr/share/icons/hicolor/scalable/apps/lumina-$(basename "$f")"; done
 sudo mkdir -p "$CH/usr/share/themes"; sudo rm -rf "$CH"/usr/share/themes/Lumina-*; sudo cp -r "$HERE"/build/themes/Lumina-* "$CH/usr/share/themes/"
 sudo rsync -a --chown=root:root "$SYS/" "$CH/"
-sudo chmod 0440 "$CH/etc/sudoers.d/lumina"
+# Live-only cleanup at install time (Calamares shellprocess -> lumina-live-cleanup)
+sudo install -m 755 "$SRC/libexec/lumina-live-cleanup" "$CH/usr/libexec/lumina/lumina-live-cleanup"
+sudo install -m 755 "$SRC/libexec/lumina-rescue" "$CH/usr/libexec/lumina/lumina-rescue"
+sudo mkdir -p "$CH/etc/calamares/modules"
+sudo install -m 644 "$SYS/etc/calamares/modules/lumina-cleanup.conf" "$CH/etc/calamares/modules/lumina-cleanup.conf"
+sudo install -m 644 "$SYS/etc/calamares/modules/users.conf" "$CH/etc/calamares/modules/users.conf"
+sudo install -m 644 "$HERE/tools/calamares-add-cleanup.py" "$CH/tmp/calamares-add-cleanup.py"
+sudo install -m 644 "$HERE/tools/build-manifest.py" "$CH/tmp/build-manifest.py"
 # 1.0.1 fix-port: make the autologin/VBox helpers executable and the
 # polkit/udev rules readable where the daemons expect them.
 sudo chmod 755 "$CH/usr/libexec/lumina/lumina-autologin" "$CH/usr/libexec/lumina/lumina-vbox-setup"
@@ -176,6 +191,9 @@ update-mime-database /usr/share/mime 2>/dev/null || true
 update-desktop-database /usr/share/applications 2>/dev/null || true
 glib-compile-schemas /usr/share/glib-2.0/schemas 2>/dev/null || true
 python3 -m compileall -q /usr/share/lumina/lib >/dev/null 2>&1 || true
+# Register the live-session cleanup step in Calamares' exec sequence.
+python3 /tmp/calamares-add-cleanup.py /etc/calamares/settings.conf >/dev/null 2>&1 || true
+rm -f /tmp/calamares-add-cleanup.py
 systemctl enable NetworkManager lightdm lumina-autologin >/dev/null 2>&1 || true
 # Daily-driver services: printing (CUPS) and Bluetooth (BlueZ)
 systemctl enable cups bluetooth >/dev/null 2>&1 || true
@@ -185,6 +203,13 @@ systemctl enable lumina-auto-updates.timer >/dev/null 2>&1 || true
 # Compatibility Wizard and Store can install apps without an extra setup pass.
 if command -v flatpak >/dev/null 2>&1; then
   flatpak remote-add --system --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo >/dev/null 2>&1 || true
+fi
+
+# Optional local LLM runtime (off by default; NOUS_API cloud or local diagnostics).
+# Never enables or starts an AI daemon: LuminaOS core features never require AI.
+if [ -n "${INSTALL_OLLAMA:-}" ]; then
+  echo "==> Installing Ollama runtime (optional, local user models)..."
+  curl -fsSL https://ollama.ai/install.sh | bash >/dev/null 2>&1 || true
 fi
 
 # 1.0.1 fix-port: VirtualBox Guest Additions userspace (shared clipboard,
@@ -208,6 +233,13 @@ rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/* /root/.cache
 echo "customize: done"
 CUST
 sudo chroot "$CH" bash /tmp/customize.sh
+# Software bill of materials + build record inside the image (Master Plan section 23)
+GIT_REV="$(git -C "$HERE" rev-parse HEAD 2>/dev/null || echo unknown)"
+sudo mkdir -p "$CH/usr/share/lumina"
+sudo chroot "$CH" python3 /tmp/build-manifest.py sbom /usr/share/lumina/sbom.json >/dev/null 2>&1 || true
+printf '{"format":"lumina-build-info","version":"%s","codename":"%s","built":"%s","gitRevision":"%s","sbom":"/usr/share/lumina/sbom.json"}\n' \
+  "$VERSION" "$CODENAME" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$GIT_REV" | sudo tee "$CH/usr/share/lumina/build-info.json" >/dev/null
+sudo rm -f "$CH/tmp/build-manifest.py"
 umnt; trap - EXIT
 sudo rm -f "$CH/etc/resolv.conf"; sudo touch "$CH/etc/resolv.conf"
 
@@ -233,6 +265,9 @@ sudo chown "$USER" "$ISO/live/filesystem.squashfs"
 echo "==> Hybrid BIOS + UEFI ISO"
 grub-mkrescue -o "$OUT" "$ISO" -- -volid LUMINAOS
 sha256sum "$OUT" > "$OUT.sha256"
+# Release manifest: ISO digest + source revision + SBOM summary (Master Plan section 23)
+python3 "$HERE/tools/build-manifest.py" iso "$OUT" "$OUT.manifest.json" \
+  --sbom "$CH/usr/share/lumina/sbom.json" --version "$VERSION" --codename "$CODENAME" --repo "$HERE" || true
 if [ -n "${LUMINA_GPG_KEY:-}" ]; then
   echo "==> Signing ISO (GPG)"
   bash "$HERE/tools/sign-iso.sh" "$OUT"
