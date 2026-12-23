@@ -33,6 +33,8 @@ class UpdateCentreTests(unittest.TestCase):
         self.assertTrue(by["stable"]["configured"])
         self.assertFalse(by["beta"]["configured"])
         self.assertFalse(by["development"]["configured"])
+        self.assertNotIn("Stage", by["beta"]["description"])
+        self.assertIn("not available", by["beta"]["description"].lower())
         self.assertTrue(info["securityUpdatesAlwaysVisible"])
         self.assertTrue(info["dataSaver"])
 
@@ -97,6 +99,10 @@ class PackagingContracts(unittest.TestCase):
         self.assertIn("lumina-rescue", s)
         self.assertIn("org.luminaos.pkg.policy", s)
         self.assertIn("49-lumina.rules", s)
+        # LightDM drop-in must land in lightdm.conf.d/, not flat /etc/lightdm/
+        self.assertIn('"$ROOT/system/etc/lightdm/lightdm.conf.d/50-lumina.conf" \\\n'
+                      '               "$SHELL_DIR/etc/lightdm/lightdm.conf.d/"', s)
+        self.assertIn('install -m 644 "$ROOT/system/etc/lightdm/slick-greeter.conf" "$SHELL_DIR/etc/lightdm/"', s)
 
     def test_repo_builder_signs_metadata_and_warns_when_unsigned(self):
         s = (ROOT / "tools/build-repo.sh").read_text(encoding="utf-8")
@@ -118,6 +124,12 @@ class PackagingContracts(unittest.TestCase):
                        "/api/update/recover", "/api/update/auto", "Create a personal backup first",
                        "Security", "Download size"):
             self.assertIn(needle, app)
+        # Install outcome comes from the real job state, not a missing ok key
+        self.assertIn("L.on('job', onJob)", app)
+        self.assertIn("/api/store/jobs", app)
+        self.assertIn("j.state === 'done'", app)
+        self.assertIn("j.state === 'failed'", app)
+        self.assertNotIn("r && r.ok ? 'Update finished.'", app)
         api = (LIB / "api.py").read_text(encoding="utf-8")
         self.assertIn('"/api/updates/check"', api)
         self.assertIn('"/api/updates/info"', api)

@@ -84,7 +84,7 @@ class CatalogTests(unittest.TestCase):
 
     def test_compat_overview_and_gating(self):
         with tempfile.TemporaryDirectory() as tmp:
-            c = self.cat.compat_overview({"wine": True, "flatpak": True, "binder": False,
+            c = self.cat.compat_overview({"apt": True, "wine": True, "flatpak": True, "binder": False,
                                           "waydroid": False, "weston": False}, tmp, live=False)
             self.assertEqual(c["statuses"]["linux"], "Verified")
             self.assertEqual(c["statuses"]["wine"], "Unknown")
@@ -92,7 +92,11 @@ class CatalogTests(unittest.TestCase):
             self.assertFalse(c["androidGate"]["supported"])
             self.assertTrue(any("binder" in r for r in c["androidGate"]["reasons"]))
             self.assertEqual(len(c["statusLegend"]), 5)
-            ok = self.cat.compat_overview({"binder": True, "waydroid": True, "weston": True}, tmp, live=False)
+            no_apt = self.cat.compat_overview({"apt": False}, tmp, live=False)
+            self.assertEqual(no_apt["statuses"]["linux"], "Unknown")
+            missing_apt = self.cat.compat_overview({}, tmp, live=False)
+            self.assertEqual(missing_apt["statuses"]["linux"], "Unknown")
+            ok = self.cat.compat_overview({"apt": True, "binder": True, "waydroid": True, "weston": True}, tmp, live=False)
             self.assertTrue(ok["androidGate"]["supported"])
             self.assertEqual(ok["statuses"]["android"], "Experimental")
             bad = self.cat.add_compat_profile({"name": "App", "status": "Guaranteed"}, tmp)
@@ -151,10 +155,17 @@ class Stage5UIContracts(unittest.TestCase):
                        '"/api/hardware/certification"'):
             self.assertIn(needle, API)
 
+    def test_compat_setup_reports_honest_result(self):
+        self.assertIn('"error": "Unknown compatibility setup action."', API)
+        self.assertIn("Darling is not bundled with LuminaOS", API)
+        self.assertNotIn('notify("macOS Darling Layer"', API)
+        self.assertIn('"started": True', API)
+        self.assertIn("Administrator permission may have been cancelled.", API)
+
     def test_files_large_directory_protection(self):
         s = (ROOT / "src/ui/apps/files.html").read_text(encoding="utf-8")
         for needle in ("fileLimit = 200", "FILE_STEP", "const shown = list.slice(0, fileLimit)",
-                       "Load ", "loadmore", "50,000" if False else "ct._list = shown"):
+                       "Load ", "loadmore", "ct._list = shown"):
             self.assertIn(needle, s)
 
     def test_taskmgr_honest_grouping_and_export(self):

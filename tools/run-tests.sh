@@ -19,8 +19,7 @@ run_suite() {
   local log="$RUN_LOGS/suite-$((SUITES + 1)).log"
   set +e
   "$@" 2>&1 | tee "$log"
-  local status
-  status=${PIPESTATUS[0]}
+  local status="${PIPESTATUS[0]}"
   set -e
   if [ "$status" -ne 0 ]; then
     return "$status"

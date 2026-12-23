@@ -1,8 +1,12 @@
 #!/usr/bin/env python3
 """Stage 6 tests: Prism tokens, Spaces, Lens, accessibility, Urdu/RTL, Data Saver."""
+import configparser
 import importlib.util
 import json
 import os
+import re
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -41,9 +45,29 @@ class I18nTests(unittest.TestCase):
         for app in ("lumina-files.desktop", "lumina-settings.desktop", "lumina-store.desktop",
                     "lumina-security.desktop", "lumina-maintenance.desktop", "lumina-rescue.desktop",
                     "lumina-updates.desktop"):
-            text = (ROOT / "src/data/applications" / app).read_text(encoding="utf-8")
-            self.assertIn("Name[ur]=", text, app)
-            self.assertIn("Comment[ur]=", text, app)
+            cp = configparser.RawConfigParser(strict=False)
+            cp.optionxform = str
+            cp.read(ROOT / "src/data/applications" / app, encoding="utf-8")
+            self.assertIn("Desktop Entry", cp, app)
+            entry = cp["Desktop Entry"]
+            self.assertEqual(entry.get("Type"), "Application", app)
+            self.assertTrue(entry.get("Name"), app)
+            self.assertTrue(entry.get("Exec"), app)
+            self.assertIn(entry.get("Terminal", "false"), ("true", "false"), app)
+            self.assertTrue(entry.get("Name[ur]"), app)
+            self.assertTrue(entry.get("Comment[ur]"), app)
+
+    def test_all_desktop_entries_parse_cleanly(self):
+        for path in sorted((ROOT / "src/data/applications").glob("*.desktop")):
+            cp = configparser.RawConfigParser(strict=False)
+            cp.optionxform = str
+            cp.read(path, encoding="utf-8")
+            self.assertIn("Desktop Entry", cp, path.name)
+            entry = cp["Desktop Entry"]
+            self.assertEqual(entry.get("Type"), "Application", path.name)
+            self.assertTrue(entry.get("Name"), path.name)
+            self.assertTrue(entry.get("Exec"), path.name)
+            self.assertIn(entry.get("Terminal", "false"), ("true", "false"), path.name)
 
 
 class SpacesTests(unittest.TestCase):
@@ -59,6 +83,9 @@ class SpacesTests(unittest.TestCase):
                              {"personal", "work", "study", "development", "creative", "gaming", "presentation"})
             self.assertTrue(st["notASecurityBoundary"])
             self.assertIn("not security", st["policy"].lower())
+            study = [s for s in st["spaces"] if s["id"] == "study"][0]
+            self.assertEqual(study["icon"], "filetext")
+            self.assertNotIn("if False", (LIB / "spaces.py").read_text(encoding="utf-8"))
 
     def test_activate_save_create_delete(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -133,6 +160,18 @@ class DataSaverTests(unittest.TestCase):
         self.assertIn("never", r["policy"].lower())
         unmetered = self.ds.report({"dataSaver": False}, lambda *a, **k: "eth0:no:ethernet\n")
         self.assertFalse(unmetered["metered"])
+        self.assertTrue(unmetered["meteredKnown"])
+
+    def test_missing_nmcli_reports_unknown(self):
+        orig = self.ds.shutil_which
+        self.ds.shutil_which = lambda name: None
+        try:
+            r = self.ds.report({"dataSaver": True})
+        finally:
+            self.ds.shutil_which = orig
+        self.assertIsNone(r["metered"])
+        self.assertFalse(r["meteredKnown"])
+        self.assertEqual(r["interfaces"], [])
 
     def test_traffic_counters_from_fake_proc(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -186,10 +225,61 @@ class Stage6UIContracts(unittest.TestCase):
         build = (ROOT / "build.sh").read_text(encoding="utf-8")
         self.assertIn("USER-GUIDE.md", build)
         self.assertIn("USER-GUIDE-UR.md", build)
+        self.assertIn("AI_ASSISTANT_README.md", build)
+        self.assertIn("AI_QUICKSTART.md", build)
+        service = (ROOT / "src/libexec/lumina-ai-service.service").read_text(encoding="utf-8")
+        self.assertIn("file:/usr/share/doc/lumina-os/AI_ASSISTANT_README.md", service)
+        self.assertTrue((ROOT / "AI_ASSISTANT_README.md").is_file())
+        self.assertTrue((ROOT / "AI_QUICKSTART.md").is_file())
         self.assertIn("x11-xkb-utils", (ROOT / "packages.list").read_text(encoding="utf-8"))
         for name in ("PRISM-DESIGN-SYSTEM.md", "USER-GUIDE.md", "USER-GUIDE-UR.md", "PACKAGING.md",
                      "GRAPHICS-COMPATIBILITY.md"):
             self.assertTrue((ROOT / "docs" / name).is_file(), name)
+
+
+class SettingsDeepLinkTests(unittest.TestCase):
+    def setUp(self):
+        self.pages = set(re.findall(r"^  async ([A-Za-z0-9_]+)\(pg\) \{", SETTINGS, re.M))
+        m = re.search(r"const PAGE_ARG = \{([\s\S]*?)\};", SETTINGS)
+        self.assertTrue(m)
+        self.page_arg = dict(re.findall(r"['\"]?([A-Za-z0-9_-]+)['\"]?\s*:\s*'([A-Za-z0-9_-]+)'", m.group(1)))
+        sec = re.search(r"const SECTIONS = \[([\s\S]*?)\];", SETTINGS)
+        self.assertTrue(sec)
+        self.sections = re.findall(r"\['([A-Za-z0-9_-]+)'", sec.group(1))
+
+    def test_sections_and_page_args_resolve_to_real_pages(self):
+        self.assertIn("dataSaver", self.sections)
+        self.assertNotIn("data-saver", self.sections)
+        for sid in self.sections:
+            self.assertIn(sid, self.pages, sid)
+        for key in ("privacy", "spaces", "lens", "dataSaver", "data-saver", "setup",
+                    "update", "security", "maintenance"):
+            self.assertIn(key, self.page_arg, key)
+        for key, target in self.page_arg.items():
+            self.assertIn(target, self.pages, (key, target))
+        self.assertEqual(self.page_arg["data-saver"], "dataSaver")
+        self.assertEqual(self.page_arg["dataSaver"], "dataSaver")
+        self.assertEqual(self.page_arg["privacy"], "privacy")
+        self.assertEqual(self.page_arg["spaces"], "spaces")
+        self.assertEqual(self.page_arg["lens"], "lens")
+
+    def test_resolve_page_runtime_and_security_links(self):
+        node = shutil.which("node")
+        self.assertIsNotNone(node, "node is required for deep-link validation")
+        m = re.search(r"const PAGE_ARG = \{[\s\S]*?\};", SETTINGS)
+        fn = re.search(r"function resolvePage\(args\) \{[\s\S]*?\n\}", SETTINGS)
+        self.assertTrue(m and fn)
+        script = (m.group(0) + "\n" + fn.group(0) + "\n"
+                  "const cases = [['--page','update'],['--page','privacy'],['privacy'],['spaces'],"
+                  "['lens'],['dataSaver'],['data-saver'],['setup'],['--page','data-saver'],[]];\n"
+                  "console.log(JSON.stringify(cases.map(a => resolvePage(a))));")
+        out = subprocess.run([node, "-e", script], capture_output=True, text=True, check=True).stdout
+        self.assertEqual(json.loads(out),
+                         ["update", "privacy", "privacy", "spaces", "lens", "dataSaver",
+                          "dataSaver", "accounts", "dataSaver", ""])
+        security = (ROOT / "src/ui/apps/security.html").read_text(encoding="utf-8")
+        self.assertIn("L.app('settings', ['--page', 'update'])", security)
+        self.assertIn("L.app('settings', ['--page', 'privacy'])", security)
 
 
 if __name__ == "__main__":

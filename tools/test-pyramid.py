@@ -81,7 +81,7 @@ class ReleaseGateTests(unittest.TestCase):
         # Boot / hardware / endurance checks must never be auto-evidenced
         pending = [i["requirement"] for i in items if i["status"] == "pending"]
         for required in ("Clean build succeeds", "BIOS boot verified", "UEFI boot verified",
-                         "Physical hardware validation" if False else "Physical installation verified",
+                         "Physical installation verified",
                          "Extended endurance test passed", "Battery behavior tested"):
             self.assertIn(required, pending)
         failed = [i["requirement"] for i in items if i["status"] == "failed"]

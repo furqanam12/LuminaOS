@@ -26,14 +26,14 @@ CONTROLS = (
 
 
 def metered_interfaces(sh_fn=None):
-    """Read NetworkManager's metered flags, or return an honest unknown state."""
+    """Read NetworkManager's metered flags, or return None when unknown."""
     if sh_fn is None:
+        if not shutil_which("nmcli"):
+            return None
         import subprocess
         def sh_fn(cmd, timeout=5, inp=None):
             return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout).stdout.strip()
-    out = ""
-    if shutil_which("nmcli") or sh_fn is not None:
-        out = sh_fn(["nmcli", "-t", "-f", "DEVICE,METERED,TYPE", "device", "status"], 5)
+    out = sh_fn(["nmcli", "-t", "-f", "DEVICE,METERED,TYPE", "device", "status"], 5)
     items = []
     for line in (out or "").splitlines():
         p = line.split(":")
@@ -70,11 +70,14 @@ def traffic_counters(proc_net="/proc/net/dev"):
 def report(settings=None, sh_fn=None, security_updates=None):
     settings = settings or {}
     ifaces = metered_interfaces(sh_fn)
-    metered = any(i.get("metered") for i in ifaces)
+    known = ifaces is not None
+    ifaces = ifaces or []
+    metered = any(i.get("metered") for i in ifaces) if known else None
     return {
         "ok": True,
         "enabled": bool(settings.get("dataSaver", False)),
         "metered": metered,
+        "meteredKnown": known,
         "interfaces": ifaces,
         "controls": [dict(c, enabled=bool(settings.get(c["key"], c["default"]))) for c in CONTROLS],
         "traffic": traffic_counters(),

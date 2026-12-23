@@ -409,8 +409,8 @@ def sh_rc(cmd, timeout=20, inp=None):
 
 def spawn(argv, cwd=None):
     env = dict(os.environ)
-    subprocess.Popen(argv, cwd=cwd or HOME, env=env, stdin=subprocess.DEVNULL,
-                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    return subprocess.Popen(argv, cwd=cwd or HOME, env=env, stdin=subprocess.DEVNULL,
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
 PKG_HELPER = "/usr/libexec/lumina/lumina-pkg"
 
@@ -1748,6 +1748,7 @@ def compat_info():
     tools = [t for t in ("nmap", "wireshark", "metasploit-framework", "burpsuite", "john", "hydra", "aircrack-ng", "sqlmap") if shutil.which(t)]
     session = os.environ.get("XDG_SESSION_TYPE") or ("wayland" if os.environ.get("WAYLAND_DISPLAY") else "x11")
     return {
+        "apt": bool(shutil.which("apt-get")),
         "wine": bool(shutil.which("wine")),
         "wineVersion": sh(["wine", "--version"]) if shutil.which("wine") else "",
         "winePrefix": os.path.isdir(os.path.join(HOME, ".wine")),
@@ -3596,36 +3597,60 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/api/compat/setup":
             what = b.get("what")
             sudo_cmd = priv_prefix("/usr/libexec/lumina/lumina-pkg")
+
+            def _start(argv, label):
+                try:
+                    proc = spawn(argv)
+                except Exception as e:
+                    return {"ok": False, "error": "Could not start %s: %s" % (label, e)}
+
+                def _watch():
+                    rc = proc.wait()
+                    if rc != 0:
+                        notify("%s did not finish" % label,
+                               "The command exited with code %d. Administrator permission may have been cancelled." % rc,
+                               "lumina-about", "LuminaOS")
+                threading.Thread(target=_watch, daemon=True).start()
+                return {"ok": True, "started": True,
+                        "message": "%s started. Enter your administrator password if prompted; you will be notified when it finishes." % label}
+
             if what == "wine":
                 def _wine_boot():
+                    rc = 1
                     try:
-                        subprocess.run(["env", "WINEDEBUG=-all", "wineboot", "-u"],
-                                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120)
+                        rc = subprocess.run(["env", "WINEDEBUG=-all", "wineboot", "-u"],
+                                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120).returncode
                     except Exception:
-                        pass
-                    time.sleep(8)
-                    notify("Windows programs ready", "Double-click any .exe or .msi file to run it.",
-                           "lumina-windows", "Windows programs")
+                        rc = 1
+                    if rc == 0:
+                        time.sleep(2)
+                        notify("Windows programs ready", "Double-click any .exe or .msi file to run it.",
+                               "lumina-windows", "Windows programs")
+                    else:
+                        notify("Wine setup did not finish", "Wine prefix initialisation failed. Check that Wine is installed.",
+                               "lumina-windows", "Windows programs")
                 threading.Thread(target=_wine_boot, daemon=True).start()
-            elif what == "winecfg":
-                spawn(["winecfg"])
-            elif what == "winetricks":
-                spawn(["winetricks"])
-            elif what == "wine-install":
-                spawn(sudo_cmd + ["wine-setup"])
-            elif what == "flatpak-setup":
-                spawn(sudo_cmd + ["flatpak-setup"])
-            elif what == "appimage-setup":
-                spawn(sudo_cmd + ["appimage-setup"])
-            elif what == "snap-setup":
-                spawn(sudo_cmd + ["snap-setup"])
-            elif what == "kali-setup":
-                spawn(sudo_cmd + ["kali-setup"])
-            elif what == "kali-top10":
-                spawn(sudo_cmd + ["kali-install", "nmap", "wireshark", "john", "aircrack-ng", "sqlmap", "hydra"])
-            elif what == "terminal-fix":
-                spawn(sudo_cmd + ["terminal-fix"])
-            elif what == "android":
+                return self._send(200, {"ok": True, "started": True,
+                                        "message": "Wine prefix initialisation started. You will be notified when it is ready."})
+            if what == "winecfg":
+                return self._send(200, _start(["winecfg"], "Wine configuration"))
+            if what == "winetricks":
+                return self._send(200, _start(["winetricks"], "Winetricks"))
+            if what == "wine-install":
+                return self._send(200, _start(sudo_cmd + ["wine-setup"], "Wine installation"))
+            if what == "flatpak-setup":
+                return self._send(200, _start(sudo_cmd + ["flatpak-setup"], "Flatpak setup"))
+            if what == "appimage-setup":
+                return self._send(200, _start(sudo_cmd + ["appimage-setup"], "AppImage setup"))
+            if what == "snap-setup":
+                return self._send(200, _start(sudo_cmd + ["snap-setup"], "Snap setup"))
+            if what == "kali-setup":
+                return self._send(200, _start(sudo_cmd + ["kali-setup"], "Kali repository setup"))
+            if what == "kali-top10":
+                return self._send(200, _start(sudo_cmd + ["kali-install", "nmap", "wireshark", "john", "aircrack-ng", "sqlmap", "hydra"], "Kali tools installation"))
+            if what == "terminal-fix":
+                return self._send(200, _start(sudo_cmd + ["terminal-fix"], "Terminal repair"))
+            if what == "android":
                 def _android_setup():
                     rc = 1
                     log = "/tmp/lumina-android-setup.log"
@@ -3648,13 +3673,16 @@ class Handler(BaseHTTPRequestHandler):
                         notify("Android setup", lines[-1] if lines else "Android setup did not finish.",
                                "lumina-about", "Android")
                 threading.Thread(target=_android_setup, daemon=True).start()
-            elif what == "printer-setup":
-                spawn(sudo_cmd + ["printer-setup"])
-            elif what == "bt-setup":
-                spawn(sudo_cmd + ["bt-setup"])
-            elif what == "darling":
-                notify("macOS Darling Layer", "Darling runs macOS command-line apps and Mach-O binaries.", "lumina-about", "macOS")
-            return self._send(200, {"ok": True})
+                return self._send(200, {"ok": True, "started": True,
+                                        "message": "Android setup started. Enter your administrator password if prompted; you will be notified when it finishes."})
+            if what == "printer-setup":
+                return self._send(200, _start(sudo_cmd + ["printer-setup"], "Printer setup"))
+            if what == "bt-setup":
+                return self._send(200, _start(sudo_cmd + ["bt-setup"], "Bluetooth setup"))
+            if what == "darling":
+                return self._send(200, {"ok": False,
+                                        "error": "Darling is not bundled with LuminaOS; no macOS runtime is installed. Use native alternatives or inspect DMG archives."})
+            return self._send(200, {"ok": False, "error": "Unknown compatibility setup action."})
         # ---------------------------------------------------------------- power profiles (5.1)
         if p == "/api/power/profile":
             prof = b.get("profile", "balanced")

@@ -50,7 +50,7 @@ function render(data) {
     <div class="stat"><div class="n">${warn}</div><div class="l">Need attention</div></div>
     <div class="stat"><div class="n">${issue}</div><div class="l">Issues</div></div>`;
   $('#checks').innerHTML = checks.length ? checks.map(c => `<div class="check">
-    <span><b>${esc(c.name)}</b><div class="d">${esc(c.detail || '')}</div>${c.meaning ? `<div class="d">${esc(c.meaning)}</div>` : ''}${c.action ? `<div class="d">Next: ${esc(c.action)}${c.admin ? ' (needs administrator permission)' : ''}</div>` : ''}</span>
+    <span><b>${esc(c.name)}</b><div class="d">${esc(c.detail || '')}</div>${c.meaning ? `<div class="d">${esc(c.meaning)}</div>` : ''}${c.why ? `<div class="d"><b>Why it matters:</b> ${esc(c.why)}</div>` : ''}${c.how && c.how !== c.detail ? `<div class="d"><b>How it was checked:</b> ${esc(c.how)}</div>` : ''}${c.action ? `<div class="d">Next: ${esc(c.action)}${c.admin ? ' (needs administrator permission)' : ''}</div>` : ''}</span>
     <span class="pill ${c.ok ? 'ok' : (c.level === 'warn' ? 'warn' : 'no')}">${esc(c.status || (c.ok ? 'OK' : (c.level === 'warn' ? 'Attention' : 'Issue')))}</span>
   </div>`).join('') : '<div class="check"><span class="d">No security data available.</span></div>';
   $('#sub').textContent = data.live ? 'Live session: changes are temporary and demo sign-in is allowed' : 'Installed system security posture';

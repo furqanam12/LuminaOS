@@ -18,7 +18,7 @@ CHANNELS = {
     },
     "beta": {
         "id": "beta", "label": "Beta",
-        "description": "Not configured in 1.1 — select Stable; beta repository infrastructure is a Stage 4+ target.",
+        "description": "Not configured in 1.1 — select Stable. Beta repositories are not available yet.",
         "configured": False,
     },
     "development": {

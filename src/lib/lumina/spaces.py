@@ -31,7 +31,7 @@ DEFAULT_SPACES = {
         "focus": False, "workspace": 1, "notifications": "normal",
     },
     "study": {
-        "id": "study", "name": "Study", "icon": "book" if False else "filetext",
+        "id": "study", "name": "Study", "icon": "filetext",
         "description": "Document viewer, calculator, notes and focus mode.",
         "wallpaper": "aurora.jpg", "performancePreset": "balanced",
         "pinned": ["lumina-notepad.desktop", "lumina-calculator.desktop", "evince.desktop"],

@@ -68,7 +68,7 @@
     <!-- Section 2: Windows programs -->
     <div class="card tab-sec" data-cat="windows">
       <h2>2. Windows programs (.exe, .msi, .bat)</h2>
-      <p>Wine and Proton run many Windows desktop applications and games with near-native speed. Double-click any .exe in Files to start.</p>
+      <p>Wine runs many Windows desktop applications; compatibility and performance vary by app. Double-click any .exe in Files to start.</p>
       <div id="wine"></div>
       <div class="acts">
         <button class="btn primary" id="wineset">Set up Wine</button>
@@ -107,7 +107,7 @@
     <!-- Section 5: macOS Applications -->
     <div class="card tab-sec" data-cat="mac">
       <h2>5. macOS applications (.dmg, .pkg, Mach-O)</h2>
-      <p>macOS apps use Apple Cocoa and Mach-O formats. LuminaOS provides DMG extraction, Darling command-line support, and one-click Linux native equivalents.</p>
+      <p>macOS apps use Apple Cocoa and Mach-O formats. LuminaOS can inspect DMG archives and suggests Linux native equivalents; it does not include a macOS runtime.</p>
       <div id="macapps"></div>
       <div class="acts">
         <button class="btn" id="macinfo">Darling Translation Info</button>
@@ -149,7 +149,7 @@ async function refresh() {
   try {
     const c = await L.get('/api/compat'), sys = await L.get('/api/sys'), term = await L.get('/api/terminal/status').catch(() => ({ ok: true, installed: [] }));
     $('#checks').innerHTML = row('Installed system', !sys.live, sys.live ? 'Run from an installed disk for full support' : 'Running from disk')
-      + row('Linux graphics', true, sys.gpu || 'Hardware rendering active')
+      + row('Linux graphics', !!sys.gpu, sys.gpu ? (sys.gpu + (sys.softwareGL ? ' — software rendering' : '')) : 'No GPU detected')
       + row('Terminal Emulator', term.installed && term.installed.length > 0, term.installed && term.installed.length ? term.installed.join(', ') : 'Restoring fallbacks');
       
     $('#wine').innerHTML = row('Wine Runtime', c.wine, c.wineVersion || 'Not installed')
@@ -167,7 +167,7 @@ async function refresh() {
       + row('RPM Package Support (Alien)', c.alien, c.alien ? 'Ready' : 'Convert via alien');
       
     $('#macapps').innerHTML = row('DMG / PKG Universal Extractor', true, 'Supported via p7zip/lumina-pkg')
-      + row('Darling Darwin Emulation', c.darling, c.darling ? 'Installed' : 'CLI translation layer')
+      + row('Darling Darwin Emulation', c.darling, c.darling ? 'Installed' : 'Not installed')
       + row('Mac Native Alternatives', true, '1-click Linux ports available in Store');
 
     $('#android').innerHTML = row('Waydroid Container', c.waydroid, c.waydroid ? 'Installed' : 'Not installed')
@@ -226,10 +226,12 @@ async function setup(what, label) {
   try {
     $('#err').textContent = '';
     $('#succ').textContent = `Starting ${label || what}...`;
-    await L.post('/api/compat/setup', { what });
+    const r = await L.post('/api/compat/setup', { what });
     await refresh();
-    success(`${label || what} command executed successfully.`);
-    L.notify('Compatibility Setup', `${label || what} has completed.`, 'lumina-about', 'LuminaOS');
+    if (!r || !r.ok) { error((r && r.error) || `${label || what} could not be started.`); return; }
+    const msg = r.message || `${label || what} started.`;
+    success(msg);
+    L.notify('Compatibility Setup', msg, 'lumina-about', 'LuminaOS');
   } catch (e) { error(e); }
 }
 
@@ -279,7 +281,7 @@ $('#export-report').onclick = async () => {
     else error(w.error || 'Could not save compatibility report.');
   } catch (e) { error(e); }
 };
-$('#androidopen').onclick = () => L.launch('lumina-android');
+$('#androidopen').onclick = () => L.launch('lumina-android.desktop');
 $('#termquick').onclick = async () => {
   try { await L.post('/api/terminal', { mode: 'standard' }); success('Terminal opened.'); }
   catch(e) { error(e); }

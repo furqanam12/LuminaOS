@@ -271,7 +271,9 @@ class PrivacyCentreTests(unittest.TestCase):
         self.assertTrue(by["clipboard"]["enabled"])
         self.assertGreaterEqual(len(rep["notEnforceable"]), 3)
         self.assertEqual(len(rep["controls"]), 3)
-        self.assertIn("no arbitrary", "no arbitrary security percentage" if False else "no arbitrary")
+        self.assertNotIn("score", rep)
+        self.assertNotIn("percentage", json.dumps(rep).lower())
+        self.assertIn("never faked", rep["policy"])
 
     def test_clear_removes_selected_trace_only(self):
         called = []
@@ -324,6 +326,11 @@ class SecurityStatusContractTests(unittest.TestCase):
         self.assertIn("No arbitrary \"security percentage\"", API_SRC)
         # No numeric percentage claim field
         self.assertNotIn('"score"', API_SRC)
+
+    def test_security_centre_renders_why_and_how(self):
+        html = read("src/ui/apps/security.html")
+        for needle in ("c.meaning", "c.why", "c.how", "c.action", "c.admin"):
+            self.assertIn(needle, html)
 
     def test_privacy_routes_and_gating_wired(self):
         self.assertIn('if p == "/api/privacy/report":', API_SRC)

@@ -77,7 +77,8 @@ sudo rm -rf "$L"; sudo mkdir -p "$L" "$CH/usr/libexec/lumina"
 sudo rsync -a --exclude __pycache__ "$SRC/ui" "$SRC/lib" "$SRC/data" "$L/"
 # Offline user documentation (English + Urdu) and localization catalogues
 sudo mkdir -p "$CH/usr/share/doc/lumina-os"
-sudo install -m 644 "$HERE/docs/USER-GUIDE.md" "$HERE/docs/USER-GUIDE-UR.md" "$CH/usr/share/doc/lumina-os/"
+sudo install -m 644 "$HERE/docs/USER-GUIDE.md" "$HERE/docs/USER-GUIDE-UR.md" \
+  "$HERE/AI_ASSISTANT_README.md" "$HERE/AI_QUICKSTART.md" "$CH/usr/share/doc/lumina-os/"
 for b in lumina-shell lumina-app lumina-ctl lumina-session lumina-install lumina-terminal lumina-snapshot lumina-android; do sudo install -m 755 "$SRC/bin/$b" "$CH/usr/bin/$b"; done
 sudo install -m 755 "$SRC/libexec/lumina-pkg" "$CH/usr/libexec/lumina/lumina-pkg"
 # Optional standalone AI debug wrapper (never enabled as a system service).

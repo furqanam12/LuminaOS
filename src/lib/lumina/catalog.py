@@ -137,7 +137,7 @@ def compat_overview(compat, conf=None, live=False):
     if not isinstance(profiles, list):
         profiles = []
     status = {
-        "linux": "Verified" if compat.get("apt") is not False else "Unknown",
+        "linux": "Verified" if compat.get("apt") else "Unknown",
         "flatpak": "Verified" if compat.get("flatpak") else "Unknown",
         "wine": "Unknown",  # no tested Wine app profiles in 1.1
         "android": "Unsupported" if (live or not compat.get("binder") or not compat.get("waydroid")) else "Experimental",

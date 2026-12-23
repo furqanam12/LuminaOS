@@ -2,6 +2,7 @@
 """Focused checks for the 1.4 accessibility/command and 1.5 productivity updates."""
 import ast
 import configparser
+import json
 import os
 from pathlib import Path
 import re
@@ -49,8 +50,24 @@ class ApiTests(unittest.TestCase):
         self.api = ns
 
     def test_quiet_hours(self):
-        self.assertTrue(self.api["in_quiet_hours"]({"quietStart": "22:00", "quietEnd": "06:00"}) if time.localtime().tm_hour >= 22 or time.localtime().tm_hour < 6 else True)
+        def at(hour, minute=0):
+            return time.struct_time((2026, 12, 24, hour, minute, 0, 3, 358, -1))
+        settings = {"quietStart": "22:00", "quietEnd": "06:00"}
+        self.api["time"] = types.SimpleNamespace(localtime=lambda: at(23, 30))
+        self.assertTrue(self.api["in_quiet_hours"](settings))
+        self.api["time"] = types.SimpleNamespace(localtime=lambda: at(5, 59))
+        self.assertTrue(self.api["in_quiet_hours"](settings))
+        self.api["time"] = types.SimpleNamespace(localtime=lambda: at(6, 0))
+        self.assertTrue(self.api["in_quiet_hours"](settings))
+        self.api["time"] = types.SimpleNamespace(localtime=lambda: at(6, 1))
+        self.assertFalse(self.api["in_quiet_hours"](settings))
+        self.api["time"] = types.SimpleNamespace(localtime=lambda: at(12, 0))
+        self.assertFalse(self.api["in_quiet_hours"](settings))
         self.assertFalse(self.api["in_quiet_hours"]({}))
+        self.api["time"] = types.SimpleNamespace(localtime=lambda: at(14, 0))
+        self.assertTrue(self.api["in_quiet_hours"]({"quietStart": "13:00", "quietEnd": "15:00"}))
+        self.api["time"] = types.SimpleNamespace(localtime=lambda: at(15, 30))
+        self.assertFalse(self.api["in_quiet_hours"]({"quietStart": "13:00", "quietEnd": "15:00"}))
 
     def test_notify_actions_and_rules(self):
         settings = {"notificationRules": {"Demo": "silent"}}
@@ -135,6 +152,27 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(len(outs), 2)
         self.assertTrue(outs[0]["default"])
         self.assertFalse(outs[1]["default"])
+
+    def test_readiness_and_compat_helpers(self):
+        """system_check() reports grouped readiness and compat_info() reports installed layers."""
+        self.api["shutil"] = types.SimpleNamespace(which=lambda name: None)
+        self.api["sh"] = lambda *a, **k: ""
+        info = self.api["compat_info"]()
+        for key in ("apt", "wine", "wineVersion", "winePrefix", "flatpak", "waydroid", "binder",
+                    "sessionType", "kali", "kaliTools"):
+            self.assertIn(key, info)
+        self.assertFalse(info["wine"])
+        self.assertFalse(info["flatpak"])
+        self.assertFalse(info["apt"])
+        res = self.api["system_check"]()
+        self.assertTrue(res["checks"])
+        self.assertIn("System", res["categories"])
+        self.assertIn("Security", res["categories"])
+        names = [c["name"] for c in res["checks"]]
+        self.assertEqual(len(names), len(set(names)))
+        by = {c["name"]: c for c in res["checks"]}
+        self.assertFalse(by["Windows programs (Wine)"]["ok"])
+        self.assertTrue(by["Windows programs (Wine)"]["hint"])
 
 
 class SourceTests(unittest.TestCase):
@@ -224,6 +262,17 @@ class SourceTests(unittest.TestCase):
             self.assertIn(marker, html)
         self.assertIn("Wayland session", html)
         self.assertIn("c.sessionType", html)
+        self.assertIn("L.launch('lumina-android.desktop')", html)
+        self.assertNotIn("L.launch('lumina-android')", html)
+        self.assertIn("const r = await L.post('/api/compat/setup', { what });", html)
+        self.assertIn("if (!r || !r.ok)", html)
+        self.assertNotIn("command executed successfully", html)
+        self.assertNotIn("has completed", html)
+        self.assertNotIn("near-native speed", html)
+        self.assertNotIn("Darling runs macOS command-line apps", html)
+        self.assertNotIn("row('Linux graphics', true", html)
+        self.assertIn("row('Linux graphics', !!sys.gpu", html)
+        self.assertIn("c.darling ? 'Installed' : 'Not installed'", html)
         desktop = configparser.RawConfigParser(strict=False)
         desktop.read(ROOT / "src/data/applications/lumina-compat.desktop", encoding="utf-8")
         self.assertEqual(desktop["Desktop Entry"]["Exec"], "lumina-app compat")
@@ -314,6 +363,21 @@ class SourceTests(unittest.TestCase):
         self.assertNotIn("L.post('/api/auth'", overlay)
         self.assertNotIn("action: () => open('lock')", overlay)
         self.assertNotIn("$('b-lock').onclick = () => open('lock')", overlay)
+        # The retired HTML lock layer is gone entirely: no fake password box.
+        self.assertNotIn('id="lock"', overlay)
+        self.assertNotIn("open('lock')", overlay)
+        self.assertNotIn("showAuth", overlay)
+        self.assertNotIn("function unlock", overlay)
+        self.assertNotIn("lockPainted", overlay)
+        self.assertIn("if (c === 'lock') { realLock(); return; }", overlay)
+        overlay_css = self.read("src/ui/css/overlay.css")
+        self.assertNotIn("#lock", overlay_css)
+        dock = self.read("src/ui/dock.html")
+        self.assertNotIn("L.ui('lock')", dock)
+        self.assertIn("L.post('/api/power', { action: 'lock' })", dock)
+        js = self.read("src/ui/js/lumina.js")
+        self.assertNotIn("L.ui('lock')", js)
+        self.assertIn("L.post('/api/power', { action: 'lock' })", js)
         session = self.read("src/bin/lumina-session")
         self.assertIn("light-locker", session)
         self.assertIn("xss-lock --transfer-sleep-lock -- lumina-ctl lock", session)
@@ -415,11 +479,6 @@ class SourceTests(unittest.TestCase):
         self.assertIn("weston --backend=x11-backend.so", android)
         self.assertIn("waydroid session start", android)
 
-    def test_readiness_and_compat_helpers(self):
-        """system_check() reports grouped readiness and compat_info() dedupe lives in one helper."""
-        self.assertIn("system_check", FUNCTIONS)
-        self.assertIn("compat_info", FUNCTIONS)
-
     def test_store_owner_rejects_empty_desktop(self):
         """An empty desktop name must not try to open the applications directory."""
         api = API.read_text(encoding="utf-8")
@@ -444,7 +503,8 @@ class SourceTests(unittest.TestCase):
         """Security Centre and Maintenance pages exist with valid structure."""
         security = self.read("src/ui/apps/security.html")
         maintenance = self.read("src/ui/apps/maintenance.html")
-        for marker in ("Security Centre", "/api/security/status", "lumina.js", "window.js"):
+        for marker in ("Security Centre", "/api/security/status", "lumina.js", "window.js",
+                       "c.meaning", "c.why", "c.how", "c.action", "c.admin"):
             self.assertIn(marker, security, "security.html missing " + marker)
         for marker in ("Maintenance", "Backup", "lumina.js", "window.js"):
             self.assertIn(marker, maintenance, "maintenance.html missing " + marker)
@@ -466,21 +526,37 @@ class SourceTests(unittest.TestCase):
         app = self.read("src/bin/lumina-app")
         for aid in ("security", "maintenance"):
             self.assertIn('"' + aid + '"', app, "lumina-app missing " + aid)
+        # System Check window icon matches its desktop entry (Icon=lumina-about)
+        check = self.read("src/ui/apps/check.html")
+        self.assertIn("/ui/img/apps/about.svg", check)
+        self.assertNotIn("/ui/img/apps/settings.svg", check)
+        self.assertIn("Icon=lumina-about", self.read("src/data/applications/lumina-check.desktop"))
+        self.assertTrue((ROOT / "src/ui/img/apps/about.svg").is_file())
 
     def test_language_i18n_and_rtl_support(self):
-        """Urdu/English i18n with RTL layout support."""
+        """Urdu/English catalogues, language selector and RTL layout rules."""
+        en = json.loads(self.read("src/data/i18n/en.json"))
+        ur = json.loads(self.read("src/data/i18n/ur.json"))
+        self.assertEqual(set(en), set(ur))
+        self.assertEqual(len(en), 77)
+        self.assertEqual(ur["welcome"], "خوش آمدید")
+        self.assertNotEqual(en["welcome"], ur["welcome"])
         # lumina.js has translation helper and RTL handling
         js = self.read("src/ui/js/lumina.js")
-        for marker in ("TRANSLATIONS", "language", "'ur'", "'en'", "setAttribute('dir'"):
+        for marker in ("TRANSLATIONS", "t(key)", "this.get('/api/i18n')", "language",
+                       "'ur'", "'en'", "setAttribute('dir'", "h.dir = ur ? 'rtl' : 'ltr'",
+                       "h.lang = ur ? 'ur' : 'en'"):
             self.assertIn(marker, js, "lumina.js missing " + marker)
         # Settings has language selector
         settings = self.read("src/ui/apps/settings.html")
         self.assertIn('id="lang"', settings)
-        self.assertIn("(Urdu)", settings)  # Check for Urdu reference
-        # API supports language setting
+        self.assertIn('<option value="ur"', settings)
+        self.assertIn("(Urdu)", settings)
+        # API serves the catalogues and supports the language setting
         api = self.read("src/lib/lumina/api.py")
-        self.assertIn("language", api)
-        self.assertIn('"ur"', api)  # API uses double quotes
+        self.assertIn('p.startswith("/api/i18n")', api)
+        self.assertIn('"language"', api)
+        self.assertIn('"ur"', api)
         # CSS has RTL rules
         css = self.read("src/ui/css/lumina.css")
         for marker in ('[dir="rtl"]', "direction: rtl", "text-align: right"):
