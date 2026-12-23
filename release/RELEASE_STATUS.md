@@ -1,60 +1,55 @@
 # LuminaOS 1.1 release status
 
-**Status:** source complete; ISO and guest validation pending.
+**Status:** source complete; fresh ISO build and boot validation pending.
+
+**Updated:** 24 December 2026
 
 ## Completed
 
-- Performance implementation: 1.1 patch.
-- Installer and first-run implementation.
-- Accessibility and command palette implementation.
-- Files, notification and compatibility implementation.
-- Version set to **1.1** in `build.sh`.
-- VM creator examples updated to `LuminaOS-1.1-amd64.iso`.
-- Release notes, QA matrix, build guide, checklist and sign-off template written.
-- Automated source validation:
-  - `tools/test-features.py`: 26/26 passed.
-  - `tools/test-installer.py`: 8/8 passed.
-  - `tools/test-security.py`: 42/42 passed.
-  - `tools/test-release.py`: 8/8 passed.
-  - `tools/test-motion.py`: 14/14 passed.
-  - `tools/test-performance.py`: 58/58 passed.
-  - `tools/test-performance.js`: 25/25 passed.
-- Platform features wired in source (guest validation pending):
-  - GPG ISO signing (`tools/sign-iso.sh`, `LUMINA_GPG_KEY`, CI secrets)
-  - Calamares LUKS1 encryption + ext4/btrfs/xfs selection
-  - btrfs snapshots (`lumina-snapshot`, `/api/snapshots`, Settings → Storage)
-  - Orca screen reader + AT-SPI stack and Accessibility toggle
-  - Flatpak system remote, hardened Wine failure detection, signed Waydroid repo setup
-- Daily-driver work suite wired in source (guest validation pending):
-  - Preinstalled office/media/dev/remote/printing/Bluetooth/firmware/Wine packages
-  - File associations for Office, PDF, media, archives, Windows programs, mail, remote desktop
-  - Working Settings pages: Printers (add/default/remove/discover), Bluetooth (pair/connect/remove/scan), Sound output device, Accounts (create with password, change password, delete) via `lumina-pkg` helper commands
-  - Android launcher (`lumina-android`, nested Weston on X11) and Waydroid image initialization
-  - System Check app and `GET /api/readiness`; `cups`/`bluetooth` enabled in `build.sh`
+- Security overhaul: per-session token auth, in-process `/api/ai/*` with fixed
+  allowlist, live/installed separation and cleanup, trusted light-locker/LightDM
+  lock, Privacy Centre and Security Centre.
+- Reliability: Operation Manager / Activity Centre, atomic settings with
+  reversible revisions, verified backup/restore, 5-level Lumina Rescue and GRUB
+  recovery entries, Notepad draft recovery.
+- Packaging and updates: 6 versioned `.deb` packages built on Debian 13
+  (`packaging/build-packages.sh`), repository prototype built (unsigned in the
+  recorded run; signing supported via `LUMINA_REPO_GPG_KEY`), Update Centre with
+  interrupted-update repair, SBOM/manifest tooling.
+- Desktop and apps: Prism design system, Spaces, Lens, English/Urdu i18n with
+  RTL, Data Saver, Store verification records, Compatibility Centre, 18-field
+  hardware certification DB.
+- Documentation: 10 ADRs, 10 security policies, ownership/CODEOWNERS, roadmap,
+  known issues, Prism design system, graphics compatibility matrix, English and
+  Urdu user guides, technical deliverables traceability.
+- Automated source validation: `bash tools/run-tests.sh` passes **377 checks**
+  on Windows and on Debian 13 (`Linux luminaos-pc 6.12.117+deb13-amd64`).
+- Release gate (`tools/release-gate.py`): 71 checks — **41 evidenced, 30
+  pending, 0 failed** (`NOT READY FOR STABLE`).
+- Evidence logs and JSON are in `release/evidence/`.
 
 ## Not completed
 
-- No ISO was built.
-- No checksum for a 1.1 ISO exists yet.
-- No virtual machine was booted.
-- No live-session, installer, installed-boot or feature acceptance test was run in a guest.
-- No performance percentages are claimed.
-
-## Host assessment
-
-The Windows preparation host reported approximately **7 GB free** on the workspace drive (`C:`). The build script requires at least **8 GB**, and roughly 12 GB is recommended. `VBoxManage` was not detected. The WSL status check was blocked by the local command-safety policy.
-
-## WSL2 workflow
-
-A non-destructive WSL2-on-E: workflow has been added under `release/wsl2/`. It exports a copy of an existing WSL distro to `E:\LuminaOS-WSL`, imports it as `LuminaBuild`, stages the source inside the WSL ext4 filesystem, builds the ISO, and copies artifacts to `E:\LuminaOS-Artifacts`. It does not unregister the original distro.
+- No ISO was built from this tree yet.
+- No virtual machine was booted with a new ISO; the older installed VM was
+  booted over SSH only for installed-system checks.
+- No live-session, installer, installed-boot or feature acceptance test has
+  been run on a newly built ISO.
+- Runtime security validation (polkit prompts, light-locker crash/VT-switch,
+  two concurrent sessions) is pending.
+- Physical hardware validation is pending; the hardware certification database
+  has no verified records yet.
+- Full LuminaBench profiles and 2 h/8 h/24 h/72 h endurance runs are pending.
+- No GPG-signed release artifact has been published.
 
 ## Required next action
 
-Move or copy the source to a Linux filesystem with at least 8 GB free, then run:
+Build a fresh ISO on Debian/Ubuntu (`sudo bash build.sh` or
+`./tools/build-release.sh`), boot it (BIOS + UEFI), run
+`tools/validate-guest.py` inside the live session, install, reboot, and run
+`tools/verify-installed-system.py --root /` on the newly installed system.
+Then complete `release/RELEASE_CHECKLIST.md` and re-run
+`python3 tools/release-gate.py`.
 
-```bash
-chmod +x tools/build-release.sh tools/validate-guest.py
-./tools/build-release.sh
-```
-
-After the ISO is built, boot it using the commands in `release/BUILD_AND_ACCEPTANCE.md`, run `tools/validate-guest.py` inside the guest, and complete `release/RELEASE_CHECKLIST.md`.
+A non-destructive WSL2-on-E: workflow is available under `release/wsl2/` if a
+Linux build host is needed.

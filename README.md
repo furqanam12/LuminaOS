@@ -156,19 +156,20 @@ asking them to install basics first:
   X11 + GTK3 + WebKitGTK 4.1; a full GTK4 rewrite is a separate project)
 - Guest validation of the LUKS, btrfs snapshot, Orca, Waydroid, CUPS printing,
   Bluetooth pairing, audio output switching, user creation, Wine and the
-  daily-driver application launch flows on a built ISO (no ISO has been built
-  from this tree yet in this environment, and no virtual machine has been
-  booted)
+  daily-driver application launch flows on a built ISO (no ISO has been rebuilt
+  from this tree yet, and the new ISO has not been booted; the older installed
+  VM was booted over SSH for installed-system checks)
 
-## Current status (23 December 2026)
+## Current status (24 December 2026)
 
 ```
-Implementation:               In progress (security, reliability, packaging complete in source)
-Automated source tests:       Passed locally (369 checks via tools/run-tests.sh)
-Linux runtime verification:   Pending (Debian 13 build host / VM run required)
-VM validation:                Pending (installed VM is an older 1.1 build)
+Implementation:               In progress (all 7 implementation stages complete in source)
+Automated source tests:       Passed — 377 checks on Windows AND Debian 13 Linux
+Linux runtime verification:   Partial — 6 .deb packages built, systemd units verified,
+                              /proc benchmarks + installed-system check run; no ISO rebuilt yet
+VM validation:                Partial — older installed VM booted over SSH; new ISO not built/booted
 Physical hardware validation: Pending
-Release approval:             Pending
+Release approval:             Pending (71-check gate: 41 evidenced, 30 pending, 0 failed)
 ```
 
 See `KNOWN-ISSUES.md` for honest disclosure of every open gate.

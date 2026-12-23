@@ -38,11 +38,12 @@
 ## 1.1 platform & release improvements (this tree, unreleased)
 
 - **Unified local test runner** (`tools/run-tests.sh`) runs syntax checks and
-  all eight suites: security, import smoke, features, installer, release,
-  motion, Python performance and JavaScript performance.  CI, the release
-  wrapper and the build docs now use it; the JS performance suite was updated
-  for the new motion CSS/desktop startup timers and all 25 JS / 58 Python
-  performance checks pass.
+  every suite: security, security policy, import smoke, features, platform,
+  stages 2-6, QA pyramid, AI, installer, release, motion, Python performance
+  and JavaScript performance.  CI, the release wrapper and the build docs now
+  use it; the JS performance suite was updated for the new motion CSS/desktop
+  startup timers and all 25 JS / 98 Python performance checks pass (377 checks
+  total).
 - **GPG-signed ISO support.** `tools/sign-iso.sh` creates and verifies a
   detached ASCII-armored `.asc` signature.  `build.sh` and
   `tools/build-release.sh` sign when `LUMINA_GPG_KEY` is set; CI imports an

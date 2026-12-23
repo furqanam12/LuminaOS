@@ -10,6 +10,29 @@ else
   PY=python
 fi
 
+TOTAL=0
+SUITES=0
+RUN_LOGS="$(mktemp -d)"
+trap 'rm -rf "$RUN_LOGS"' EXIT
+
+run_suite() {
+  local log="$RUN_LOGS/suite-$((SUITES + 1)).log"
+  set +e
+  "$@" 2>&1 | tee "$log"
+  local status
+  status=${PIPESTATUS[0]}
+  set -e
+  if [ "$status" -ne 0 ]; then
+    return "$status"
+  fi
+  local count
+  count="$(grep -Eo '(Ran|JS SUMMARY:) [0-9]+ tests' "$log" | grep -Eo '[0-9]+' | tail -n 1 || true)"
+  if [ -n "$count" ]; then
+    TOTAL=$((TOTAL + count))
+    SUITES=$((SUITES + 1))
+  fi
+}
+
 echo "==> Python syntax"
 "$PY" -m py_compile src/lib/lumina/api.py src/lib/lumina/ops.py src/lib/lumina/ai_service.py \
   src/lib/lumina/backup.py src/lib/lumina/privacy.py src/lib/lumina/live_policy.py \
@@ -38,54 +61,55 @@ node --check src/ui/js/lumina.js
 node --check src/ui/js/window.js
 
 echo "==> Security regression suite"
-"$PY" tools/test-security.py
+run_suite "$PY" tools/test-security.py
 
 echo "==> Security policy suite (live/installed, lock, polkit, Privacy Centre)"
-"$PY" tools/test-security-policy.py
+run_suite "$PY" tools/test-security-policy.py
 
 echo "==> Module import smoke test"
-"$PY" tools/test-import-smoke.py
+run_suite "$PY" tools/test-import-smoke.py
 
 echo "==> Feature tests"
-"$PY" tools/test-features.py
+run_suite "$PY" tools/test-features.py
 
 echo "==> Platform module tests (AI allowlist, Operation Manager, backup/restore)"
-"$PY" tools/test-platform.py
+run_suite "$PY" tools/test-platform.py
 
 echo "==> Stage 2 tests (lifecycle policy, display backend, LuminaBench)"
-"$PY" tools/test-stage2.py
+run_suite "$PY" tools/test-stage2.py
 
 echo "==> Stage 3 tests (Lumina Rescue, Activity Centre, settings revisions)"
-"$PY" tools/test-stage3.py
+run_suite "$PY" tools/test-stage3.py
 
 echo "==> Stage 4 tests (Debian packages, signed repo, Update Centre)"
-"$PY" tools/test-stage4.py
+run_suite "$PY" tools/test-stage4.py
 
 echo "==> Stage 5 tests (Store verification, Compatibility Centre, hardware DB)"
-"$PY" tools/test-stage5.py
+run_suite "$PY" tools/test-stage5.py
 
 echo "==> Stage 6 tests (Prism, Spaces, Lens, Urdu/RTL, Data Saver, accessibility)"
-"$PY" tools/test-stage6.py
+run_suite "$PY" tools/test-stage6.py
 
 echo "==> QA pyramid tools (journeys, endurance, release gate)"
-"$PY" tools/test-pyramid.py
+run_suite "$PY" tools/test-pyramid.py
 
 echo "==> AI Assistant tests"
-"$PY" tools/test-ai.py
+run_suite "$PY" tools/test-ai.py
 
 echo "==> Installer tests"
-"$PY" tools/test-installer.py
+run_suite "$PY" tools/test-installer.py
 
 echo "==> Release tests"
-"$PY" tools/test-release.py
+run_suite "$PY" tools/test-release.py
 
 echo "==> Motion contract tests"
-"$PY" tools/test-motion.py
+run_suite "$PY" tools/test-motion.py
 
 echo "==> Performance tests (Python)"
-"$PY" tools/test-performance.py
+run_suite "$PY" tools/test-performance.py
 
 echo "==> Performance tests (JavaScript)"
-node tools/test-performance.js
+run_suite node tools/test-performance.js
 
 echo "==> All local tests passed"
+echo "==> Total: $TOTAL checks passed across $SUITES suites"

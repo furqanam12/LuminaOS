@@ -7,7 +7,7 @@ Use this file as the go/no-go record for the 1.1 “Aurora Update 1” release. 
 | Area                             | Status       | Evidence                                                       |
 | -------------------------------- | ------------ | -------------------------------------------------------------- |
 | Source implementation            | **Complete** | Combined source tree under `src/`, `system/`, `tools/`         |
-| Automated Python/syntax tests    | **Pass**     | `test-features.py`, `test-installer.py`, `test-performance.py` |
+| Automated Python/syntax tests    | **Pass**     | `bash tools/run-tests.sh` (377 checks)                          |
 | Automated desktop behavior tests | **Pass**     | `test-performance.js`                                          |
 | ISO build                        | **Pending**  | Must run on Linux with >= 8 GiB free disk                      |
 | Guest VM acceptance              | **Pending**  | See `QA_MATRIX.md`                                             |
@@ -21,10 +21,7 @@ Use this file as the go/no-go record for the 1.1 “Aurora Update 1” release. 
 - [ ] Build dependencies installable with sudo.
 - [ ] Source tests pass:
   ```bash
-  python3 tools/test-features.py
-  python3 tools/test-installer.py
-  python3 tools/test-performance.py
-  node tools/test-performance.js
+  bash tools/run-tests.sh
   ```
 - [ ] `build.sh` reports `VERSION="1.1"`.
 

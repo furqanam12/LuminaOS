@@ -50,8 +50,11 @@ LuminaOS 1.1 is an update to the 1.0 Aurora release. It keeps the same design la
 
 ## Known limitations
 
-- No ISO or guest validation is included in this source-only package.
-- Performance improvements are implemented but not numerically measured in a guest.
+- No ISO is included in this source-only package, and no ISO has been built or
+  booted from this tree yet.
+- Performance improvements are implemented; a quick LuminaBench subset has been
+  measured on real `/proc` (idle CPU, RAM, file create/list), while full profiles
+  and guest acceptance remain pending.
 - Android support remains experimental and unavailable in the live session.
 - Windows application compatibility remains app-dependent.
 - Compositing is intentionally kept enabled; disabling it caused black areas in VirtualBox on 1.0.

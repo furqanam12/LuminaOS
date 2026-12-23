@@ -8,7 +8,7 @@ and on a Debian 13 VirtualBox guest (Linux 6.12.117+deb13-amd64).
 
 ```
 Implementation:               In progress (all 7 implementation stages complete in source)
-Automated source tests:       Passed — 373 checks on Windows AND Debian 13 Linux
+Automated source tests:       Passed — 377 checks on Windows AND Debian 13 Linux
 Linux runtime verification:   Partial — 6 .deb packages built, systemd units verified,
                               /proc benchmarks + installed-system check run; no ISO rebuilt yet
 VM validation:                Partial — older installed VM booted over SSH; new ISO not built/booted
@@ -42,8 +42,8 @@ Release approval:             Pending (71-check gate: 41 evidenced, 30 pending, 
 ## Evidence (24 December 2026)
 
 ```
-tools/run-tests.sh (Windows host)         373 checks passed
-tools/run-tests.sh (Debian 13 guest)      373 checks passed
+tools/run-tests.sh (Windows host)         377 checks passed
+tools/run-tests.sh (Debian 13 guest)      377 checks passed
 tools/test-security.py                    48 OK   tools/test-security-policy.py  22 OK
 tools/test-features.py                    28 OK   tools/test-platform.py         40 OK
 tools/test-stage2.py                      17 OK   tools/test-stage3.py           11 OK

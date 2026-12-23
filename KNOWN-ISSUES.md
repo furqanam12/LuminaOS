@@ -1,11 +1,11 @@
 # Known Issues and Limitations (honest disclosure)
 
-**Updated:** 23 December 2026. Every unchecked release gate is disclosed here,
+**Updated:** 24 December 2026. Every unchecked release gate is disclosed here,
 never hidden behind a "stable" label (Master Plan section 53, Assessment section 24).
 
 ## Release status
 LuminaOS 1.1 is **not a stable release**. The canonical source tree passes
-`tools/run-tests.sh` (369 local checks), but no ISO has been rebuilt or booted
+`tools/run-tests.sh` (377 local checks), but no ISO has been rebuilt or booted
 from this tree in this pass.
 
 ## P0 / release-blocking work still pending
@@ -15,9 +15,10 @@ from this tree in this pass.
 - **Runtime security validation** — polkit `manage-units` removal, LightDM
   lock, live/install cleanup, and API token/session isolation on a real booted
   image.
-- **Linux runtime integration tests** — Debian 13 guest run of
-  `tools/run-tests.sh`, `packaging/build-packages.sh`, `systemd-analyze verify`
-  and `tools/verify-installed-system.py`.
+- **Linux runtime integration on the new ISO** — re-run `tools/run-tests.sh`,
+  `packaging/build-packages.sh`, `systemd-analyze verify` and
+  `tools/verify-installed-system.py --root /` on the newly built and installed
+  image (the Debian 13 guest run covered the current source tree).
 - **Physical hardware validation** — Wi-Fi/Bluetooth/suspend/resume/battery/
   printers on real laptops; hardware certification DB has no verified records yet.
 
