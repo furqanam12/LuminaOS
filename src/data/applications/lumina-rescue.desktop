@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Lumina Rescue
+GenericName=System Recovery
+Comment=Recover the desktop, session, system packages and personal files
+Exec=lumina-app rescue
+Icon=lumina-rescue
+Categories=System;Settings;
+Keywords=rescue;recovery;repair;restore;backup;safe;
+StartupWMClass=lumina-rescue
+StartupNotify=false
+Terminal=false
+Name[ur]=لومینا ریسکیو
+Comment[ur]=سسٹم کی بحالی

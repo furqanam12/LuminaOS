@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Maintenance & Recovery
+GenericName=System Maintenance
+Comment=Backup, restore and system maintenance tools
+Exec=lumina-app maintenance
+Icon=lumina-maintenance
+Categories=System;Settings;
+Keywords=maintenance;backup;restore;
+StartupWMClass=lumina-maintenance
+StartupNotify=false
+Terminal=falseName[ur]=دیکھ بھال اور بحالی
+Comment[ur]=بیک اپ اور بحالی

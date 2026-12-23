@@ -68,7 +68,8 @@ function render(fresh) { (R[page] || R.proc)(fresh); }
 const R = {
   async proc(fresh) {
     if (fresh || !procs.length) await refreshProcs();
-    const tot = { cpu: last ? last.cpu : procs.reduce((a, b) => a + b.cpu, 0), mem: last ? last.mem.percent : 0 };
+    const cpuKnown = !!(last && last.cpuReady && typeof last.cpu === 'number');
+    const tot = { cpu: cpuKnown ? last.cpu : null, mem: last ? last.mem.percent : 0 };
     const list = procs.filter(p => !q || nameOf(p).toLowerCase().includes(q) || p.name.toLowerCase().includes(q) || String(p.pid).includes(q) || (p.user || '').includes(q));
     const cmp = (a, b) => sortD * (sortK === 'name' ? nameOf(a).localeCompare(nameOf(b)) : (a[sortK] - b[sortK]));
     const apps = list.filter(p => p.app).sort(cmp), bg = list.filter(p => !p.app).sort(cmp);
@@ -77,7 +78,7 @@ const R = {
       <td class="muted">${p.nice >= 19 ? 'Efficiency mode' : p.status === 'stopped' ? 'Suspended' : ''}</td><td class="num heat" style="${heat(p.cpu, 25)}">${p.cpu.toFixed(1)}%</td>
       <td class="num heat" style="${heat(p.mem, maxMem)}">${L.bytes(p.mem)}</td><td class="num">${L.bytes(p.io).replace(/ B$/, ' B')}</td></tr>`;
     const th = (k, t, sub) => `<th class="${['cpu', 'mem', 'io'].includes(k) ? 'num' : ''} ${sortK === k ? 'sorted' : ''}" data-k="${k}">${sub != null ? `<b>${sub}</b>` : ''}${t}${sortK === k ? (sortD > 0 ? ' ↑' : ' ↓') : ''}</th>`;
-    const body = `<table class="list"><thead><tr>${th('name', 'Name')}<th style="width:130px">Status</th>${th('cpu', 'CPU', tot.cpu.toFixed(1) + '%')}${th('mem', 'Memory', Math.round(tot.mem) + '%')}${th('io', 'Disk', '')}</tr></thead><tbody>
+    const body = `<table class="list"><thead><tr>${th('name', 'Name')}<th style="width:130px">Status</th>${th('cpu', 'CPU', cpuKnown ? tot.cpu.toFixed(1) + '%' : 'Measuring…')}${th('mem', 'Memory', Math.round(tot.mem) + '%')}${th('io', 'Disk', '')}</tr></thead><tbody>
       <tr><td class="grp" colspan="5">Apps (${apps.length})</td></tr>${apps.map(tr).join('')}<tr><td class="grp" colspan="5">Background processes (${bg.length})</td></tr>${bg.map(tr).join('')}</tbody></table>`;
     let sc = $('.scroll'), st = sc ? sc.scrollTop : 0;
     if (fresh || !$('#ptab')) {
@@ -97,8 +98,14 @@ const R = {
   },
   perf(fresh) {
     if (!last) { $('#main').innerHTML = header('Performance') + '<div class="empty">Waiting for a performance sample...</div>'; return; }
-    const items = [['cpu', 'CPU', `${last.cpu.toFixed(0)}%  ${(last.freq / 1000).toFixed(2)} GHz`, '#ff375f'], ['mem', 'Memory', `${L.bytes(last.mem.used)}/${L.bytes(last.mem.total)} (${Math.round(last.mem.percent)}%)`, '#bf5af2'],
-      ['disk', 'Disk 0', `${L.bytes(last.diskRead + last.diskWrite)}/s`, '#30d158'], ['net', 'Ethernet', `S: ${L.bytes(last.netSent * 8).replace('B', 'b')}ps R: ${L.bytes(last.netRecv * 8).replace('B', 'b')}ps`, '#ff9f0a']];
+    const cpuOk = !!(last.cpuReady && typeof last.cpu === 'number');
+    const freqOk = typeof last.freq === 'number' && last.freq > 0;
+    const cpuSub = (cpuOk ? last.cpu.toFixed(0) + '%' : 'Measuring…') + '  ' + (freqOk ? (last.freq / 1000).toFixed(2) + ' GHz' : 'Speed unavailable');
+    const diskRate = (typeof last.diskRead === 'number' && typeof last.diskWrite === 'number') ? L.bytes(last.diskRead + last.diskWrite) + '/s' : 'Measuring…';
+    const netSub = (typeof last.netSent === 'number' && typeof last.netRecv === 'number')
+      ? `S: ${L.bytes(last.netSent * 8).replace('B', 'b')}ps R: ${L.bytes(last.netRecv * 8).replace('B', 'b')}ps` : 'Measuring…';
+    const items = [['cpu', 'CPU', cpuSub, '#ff375f'], ['mem', 'Memory', `${L.bytes(last.mem.used)}/${L.bytes(last.mem.total)} (${Math.round(last.mem.percent)}%)`, '#bf5af2'],
+      ['disk', 'Disk 0', diskRate, '#30d158'], ['net', 'Ethernet', netSub, '#ff9f0a']];
     if (fresh || !$('.perf')) {
       $('#main').innerHTML = header('Performance', `<button class="btn ghost" id="run">${I('plus')}Run new task</button>`) + `<div class="perf page-in"><div class="plist">${items.map(([k, t, s, c]) => `<div class="pitem ${k === perfSel ? 'on' : ''}" data-k="${k}" style="--c:${c}"><canvas width="140" height="88"></canvas><div><b>${t}</b><small>${s}</small></div></div>`).join('')}</div><div class="pview" id="pv"></div></div>`;
       $('#run').onclick = runTask;
@@ -113,17 +120,17 @@ const R = {
       if (full) {
         pv.style.setProperty('--c', c);
         pv.innerHTML = `<h2>${titles[perfSel][0]}<small>${L.esc(titles[perfSel][1])}</small></h2><div class="cap"><span>${perfSel === 'cpu' ? '% Utilisation' : perfSel === 'mem' ? 'Memory usage' : perfSel === 'disk' ? 'Read/write speed' : 'Throughput'} over 60 seconds</span><span id="pmax">100%</span></div>
-          <canvas class="big" id="bigc" width="1400" height="520"></canvas>${perfSel === 'cpu' ? `<div class="cores" id="cores" style="grid-template-columns:repeat(${Math.min(4, last.percpu.length)},1fr)">${last.percpu.map(() => '<canvas width="300" height="120"></canvas>').join('')}</div>` : ''}<div class="meta" id="meta"></div>`;
+          <canvas class="big" id="bigc" width="1400" height="520"></canvas>${perfSel === 'cpu' ? `<div class="cores" id="cores" style="grid-template-columns:repeat(${Math.min(4, last.percpu.length)},1fr)">${last.percpu.map((v, i) => `<div class="corewrap"><canvas width="300" height="120"></canvas><small class="muted">Core ${i + 1}: ${v == null ? 'Measuring…' : v.toFixed(0) + '%'}</small></div>`).join('')}</div>` : ''}<div class="meta" id="meta"></div>`;
       }
       const max = perfSel === 'disk' || perfSel === 'net' ? Math.max(1024, ...hist[perfSel]) : 100;
       $('#pmax').textContent = max === 100 ? '100%' : L.bytes(max) + '/s';
       spark($('#bigc'), hist[perfSel], c, max === 100 ? 100 : null, true);
       if (perfSel === 'cpu') document.querySelectorAll('#cores canvas').forEach((cv, i) => spark(cv, coreHist.map(x => x[i] || 0), c, 100));
       const up = last.uptime, d = Math.floor(up / 86400), h = Math.floor(up % 86400 / 3600), m = Math.floor(up % 3600 / 60), s = Math.floor(up % 60);
-      const meta = { cpu: [['Utilisation', last.cpu.toFixed(0) + '%'], ['Speed', (last.freq / 1000).toFixed(2) + ' GHz'], ['Processes', last.procs], ['Cores', last.percpu.length], ['Up time', `${d}:${String(h).padStart(2, 0)}:${String(m).padStart(2, 0)}:${String(s).padStart(2, 0)}`]],
+      const meta = { cpu: [['Utilisation', cpuOk ? last.cpu.toFixed(0) + '%' : 'Measuring…'], ['Speed', freqOk ? (last.freq / 1000).toFixed(2) + ' GHz' : 'Unavailable'], ['Processes', last.procs], ['Cores', last.percpu.length], ['Up time', `${d}:${String(h).padStart(2, 0)}:${String(m).padStart(2, 0)}:${String(s).padStart(2, 0)}`]],
         mem: [['In use', L.bytes(last.mem.used)], ['Available', L.bytes(last.mem.total - last.mem.used)], ['Total', L.bytes(last.mem.total)], ['Swap', `${L.bytes(last.swap.used)} / ${L.bytes(last.swap.total)}`]],
-        disk: [['Read speed', L.bytes(last.diskRead) + '/s'], ['Write speed', L.bytes(last.diskWrite) + '/s'], ['Capacity', L.bytes(last.disk.total)], ['Used', L.bytes(last.disk.used)]],
-        net: [['Send', L.bytes(last.netSent) + '/s'], ['Receive', L.bytes(last.netRecv) + '/s']] }[perfSel];
+        disk: [['Read speed', typeof last.diskRead === 'number' ? L.bytes(last.diskRead) + '/s' : 'Measuring…'], ['Write speed', typeof last.diskWrite === 'number' ? L.bytes(last.diskWrite) + '/s' : 'Measuring…'], ['Capacity', L.bytes(last.disk.total)], ['Used', L.bytes(last.disk.used)]],
+        net: [['Send', typeof last.netSent === 'number' ? L.bytes(last.netSent) + '/s' : 'Measuring…'], ['Receive', typeof last.netRecv === 'number' ? L.bytes(last.netRecv) + '/s' : 'Measuring…']] }[perfSel];
       $('#meta').innerHTML = meta.map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('');
     }
   },
@@ -131,8 +138,18 @@ const R = {
     await refreshProcs();
     const apps = {}; procs.forEach(p => { const n = nameOf(p); if (!p.app && !/^Lumina|firefox|Web content/i.test(n)) return; (apps[n] = apps[n] || { n, cpu: 0, mem: 0, io: 0, c: 0 }); apps[n].cpu += p.cpu; apps[n].mem += p.mem; apps[n].io += p.io; apps[n].c++; });
     const l = Object.values(apps).sort((a, b) => b.mem - a.mem);
-    $('#main').innerHTML = header('App history') + `<div class="scroll page-in"><div class="muted" style="padding:0 20px 10px">Resource usage of apps in this session.</div><table class="list"><thead><tr><th>Name</th><th class="num">Processes</th><th class="num">CPU now</th><th class="num">Memory</th><th class="num">Disk I/O</th></tr></thead>
-      <tbody>${l.map(a => `<tr><td>${L.esc(a.n)}</td><td class="num">${a.c}</td><td class="num">${a.cpu.toFixed(1)}%</td><td class="num">${L.bytes(a.mem)}</td><td class="num">${L.bytes(a.io)}</td></tr>`).join('')}</tbody></table></div>`;
+    const lum = l.filter(a => /^Lumina|WebKit|Web content|firefox/i.test(a.n));
+    const oth = l.filter(a => !lum.includes(a));
+    const table = arr => `<table class="list"><thead><tr><th>Name</th><th class="num">Processes</th><th class="num">CPU now</th><th class="num">Memory</th><th class="num">Disk I/O</th></tr></thead>
+      <tbody>${arr.map(a => `<tr><td>${L.esc(a.n)}</td><td class="num">${a.c}</td><td class="num">${a.cpu.toFixed(1)}%</td><td class="num">${L.bytes(a.mem)}</td><td class="num">${L.bytes(a.io)}</td></tr>`).join('')}</tbody></table>`;
+    $('#main').innerHTML = header('App history', `<button class="btn ghost" id="expdiag">${I('download')} Export diagnostics</button>`)
+      + `<div class="scroll page-in"><div class="muted" style="padding:0 20px 10px;line-height:1.55">App resource usage in this session. Shared WebKit rendering processes are grouped with Lumina Desktop — their memory is shared, so per-app attribution is approximate, not exact.</div>
+      <div class="h2">Lumina Desktop &amp; web content</div>${table(lum)}
+      <div class="h2">Other applications</div>${table(oth)}</div>`;
+    const ex = $('#expdiag'); if (ex) ex.onclick = async () => {
+      const r = await L.post('/api/diagnostics/export', {});
+      L.dialog({ title: r && r.ok ? 'Diagnostics exported' : 'Export failed', text: r && r.ok ? (r.path || '') + (r.logsIncluded === false ? ' (logs excluded by Privacy settings)' : '') : ((r && r.error) || 'Could not export diagnostics.') });
+    };
   },
   async start() {
     const l = await L.get('/api/startup');
@@ -205,7 +222,7 @@ async function endTask(pid, force) {
 async function effMode(pid) { const p = procs.find(x => x.pid === pid); if (!p) return; await L.post('/api/proc/efficiency', { pid, on: p.nice < 19 }); render(true); }
 async function runTask() {
   const c = await L.dialog({ title: 'Create new task', text: 'Type the name of a program, folder or document and LuminaOS will open it.', input: 'text', buttons: ['OK', 'Cancel'] });
-  if (c) { if (c.startsWith('/') || c.startsWith('~')) L.post('/api/fs/open', { path: c }); else L.post('/api/run', { cmd: c }); }
+  if (c) { if (c.startsWith('/') || c.startsWith('~')) L.post('/api/fs/open', { path: c }); else L.dialog({ title: 'Use the app launcher', text: 'Type a path in the location bar, or open the application from Start.' }); }
 }
 let SYS = null;
 LWin.init({ icon: '/ui/img/apps/taskmgr.svg', titlebar: `<div class="search tsearch nodrag"><span>${'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>'}</span><input id="tq" placeholder="Type a name, publisher, or PID to search"></div>`,

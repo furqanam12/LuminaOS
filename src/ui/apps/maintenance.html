@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html class="dark"><head><meta charset="utf-8"><title>Maintenance &amp; Recovery</title>
+<link rel="stylesheet" href="/ui/css/lumina.css"><link rel="stylesheet" href="/ui/css/window.css">
+<style>
+  .wrap { display: flex; flex-direction: column; height: 100%; background: var(--bg-win); }
+  .hero { padding: 18px 26px 14px; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 16px; }
+  .hero .icon { width: 52px; height: 52px; flex: none; }
+  .hero .icon img { width: 100%; height: 100%; }
+  .content { flex: 1; overflow-y: auto; padding: 16px 26px 24px; }
+  .h2 { font-size: 13px; font-weight: 600; color: var(--fg-2); margin: 18px 0 8px; display: flex; align-items: center; gap: 7px; }
+  .h2 svg { width: 15px; height: 15px; }
+  .item { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+  .item:last-child { border-bottom: 0; }
+  .item b { font-weight: 500; display: block; }
+  .item .d { color: var(--fg-2); font-size: 12px; margin-top: 2px; }
+  .rowbtns { display: flex; gap: 7px; flex-wrap: wrap; }
+  .explain { font-size: 12px; color: var(--fg-2); line-height: 1.55; margin: 0 0 8px; }
+  .scope-grid { display: flex; flex-wrap: wrap; gap: 10px 18px; margin: 4px 0 10px; }
+  .scope-grid label { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; cursor: pointer; }
+  .destrow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+  .destrow input { flex: 1; min-width: 260px; }
+  .prog { display: none; margin: 10px 0 4px; padding: 11px 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--card); }
+  .prog.on { display: block; }
+  .prog .top { display: flex; justify-content: space-between; gap: 10px; align-items: center; font-size: 12.5px; margin-bottom: 7px; }
+  .bar { height: 7px; border-radius: 4px; background: rgba(128,128,128,.22); overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 4px; transition: width .25s ease; }
+  .bar.indet i { width: 35%; animation: slide 1.2s ease-in-out infinite alternate; }
+  @keyframes slide { from { margin-left: 0; } to { margin-left: 65%; } }
+  .prog .meta { font-size: 11.5px; color: var(--fg-2); margin-top: 6px; display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .msg { margin-top: 10px; color: var(--fg-2); font-size: 12.5px; line-height: 1.5; }
+  .msg.err { color: #ff6b6b; }
+  .pill { padding: 2px 8px; border-radius: 999px; font-size: 11px; border: 1px solid var(--line); color: var(--fg-2); }
+  .switchrow { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 4px 2px; }
+  .btn svg { width: 14px; height: 14px; vertical-align: -2px; }
+</style></head>
+<body>
+<div class="wrap">
+  <div class="hero">
+    <div class="icon"><img src="/ui/img/apps/maintenance.svg" alt=""></div>
+    <div><h1>Maintenance &amp; Recovery</h1><div class="muted" id="sub">Personal backups, system snapshots and update settings</div></div>
+  </div>
+  <div class="content">
+    <div class="h2" id="h-personal"></div>
+    <p class="explain">A <b>personal backup</b> saves only the folders you choose into one verified <code>.tar.gz</code> archive. It is not a system snapshot and does not include the operating system. API keys and tokens are never included in backups.</p>
+    <div class="card" style="padding:14px 16px">
+      <div class="scope-grid" id="scopes"></div>
+      <div class="destrow">
+        <label for="dest" class="muted" style="font-size:12px">Save to</label>
+        <input class="input" id="dest" type="text" spellcheck="false" aria-label="Backup destination path">
+        <button class="btn primary" id="mkb" type="button"></button>
+        <button class="btn" id="rst" type="button">Restore from file…</button>
+      </div>
+      <div class="prog" id="prog" aria-live="polite">
+        <div class="top"><b id="prog-title">Working…</b><button class="btn small" id="prog-cancel" type="button" style="display:none">Cancel</button></div>
+        <div class="bar" id="prog-bar"><i id="prog-fill"></i></div>
+        <div class="meta"><span id="prog-detail"></span><span id="prog-eta"></span></div>
+      </div>
+      <div class="msg" id="msg" role="status"></div>
+    </div>
+
+    <div class="h2" id="h-backups"></div>
+    <div class="card" style="padding:0" id="backups"><div class="item"><span class="d">Loading backups…</span></div></div>
+
+    <div class="h2" id="h-snapshots"></div>
+    <p class="explain">System snapshots (btrfs) let you roll back operating-system files. They are <b>not</b> a backup of your Documents or Pictures — use a personal backup for those.</p>
+    <div class="card" style="padding:0" id="snapshots"><div class="item"><span class="d">Loading snapshots…</span></div></div>
+
+    <div class="h2" id="h-updates"></div>
+    <div class="card" style="padding:12px 14px">
+      <div class="switchrow">
+        <span><b>Automatic daily security updates</b><div class="d" id="au-mech">Checking…</div></span>
+        <input type="checkbox" id="au" aria-label="Automatic security updates">
+      </div>
+    </div>
+
+    <div class="h2" id="h-rescue"></div>
+    <div class="card" style="padding:12px 14px">
+      <div class="rowbtns">
+        <button class="btn" id="open-rescue" type="button"></button>
+        <button class="btn" id="diag" type="button"></button>
+        <button class="btn" id="open-sec" type="button"></button>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="/ui/js/lumina.js"></script><script src="/ui/js/window.js"></script>
+<script>
+const L = Lumina, $ = s => document.querySelector(s);
+const esc = L.esc;
+const SCOPE_LABELS = {
+  settings: 'Settings & preferences',
+  documents: 'Documents folder',
+  pictures: 'Pictures folder',
+  desktop: 'Desktop files',
+};
+let lastOpId = null;
+function setMsg(t, isErr) { const m = $('#msg'); m.textContent = t || ''; m.className = 'msg' + (isErr ? ' err' : ''); }
+function fmtSize(n) { return L.bytes ? L.bytes(n) : (n + ' B'); }
+function fmtDate(t) { return new Date(t * 1000).toLocaleString(); }
+function defaultDest() { return '~/lumina-backup-' + new Date().toISOString().slice(0, 10) + '.tar.gz'; }
+function selectedScopes() {
+  return Array.from(document.querySelectorAll('#scopes input:checked')).map(i => i.value);
+}
+function showProgress(op) {
+  const box = $('#prog'); box.classList.add('on');
+  $('#prog-title').textContent = op.title + ' — ' + (op.status === 'running' ? 'in progress' : op.status);
+  const bar = $('#prog-bar');
+  if (op.indeterminate || op.progress == null) {
+    bar.classList.add('indet'); $('#prog-fill').style.width = '';
+    $('#prog-detail').textContent = op.done != null && op.unit === 'bytes' ? fmtSize(op.done) + ' read' : 'Preparing…';
+  } else {
+    bar.classList.remove('indet'); $('#prog-fill').style.width = Math.max(2, Math.min(100, op.progress)) + '%';
+    let detail = Math.round(op.progress) + '%';
+    if (op.unit === 'bytes' && op.total) detail += ' · ' + fmtSize(op.done || 0) + ' of ' + fmtSize(op.total);
+    else if (op.unit === 'files' && op.total) detail += ' · ' + (op.done || 0) + ' of ' + op.total + ' files';
+    $('#prog-detail').textContent = detail;
+  }
+  $('#prog-eta').textContent = op.etaSeconds != null ? ('About ' + op.etaSeconds + ' s remaining') : '';
+  const cbtn = $('#prog-cancel');
+  cbtn.style.display = op.canCancel ? '' : 'none';
+  cbtn.title = op.cancelScope || '';
+  lastOpId = op.id;
+}
+function hideProgressSoon() { setTimeout(() => { $('#prog').classList.remove('on'); }, 1400); }
+async function runBackupOp(endpoint, body, startTitle) {
+  const signal = {};
+  setMsg(startTitle + '…');
+  showProgress({ title: startTitle, status: 'queued', indeterminate: true, canCancel: false, cancelScope: '' });
+  $('#prog-cancel').style.display = 'none';
+  const r = await L.post(endpoint, body);
+  if (!r || !r.ok) { $('#prog').classList.remove('on'); setMsg((r && r.error) || 'Could not start the operation.', true); return r || { ok: false }; }
+  if (r.operation) showProgress(r.operation);
+  signal.opId = r.opId;
+  // Poll until finished, updating the progress panel.
+  while (true) {
+    await new Promise(res => setTimeout(res, 500));
+    const q = await L.get('/api/ops', { id: r.opId });
+    const op = q && q.operation;
+    if (!op) { $('#prog').classList.remove('on'); setMsg('Lost track of the operation.', true); return { ok: false }; }
+    showProgress(op);
+    if (['completed', 'failed', 'cancelled'].includes(op.status)) {
+      hideProgressSoon();
+      if (op.status === 'completed') {
+        const res = op.result || {};
+        if (endpoint.includes('create')) setMsg('Backup created: ' + (res.dest || '') + (res.files != null ? ' (' + res.files + ' files, ' + fmtSize(res.size || 0) + ')' : ''));
+        else setMsg('Restore finished: ' + (res.files != null ? res.files + ' files restored from ' + (res.src || '') : 'done'));
+        L.notify(endpoint.includes('create') ? 'Backup created' : 'Backup restored', res.dest || res.src || '', 'backup', 'Maintenance');
+        loadBackups();
+        return Object.assign({ ok: true, status: op.status }, res);
+      }
+      const extra = op.preserved ? ' ' + op.preserved : '';
+      setMsg((op.error || (op.status === 'cancelled' ? 'Cancelled.' : 'Operation failed.')) + extra, op.status === 'failed');
+      return { ok: false, status: op.status, error: op.error, preserved: op.preserved };
+    }
+  }
+}
+async function loadBackups() {
+  try {
+    const r = await L.get('/api/backup/list');
+    const items = r.items || [];
+    $('#backups').innerHTML = items.length ? items.map(b => {
+      const scopes = Array.isArray(b.scopes) ? b.scopes.map(s => SCOPE_LABELS[s] || s).join(', ') : 'Settings & preferences';
+      return `<div class="item">
+        <span><b>${esc(b.name)}</b><div class="d">${fmtSize(b.size)} · ${fmtDate(b.mtime)} · ${esc(scopes)}</div></span>
+        <span class="rowbtns">
+          <button class="btn small" type="button" data-verify="${esc(b.path)}">Verify</button>
+          <button class="btn small" type="button" data-rest="${esc(b.path)}">Restore…</button>
+        </span>
+      </div>`;
+    }).join('') : '<div class="item"><span class="d">No personal backups yet. Choose folders above and create one.</span></div>';
+    document.querySelectorAll('[data-rest]').forEach(b => b.onclick = () => restoreBackup(b.dataset.rest));
+    document.querySelectorAll('[data-verify]').forEach(b => b.onclick = async () => {
+      setMsg('Verifying backup integrity…');
+      const v = await L.post('/api/backup/verify', { src: b.dataset.verify });
+      if (v && v.ok) setMsg('Backup verified: ' + v.files + ' files, ' + fmtSize(v.bytes) + ' uncompressed, paths and checksums are valid.');
+      else setMsg('Verification failed: ' + ((v && v.error) || 'unknown error'), true);
+    });
+  } catch (e) { $('#backups').innerHTML = '<div class="item"><span class="d">Could not load backups.</span></div>'; }
+}
+async function loadSnapshots() {
+  try {
+    const r = await L.get('/api/snapshots');
+    const list = r.items || [];
+    const head = r.supported
+      ? `<div class="item"><span><b>Create a system snapshot</b><div class="d">Read-only btrfs snapshot in ${esc(r.dir || '/.snapshots')}</div></span><button class="btn small primary" id="mksnap" type="button">Create snapshot</button></div>`
+      : `<div class="item"><span><b>System snapshots unavailable</b><div class="d">${esc('Root filesystem is ' + (r.filesystem || 'unknown') + (r.filesystem === 'btrfs' ? ' (not a btrfs subvolume)' : '') + '. Snapshots require btrfs.')}</div></span></div>`;
+    $('#snapshots').innerHTML = head + (list.length ? list.map(s => `<div class="item"><span><b>${esc(s.name)}</b><div class="d">${s.created ? fmtDate(s.created) : ''}</div></span></div>`).join('') : `<div class="item"><span class="d">${r.supported ? 'No system snapshots yet.' : 'No system snapshots found.'}</span></div>`);
+    const mk = $('#mksnap');
+    if (mk) mk.onclick = async () => {
+      setMsg('Creating system snapshot…');
+      const res = await L.post('/api/snapshots', { action: 'create' });
+      if (res && res.ok) { setMsg('System snapshot created.'); L.notify('Snapshot created', 'System snapshot saved', 'backup', 'Maintenance'); loadSnapshots(); }
+      else setMsg((res && (res.msg || res.error)) || 'Could not create snapshot.', true);
+    };
+  } catch (e) { $('#snapshots').innerHTML = '<div class="item"><span class="d">Could not load snapshots.</span></div>'; }
+}
+async function restoreBackup(path) {
+  const name = path ? path.split(/[\\/]/).pop() : '';
+  const ok = await L.dialog({
+    title: 'Restore this personal backup?',
+    text: 'Restore "' + name + '"?\n\nFiles in the backed-up folders (settings, and Documents/Pictures/Desktop if included) will be replaced by the backup versions. Files created after the backup are kept. If applying fails, overwritten files are restored automatically from a rollback copy.\n\nThis does not restore the operating system.',
+    buttons: ['Restore', 'Cancel']
+  });
+  if (ok !== true) return;
+  await runBackupOp('/api/backup/restore', { src: path }, 'Restoring backup');
+}
+async function createBackup() {
+  const scopes = selectedScopes();
+  if (!scopes.length) { setMsg('Choose at least one folder to back up.', true); return; }
+  const dest = $('#dest').value.trim() || defaultDest();
+  await runBackupOp('/api/backup/create', { dest, scopes }, 'Creating personal backup');
+}
+async function loadAutoUpdate() {
+  try {
+    const r = await L.get('/api/update/auto/get');
+    $('#au').checked = !!r.enabled;
+    $('#au-mech').textContent = (r.enabled ? 'Enabled' : 'Disabled') + ' — determined from ' + (r.mechanism || 'lumina-auto-updates.timer');
+  } catch (e) { $('#au-mech').textContent = 'Could not read update timer state'; }
+}
+async function init() {
+  $('#h-personal').innerHTML = L.icon('backup') + ' Personal backups';
+  $('#h-backups').innerHTML = L.icon('restore') + ' Saved backups';
+  $('#h-snapshots').innerHTML = L.icon('disk') + ' System snapshots';
+  $('#h-updates').innerHTML = L.icon('update') + ' Security updates';
+  $('#h-rescue').innerHTML = L.icon('shield') + ' Rescue & diagnostics';
+  $('#mkb').innerHTML = L.icon('backup') + ' Create backup';
+  $('#open-rescue').innerHTML = L.icon('shield') + ' Open Lumina Rescue';
+  $('#diag').innerHTML = L.icon('download') + ' Export diagnostics';
+  $('#open-sec').innerHTML = L.icon('shield') + ' Security Centre';
+  $('#dest').value = defaultDest();
+  $('#scopes').innerHTML = Object.entries(SCOPE_LABELS).map(([k, v]) =>
+    `<label><input type="checkbox" value="${k}" ${k === 'settings' ? 'checked' : ''}> ${esc(v)}</label>`).join('');
+  $('#mkb').onclick = createBackup;
+  $('#rst').onclick = async () => {
+    const p = await L.dialog({ title: 'Restore from file', text: 'Enter the full path of a LuminaOS backup (.tar.gz):', input: 'text', buttons: ['Continue', 'Cancel'] });
+    if (p && String(p).trim()) restoreBackup(String(p).trim());
+  };
+  $('#prog-cancel').onclick = async () => {
+    if (!lastOpId) return;
+    const r = await L.post('/api/ops/cancel', { id: lastOpId });
+    if (!r || !r.ok) setMsg((r && r.error) || 'This step cannot be cancelled safely right now.', true);
+  };
+  $('#au').onchange = async e => {
+    const want = e.target.checked;
+    const r = await L.post('/api/update/auto', { enable: want });
+    if (r && r.ok) { setMsg('Automatic security updates ' + (want ? 'enabled.' : 'disabled.')); }
+    else { e.target.checked = !want; setMsg((r && (r.error || r.msg)) || 'Could not change automatic updates — the setting was not changed.', true); }
+    loadAutoUpdate();
+  };
+  $('#open-rescue').onclick = () => L.app('rescue');
+  $('#open-sec').onclick = () => L.app('security');
+  $('#diag').onclick = async () => {
+    const r = await L.post('/api/diagnostics/export', {});
+    setMsg(r && r.ok ? ('Diagnostics saved to ' + (r.path || '')) : ((r && r.error) || 'Could not export diagnostics.'), !(r && r.ok));
+  };
+  await Promise.all([loadBackups(), loadSnapshots(), loadAutoUpdate()]);
+}
+LWin.init({ icon: '/ui/img/apps/maintenance.svg', title: 'Maintenance & Recovery' }).then(init);
+</script>
+</body></html>

@@ -1,0 +1,214 @@
+"""Lumina Rescue backend (Master Plan section 27, Assessment section 18.5).
+
+Five recovery levels from interface repair to reinstallation.  Never confuses
+a system snapshot with a personal backup, and never performs destructive work
+without an explicit, verified confirmation.
+
+Pure stdlib; callbacks for system queries keep this module testable without GTK.
+"""
+from __future__ import annotations
+
+import glob
+import json
+import os
+import shutil
+import time
+
+LEVELS = {
+    1: {
+        "id": 1, "title": "Interface recovery",
+        "description": "Reset the dock, restore default wallpaper, disable widgets and restore a safe appearance.",
+        "warning": "Your saved settings are kept as a revision so you can undo this.",
+    },
+    2: {
+        "id": 2, "title": "Session recovery",
+        "description": "Start a minimal session, disable optional startup applications and repair damaged settings.",
+        "warning": "Autostart entries are moved to autostart.lumina-disabled (reversible), not deleted.",
+    },
+    3: {
+        "id": 3, "title": "Operating system recovery",
+        "description": "Repair interrupted package transactions, inspect installed kernels and system snapshot status.",
+        "warning": "Package repairs require administrator authentication. Snapshot rollback is not automated in 1.1.",
+    },
+    4: {
+        "id": 4, "title": "Personal data recovery",
+        "description": "Restore from verified personal backups, recover Notepad drafts and export diagnostics.",
+        "warning": "Personal files are never deleted automatically. Restore asks for confirmation and uses a rollback journal.",
+    },
+    5: {
+        "id": 5, "title": "Reinstallation",
+        "description": "Launch the installer after explicitly explaining which data can be preserved.",
+        "warning": "Formatting the system partition erases installed programs and settings. Keep unrelated storage and verify your backups first.",
+    },
+}
+
+SNAPSHOT_VS_BACKUP = (
+    "A system snapshot (btrfs) can roll back operating-system files, but it is NOT a backup of your "
+    "Documents, Pictures or other personal files. A personal backup saves only the folders you selected "
+    "into a verified archive. Use both for full protection."
+)
+
+REINSTALL_CONFIRM = "REINSTALL LUMINAOS"
+
+
+def _read_json_safe(path, default=None):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return default
+
+
+def interface_recovery(conf):
+    """Return a settings patch that restores a clean, safe desktop (reversible)."""
+    return {
+        "wallpaper": "aurora.jpg",
+        "widgets": False,
+        "dockMagnify": False,
+        "dockSize": 44,
+        "transparency": False,
+        "perfShadows": False,
+        "motionLevel": "subtle",
+        "focus": False,
+        "performancePreset": "custom",
+    }
+
+
+def session_recovery(home, conf, cache):
+    """Disable optional autostart (reversibly), repair corrupt settings, mark minimal session."""
+    report = {"ok": True, "autostartDisabled": [], "settingsRepaired": False,
+              "minimalSession": False, "note": ""}
+    # 1. Disable optional autostart entries by moving them (never deleting).
+    src_dir = os.path.join(conf, "autostart")
+    dst_dir = os.path.join(conf, "autostart.lumina-disabled")
+    try:
+        if os.path.isdir(src_dir):
+            os.makedirs(dst_dir, exist_ok=True)
+            for name in sorted(os.listdir(src_dir)):
+                if not name.lower().endswith(".desktop"):
+                    continue
+                s = os.path.join(src_dir, name)
+                d = os.path.join(dst_dir, name)
+                if os.path.isfile(s) and not os.path.islink(s):
+                    if os.path.exists(d):
+                        d = os.path.join(dst_dir, "%s.disabled-%d" % (name, int(time.time())))
+                    shutil.move(s, d)
+                    report["autostartDisabled"].append(name)
+    except Exception as e:
+        report["ok"] = False
+        report["note"] = "Could not disable autostart entries: %s" % e
+
+    # 2. Repair damaged settings.json from the latest valid revision or defaults.
+    settings_file = os.path.join(conf, "settings.json")
+    cur = _read_json_safe(settings_file, None)
+    if cur is None and os.path.isfile(settings_file):
+        revs = _read_json_safe(os.path.join(conf, "settings-revisions.json"), [])
+        restored = None
+        if isinstance(revs, list):
+            for r in revs:
+                if isinstance(r, dict) and isinstance(r.get("settings"), dict):
+                    restored = r["settings"]
+                    break
+        if restored is None:
+            restored = {}
+        tmp = settings_file + ".rescue-%d" % int(time.time())
+        try:
+            shutil.copyfile(settings_file, tmp)
+        except OSError:
+            pass
+        try:
+            with open(settings_file, "w", encoding="utf-8") as f:
+                json.dump(restored, f, indent=1)
+            report["settingsRepaired"] = True
+        except OSError as e:
+            report["ok"] = False
+            report["note"] = "Could not rewrite settings.json: %s" % e
+
+    # 3. Mark next boot as a minimal session (lumina-session reads this marker).
+    try:
+        os.makedirs(cache, exist_ok=True)
+        with open(os.path.join(cache, "lumina-minimal-session"), "w", encoding="utf-8") as f:
+            f.write(time.strftime("%Y-%m-%dT%H:%M:%S%z") + "\n")
+        report["minimalSession"] = True
+    except OSError:
+        pass
+    report["note"] = report["note"] or (
+        "Minimal session will start on the next boot. Re-enable startup apps from "
+        "~/.config/autostart.lumina-disabled and remove ~/.cache/lumina-minimal-session when ready."
+    )
+    return report
+
+
+def installed_kernels(proc_root="/proc"):
+    current = None
+    try:
+        with open(os.path.join(proc_root, "sys", "kernel", "osrelease"), encoding="utf-8") as f:
+            for line in f:
+                if line.startswith("VERSION_RELEASE="):
+                    current = line.split("=", 1)[1].strip().strip('"')
+                    break
+    except OSError:
+        pass
+    if current is None:
+        import platform
+        current = platform.release()
+    versions = []
+    for p in sorted(glob.glob("/boot/vmlinuz-*")):
+        name = os.path.basename(p)[len("vmlinuz-"):]
+        if name.endswith(".old"):
+            name = name[:-4]
+        versions.append({"version": name, "current": (name == current), "path": p})
+    return {"current": current, "kernels": versions}
+
+
+def overview(home, conf, cache, hooks=None):
+    """Assemble an honest status summary for the Rescue UI."""
+    hooks = hooks or {}
+    settings_file = os.path.join(conf, "settings.json")
+    saved = _read_json_safe(settings_file, {})
+    if not isinstance(saved, dict):
+        saved = {}
+    revs = _read_json_safe(os.path.join(conf, "settings-revisions.json"), [])
+    backups = hooks.get("backups") or []
+    drafts = hooks.get("drafts") or []
+    privacy = hooks.get("privacy") or {}
+    snapshots = hooks.get("snapshots") or {}
+    recovery_needed = bool(hooks.get("recoveryNeeded"))
+    grub = "/etc/grub.d/45_lumina_recovery"
+    return {
+        "ok": True,
+        "levels": [LEVELS[i] for i in sorted(LEVELS)],
+        "snapshotVsBackup": SNAPSHOT_VS_BACKUP,
+        "reinstallConfirm": REINSTALL_CONFIRM,
+        "interface": {
+            "wallpaper": saved.get("wallpaper", "aurora.jpg"),
+            "widgets": bool(saved.get("widgets")),
+            "dockMagnify": bool(saved.get("dockMagnify", True)),
+            "transparency": bool(saved.get("transparency", True)),
+        },
+        "session": {
+            "settingsValid": _read_json_safe(settings_file, None) is not None,
+            "revisionCount": len(revs) if isinstance(revs, list) else 0,
+            "minimalSessionMarker": os.path.exists(os.path.join(cache, "lumina-minimal-session")),
+            "autostartCount": len([f for f in glob.glob(os.path.join(conf, "autostart", "*.desktop"))]),
+        },
+        "os": {
+            "grubRecoveryEntry": os.path.isfile(grub) and os.access(grub, os.X_OK),
+            "kernels": installed_kernels(),
+            "snapshotsSupported": bool(snapshots.get("supported")),
+            "snapshotCount": len(snapshots.get("items") or []),
+            "packageRecoveryNeeded": recovery_needed,
+        },
+        "data": {
+            "backups": backups[:20],
+            "draftCount": len(drafts),
+            "screenshots": next((i for i in (privacy.get("items") or []) if i.get("key") == "screenshots"), {}),
+            "diagnostics": next((i for i in (privacy.get("items") or []) if i.get("key") == "diagnostics_exports"), {}),
+        },
+        "reinstall": {
+            "canPreserve": "Files in your home folder (Documents, Pictures, Downloads) when you choose manual partitioning without formatting /home.",
+            "willErase": "Installed applications, system settings and the system partition if formatted.",
+            "protect": "Unrelated disks and partitions are never modified automatically; verify your personal backup before starting.",
+            "confirmPhrase": REINSTALL_CONFIRM,
+        },
+    }

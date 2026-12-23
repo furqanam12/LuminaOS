@@ -26,10 +26,14 @@
 <script>
 const L = Lumina, $ = s => document.getElementById(s);
 const pct = v => (Math.max(0, Math.min(100, Number(v) || 0))).toFixed(0) + '%';
-function setRow(bar, val, v) { $(bar).style.width = Math.max(0, Math.min(100, Number(v) || 0)) + '%'; $(val).textContent = pct(v); }
+function setRow(bar, val, v) {
+  if (v == null || Number.isNaN(Number(v))) { $(bar).style.width = '0%'; $(val).textContent = '…'; return; }
+  $(bar).style.width = Math.max(0, Math.min(100, Number(v) || 0)) + '%'; $(val).textContent = pct(v);
+}
 L.on('perf', d => {
   if (!d) return;
   setRow('cpu-bar', 'cpu', d.cpu); setRow('mem-bar', 'mem', d.mem); setRow('disk-bar', 'disk', d.disk);
+  if (d.cpu == null) $('cpu').textContent = 'Measuring…';
   // rx/tx arrive as bytes/second
   const rate = (Number(d.rx) || 0) + (Number(d.tx) || 0);
   $('net-bar').style.width = Math.max(0, Math.min(100, rate / (1024 * 1024) * 100)) + '%';

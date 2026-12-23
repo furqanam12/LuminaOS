@@ -58,6 +58,29 @@ function renderTabs() {
   LWin.setTitle(base(D().path) + (D().text !== D().saved ? ' •' : '') + ' - Notepad');
 }
 function newDoc(path, text) { syncIn(); docs.push({ path: path || null, text: text || '', saved: text || '' }); cur = docs.length - 1; show(); }
+// Autosave recovery drafts (Master Plan section 51 stage 3, Assessment 11.4)
+let draftTimer = null;
+const draftId = d => d.path || 'untitled-' + Math.max(0, docs.indexOf(d));
+function scheduleDraft() {
+  clearTimeout(draftTimer);
+  draftTimer = setTimeout(async () => {
+    const d = D();
+    if (!d || d.text === d.saved || !d.text.trim()) return;
+    try { await L.post('/api/drafts', { action: 'save', id: draftId(d), path: d.path || '', text: d.text }); } catch (_) {}
+  }, 1200);
+}
+async function deleteDraft(d) {
+  clearTimeout(draftTimer);
+  try { await L.post('/api/drafts', { action: 'delete', id: draftId(d) }); } catch (_) {}
+}
+async function checkDrafts() {
+  const r = await L.get('/api/drafts').catch(() => ({ items: [] }));
+  const items = (r && r.items) || [];
+  if (!items.length) return;
+  const ok = await L.dialog({ title: 'Recover unsaved drafts?', text: items.length + ' unsaved draft(s) from an earlier session were found. Recovering opens them as new tabs; saved files on disk are unchanged.', buttons: ['Recover', 'Discard'] });
+  if (ok === true) items.forEach(it => newDoc(null, it.text));
+  else await L.post('/api/drafts', { action: 'clear' });
+}
 async function openPath(p) {
   const ex = docs.findIndex(d => d.path === p); if (ex >= 0) { syncIn(); cur = ex; return show(); }
   const r = await L.get('/api/fs/read', { path: p });
@@ -70,7 +93,7 @@ async function save(as) {
   if (!p || as) { p = await L.dialog({ title: 'Save as', text: 'File path', input: 'text', value: p || (L.sys ? '' : '') + '~/Documents/' + (p ? base(p) : 'Untitled.txt'), buttons: ['Save', 'Cancel'] }); if (!p) return false; }
   const r = await L.post('/api/fs/write', { path: p, text: d.text });
   if (!r.ok) { L.dialog({ title: "Couldn't save", text: r.error || '' }); return false; }
-  d.path = r.path; d.saved = d.text; renderTabs(); show(); return true;
+  d.path = r.path; d.saved = d.text; await deleteDraft(d); renderTabs(); show(); return true;
 }
 async function closeDoc(i) {
   syncIn(); const d = docs[i];
@@ -80,7 +103,8 @@ async function closeDoc(i) {
     const r = await L.dialog({ title: `Do you want to save changes to ${base(d.path)}?`, buttons: ['Save', "Don't save", 'Cancel'], index: true });
     if (r === true) { if (!(await save())) return; }
     else if (r !== 1) return;
-  }
+    else await deleteDraft(d);
+  } else await deleteDraft(d);
   docs.splice(i, 1); if (!docs.length) return LWin.close(); cur = Math.min(cur, docs.length - 1); show();
 }
 function status() {
@@ -135,7 +159,7 @@ LWin.init({ icon: false, titlebar: '<div class="tabs" id="tabs"></div>', ctrlW: 
   $('#mdb').innerHTML = L.icon('eye'); $('#mdb').onclick = togglePreview; $('#fx').innerHTML = L.icon('x');
   ed.classList.toggle('wrap', wrap); setZoom(zoom);
   document.querySelectorAll('[data-m]').forEach(b => b.onclick = () => menu(b.dataset.m, b));
-  ed.addEventListener('input', () => { syncIn(); renderTabs(); status(); });
+  ed.addEventListener('input', () => { syncIn(); renderTabs(); status(); scheduleDraft(); });
   ed.addEventListener('keyup', status); ed.addEventListener('click', status);
   ed.addEventListener('keydown', e => { if (e.key === 'Tab') { e.preventDefault(); ed.setRangeText('    ', ed.selectionStart, ed.selectionEnd, 'end'); syncIn(); } });
   $('#fq').onkeydown = e => { if (e.key === 'Enter') find(e.shiftKey ? -1 : 1); if (e.key === 'Escape') { $('#fb').classList.remove('on'); ed.focus(); } };
@@ -149,6 +173,7 @@ LWin.init({ icon: false, titlebar: '<div class="tabs" id="tabs"></div>', ctrlW: 
   });
   ed.addEventListener('wheel', e => { if (e.ctrlKey) { e.preventDefault(); setZoom(zoom + (e.deltaY < 0 ? 10 : -10)); } }, { passive: false });
   LWin.args.forEach(openPath);
+  checkDrafts();
   // ask before closing with unsaved changes
   const origClose = LWin.close; LWin.close = async () => {
     syncIn(); const dirty = docs.filter(d => d.text !== d.saved);

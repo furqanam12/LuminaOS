@@ -1,0 +1,166 @@
+#!/usr/bin/env python3
+"""Lumina Rescue terminal recovery menu (works without the WebKit desktop shell).
+
+Five recovery levels (Master Plan section 27). No destructive action is taken
+without an explicit, exact confirmation. A system snapshot is never presented
+as a personal backup.
+"""
+import glob
+import importlib.util
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+
+HOME = os.path.expanduser("~")
+CONF = os.path.join(HOME, ".config", "lumina")
+CACHE = os.path.join(HOME, ".cache", "lumina")
+SETTINGS_FILE = os.path.join(CONF, "settings.json")
+LIB = os.path.join(os.environ.get("LUMINA_ROOT", "/usr/share/lumina"), "lib")
+if not os.path.isdir(os.path.join(LIB, "lumina")):
+    LIB = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lib")
+
+
+def load_rescue():
+    spec = importlib.util.spec_from_file_location("lumina_rescue", os.path.join(LIB, "lumina", "rescue.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def ask(prompt):
+    try:
+        return input(prompt).strip()
+    except (EOFError, KeyboardInterrupt):
+        return ""
+
+
+def confirm_phrase(phrase):
+    print("Type '%s' to confirm (anything else cancels):" % phrase)
+    return ask("> ") == phrase
+
+
+def level1(rs):
+    print("\nLevel 1 - Interface recovery")
+    print("Resets dock, wallpaper, widgets and safe appearance. Current settings are backed up first.")
+    if not confirm_phrase("RESET INTERFACE"):
+        print("Cancelled.")
+        return
+    patch = rs.interface_recovery(CONF)
+    saved = {}
+    try:
+        with open(SETTINGS_FILE, encoding="utf-8") as f:
+            saved = json.load(f)
+        if not isinstance(saved, dict):
+            saved = {}
+        shutil.copyfile(SETTINGS_FILE, SETTINGS_FILE + ".rescue-%d" % int(time.time()))
+    except (OSError, ValueError):
+        pass
+    saved.update(patch)
+    os.makedirs(CONF, exist_ok=True)
+    with open(SETTINGS_FILE, "w", encoding="utf-8") as f:
+        json.dump(saved, f, indent=1)
+    print("Interface reset. Previous settings were backed up beside settings.json.")
+
+
+def level2(rs):
+    print("\nLevel 2 - Session recovery")
+    print("Disables optional autostart entries (moves, never deletes), repairs settings, marks minimal session.")
+    if not confirm_phrase("RECOVER SESSION"):
+        print("Cancelled.")
+        return
+    rep = rs.session_recovery(HOME, CONF, CACHE)
+    print("Disabled autostart:", ", ".join(rep.get("autostartDisabled") or []) or "none")
+    print("Settings repaired:", rep.get("settingsRepaired"))
+    print("Minimal session next boot:", rep.get("minimalSession"))
+    print(rep.get("note", ""))
+
+
+def level3(rs):
+    print("\nLevel 3 - Operating system recovery")
+    print("1) Repair interrupted package transactions (needs administrator authentication)")
+    print("2) List installed kernels")
+    print("3) Show system snapshot status")
+    choice = ask("Choose 1-3 (Enter to go back): ")
+    if choice == "1":
+        helper = "/usr/libexec/lumina/lumina-pkg"
+        r = subprocess.run(["pkexec", helper, "recover"] if os.path.exists(helper) else ["dpkg", "--configure", "-a"])
+        print("Package repair exit code:", r.returncode)
+    elif choice == "2":
+        k = rs.installed_kernels()
+        print("Running kernel:", k.get("current"))
+        for item in k.get("kernels") or []:
+            print("  -", item["version"], "(running)" if item["current"] else "")
+    elif choice == "3":
+        print("Snapshots require btrfs and administrator authentication. They protect OS files,")
+        print("NOT personal Documents/Pictures. Manual recovery: btrfs subvolume list /.snapshots")
+        print("See /usr/libexec/lumina/lumina-pkg snapshot-create|snapshot-delete.")
+
+
+def level4(rs):
+    print("\nLevel 4 - Personal data recovery")
+    backups = sorted(glob.glob(os.path.join(HOME, "lumina-backup*.tar.gz")),
+                     key=os.path.getmtime, reverse=True)
+    print("Personal backups found:", len(backups))
+    for b in backups[:20]:
+        print("  -", os.path.basename(b), "(%d bytes)" % os.path.getsize(b))
+    if backups:
+        print("To verify a backup without writing anything:")
+        print("  POST /api/backup/verify  {\"src\": \"%s\"}" % backups[0])
+        print("To restore with rollback journal: open Maintenance & Recovery when the desktop is available,")
+        print("or run: L.post('/api/backup/restore', {src: '<path>'}) from the Lumina app.")
+    drafts = os.path.join(CONF, "drafts.json")
+    try:
+        with open(drafts, encoding="utf-8") as f:
+            d = json.load(f)
+        print("Notepad recovery drafts:", len(d) if isinstance(d, list) else 0)
+    except Exception:
+        print("Notepad recovery drafts: 0")
+    print("If the system cannot boot at all: boot the LuminaOS live ISO, mount your installed disk,")
+    print("and copy personal files to external storage before any repair or reinstall.")
+
+
+def level5(rs):
+    print("\nLevel 5 - Reinstallation")
+    print(rs.SNAPSHOT_VS_BACKUP)
+    print("Can preserve:", rs.REINSTALL_CONFIRM and "home folder with manual partitioning (do NOT format /home)")
+    print("Will erase: system partition, installed applications and settings if formatted.")
+    print("Unrelated disks/partitions are never modified automatically.")
+    if not confirm_phrase(rs.REINSTALL_CONFIRM):
+        print("Cancelled. Nothing was launched.")
+        return
+    installer = shutil.which("lumina-install")
+    if installer:
+        subprocess.run([installer])
+    else:
+        print("Installer not found on this system; boot the LuminaOS live ISO to reinstall.")
+
+
+def main():
+    rs = load_rescue()
+    print("=" * 56)
+    print("Lumina Rescue - terminal recovery")
+    print("=" * 56)
+    print(rs.SNAPSHOT_VS_BACKUP)
+    actions = {"1": level1, "2": level2, "3": level3, "4": level4, "5": level5}
+    while True:
+        print("\nChoose a recovery level:")
+        for i in sorted(rs.LEVELS):
+            print("  %d) %s" % (i, rs.LEVELS[i]["title"]))
+        print("  q) Leave Rescue")
+        c = ask("Level [1-5/q]: ").lower()
+        if c in ("q", "quit", "exit", ""):
+            return 0
+        if c in actions:
+            try:
+                actions[c](rs)
+            except Exception as e:
+                print("Action failed:", e)
+        else:
+            print("Unknown choice.")
+
+
+if __name__ == "__main__":
+    sys.exit(main())

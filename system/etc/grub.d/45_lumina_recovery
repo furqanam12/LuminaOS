@@ -1,6 +1,6 @@
 #!/bin/sh
-# LuminaOS: emit an installed GRUB menu entry for safe-graphics recovery.
-# grub-mkconfig exports the discovered filesystem UUIDs to scripts in /etc/grub.d.
+# LuminaOS: emit installed GRUB recovery entries (safe graphics, minimal desktop,
+# and previous kernel when present). grub-mkconfig exports filesystem UUIDs.
 ROOT_UUID="${GRUB_DEVICE_UUID:-}"
 [ -n "$ROOT_UUID" ] || exit 0
 BOOT_UUID="${GRUB_DEVICE_BOOT_UUID:-$ROOT_UUID}"
@@ -19,7 +19,7 @@ done
 KPATH="/${KERNEL#/boot/}"
 IPATH="/${INITRD#/boot/}"
 
-cat <<EOF
+cat <<ENTRY
 menuentry 'LuminaOS (safe graphics)' --class lumina --class gnu-linux --class os {
     recordfail
     load_video
@@ -31,4 +31,42 @@ menuentry 'LuminaOS (safe graphics)' --class lumina --class gnu-linux --class os
     echo 'Loading initial ramdisk...'
     initrd ${IPATH}
 }
-EOF
+menuentry 'LuminaOS (minimal desktop / Rescue)' --class lumina --class gnu-linux --class os {
+    recordfail
+    load_video
+    insmod gzio
+    search --no-floppy --fs-uuid --set=root ${BOOT_UUID}
+    echo 'Loading LuminaOS minimal desktop...'
+    linux ${KPATH} root=UUID=${ROOT_UUID} ro nomodeset lumina.safe=1 quiet loglevel=3
+    initrd ${IPATH}
+}
+menuentry 'LuminaOS (terminal Rescue)' --class lumina --class gnu-linux --class os {
+    recordfail
+    load_video
+    insmod gzio
+    search --no-floppy --fs-uuid --set=root ${BOOT_UUID}
+    echo 'Loading LuminaOS terminal recovery...'
+    linux ${KPATH} root=UUID=${ROOT_UUID} ro nomodeset lumina.rescue=1 systemd.unit=multi-user.target quiet loglevel=3
+    initrd ${IPATH}
+}
+ENTRY
+
+# Previous working kernel (second sorted vmlinuz, if one exists)
+PREV=""
+for f in $(ls -1 /boot/vmlinuz-* 2>/dev/null | grep -v '\.old$' | sort -r | tail -n +2); do
+  PREV="$f"; break
+done
+if [ -n "$PREV" ] && [ -f "${PREV/vmlinuz-/initrd.img-}" ]; then
+  PKPATH="/${PREV#/boot/}"
+  PIPATH="/${PREV/vmlinuz-/initrd.img-}"
+  cat <<ENTRY2
+menuentry 'LuminaOS (previous kernel)' --class lumina --class gnu-linux --class os {
+    recordfail
+    load_video
+    insmod gzio
+    search --no-floppy --fs-uuid --set=root ${BOOT_UUID}
+    linux ${PKPATH} root=UUID=${ROOT_UUID} ro quiet loglevel=3
+    initrd ${PIPATH}
+}
+ENTRY2
+fi
