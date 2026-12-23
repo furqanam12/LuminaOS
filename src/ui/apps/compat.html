@@ -39,6 +39,7 @@
 
   <div class="tabs">
     <div class="tab active" data-tab="all">All Platforms</div>
+    <div class="tab" data-tab="centre">Compatibility Centre</div>
     <div class="tab" data-tab="windows">Windows (.exe/.msi)</div>
     <div class="tab" data-tab="linux">Linux Formats</div>
     <div class="tab" data-tab="kali">Kali Linux & Security</div>
@@ -48,6 +49,14 @@
 
   <div class="body">
     <div class="banner" id="topbanner">Universal application layer active: double-click software packages from Files or the Store to automatically install them.</div>
+
+    <!-- Compatibility Centre: honest status labels, profiles, gating, associations -->
+    <div class="card tab-sec" data-cat="centre">
+      <h2>Compatibility Centre</h2>
+      <p>Status labels describe the tested environment. "Unknown" means not tested — never a claim that it should work.</p>
+      <div id="centre">Loading compatibility centre…</div>
+      <div style="margin-top:12px"><button class="btn small" id="export-report">Export compatibility report</button></div>
+    </div>
 
     <!-- Section 1: System Checks -->
     <div class="card tab-sec" data-cat="all">
@@ -168,6 +177,44 @@ async function refresh() {
       + row('Live session', !sys.live, sys.live ? 'Android is unavailable here' : 'Supported session');
 
     $('#summary').textContent = (c.wine ? 'Windows ready. ' : '') + (c.kali ? 'Kali suite ready. ' : '') + (c.flatpak ? 'Flatpak ready.' : 'Ready to configure.');
+    loadCentre();
+  } catch (e) { error(e); }
+}
+
+async function loadCentre() {
+  try {
+    const c = await L.get('/api/compat/centre');
+    const esc = L.esc;
+    const pill = s => `<span class="pill ${s === 'Verified' ? 'ok' : (s === 'Unsupported' || s === 'Unknown' ? 'no' : '')}">${esc(s)}</span>`;
+    const statuses = Object.entries(c.statuses || {}).map(([k, v]) => `<div class="status"><span>${esc(k)}</span>${pill(v)}</div>`).join('');
+    const legend = (c.statusLegend || []).map(x => `<div style="font-size:11.5px;margin:4px 0"><b>${esc(x.label)}</b> — ${esc(x.meaning)}</div>`).join('');
+    const gate = c.androidGate || {};
+    const gateHtml = gate.supported
+      ? `<div class="status"><span>Android (Waydroid)</span>${pill(gate.label || 'Experimental')}</div>`
+      : `<div class="status"><span>Android (Waydroid)</span>${pill('Unsupported')}</div><div class="muted" style="font-size:12px;margin:6px 0">${(gate.reasons || []).map(esc).join('<br>')}</div>`;
+    const profiles = (c.profiles || []).map(p => `<div class="status"><span>${esc(p.name)} <small class="muted">${esc(p.wineVersion || p.platform || '')} · ${esc(p.testedDate || '')}</small></span>${pill(p.status)}</div>`).join('')
+      || '<div class="muted" style="font-size:12px">No tested compatibility profiles recorded yet. Add one after testing an application.</div>';
+    const assoc = (c.fileAssociations || []).slice(0, 25).map(a => `<div class="status"><span>${esc(a.mime)}</span><small class="muted">${esc((a.applications || []).join(', '))}</small></div>`).join('')
+      || '<div class="muted" style="font-size:12px">No file associations recorded.</div>';
+    $('#centre').innerHTML = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+      <div><b>Environment status</b>${statuses}${gateHtml}</div>
+      <div><b>Status labels</b>${legend}</div></div>
+      <div style="margin-top:14px"><b>Tested application profiles</b>${profiles}
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
+          <input class="input" id="cp-name" placeholder="Application name" style="width:170px">
+          <select class="input" id="cp-status" style="width:140px">${['Verified','Mostly functional','Partial','Unknown','Unsupported'].map(x => `<option>${x}</option>`).join('')}</select>
+          <input class="input" id="cp-wine" placeholder="Wine version (optional)" style="width:150px">
+          <button class="btn small" id="cp-add">Add profile</button>
+        </div></div>
+      <div style="margin-top:14px"><b>File associations</b>${assoc}</div>
+      <div class="muted" style="margin-top:10px;font-size:12px">${esc(c.note || '')}</div>`;
+    const btn = $('#androidset');
+    if (btn) { btn.disabled = !gate.supported; btn.title = gate.supported ? '' : (gate.reasons || []).join(' '); }
+    $('#cp-add').onclick = async () => {
+      const name = $('#cp-name').value.trim(); if (!name) return;
+      const r = await L.post('/api/compat/profiles', { name, status: $('#cp-status').value, wineVersion: $('#cp-wine').value.trim() });
+      if (r.ok) { success('Profile saved.'); loadCentre(); } else error(r.error || 'Could not save profile.');
+    };
   } catch (e) { error(e); }
 }
 
@@ -222,7 +269,16 @@ $('#macinfo').onclick = () => setup('darling', 'macOS Darling translation layer'
 $('#macextract').onclick = () => { L.app('files', ['home:']); L.notify('Inspect macOS DMG', 'Select any .dmg or .pkg file in Files to inspect.', 'lumina-about', 'macOS'); };
 $('#macalt').onclick = () => L.app('store');
 
-$('#androidset').onclick = () => setup('android', 'Android Waydroid setup');
+ $('#androidset').onclick = () => { if (!$('#androidset').disabled) setup('android', 'Android Waydroid setup'); };
+$('#export-report').onclick = async () => {
+  try {
+    const r = await L.get('/api/compat/report');
+    const path = '~/Documents/lumina-compat-report.json';
+    const w = await L.post('/api/fs/write', { path, text: JSON.stringify(r, null, 1) });
+    if (w.ok) success('Compatibility report saved to ' + w.path);
+    else error(w.error || 'Could not save compatibility report.');
+  } catch (e) { error(e); }
+};
 $('#androidopen').onclick = () => L.launch('lumina-android');
 $('#termquick').onclick = async () => {
   try { await L.post('/api/terminal', { mode: 'standard' }); success('Terminal opened.'); }

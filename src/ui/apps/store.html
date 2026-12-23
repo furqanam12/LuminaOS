@@ -181,11 +181,16 @@ function drawList(cat, sel) {
 }
 function detail(id) {
   cur = byId(id); if (!cur) return; page = 'detail'; drawRail();
-  const a = cur, c = CAT.categories.find(x => x.id === a.category);
+  const a = cur, c = CAT.categories.find(x => x.id === a.category), v = a.verification || {};
   $('#pane').innerHTML = `<div class="page"><button class="btn ghost small" id="back" style="margin-bottom:10px">${L.icon('left')} Back</button>
     <div class="det"><img src="${ico(a)}"><div style="flex:1;min-width:0"><h1>${L.esc(a.name)}</h1><p>${L.esc(a.desc)}</p><div class="acts" id="dacts"></div><div class="prog" id="dprog"><i></i></div><div class="last" id="dlast"></div></div></div>
-    <div class="facts"><div class="card"><small>Category</small><b>${c ? c.name : ''}</b></div><div class="card"><small>Source</small><b>${a.kind === 'flatpak' ? 'Flathub' : a.kind === 'android' ? 'Waydroid repo' : 'Debian'}</b></div>
-    <div class="card"><small>Package</small><b>${L.esc(a.pkg)}</b></div><div class="card"><small>Price</small><b>Free</b></div></div>
+    <div class="facts">${[
+      ['Category', c ? c.name : null], ['Publisher', v.publisher], ['Source', v.source],
+      ['Package type', v.packageType], ['Architecture', v.architecture], ['Package ID', a.pkg],
+      ['Installed size', v.installedSize], ['Licence', v.license], ['Compatibility', v.compatibility],
+      ['Verified on LuminaOS', v.verificationDate || 'Not tested yet']
+    ].map(([k, x]) => `<div class="card"><small>${L.esc(k)}</small><b>${L.esc(x == null || x === '' ? 'Not recorded' : x)}</b></div>`).join('')}</div>
+    ${v.knownLimitations ? `<div class="note">${L.esc(v.knownLimitations)}</div>` : ''}
     ${a.kind === 'android' ? `<div class="note">Android support is experimental. Waydroid runs a full Android system in a container and needs the <b>binder</b> kernel module and a Wayland session (Lumina starts one for Android apps). It is not available in the live ISO session.</div>` : ''}
     ${a.id === 'wine' ? `<div class="note">Wine runs many, but not all, Windows programs. Check compatibility at appdb.winehq.org. After installing, double-click any .exe or .msi in Files.</div>` : ''}
     <h3>You may also like</h3><div class="grid">${CAT.apps.filter(x => x.category === a.category && x.id !== a.id).slice(0, 6).map(card).join('')}</div></div>`;
@@ -202,7 +207,14 @@ function drawDetailActs() {
     el.innerHTML = a.installed ? `<button class="btn primary" id="dopen">Open</button><button class="btn" id="drm">${L.icon('trash')} Uninstall</button>` : `<button class="btn primary" id="dget">${L.icon('download')} Install</button>`;
     if ($('#dopen')) $('#dopen').onclick = () => openApp(a);
     if ($('#drm')) $('#drm').onclick = async () => { if (await L.dialog({ title: 'Uninstall ' + a.name + '?', text: 'The app will be removed. Your files are kept.', buttons: ['Uninstall', 'Cancel'] })) install([a.id], true); };
-    if ($('#dget')) $('#dget').onclick = () => install([a.id]);
+    if ($('#dget')) $('#dget').onclick = () => {
+      const ver = a.verification || {};
+      if (ver.compatibility === 'Unsupported' || ver.compatibility === 'Experimental') {
+        L.dialog({ title: 'Compatibility notice', text: (ver.knownLimitations || 'This platform is not supported in the current session.') + '\n\nNo installation was started.', buttons: ['OK'] });
+        return;
+      }
+      install([a.id]);
+    };
   }
 }
 function drawEssentials() {
@@ -256,7 +268,8 @@ function handleArgs(a) {
   go(page === 'detail' || page === 'file' ? 'home' : page);
 }
 LWin.init({ icon: '/ui/img/apps/store.svg', titlebar: `<div id="tbslot"><svg class="qi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input class="input" id="q" placeholder="Search apps and games"></div>`, onArgs: handleArgs }).then(async () => {
-  [CAT] = await Promise.all([L.get('/api/store')]);
+  try { [CAT] = await Promise.all([L.get('/api/store')]); }
+  catch (e) { document.getElementById('pane').innerHTML = '<div class="empty">Store catalogue unavailable while offline. Installed applications still work.</div>'; return; }
   (await L.get('/api/store/jobs')).forEach(j => JOBS[j.id] = j);
   let qt; $('#q').oninput = () => { clearTimeout(qt); qt = setTimeout(() => { page = 'apps'; drawRail(); drawList(); }, 180); };
   L.on('job', j => { const was = JOBS[j.id]; JOBS[j.id] = Object.assign(was || {}, j);
