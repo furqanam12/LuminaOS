@@ -1,0 +1,24 @@
+#!/usr/bin/env python3
+"""Optional standalone wrapper for LuminaOS AI endpoints.
+
+Normal LuminaOS does NOT run a separate AI server: the main LuminaOS API serves
+/api/ai/* in-process as the logged-in user, protected by the session token, Host/
+Origin policy, rate limits and audit log.
+
+This wrapper exists only for manual development/diagnostics. It refuses to run
+as root, requires X-Lumina-Token on every request, and never sends CORS headers.
+"""
+import os
+import sys
+
+ROOT = os.environ.get("LUMINA_ROOT", "/usr/share/lumina")
+for candidate in (os.path.join(ROOT, "lib"),
+                  os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib")):
+    if os.path.isdir(os.path.join(candidate, "lumina")) and candidate not in sys.path:
+        sys.path.insert(0, candidate)
+
+from lumina.ai_service import AIHandler, SAFE_COMMANDS, SAFE_ACTIONS, run_server  # noqa: F401
+
+if __name__ == "__main__":
+    port = int(sys.argv[1]) if len(sys.argv) > 1 else int(os.environ.get("LUMINA_AI_PORT", "0"))
+    run_server(port)

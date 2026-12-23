@@ -95,7 +95,7 @@ LWin.init({ icon: false, onArgs: a => goStep(a[0] === 'shortcuts' ? 4 : 0) }).th
   $('#ess').onclick = () => L.app('store', ['--essentials']);
   const sys = await L.get('/api/sys');
   if (sys.live) { $('#inst').style.display = ''; $('#donep').textContent = "You're running LuminaOS live from the ISO. Install it to keep your files and settings."; }
-  $('#inst').onclick = () => { L.post('/api/run', { cmd: 'lumina-install' }); finish(); };
+  $('#inst').onclick = () => { L.post('/api/install/launch', {}); finish(); };
   document.addEventListener('keydown', e => { if (e.key === 'ArrowRight' || e.key === 'Enter') goStep(i + 1); if (e.key === 'ArrowLeft') goStep(i - 1); });
   goStep(LWin.args[0] === 'shortcuts' ? 4 : 0);
 });

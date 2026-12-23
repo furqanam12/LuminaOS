@@ -9,6 +9,32 @@ online() { getent hosts deb.debian.org >/dev/null 2>&1 || getent hosts flathub.o
 
 cmd="$1"; shift || true
 
+# Operations journal for troubleshooting and transparency (root-only directory).
+HISTORY_LOG=/var/lib/lumina/pkg-history.log
+log_history() {
+  mkdir -p /var/lib/lumina 2>/dev/null || true
+  printf '%s user=%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "${SUDO_USER:-${PKEXEC_UID:-root}}" "$*" >> "$HISTORY_LOG" 2>/dev/null || true
+}
+
+# Core packages that keep LuminaOS bootable and manageable must never be
+# removed by the Store or a stray command.  Package database repairs use the
+# 'recover' command instead.
+is_protected() {
+  case "$1" in
+    lumina-desktop|lumina-desktop-base|lumina-shell|lumina-session|lightdm|lightdm-gtk-greeter|\
+    xserver-xorg|xserver-xorg-core|xfwm4|network-manager|sudo|systemd|systemd-sysv|dpkg|apt|base-files) return 0 ;;
+  esac
+  return 1
+}
+guard_core() {
+  for p in "$@"; do
+    if is_protected "$p"; then
+      echo "Refusing to remove core LuminaOS package: $p"
+      exit 4
+    fi
+  done
+}
+
 # Printer argument validation (called from the printer-* commands).
 printer_name() {
   case "$1" in
@@ -53,11 +79,28 @@ case "$cmd" in
   install)
     valid "$@"
     online || { echo "No internet connection"; exit 3; }
+    log_history "install start $*"
     apt-get update -o APT::Status-Fd=1 || true
-    $APT install --no-install-recommends "$@" ;;
+    $APT install --no-install-recommends "$@"
+    log_history "install done $*" ;;
     
   remove)
-    valid "$@"; $APT remove "$@" ;;
+    valid "$@"
+    [ "$#" -gt 0 ] || { echo "usage: lumina-pkg remove <package>..."; exit 1; }
+    guard_core "$@"
+    log_history "remove start $*"
+    $APT remove "$@"
+    log_history "remove done $*" ;;
+    
+  recover)
+    # Repair an interrupted package transaction (power loss, forced reboot,
+    # half-configured update) without touching user data.
+    log_history "recover start"
+    dpkg --configure -a || { echo "dpkg --configure -a failed"; log_history "recover failed at dpkg"; exit 5; }
+    $APT -f install || { echo "apt-get -f install failed"; log_history "recover failed at apt fix"; exit 5; }
+    apt-get update -o APT::Status-Fd=1 || true
+    log_history "recover done"
+    echo "Package manager recovered. You can retry the update now." ;;
     
   install-file)
     f="$1"; [ -f "$f" ] || { echo "file not found: $f"; exit 2; }
@@ -118,12 +161,13 @@ case "$cmd" in
   flatpak-install)
     valid "$@"
     online || { echo "No internet connection"; exit 3; }
+    log_history "flatpak-install $*"
     command -v flatpak >/dev/null || { apt-get update; $APT install flatpak; }
     flatpak remote-add --system --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo || true
     flatpak install --system -y --noninteractive flathub "$@" ;;
     
   flatpak-remove)
-    valid "$@"; flatpak uninstall --system -y --noninteractive "$@" ;;
+    valid "$@"; log_history "flatpak-remove $*"; flatpak uninstall --system -y --noninteractive "$@" ;;
     
   flatpak-setup)
     online || { echo "No internet connection"; exit 3; }
@@ -194,8 +238,10 @@ EOF
     
   upgrade)
     online || { echo "No internet connection"; exit 3; }
+    log_history "upgrade start"
     apt-get update -o APT::Status-Fd=1
-    $APT upgrade ;;
+    $APT upgrade
+    log_history "upgrade done" ;;
     
   android-setup)
     online || { echo "No internet connection"; exit 3; }
@@ -290,6 +336,32 @@ EOF
     echo "== Now %s"
     if [ -n "$uri" ]; then lpinfo -v 2>/dev/null | grep -F -- "$uri" | grep 'direct' || true; else lpinfo -v 2>/dev/null | grep 'direct' || true; fi
     echo "== Done %s" ;;
+
+  auto-updates-enable)
+    systemctl enable --now lumina-auto-updates.timer >/dev/null 2>&1 || systemctl enable --now lumina-auto-updates.timer
+    systemctl is-enabled lumina-auto-updates.timer 2>/dev/null | grep -q '^enabled$' || { echo "Could not enable security update timer"; exit 4; }
+    log_history "auto-updates enable"
+    echo "Automatic security updates enabled." ;;
+
+  auto-updates-disable)
+    systemctl disable --now lumina-auto-updates.timer
+    ! systemctl is-enabled lumina-auto-updates.timer 2>/dev/null | grep -q '^enabled$' || { echo "Could not disable security update timer"; exit 4; }
+    log_history "auto-updates disable"
+    echo "Automatic security updates disabled." ;;
+
+  firewall-enable)
+    command -v ufw >/dev/null 2>&1 || { echo "ufw is not installed"; exit 3; }
+    ufw --force enable >/dev/null 2>&1 || { echo "Could not enable firewall"; exit 4; }
+    ufw status 2>/dev/null | grep -q 'Status: active' || { echo "Firewall did not report active"; exit 4; }
+    log_history "firewall enable"
+    echo "Firewall enabled." ;;
+
+  firewall-disable)
+    command -v ufw >/dev/null 2>&1 || { echo "ufw is not installed"; exit 3; }
+    ufw disable >/dev/null 2>&1 || { echo "Could not disable firewall"; exit 4; }
+    ufw status 2>/dev/null | grep -q 'Status: inactive' || { echo "Firewall did not report inactive"; exit 4; }
+    log_history "firewall disable"
+    echo "Firewall disabled." ;;
 
   # ---------------------------------------------------------- audio devices
   audio-devices)
@@ -395,5 +467,5 @@ EOF
     echo "Password updated for $name" ;;
 
   *)
-    echo "usage: lumina-pkg install|remove|install-file|flatpak-install|flatpak-remove|flatpak-setup|wine-setup|appimage-setup|snap-setup|kali-setup|kali-install|terminal-fix|check|upgrade|android-setup|snapshot-create|snapshot-delete|printer-setup|printer-add|printer-default|printer-remove|printer-uri|audio-devices|audio-sink|bt-setup|bt-enable|bt-disable|bt-pair|bt-remove|bt-connect|bt-disconnect|user-add|user-remove|user-passwd"; exit 1 ;;
+    echo "usage: lumina-pkg install|remove|recover|install-file|flatpak-install|flatpak-remove|flatpak-setup|wine-setup|appimage-setup|snap-setup|kali-setup|kali-install|terminal-fix|check|upgrade|android-setup|snapshot-create|snapshot-delete|printer-setup|printer-add|printer-default|printer-remove|printer-uri|audio-devices|audio-sink|bt-setup|bt-enable|bt-disable|bt-pair|bt-remove|bt-connect|bt-disconnect|user-add|user-remove|user-passwd|auto-updates-enable|auto-updates-disable|firewall-enable|firewall-disable"; exit 1 ;;
 esac

@@ -309,7 +309,10 @@ class Shell:
         self._lock_ready = False
         self._booted = False
         self._revealed = False
-        api.serve(self, PORT)
+        global PORT, BASE
+        _srv = api.serve(self, int(os.environ.get("LUMINA_PORT", str(PORT))))
+        PORT = _srv.server_address[1]
+        BASE = "http://127.0.0.1:%d/ui/" % PORT
         self.wnck = Wnck.Screen.get_default()
         self.wnck.force_update()
         for sig in ("window-opened", "window-closed", "active-window-changed",
@@ -326,26 +329,25 @@ class Shell:
 
         api.ensure_token()
         H = Gdk.WindowTypeHint
-        # Installed sessions open on the lock screen so a password is needed
-        # before the desktop is usable.  The live ISO keeps its documented
-        # autologin/demo flow; the setting can switch the gate off, and
-        # LUMINA_LOCK=1 forces it for acceptance testing on the live image.
+        # Session locking is a separate trusted process (light-locker via the
+        # LightDM greeter).  The old in-shell HTML overlay password box died
+        # with lumina-shell and was not a security boundary, so it is no
+        # longer used as a startup gate.  LightDM already authenticates the
+        # user; lockOnStartup is an explicit opt-in that asks light-locker to
+        # lock again after sign-in, and LUMINA_LOCK=1 forces it for testing.
         force_lock = os.environ.get("LUMINA_LOCK", "").strip().lower() in ("1", "true", "yes", "on")
-        if force_lock:
-            lock_at_start = True
-        else:
-            try:
-                lock_at_start = (api.get_settings().get("lockOnStartup", True)
-                                 and not api.is_live_session())
-            except Exception:
-                lock_at_start = False
-        self.startup_lock = lock_at_start
+        try:
+            want_lock = force_lock or bool(api.get_settings().get("lockOnStartup", False))
+        except Exception:
+            want_lock = force_lock
+        self.startup_lock = False
+        self._real_lock_requested = want_lock
         self.desktop = ShellWindow(self, "desktop", "desktop.html", H.DESKTOP, focusable=True)
         self.topbar = ShellWindow(self, "topbar", "topbar.html", H.DOCK, focusable=False)
         self.dock = ShellWindow(self, "dock", "dock.html", H.DOCK, focusable=False)
         self.toasts = ShellWindow(self, "toasts", "toasts.html", H.NOTIFICATION, focusable=False)
         self.overlay = ShellWindow(self, "overlay", "overlay.html", H.NORMAL, focusable=True,
-                                   query="lock=1" if lock_at_start else "")
+                                   query="")
         self.overlay.set_keep_above(True)
         self.perf = ShellWindow(self, "perf", "perf.html", H.NORMAL, focusable=False)
         self.perf.set_keep_above(True)
@@ -363,9 +365,8 @@ class Shell:
         # restacked above the fullscreen curtain by the WM.  Unlocking maps
         # them through set_chrome(True).
         self.desktop.show_all()
-        if not lock_at_start:
-            self.topbar.show_all()
-            self.dock.show_all()
+        self.topbar.show_all()
+        self.dock.show_all()
         self.toasts.show_all()
         self.toasts.set_input_rects([])
         self.dock.set_input_rects([])
@@ -390,7 +391,9 @@ class Shell:
         # painted the lock layer yet, and lifting the curtain early shows a
         # bare root window.  The lock page signals "lock-ready" when it has
         # something on screen; this is only the hard safety net.
-        GLib.timeout_add(14000 if lock_at_start else 7000, self._boot_safety)
+        GLib.timeout_add(7000, self._boot_safety)
+        if getattr(self, "_real_lock_requested", False):
+            GLib.timeout_add(1500, self._request_real_lock)
 
     def booted(self):
         """The desktop reported its first paint (or gave up): lift the curtain
@@ -424,6 +427,17 @@ class Shell:
                 w.send("reveal", self.geo)
             except Exception:
                 pass
+        return False
+
+    def _request_real_lock(self):
+        """Ask the trusted session locker (never the shell overlay) to lock."""
+        for cmd in (["light-locker-command", "--lock"], ["dm-tool", "lock"]):
+            if shutil.which(cmd[0]):
+                try:
+                    subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=8)
+                    break
+                except Exception:
+                    pass
         return False
 
     def _boot_safety(self):
@@ -910,7 +924,8 @@ class Shell:
                 argv = ["import", "-window", "root", path]
             rc = subprocess.run(argv).returncode
             if rc == 0 and os.path.exists(path):
-                subprocess.run(["sh", "-c", "xclip -selection clipboard -t image/png -i \"$0\"", path])
+                subprocess.run(["xclip", "-selection", "clipboard", "-t", "image/png", "-i", path],
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 api.HUB.emit("snip", {"path": path})
                 api.notify("Screenshot saved", "Copied to clipboard and saved to Pictures/Screenshots",
                            path, "Snip")
@@ -969,6 +984,19 @@ class Shell:
 
 def main():
     signal.signal(signal.SIGINT, signal.SIG_DFL)
+    # Safe mode (used by the session supervisor after repeated crashes):
+    # no compositor, no shadows - just a working desktop.
+    if "--safe" in sys.argv[1:] or os.environ.get("LUMINA_SAFE_MODE") == "1":
+        os.environ["LUMINA_SAFE_MODE"] = "1"
+        sys.argv = [a for a in sys.argv if a != "--safe"]
+        print("[lumina-shell] safe mode: compositor effects and shadows disabled", flush=True)
+        try:
+            if shutil.which("xfconf-query"):
+                subprocess.run(["xfconf-query", "-c", "xfwm4", "-p", "/general/use_compositing",
+                                "-n", "-t", "bool", "-s", "false"],
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
+        except Exception:
+            pass
     Gtk.init(sys.argv)
     gs = Gtk.Settings.get_default()
     if gs and os.path.isdir("/usr/share/icons/Papirus-Dark"):

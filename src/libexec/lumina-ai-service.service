@@ -1,0 +1,22 @@
+[Unit]
+Description=LuminaOS optional standalone AI user service (manual/debug use only)
+Documentation=file:/usr/share/doc/lumina-os/AI_ASSISTANT_README.md
+
+[Service]
+Type=simple
+ExecStart=/usr/libexec/lumina/lumina-ai-service 0
+Restart=on-failure
+RestartSec=5
+Environment=PYTHONUNBUFFERED=1
+
+# Security hardening (USER unit only — never a root system service).
+# Normal sessions serve /api/ai/* in-process from the token-authenticated main API.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+RestrictNamespaces=true
+LockPersonality=true
+
+[Install]
+WantedBy=default.target

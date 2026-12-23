@@ -134,7 +134,7 @@ function appMenu(e, which) {
               { label: 'Change wallpaper', icon: 'image', action: () => L.app('settings', ['personalisation']) }],
     file: [{ label: 'New window', icon: 'plus', action: () => w && w.appId ? L.launch(w.appId) : L.app('files') },
            { label: 'Open File Explorer', icon: 'folder', kbd: 'Super+E', action: () => L.app('files') },
-           { label: 'Open Terminal', icon: 'terminal', kbd: 'Ctrl+Alt+T', action: () => L.post('/api/run', { cmd: 'x-terminal-emulator' }) }],
+           { label: 'Open Terminal', icon: 'terminal', kbd: 'Ctrl+Alt+T', action: () => L.post('/api/terminal', { mode: 'standard' }) }],
     window: [{ label: 'Minimise', icon: 'minus', disabled: !w, action: () => L.post('/api/window', { xid: w.xid, action: 'minimize' }) },
              { label: 'Zoom', icon: 'max', disabled: !w, action: () => L.post('/api/window', { xid: w.xid, action: 'maximize' }) },
              { label: 'Task view', icon: 'taskview', kbd: 'Super+Tab', action: () => L.ui('taskview') },

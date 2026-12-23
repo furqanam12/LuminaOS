@@ -23,13 +23,17 @@ SIZES = {
     "files": (1000, 640), "settings": (1080, 700), "taskmgr": (980, 660), "notepad": (820, 580),
     "calculator": (340, 520), "snip": (580, 200), "store": (1120, 720), "welcome": (860, 580),
     "about": (520, 620), "photos": (980, 680), "setup": (860, 640), "compat": (780, 620), "check": (900, 640),
+    "security": (960, 680), "maintenance": (940, 660), "ai-assistant": (1040, 720),
+    "rescue": (980, 700), "updates": (1000, 700),
 }
-SINGLE = {"settings", "taskmgr", "store", "welcome", "about", "calculator", "snip", "setup", "compat", "check"}
+SINGLE = {"settings", "taskmgr", "store", "welcome", "about", "calculator", "snip", "setup", "compat", "check",
+          "security", "maintenance", "ai-assistant", "rescue", "updates"}
 TITLES = {
     "files": "File Explorer", "settings": "Settings", "taskmgr": "Task Manager", "notepad": "Notepad",
     "calculator": "Calculator", "snip": "Snipping Tool", "store": "Lumina Store", "welcome": "Welcome to LuminaOS",
     "about": "About LuminaOS", "photos": "Photos", "setup": "LuminaOS Setup", "compat": "Compatibility Wizard",
-    "check": "System Check",
+    "check": "System Check", "security": "Security Centre", "maintenance": "Maintenance & Recovery",
+    "ai-assistant": "AI Assistant", "rescue": "Lumina Rescue", "updates": "Update Centre",
 }
 
 EDGES = {

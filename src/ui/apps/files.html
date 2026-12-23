@@ -266,7 +266,7 @@ function renderToolbar() {
     { label: (hidden ? 'Hide' : 'Show') + ' hidden items', icon: 'eye', action: () => { hidden = !hidden; load(); } },
     { label: 'Select all', icon: 'check', kbd: 'Ctrl+A', action: selectAll },
     { label: 'Compress selection', icon: 'download', disabled: !n, action: compressSelection },
-    { label: 'Open in Terminal', icon: 'terminal', disabled: !real, action: () => L.post('/api/run', { cmd: `cd '${T().path.replace(/'/g, "'\\''")}' && x-terminal-emulator` }) },
+    { label: 'Open in Terminal', icon: 'terminal', disabled: !real, action: () => L.post('/api/terminal', { mode: 'standard', cwd: T().path }) },
     '-', { label: 'Properties', icon: 'info', action: () => { showDet = true; renderDet(); } }]); });
 }
 function sorted(list) {
@@ -279,6 +279,7 @@ async function loadPlaces() {
   TRASH = (PLACES.find(x => x.icon === 'trash') || {}).path || HOME + '/.local/share/Trash/files';
 }
 async function load() {
+  fileLimit = 200;
   selected.clear(); lastIdx = -1;
   const p = T().path, ct = $('#ct');
   renderSide(); renderAddr();
@@ -328,19 +329,27 @@ function renderComputer() {
   });
   items = []; $('#sb').textContent = DRIVES.length + ' drives';
 }
+let fileLimit = 200;
+const FILE_STEP = 200;
 function renderItems() {
   const ct = $('#ct'), q = $('#q').value.trim().toLowerCase();
   const list = sorted(items).filter(i => !q || T().path.startsWith('search:') || i.name.toLowerCase().includes(q));
-  ct._list = list;
+  const shown = list.slice(0, fileLimit);
+  ct._list = shown;
+  const more = list.length > shown.length
+    ? `<div class="morebar" style="padding:10px 14px;text-align:center;color:var(--fg-2);font-size:12.5px">Showing ${shown.length} of ${list.length} items — <button class="btn small" id="loadmore">Load ${Math.min(FILE_STEP, list.length - shown.length)} more</button> or use search to narrow this folder.</div>`
+    : '';
   if (!list.length) { ct.innerHTML = `<div class="empty" style="padding-top:80px">${T().path === TRASH ? 'Trash is empty' : q ? 'No items match your search.' : 'This folder is empty.'}</div>`; status(); return; }
   if (view === 'grid') {
-    ct.innerHTML = `<div class="grid">${list.map((it, i) => `<div class="it" data-i="${i}" style="animation-delay:${Math.min(i, 8) * 14}ms" draggable="true">
-      <img src="${isImg(it) ? '/api/fs/thumb?path=' + encodeURIComponent(it.path) : iconFor(it)}" class="${isImg(it) ? 'th' : ''}" loading="lazy"><span>${L.esc(it.name)}</span></div>`).join('')}</div>`;
+    ct.innerHTML = `<div class="grid">${shown.map((it, i) => `<div class="it" data-i="${i}" style="animation-delay:${Math.min(i, 8) * 14}ms" draggable="true">
+      <img src="${isImg(it) ? '/api/fs/thumb?path=' + encodeURIComponent(it.path) : iconFor(it)}" class="${isImg(it) ? 'th' : ''}" loading="lazy"><span>${L.esc(it.name)}</span></div>`).join('')}</div>${more}`;
   } else {
-    ct.innerHTML = `<table class="list"><thead><tr><th style="width:45%">Name</th><th>Date modified</th><th>Type</th><th style="text-align:right">Size</th></tr></thead><tbody>${list.map((it, i) =>
+    ct.innerHTML = `<table class="list"><thead><tr><th style="width:45%">Name</th><th>Date modified</th><th>Type</th><th style="text-align:right">Size</th></tr></thead><tbody>${shown.map((it, i) =>
       `<tr class="it-row" data-i="${i}" draggable="true"><td><img src="${iconFor(it)}">${L.esc(it.name)}</td><td class="muted">${it.mtime ? new Date(it.mtime * 1000).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' }) : ''}</td>
-      <td class="muted">${it.dir ? 'File folder' : L.esc((it.mime || '').split('/').pop())}</td><td class="muted" style="text-align:right">${it.dir ? '' : L.bytes(it.size)}</td></tr>`).join('')}</tbody></table>`;
+      <td class="muted">${it.dir ? 'File folder' : L.esc((it.mime || '').split('/').pop())}</td><td class="muted" style="text-align:right">${it.dir ? '' : L.bytes(it.size)}</td></tr>`).join('')}</tbody></table>${more}`;
   }
+  const lm = $('#loadmore');
+  if (lm) lm.onclick = () => { fileLimit += FILE_STEP; renderItems(); };
   ct.querySelectorAll('[data-i]').forEach(el => {
     const i = +el.dataset.i;
     el.onmousedown = e => { if (e.button === 2 && selected.has(list[i].path)) return; pick(i, e); };
@@ -369,7 +378,7 @@ function selItems() { return ($('#ct')._list || []).filter(i => selected.has(i.p
 function status() {
   const list = $('#ct')._list || [];
   if (T().path === 'home:' || T().path === 'computer:') return;
-  const s = selItems(); let t = list.length + ' item' + (list.length === 1 ? '' : 's');
+  const s = selItems(); let t = (list.length === (ct._list || []).length ? list.length : (ct._list || []).length + ' of ' + list.length) + ' item' + (list.length === 1 ? '' : 's');
   if (s.length) t += `   ${s.length} selected` + (s.some(x => !x.dir) ? ` · ${L.bytes(s.reduce((a, b) => a + (b.dir ? 0 : b.size), 0))}` : '');
   const u = T().usage; $('#sb').innerHTML = `<span>${t}</span>` + (u && T().path.startsWith('/') ? `<span style="margin-left:auto">${L.bytes(u.free)} free</span>` : '');
 }
@@ -471,7 +480,7 @@ function bgMenu(e) {
     { label: 'Refresh', icon: 'refresh', kbd: 'F5', action: load }, '-',
     { label: 'Paste', icon: 'paste', kbd: 'Ctrl+V', disabled: !clip, action: paste },
     { label: 'New folder', icon: 'folder', kbd: 'Ctrl+Shift+N', action: newFolder }, { label: 'New text document', icon: 'filetext', action: () => newFile('New text document.txt') }, '-',
-    { label: 'Open in Terminal', icon: 'terminal', action: () => L.post('/api/run', { cmd: `cd '${T().path.replace(/'/g, "'\\''")}' && x-terminal-emulator` }) },
+    { label: 'Open in Terminal', icon: 'terminal', action: () => L.post('/api/terminal', { mode: 'standard', cwd: T().path }) },
     { label: (hidden ? 'Hide' : 'Show') + ' hidden items', icon: 'eye', action: () => { hidden = !hidden; load(); } }]);
 }
 function rubber(e) {

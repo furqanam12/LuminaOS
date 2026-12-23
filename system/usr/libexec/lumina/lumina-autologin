@@ -1,50 +1,95 @@
 #!/bin/sh
-# LuminaOS: keep LightDM autologin pointed at the real desktop user.
+# LuminaOS: configure LightDM before the display manager starts.
 #
-# The live session logs in as "lumina", but an *installed* LuminaOS has the
-# user the installer created (e.g. "furqan").  The shipped 50-lumina.conf
-# hard-codes autologin-user=lumina, so on an installed system autologin fails
-# silently and the user is dropped at the greeter - which also means the Lumina
-# shell (and its local API on 127.0.0.1:7700) never starts.
-#
-# Run before lightdm: pick the first human account (uid >= 1000, real shell)
-# and write a drop-in that overrides the shipped default.
+# LIVE session: sign in automatically as the temporary live user "lumina".
+# INSTALLED system: NEVER sign in automatically unless the user explicitly
+# opted in by creating /etc/lumina/autologin-user (Settings -> Users).  The
+# LightDM greeter asks for the account password by default.
 set -eu
-CONF=/etc/lightdm/lightdm.conf.d/60-lumina-autologin.conf
+CONF=/etc/lightdm/lightdm.conf.d/60-lumina-session.conf
+OPT_IN=/etc/lumina/autologin-user
+STATE_DIR=/var/lib/lumina
+LIVE_CONF=/etc/lightdm/lightdm.conf.d/55-lumina-live.conf
 
 is_live() {
   [ -d /run/live/medium ] || [ -e /lib/live/mount/medium ] || return 1
 }
 
-pick_user() {
-  # smallest uid >= 1000 with a login shell from the human range
-  awk -F: '
-    $3 >= 1000 && $3 < 60000 && $6 != "" && $6 != "/nonexistent" && $7 !~ /(nologin|false)$/ {
-      print $3 ":" $1
-    }' /etc/passwd | sort -t: -k1,1n | head -1 | cut -d: -f2
+cleanup_installed() {
+  # Remove any live-session leftovers from an installed system (defence in
+  # depth on top of lumina-live-cleanup at install time).
+  rm -f "$LIVE_CONF" /etc/sudoers.d/lumina-live /etc/sudoers.d/lumina 2>/dev/null || true
+  id lumina >/dev/null 2>&1 || return 0
+  gecos=$(getent passwd lumina | cut -d: -f5 || true)
+  groups=" $(id -nG lumina 2>/dev/null || true) "
+  case "$gecos:$groups" in
+    *"Lumina Live User"*|*" nopasswdlogin "*|*" autologin "*)
+      usermod -L -s /usr/sbin/nologin lumina 2>/dev/null || true
+      passwd -l lumina >/dev/null 2>&1 || true
+      for g in sudo autologin nopasswdlogin; do
+        gpasswd -d lumina "$g" >/dev/null 2>&1 || true
+      done
+      mkdir -p "$STATE_DIR" 2>/dev/null || true
+      printf '%s first-boot: disabled leftover live account "lumina"\n' \
+        "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$STATE_DIR/first-boot.log" 2>/dev/null || true
+      ;;
+  esac
 }
 
-# On the live medium prefer the live user; otherwise the installed account.
 if is_live && id -u lumina >/dev/null 2>&1; then
-  USER_NAME=lumina
-else
-  USER_NAME=$(pick_user || true)
-fi
-
-[ -n "${USER_NAME:-}" ] || exit 0
-
-# already correct?
-if [ -f "$CONF" ] && grep -qx "autologin-user=$USER_NAME" "$CONF" 2>/dev/null; then
-  exit 0
-fi
-
-mkdir -p /etc/lightdm/lightdm.conf.d
-cat > "$CONF" <<EOF
+  # Live session: ensure the live autologin drop-in is present.
+  mkdir -p /etc/lightdm/lightdm.conf.d
+  if [ ! -f "$LIVE_CONF" ]; then
+    cat > "$LIVE_CONF" <<EOF
 [Seat:*]
-autologin-user=$USER_NAME
+autologin-user=lumina
 autologin-user-timeout=0
 autologin-session=lumina
 user-session=lumina
 EOF
+    chmod 644 "$LIVE_CONF"
+  fi
+  exit 0
+fi
+
+# Installed system
+cleanup_installed
+mkdir -p "$STATE_DIR" 2>/dev/null || true
+if [ ! -f "$STATE_DIR/first-boot-done" ]; then
+  date -u +%Y-%m-%dT%H:%M:%SZ > "$STATE_DIR/first-boot-done" 2>/dev/null || true
+  printf '%s first-boot: installed system\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+    >> "$STATE_DIR/first-boot.log" 2>/dev/null || true
+fi
+
+AUTOLOGIN=""
+if [ -f "$OPT_IN" ]; then
+  cand=$(tr -d ' \t\r\n' < "$OPT_IN")
+  if printf '%s' "$cand" | grep -Eq '^[a-z_][a-z0-9_-]{0,31}$' && [ "$cand" != "lumina" ] && id "$cand" >/dev/null 2>&1; then
+    AUTOLOGIN="$cand"
+  fi
+fi
+
+# Remove any stray autologin drop-ins that are not our managed file.
+for f in /etc/lightdm/lightdm.conf.d/*.conf; do
+  [ -f "$f" ] || continue
+  [ "$f" = "$CONF" ] && continue
+  if grep -qE '^[[:space:]]*autologin-user[[:space:]]*=' "$f" 2>/dev/null; then
+    tmp="${f}.tmp.$$"
+    grep -vE '^[[:space:]]*autologin-(user|user-timeout|session|guest)[[:space:]]*=' "$f" > "$tmp" || true
+    mv "$tmp" "$f"
+  fi
+done
+
+mkdir -p /etc/lightdm/lightdm.conf.d
+{
+  echo "[Seat:*]"
+  echo "greeter-session=slick-greeter"
+  echo "user-session=lumina"
+  if [ -n "$AUTOLOGIN" ]; then
+    echo "autologin-user=$AUTOLOGIN"
+    echo "autologin-user-timeout=0"
+    echo "autologin-session=lumina"
+  fi
+} > "$CONF"
 chmod 644 "$CONF"
 exit 0

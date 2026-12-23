@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html class="dark"><head><meta charset="utf-8"><title>AI Assistant</title>
+<link rel="stylesheet" href="/ui/css/lumina.css"><link rel="stylesheet" href="/ui/css/window.css">
+<style>
+  .wrap { display: flex; flex-direction: column; height: 100%; background: var(--bg-win); }
+  .hero { padding: 16px 22px 12px; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .hero .icon { width: 44px; height: 44px; flex: none; }
+  .hero .icon img { width: 100%; height: 100%; }
+  .hero h1 { font-size: 17px; margin: 0; }
+  .hero .sub { color: var(--fg-2); font-size: 12px; }
+  .spacer { flex: 1; }
+  .status { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--fg-2); }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; background: #34c759; }
+  .status-dot.offline { background: #8e8e93; }
+  .status-dot.busy { background: #ff9f0a; }
+  .notice { margin: 10px 22px 0; padding: 9px 12px; border: 1px solid var(--line); border-radius: var(--r); background: var(--card); font-size: 12px; color: var(--fg-2); line-height: 1.5; }
+  .local { margin: 10px 22px 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r); background: var(--card); }
+  .local h2 { font-size: 12px; margin: 0 0 3px; font-weight: 600; }
+  .local .hint { font-size: 11.5px; color: var(--fg-2); margin-bottom: 8px; }
+  .local-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .local-row .btn { font-size: 12px; padding: 5px 9px; display: inline-flex; align-items: center; gap: 5px; }
+  .local-row .btn svg { width: 14px; height: 14px; }
+  .chat { flex: 1; overflow-y: auto; padding: 14px 22px; display: flex; flex-direction: column; gap: 10px; }
+  .message { display: flex; gap: 9px; align-items: flex-start; }
+  .message.user { flex-direction: row-reverse; }
+  .avatar { width: 26px; height: 26px; border-radius: 50%; background: var(--card); border: 1px solid var(--line); display: grid; place-items: center; font-size: 13px; flex: none; }
+  .bubble { max-width: 78%; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 9px 12px; font-size: 13px; line-height: 1.55; overflow-wrap: anywhere; }
+  .message.user .bubble { background: var(--accent); border-color: transparent; color: #fff; }
+  .bubble p { margin: 0 0 6px; } .bubble p:last-child { margin-bottom: 0; }
+  .bubble pre { margin: 6px 0; padding: 8px 10px; background: rgba(0,0,0,.28); border-radius: 7px; overflow-x: auto; font-size: 12px; }
+  .bubble code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; }
+  .bubble a { color: inherit; text-decoration: underline; }
+  .bubble pre.out { white-space: pre-wrap; }
+  .typing span { display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: var(--fg-2); margin-right: 3px; animation: blink 1.2s infinite both; }
+  .typing span:nth-child(2) { animation-delay: .2s; } .typing span:nth-child(3) { animation-delay: .4s; }
+  @keyframes blink { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
+  .composer { border-top: 1px solid var(--line); padding: 10px 22px 14px; display: flex; flex-direction: column; gap: 8px; }
+  .composer-top { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .composer select { background: var(--card); color: var(--fg); border: 1px solid var(--line); border-radius: 7px; padding: 5px 8px; font-size: 12px; max-width: 280px; }
+  .inputrow { display: flex; gap: 8px; align-items: flex-end; }
+  .inputrow textarea { flex: 1; resize: none; min-height: 38px; max-height: 120px; background: var(--card); color: var(--fg); border: 1px solid var(--line); border-radius: 9px; padding: 9px 11px; font: inherit; font-size: 13px; }
+  .inputrow textarea:disabled { opacity: .55; }
+  .send { width: 38px; height: 38px; border-radius: 9px; border: 0; background: var(--accent); color: #fff; display: grid; place-items: center; cursor: pointer; }
+  .send:disabled { opacity: .45; cursor: default; }
+  .send svg { width: 18px; height: 18px; }
+  .keyhint { margin: 0 22px 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r); background: var(--card); font-size: 12.5px; color: var(--fg-2); display: none; line-height: 1.55; }
+  .keyhint .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+  .btn svg { width: 15px; height: 15px; vertical-align: -3px; }
+</style></head>
+<body>
+<div class="wrap">
+  <div class="hero">
+    <div class="icon"><img src="/ui/img/apps/ai-assistant.svg" alt=""></div>
+    <div><h1>AI Assistant</h1><div class="sub">Optional assistant &middot; local read-only checks work offline</div></div>
+    <div class="spacer"></div>
+    <div class="status" aria-live="polite"><span class="status-dot offline" id="status-dot"></span><span id="status-text">Checking…</span></div>
+    <button class="btn small" id="setup-api" type="button" title="Configure or replace your Nous Portal API key"></button>
+    <button class="btn small" id="clear-api" type="button" style="display:none" title="Remove the saved API key"></button>
+    <button class="btn small" id="refresh-models" type="button" title="Re-check connection and refresh models" aria-label="Refresh"></button>
+  </div>
+
+  <div class="notice" id="privacy-note">
+    <b>Optional cloud assistant.</b> Only the chat messages you send are transmitted to Nous Portal over HTTPS; nothing is uploaded automatically and the assistant is never required for LuminaOS features. You can remove the key at any time.
+  </div>
+
+  <div class="local" id="local-checks">
+    <h2>Local diagnostics &mdash; no API key or internet needed</h2>
+    <div class="hint">Read-only checks run by LuminaOS itself. Each one asks for confirmation first and never changes your system.</div>
+    <div class="local-row" id="local-btns">
+      <button class="btn small" type="button" data-action="system_info"></button>
+      <button class="btn small" type="button" data-action="memory_info"></button>
+      <button class="btn small" type="button" data-action="disk_usage"></button>
+      <button class="btn small" type="button" data-action="top_processes"></button>
+      <button class="btn small" type="button" data-action="update_check"></button>
+      <button class="btn small" type="button" data-action="security_scan"></button>
+    </div>
+  </div>
+
+  <div class="keyhint" id="api-warning">
+    <b>Cloud chat needs a Nous Portal API key.</b> Local diagnostics above still work without one.
+    Get a key from the Nous Portal, then click <b>Set up key</b>. Check current plan limits and pricing on the portal itself.
+    <div class="row">
+      <button class="btn small primary" id="open-portal" type="button">Open Nous Portal API keys</button>
+      <button class="btn small" id="setup-api-2" type="button">Set up key</button>
+    </div>
+  </div>
+
+  <div class="chat" id="chat" role="log" aria-live="polite"></div>
+
+  <div class="composer">
+    <div class="composer-top">
+      <label for="model-select" class="sub" style="font-size:12px;color:var(--fg-2)">Cloud model</label>
+      <select id="model-select" aria-label="Cloud model" disabled><option>Loading…</option></select>
+      <span class="sub" id="model-note" style="font-size:11.5px;color:var(--fg-2)"></span>
+    </div>
+    <div class="inputrow">
+      <textarea id="msg-input" rows="1" placeholder="Ask the cloud assistant… (requires an API key)" aria-label="Message" disabled></textarea>
+      <button class="send" id="send-btn" type="button" aria-label="Send message" disabled></button>
+    </div>
+  </div>
+</div>
+<script src="/ui/js/lumina.js"></script><script src="/ui/js/window.js"></script>
+<script>
+const L = Lumina, $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
+const esc = L.esc;
+const LOCAL_ACTIONS = {
+  system_info: { label: 'System summary', cmd: '', icon: 'cpu' },
+  memory_info: { label: 'Memory usage', cmd: 'free -m', icon: 'memory' },
+  disk_usage: { label: 'Disk space', cmd: 'df -h /', icon: 'disk' },
+  top_processes: { label: 'Top processes', cmd: 'ps -eo pid,comm,%cpu,%mem --sort=-%cpu', icon: 'activity' },
+  update_check: { label: 'Pending updates', cmd: 'apt list --upgradable', icon: 'update' },
+  security_scan: { label: 'Security checks', cmd: '', icon: 'shield' },
+};
+let conversation = [], models = [], currentModel = '', hasApiKey = false, keyStorage = '';
+let busy = false;
+
+function fmt(text) {
+  let s = esc(String(text == null ? '' : text));
+  s = s.replace(/```[a-zA-Z0-9_-]*\n([\s\S]*?)```/g, (m, code) => '<pre><code>' + code.replace(/\n$/, '') + '</code></pre>');
+  s = s.replace(/`([^`\n]+)`/g, '<code>$1</code>');
+  s = s.replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>');
+  s = s.replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>');
+  s = s.replace(/\[([^\]\n]+)\]\((https:\/\/[A-Za-z0-9._~:\/?#@!$&'()*+,;=%-]+)\)/g, (m, label, url) => '<a href="' + url + '" target="_blank" rel="noopener noreferrer">' + label + '</a>');
+  s = s.replace(/(^|[\s(])(https:\/\/[A-Za-z0-9._~:\/?#@!$&'()*+,;=%-]+)/g, '$1<a href="$2" target="_blank" rel="noopener noreferrer">$2</a>');
+  s = s.replace(/\n\n+/g, '</p><p>').replace(/\n/g, '<br>');
+  return '<p>' + s + '</p>';
+}
+function bubbleHTML(role, content, raw) {
+  return `<div class="message ${role}"><div class="avatar">${role === 'user' ? '👤' : '✨'}</div><div class="bubble">${raw ? '<pre class="out">' + esc(content) + '</pre>' : fmt(content)}</div></div>`;
+}
+function renderChat() {
+  const chat = $('#chat');
+  chat.innerHTML = conversation.map(m => bubbleHTML(m.role, m.content, m.raw)).join('');
+  chat.scrollTop = chat.scrollHeight;
+}
+function pushMsg(role, content, raw) { conversation.push({ role, content, raw: !!raw }); renderChat(); }
+function updateStatus(state, text) {
+  $('#status-dot').className = 'status-dot' + (state === 'offline' ? ' offline' : state === 'busy' ? ' busy' : '');
+  $('#status-text').textContent = text || (state === 'online' ? 'Cloud chat ready' : state === 'busy' ? 'Waiting for response…' : 'Local checks only');
+}
+function applyKeyState() {
+  $('#api-warning').style.display = hasApiKey ? 'none' : 'block';
+  $('#clear-api').style.display = hasApiKey ? '' : 'none';
+  $('#clear-api').innerHTML = L.icon('trash') + ' Remove key';
+  $('#msg-input').disabled = !hasApiKey || busy;
+  $('#send-btn').disabled = !hasApiKey || busy || !$('#msg-input').value.trim();
+  $('#msg-input').placeholder = hasApiKey ? 'Ask the cloud assistant…' : 'Set up an API key to chat (local checks above work offline)';
+  $('#model-select').disabled = !hasApiKey || !models.length;
+  $('#model-note').textContent = hasApiKey && keyStorage ? 'Key storage: ' + (keyStorage === 'libsecret' ? 'system keyring' : keyStorage === 'file-0600' ? 'private 0600 file' : keyStorage) : '';
+}
+async function checkStatus(probe) {
+  try {
+    const res = await L.get('/api/ai/status', probe ? { probe: '1' } : undefined);
+    hasApiKey = !!res.api_key_configured;
+    keyStorage = res.storage || '';
+    if (!hasApiKey) updateStatus('offline', 'Local checks only');
+    else if (res.api_working === false) updateStatus('offline', 'Key rejected by provider');
+    else updateStatus('online');
+  } catch (e) {
+    hasApiKey = false; updateStatus('offline', 'Status unavailable');
+  }
+  applyKeyState();
+}
+async function loadModels(force) {
+  try {
+    const res = await L.get('/api/ai/models', force ? { refresh: '1' } : undefined);
+    models = Array.isArray(res.models) ? res.models : [];
+    const sel = $('#model-select');
+    if (!hasApiKey || res.requires_api_key) {
+      sel.innerHTML = '<option>Set up an API key first</option>';
+      currentModel = '';
+    } else if (!models.length) {
+      sel.innerHTML = '<option>' + esc(res.warning || res.error || 'No models available') + '</option>';
+      currentModel = '';
+    } else {
+      sel.innerHTML = models.map(m => `<option value="${esc(m.id)}" ${m.default ? 'selected' : ''}>${esc(m.name)}${m.free === true ? ' · free' : ''}</option>`).join('');
+      currentModel = sel.value || models[0].id;
+    }
+  } catch (e) {
+    models = []; currentModel = '';
+    $('#model-select').innerHTML = '<option>Could not load models</option>';
+  }
+  applyKeyState();
+}
+async function runLocal(actionId) {
+  const a = LOCAL_ACTIONS[actionId]; if (!a) return;
+  const ok = await L.dialog({
+    title: 'Run local check',
+    text: 'Run "' + a.label + '"?' + (a.cmd ? ' Fixed read-only command: ' + a.cmd + '.' : ' Runs inside LuminaOS without a shell.') + ' Nothing is changed on your system.',
+    buttons: ['Run check', 'Cancel']
+  });
+  if (ok !== true) return;
+  try {
+    const res = await L.post('/api/ai/execute', { action_id: actionId });
+    if (res && res.error && !res.output) pushMsg('assistant', 'Check failed: ' + res.error);
+    else pushMsg('assistant', (res.ok ? '' : 'Exit code ' + res.exit_code + ' — ') + (res.output || res.error || 'No output'), true);
+  } catch (e) { pushMsg('assistant', 'Could not run the check: ' + e.message, true); }
+}
+async function setupKey() {
+  const key = await L.dialog({
+    title: 'Set up Nous Portal API key',
+    text: 'Paste your API key from portal.nousresearch.com. It is stored in your system keyring when available, otherwise in a private file readable only by your account, and is never shown again.',
+    input: 'password',
+    buttons: ['Save key', 'Cancel']
+  });
+  if (!key) return;
+  if (String(key).trim().length < 12) { L.dialog({ title: 'Invalid key', text: 'That does not look like an API key (too short).' }); return; }
+  const res = await L.post('/api/ai/config', { api_key: String(key).trim() });
+  if (res && res.ok) {
+    L.notify('API key saved', res.message || 'You can now use cloud chat', 'sparkle', 'AI Assistant');
+    if (res.warning) L.dialog({ title: 'Saved, not verified', text: res.warning });
+    await checkStatus(true);
+    await loadModels(true);
+  } else {
+    L.dialog({ title: 'Could not save key', text: (res && res.error) || 'Unknown error' });
+  }
+}
+async function clearKey() {
+  const ok = await L.dialog({ title: 'Remove saved API key?', text: 'Cloud chat will stop working until you add a key again. Local diagnostics keep working.', buttons: ['Remove key', 'Cancel'] });
+  if (ok !== true) return;
+  const res = await L.post('/api/ai/config', { clear: true });
+  if (res && res.ok) {
+    L.notify('API key removed', res.message || '', 'trash', 'AI Assistant');
+    await checkStatus();
+    await loadModels();
+  } else L.dialog({ title: 'Could not remove key', text: (res && res.error) || 'Unknown error' });
+}
+async function handleSuggestedActions(actions) {
+  for (const action of actions) {
+    const ok = await L.dialog({
+      title: 'Run suggested read-only check?',
+      text: 'Command: ' + action.command + '\nPurpose: ' + action.purpose + '\nRisk: read-only. It runs only if you click Execute.',
+      buttons: ['Execute', 'Skip']
+    });
+    if (ok !== true) continue;
+    try {
+      const result = await L.post('/api/ai/execute', { action_id: action.action_id, command: action.command });
+      if (result && result.output) pushMsg('assistant', (result.ok ? 'Result of ' + action.command + ':\n\n' : 'Failed: ' + (result.error || 'error') + '\n\n') + result.output, true);
+      else pushMsg('assistant', 'Could not run ' + action.command + ': ' + ((result && (result.error || result.message)) || 'not allowed'));
+    } catch (e) { pushMsg('assistant', 'Action failed: ' + e.message); }
+  }
+}
+async function sendMessage() {
+  const input = $('#msg-input');
+  const content = input.value.trim();
+  if (!content || busy || !hasApiKey) return;
+  busy = true;
+  pushMsg('user', content);
+  input.value = ''; input.style.height = 'auto';
+  applyKeyState(); updateStatus('busy');
+  const chat = $('#chat');
+  const typing = document.createElement('div');
+  typing.className = 'message assistant';
+  typing.innerHTML = '<div class="avatar">✨</div><div class="bubble"><div class="typing"><span></span><span></span><span></span></div></div>';
+  chat.appendChild(typing); chat.scrollTop = chat.scrollHeight;
+  try {
+    const response = await L.post('/api/ai/chat', {
+      model: currentModel,
+      messages: conversation.filter(m => !m.raw).map(m => ({ role: m.role, content: m.content }))
+    });
+    typing.remove();
+    if (response && response.ok && response.message && response.message.content) {
+      pushMsg('assistant', response.message.content);
+      updateStatus('online');
+      if (response.actions && response.actions.length) await handleSuggestedActions(response.actions);
+    } else {
+      const msg = (response && (response.error || (response.message && response.message.content))) || 'The request failed. Check your connection and API key.';
+      pushMsg('assistant', msg);
+      updateStatus('offline', response && response.needs_api_key ? 'API key required' : 'Request failed');
+      if (response && (response.needs_api_key || response.upstream_status === 401 || response.upstream_status === 403)) {
+        await checkStatus(true);
+        if (hasApiKey === false) await loadModels(true);
+      }
+    }
+  } catch (e) {
+    typing.remove();
+    pushMsg('assistant', 'Network error: ' + e.message);
+    updateStatus('offline', 'Connection failed');
+  }
+  busy = false;
+  applyKeyState();
+}
+async function init() {
+  $('#setup-api').innerHTML = L.icon('gear') + ' Set up key';
+  $('#refresh-models').innerHTML = L.icon('refresh');
+  $('#send-btn').innerHTML = L.icon('send');
+  $$('#local-btns [data-action]').forEach(btn => {
+    const a = LOCAL_ACTIONS[btn.dataset.action];
+    btn.innerHTML = L.icon(a.icon) + ' ' + esc(a.label);
+    btn.addEventListener('click', () => runLocal(btn.dataset.action));
+  });
+  await checkStatus();
+  await loadModels();
+  pushMsg('assistant', hasApiKey
+    ? "Cloud chat is ready. Ask a question, or run any of the **local diagnostics** above — they work offline and never change your system."
+    : "Welcome. **Local diagnostics** above work right now with no key and no internet. Cloud chat is optional: set up a Nous Portal API key to enable it.");
+  updateStatus(hasApiKey ? 'online' : 'offline');
+  $('#setup-api').addEventListener('click', setupKey);
+  $('#setup-api-2').addEventListener('click', setupKey);
+  $('#clear-api').addEventListener('click', clearKey);
+  $('#open-portal').addEventListener('click', () => window.open('https://portal.nousresearch.com/api-keys', '_blank'));
+  $('#refresh-models').addEventListener('click', async () => { await checkStatus(true); await loadModels(true); });
+  $('#model-select').addEventListener('change', e => { currentModel = e.target.value; });
+  $('#send-btn').addEventListener('click', sendMessage);
+  $('#msg-input').addEventListener('input', function () {
+    this.style.height = 'auto';
+    this.style.height = Math.min(this.scrollHeight, 120) + 'px';
+    $('#send-btn').disabled = !this.value.trim() || busy || !hasApiKey;
+  });
+  $('#msg-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if ($('#msg-input').value.trim()) sendMessage(); }
+  });
+}
+LWin.init({ icon: '/ui/img/apps/ai-assistant.svg', title: 'AI Assistant' }).then(init);
+</script>
+</body></html>

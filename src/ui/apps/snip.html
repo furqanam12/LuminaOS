@@ -32,7 +32,7 @@ LWin.init({ icon: '/ui/img/apps/snip.svg', onArgs: a => { if (a[0]) { mode = a[0
   document.querySelectorAll('#seg button').forEach(b => { b.innerHTML = L.icon(ic[b.dataset.m]) + lab[b.dataset.m]; b.onclick = () => { mode = b.dataset.m; localStorage.snipMode = mode; paint(); }; });
   paint();
   $('#new').onclick = snip;
-  $('#copy').onclick = () => L.post('/api/run', { cmd: `xclip -selection clipboard -t image/png -i '${last.replace(/'/g, "'\\''")}'` });
+  $('#copy').onclick = () => L.post('/api/clipboard/image', { path: last });
   $('#save').onclick = () => L.app('files', [last.replace(/\/[^/]+$/, '')]);
   $('#edit').onclick = () => L.app('photos', [last]);
   L.on('snip', d => { if (!waiting) return; waiting = false; last = d.path; $('#img').src = L.tokenUrl('/api/fs/raw?path=' + encodeURIComponent(d.path) + '&t=' + Date.now());

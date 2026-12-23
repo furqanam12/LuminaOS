@@ -163,7 +163,7 @@ $('#prev').onclick = () => go(step - 1);
 $('#skip').onclick = () => status.live ? LWin.close() : finish();
 $('#finish').onclick = finish;
 $('#essentials').onclick = () => L.app('store', ['--essentials']);
-$('#installLive').onclick = () => L.post('/api/run', { cmd: 'lumina-install' });
+$('#installLive').onclick = () => L.post('/api/install/launch', {});
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') LWin.close();
   if (e.key === 'Enter' && !e.target.matches('button')) { e.preventDefault(); if (step < steps.length - 1) applyStep(); }

@@ -1,0 +1,81 @@
+#!/bin/sh
+# LuminaOS: remove live-session-only configuration from an installed target.
+#
+# Runs inside the target root filesystem (Calamares shellprocess, chroot=true)
+# after unpackfs and user creation.  This is the ONE place that cleans live
+# defaults; the same path list is documented in src/lib/lumina/live_policy.py
+# and verified by tools/verify-installed-system.py.
+set -eu
+
+LOG_DIR=/var/lib/lumina
+LOG="$LOG_DIR/install-cleanup.log"
+mkdir -p "$LOG_DIR" 2>/dev/null || true
+: > "$LOG" 2>/dev/null || true
+log() { printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*" >> "$LOG" 2>/dev/null || true; }
+
+log "lumina-live-cleanup start"
+
+remove_path() {
+  p="$1"
+  if [ -e "$p" ] || [ -L "$p" ]; then
+    rm -rf -- "$p" && log "removed $p" || log "WARN could not remove $p"
+  fi
+}
+
+# 1. Live-only files and directories (see LIVE_ONLY_PATHS)
+remove_path /etc/lightdm/lightdm.conf.d/55-lumina-live.conf
+remove_path /etc/sudoers.d/lumina-live
+remove_path /etc/sudoers.d/lumina
+remove_path /etc/live
+remove_path /usr/lib/live/config/2000-lumina
+remove_path /usr/share/applications/lumina-install.desktop
+remove_path /etc/skel/Desktop/Install\ LuminaOS.desktop
+remove_path /home/lumina
+
+# 2. Remove the temporary live demo account if it somehow exists in the target
+if id lumina >/dev/null 2>&1; then
+  for g in sudo autologin nopasswdlogin; do
+    gpasswd -d lumina "$g" >/dev/null 2>&1 || true
+  done
+  userdel -r lumina >/dev/null 2>&1 && log "removed live user lumina" || {
+    usermod -L -s /usr/sbin/nologin lumina >/dev/null 2>&1 || true
+    log "WARN could not delete live user; locked shell instead"
+  }
+fi
+
+# 3. No automatic sign-in on an installed system unless the user opted in
+#    (the opt-in file is never created by the installer).
+if [ ! -f /etc/lumina/autologin-user ]; then
+  for f in /etc/lightdm/lightdm.conf.d/*.conf; do
+    [ -f "$f" ] || continue
+    if grep -qE '^[[:space:]]*autologin-user[[:space:]]*=' "$f" 2>/dev/null; then
+      tmp="${f}.tmp.$$"
+      grep -vE '^[[:space:]]*autologin-(user|user-timeout|session|guest)[[:space:]]*=' "$f" > "$tmp" || true
+      mv "$tmp" "$f"
+      log "stripped autologin lines from $f"
+    fi
+  done
+fi
+
+# 4. Session drop-in: always select the Lumina session, without autologin
+mkdir -p /etc/lightdm/lightdm.conf.d
+cat > /etc/lightdm/lightdm.conf.d/50-lumina.conf <<'CONF'
+[Seat:*]
+greeter-session=slick-greeter
+user-session=lumina
+CONF
+chmod 644 /etc/lightdm/lightdm.conf.d/50-lumina.conf
+
+# 5. Tighten sudoers drop-in permissions
+if [ -d /etc/sudoers.d ]; then
+  chmod 0750 /etc/sudoers.d 2>/dev/null || true
+  for f in /etc/sudoers.d/*; do
+    [ -f "$f" ] || continue
+    chmod 0440 "$f" 2>/dev/null || true
+  done
+fi
+
+# 6. Marker so first-boot and diagnostics know this is an installed system
+date -u +%Y-%m-%dT%H:%M:%SZ > "$LOG_DIR/installed" 2>/dev/null || true
+log "lumina-live-cleanup done"
+exit 0

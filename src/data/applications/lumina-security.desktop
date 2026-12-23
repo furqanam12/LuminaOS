@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Security Centre
+GenericName=Security Status
+Comment=View security status and tools
+Exec=lumina-app security
+Icon=lumina-security
+Categories=System;Security;
+Keywords=security;firewall;updates;
+StartupWMClass=lumina-security
+StartupNotify=false
+Terminal=falseName[ur]=سیکیورٹی سینٹر
+Comment[ur]=سیکیورٹی کی حیثیت

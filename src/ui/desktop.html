@@ -196,7 +196,7 @@ document.addEventListener('contextmenu', (e) => {
     { label: 'New folder', icon: 'folder', action: async () => { if (desktopPath) { await L.post('/api/fs/mkdir', { path: desktopPath }); loadIcons(); } } },
     { label: 'New text document', icon: 'filetext', action: async () => { if (desktopPath) { await L.post('/api/fs/newfile', { path: desktopPath }); loadIcons(); } } },
     '-',
-    { label: 'Open in Terminal', icon: 'terminal', action: () => L.post('/api/run', { cmd: 'cd "$(xdg-user-dir DESKTOP)" && x-terminal-emulator' }) },
+    { label: 'Open in Terminal', icon: 'terminal', action: () => L.post('/api/terminal', { mode: 'standard', cwd: L.sys && L.sys.home ? L.sys.home + '/Desktop' : '~' }) },
     { label: 'Show desktop widgets', icon: 'layout', kbd: L.settings.widgets ? '✓' : '', action: () => L.setSettings({ widgets: !L.settings.widgets }) },
     '-',
     { label: 'Display settings', icon: 'monitor', action: () => L.app('settings', ['display']) },

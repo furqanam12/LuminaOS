@@ -1,11 +1,14 @@
 #!/bin/sh
-# LuminaOS: guarantee the live user exists, can sign in (password "live") and autologins
+# LuminaOS live session hook (runs ONLY on the live ISO via live-config).
+# Everything created here is removed from installed systems by
+# /usr/libexec/lumina/lumina-live-cleanup (see src/lib/lumina/live_policy.py).
 if ! id lumina >/dev/null 2>&1; then
   useradd -m -s /bin/bash -c "Lumina Live User" lumina
-  for g in audio cdrom dip floppy video plugdev netdev powerdev scanner bluetooth sudo users; do
+  for g in audio cdrom dip floppy video plugdev netdev powerdev scanner bluetooth users; do
     getent group $g >/dev/null && usermod -aG $g lumina
   done
 fi
+# Temporary demo password: documented live-only credential, never copied to disk installs.
 echo 'lumina:live' | chpasswd
 # Give the live user a correctly labelled installer shortcut instead of the
 # generic launcher supplied by calamares-settings-debian.
@@ -14,7 +17,26 @@ rm -f /home/lumina/Desktop/calamares*.desktop
 if [ -f /usr/share/applications/lumina-install.desktop ]; then
   cp /usr/share/applications/lumina-install.desktop /home/lumina/Desktop/Install\ LuminaOS.desktop
   chmod 644 /home/lumina/Desktop/Install\ LuminaOS.desktop
+  chown lumina:lumina /home/lumina/Desktop/Install\ LuminaOS.desktop 2>/dev/null || true
 fi
 getent group autologin >/dev/null || groupadd -r autologin
 getent group nopasswdlogin >/dev/null || groupadd -r nopasswdlogin
 usermod -aG autologin,nopasswdlogin,sudo lumina
+
+# Live-only autologin drop-in (removed from installed targets).
+mkdir -p /etc/lightdm/lightdm.conf.d
+cat > /etc/lightdm/lightdm.conf.d/55-lumina-live.conf <<'CONF'
+[Seat:*]
+autologin-user=lumina
+autologin-user-timeout=0
+autologin-session=lumina
+user-session=lumina
+CONF
+chmod 644 /etc/lightdm/lightdm.conf.d/55-lumina-live.conf
+
+# Live-only passwordless helper for the demo session. Installed systems use
+# polkit auth_admin (pkexec) for privileged package operations instead.
+cat > /etc/sudoers.d/lumina-live <<'SUDO'
+%sudo ALL=(root) NOPASSWD: /usr/libexec/lumina/lumina-pkg
+SUDO
+chmod 0440 /etc/sudoers.d/lumina-live

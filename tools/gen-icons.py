@@ -110,6 +110,12 @@ ICONS = {
  # First-run setup: onboarding finished.
  "setup": tile("url(#dk)", '<circle cx="32" cy="32" r="16" fill="none" stroke="url(#gr)" stroke-width="3.4"/>'
           '<path d="M24 32.6l6 6 11-13" fill="none" stroke="url(#gr)" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>'),
+ # AI Assistant: neural network / sparkle design
+ "ai-assistant": tile("url(#vi)", '<g transform="translate(32 32)"><circle cx="0" cy="-10" r="5" fill="#fff"/>'
+          '<circle cx="-12" cy="8" r="4" fill="#fff"/><circle cx="12" cy="8" r="4" fill="#fff"/>'
+          '<path d="M-8 0c0-4 4-8 8-8s8 4 8 8-4 8-8 8-8-4-8-8z" fill="none" stroke="#fff" stroke-width="2.5"/>'
+          '<path d="M-10 12q10-8 20 0" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>'
+          '<path d="M-18-18l5 5M18-18l-5 5M-18 18l5-5M18 18l-5-5" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".7"/></g>'),
  "logo": '',
 }
 

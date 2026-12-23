@@ -1,13 +1,16 @@
-// LuminaOS: local desktop users may change system settings without a GUI
-// authentication prompt.  LuminaOS is a single-user desktop, and several
-// Settings panels (Date & Time, About > Device name, Network, Shared folders,
-// Services in Task Manager) call systemd/dbus/NM APIs that polkit guards.
+// LuminaOS polkit policy.
 //
-// NOTE: this file must live in /usr/share/polkit-1/rules.d (as well as
-// /etc/polkit-1/rules.d); the polkit shipped in Debian 13 only scans the
-// vendor directories plus /run, so an /etc-only rule is silently ignored.
+// SECURITY: this rule must never grant org.freedesktop.systemd1.manage-units
+// without authentication: that action covers StartTransientUnit, so a blanket
+// YES lets any local process run `systemd-run` as root (local privilege
+// escalation).  Service start/stop from Task Manager now prompts through the
+// desktop authentication agent (mate-polkit) instead.
+//
+// Only the listed desktop settings actions are allowed for an ACTIVE local
+// session belonging to the signed-in user.  Everything privileged (package
+// installation, service management) goes through polkit authentication.
 polkit.addRule(function(action, subject) {
-  if (!subject.local) return null;
+  if (!subject.local || !subject.active || !subject.session) return null;
   var allow = [
     "org.freedesktop.timedate1.set-timezone",
     "org.freedesktop.timedate1.set-time",
@@ -31,7 +34,5 @@ polkit.addRule(function(action, subject) {
     "org.freedesktop.udisks2.power-off-drive"
   ];
   if (allow.indexOf(action.id) !== -1) return polkit.Result.YES;
-  // start / stop / restart services from Task Manager
-  if (action.id === "org.freedesktop.systemd1.manage-units") return polkit.Result.YES;
   return null;
 });

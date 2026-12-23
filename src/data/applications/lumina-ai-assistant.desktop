@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=AI Assistant
+GenericName=Intelligent System Assistant
+Comment=AI-powered system assistance and autonomous task execution using Nous Research models
+Exec=lumina-app ai-assistant
+Icon=lumina-ai-assistant
+Categories=System;Utility;
+Keywords=ai;assistant;chat;automation;nous;hermes;llm;
+StartupWMClass=lumina-ai-assistant
+StartupNotify=false
+Terminal=false
+Name[ur]=AI اسسٹنٹ
+Comment[ur]=اختیاری AI مددگار

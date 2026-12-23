@@ -15,6 +15,13 @@ if [ -z "$DBUS_SESSION_BUS_ADDRESS" ]; then
 fi
 dbus-update-activation-environment --systemd --all 2>/dev/null
 
+# Recovery boot parameters (GRUB recovery entries) and minimal-session marker
+CMDLINE="$(cat /proc/cmdline 2>/dev/null || true)"
+case " $CMDLINE " in
+  *" lumina.safe=1 "*|*" lumina.rescue=1 "*) LUMINA_SAFE_MODE=1; export LUMINA_SAFE_MODE ;;
+esac
+if [ -f "$HOME/.cache/lumina-minimal-session" ]; then LUMINA_SAFE_MODE=1; export LUMINA_SAFE_MODE; fi
+
 xsetroot -solid '#101018' -cursor_name left_ptr 2>/dev/null
 xfsettingsd --replace --daemon 2>/dev/null &
 # The dock is a tall, transparent, always-on-top WebKit window.  xfwm4's dock
@@ -28,13 +35,24 @@ command -v xfconf-query >/dev/null 2>&1 && \
   xfconf-query -c xfwm4 -p /general/show_dock_shadow -s false >/dev/null 2>&1
 xfwm4 --compositor=on --replace &
 sleep 0.6
+# Real session lock: light-locker locks through the LightDM greeter (PAM), is
+# a separate process from lumina-shell, and handles logind Lock/Sleep signals.
+command -v light-locker >/dev/null 2>&1 && light-locker >/dev/null 2>&1 &
+# DPMS blanking / idle also asks the trusted locker to lock (never the shell overlay).
+command -v xss-lock >/dev/null 2>&1 && xss-lock --transfer-sleep-lock -- lumina-ctl lock >/dev/null 2>&1 &
 /usr/libexec/polkit-mate-authentication-agent-1 >/dev/null 2>&1 &
 command -v xfce4-power-manager >/dev/null && xfce4-power-manager >/dev/null 2>&1 &
 command -v pipewire >/dev/null && ! pgrep -u "$(id -u)" -x pipewire >/dev/null && (pipewire & sleep 0.3; wireplumber & pipewire-pulse &) >/dev/null 2>&1
 command -v VBoxClient-all >/dev/null && VBoxClient-all >/dev/null 2>&1 &
 command -v spice-vdagent >/dev/null && spice-vdagent >/dev/null 2>&1 &
-# xdg autostart (respect Lumina's startup-app toggles)
-command -v dex >/dev/null && dex -a -e Lumina -e XFCE >/dev/null 2>&1 &
+# xdg autostart (respect Lumina's startup-app toggles; skipped in minimal/safe mode)
+if [ "${LUMINA_SAFE_MODE:-}" != "1" ]; then
+  command -v dex >/dev/null && dex -a -e Lumina -e XFCE >/dev/null 2>&1 &
+else
+  case " $CMDLINE " in
+    *" lumina.rescue=1 "*) (sleep 2; command -v x-terminal-emulator >/dev/null 2>&1 && x-terminal-emulator -e /usr/libexec/lumina/lumina-rescue) >/dev/null 2>&1 & ;;
+  esac
+fi
 
 # Screen reader: start Orca when the saved accessibility setting is enabled.
 if command -v orca >/dev/null 2>&1 && \
@@ -43,19 +61,22 @@ if command -v orca >/dev/null 2>&1 && \
 fi
 
 CONF="$HOME/.config/lumina"; mkdir -p "$CONF"
-if [ -e /run/live/medium ]; then
-  # Live ISO: show the short tour once, and offer installation at the end.
-  if [ ! -f "$CONF/welcomed" ]; then
-    touch "$CONF/welcomed"; (sleep 6; lumina-app welcome) &
+if [ "${LUMINA_SAFE_MODE:-}" != "1" ]; then
+  if [ -e /run/live/medium ]; then
+    # Live ISO: show the short tour once, and offer installation at the end.
+    if [ ! -f "$CONF/welcomed" ]; then
+      touch "$CONF/welcomed"; (sleep 6; lumina-app welcome) &
+    fi
+  elif [ ! -f "$CONF/setup-complete" ]; then
+    # Installed system: guide the new user through security and basic setup.
+    (sleep 6; lumina-app setup) &
   fi
-elif [ ! -f "$CONF/setup-complete" ]; then
-  # Installed system: guide the new user through security and basic setup.
-  (sleep 6; lumina-app setup) &
 fi
 
 # shell supervisor: restart the shell if it ever crashes, with backoff so a
 # persistently broken shell cannot spin the CPU forever.  After 5 quick
-# crashes it gives up and leaves a diagnostic instead of looping.
+# crashes it writes diagnostics to ~/.cache/lumina-shell-crash.log, tries safe
+# mode once, and if that also fails falls back to xfwm4 + a terminal.
 crashes=0
 while true; do
   start=$(date +%s)
@@ -65,6 +86,24 @@ while true; do
   ran=$(( $(date +%s) - start ))
   [ "$ran" -ge 60 ] && crashes=0   # stable for a minute: reset the counter
   crashes=$((crashes + 1))
-  [ "$crashes" -ge 5 ] && { echo "lumina-shell crashed $crashes times (last log: $HOME/.cache/lumina-shell.log)" >&2; break; }
+  if [ "$crashes" -ge 5 ]; then
+    {
+      echo "lumina-shell failed $crashes times at $(date)"
+      echo "last exit code: $rc (ran ${ran}s)"
+      echo "last log: $HOME/.cache/lumina-shell.log"
+      echo "---"
+      tail -n 40 "$HOME/.cache/lumina-shell.log" 2>/dev/null
+    } > "$HOME/.cache/lumina-shell-crash.log"
+    echo "lumina-shell crashed $crashes times (last log: $HOME/.cache/lumina-shell.log)" >&2
+    echo "diagnostics written to $HOME/.cache/lumina-shell-crash.log" >&2
+    LUMINA_SAFE_MODE=1 lumina-shell --safe >"$HOME/.cache/lumina-shell.log" 2>&1
+    if [ $? -ne 0 ]; then
+      command -v xfwm4 >/dev/null 2>&1 && { xfwm4 --replace >/dev/null 2>&1 & sleep 1; }
+      command -v x-terminal-emulator >/dev/null 2>&1 && x-terminal-emulator -e /usr/libexec/lumina/lumina-rescue >/dev/null 2>&1 &
+      command -v notify-send >/dev/null 2>&1 && notify-send -i lumina-logo "Lumina safe mode" "The desktop shell could not start. See ~/.cache/lumina-shell-crash.log" 2>/dev/null
+      wait
+    fi
+    break
+  fi
   sleep $((ran < 5 ? 3 : crashes * 2))
 done

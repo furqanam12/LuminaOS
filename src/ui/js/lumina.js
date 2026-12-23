@@ -31,6 +31,7 @@
     x: '<path d="M6 6l12 12M18 6L6 18"/>', minus: '<path d="M5 12h14"/>', plus: '<path d="M12 5v14M5 12h14"/>',
     max: '<rect x="5" y="5" width="14" height="14" rx="2"/>',
     restore: '<rect x="4.5" y="8" width="11.5" height="11.5" rx="2"/><path d="M8 5h9.5A2.5 2.5 0 0 1 20 7.5V16"/>',
+    backup: '<ellipse cx="12" cy="5.5" rx="7.5" ry="2.5"/><path d="M4.5 5.5v6c0 1.4 3.4 2.5 7.5 2.5s7.5-1.1 7.5-2.5v-6"/><path d="M4.5 11.5v6c0 1.4 3.4 2.5 7.5 2.5s7.5-1.1 7.5-2.5v-6"/>',
     folder: '<path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2.5h7.5A2.5 2.5 0 0 1 21 10v7.5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z"/>',
     file: '<path d="M6 3h8l5 5v11.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19.5v-15A1.5 1.5 0 0 1 6.5 3z"/><path d="M14 3v5h5"/>',
     filetext: '<path d="M6 3h8l5 5v11.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19.5v-15A1.5 1.5 0 0 1 6.5 3z"/><path d="M14 3v5h5M8.5 13h7M8.5 16.5h7"/>',
@@ -115,14 +116,24 @@
   }
 
   const qs = new URLSearchParams(location.search);
+  const TRANSLATIONS = {
+    en: { welcome: 'Welcome', settings: 'Settings', cancel: 'Cancel', save: 'Save', ok: 'OK', yes: 'Yes', no: 'No' },
+    ur: { welcome: 'خوش آمدید', settings: 'ترتیبات', cancel: 'منسوخ', save: 'محفوظ کریں', ok: 'ٹھیک ہے', yes: 'ہاں', no: 'نہیں' }
+  };
   const L = window.Lumina = {
     icon, icons: P, qs, settings: null, sys: null, geom: null, listeners: {}, ready: false,
     win: qs.get('win') || '',
+    /** Simple translation helper. Usage: L.t('welcome') */
+    t(key) {
+      const lang = (this.settings && this.settings.language) || 'en';
+      return (TRANSLATIONS[lang] || TRANSLATIONS.en)[key] || key;
+    },
     async get(path, params) {
       const u = new URL(path, location.origin);
       if (params) Object.entries(params).forEach(([k, v]) => v != null && u.searchParams.set(k, v));
       const h = {};
-      const tok = localStorage.getItem('lumina-token');
+      let tok = null;
+      try { tok = localStorage.getItem('lumina-token'); } catch (_) {}
       if (tok) h['X-Lumina-Token'] = tok;
       let r = await fetch(u, { headers: h });
       if (r.status === 401) {
@@ -134,7 +145,8 @@
     },
     async post(path, body) {
       const h = { 'Content-Type': 'application/json' };
-      const tok = localStorage.getItem('lumina-token');
+      let tok = null;
+      try { tok = localStorage.getItem('lumina-token'); } catch (_) {}
       if (tok) h['X-Lumina-Token'] = tok;
       const r = await fetch(path, { method: 'POST', headers: h, body: JSON.stringify(body || {}) });
       if (r.status === 401) {
@@ -147,9 +159,49 @@
     tokenUrl(url) {
       // Append the per-boot token for binary endpoints consumed from <img>
       // tags (fs/raw), which cannot set HTTP headers.
-      const tok = localStorage.getItem('lumina-token');
+      let tok = null;
+      try { tok = localStorage.getItem('lumina-token'); } catch (_) {}
       if (!tok) return url;
       return url + (url.includes('?') ? '&' : '?') + 'token=' + encodeURIComponent(tok);
+    },
+    /* Start an Activity Centre operation and resolve with its final verified result. */
+    async runOp(path, body, opts = {}) {
+      const r = await this.post(path, body || {});
+      if (!r || !r.ok) return r || { ok: false, error: 'Request failed' };
+      if (!r.opId) return r; // already finished synchronously
+      const opId = r.opId;
+      if (opts.signal) opts.signal.opId = opId;
+      while (true) {
+        await new Promise(res => setTimeout(res, opts.interval || 700));
+        const q = await this.get('/api/ops', { id: opId });
+        const op = q && q.operation;
+        if (!op) return { ok: false, error: 'Lost track of the operation' };
+        if (opts.onProgress) { try { opts.onProgress(op); } catch (_) {} }
+        if (['completed', 'failed', 'cancelled'].includes(op.status)) {
+          const result = Object.assign({}, op.result || {}, {
+            ok: op.status === 'completed',
+            status: op.status,
+            cancelled: op.status === 'cancelled',
+            error: op.error || undefined,
+            preserved: op.preserved || undefined,
+            operation: op,
+          });
+          return result;
+        }
+      }
+    },
+    ui: {
+      button(label, opts = {}) {
+        const cls = ['btn', opts.primary ? 'primary' : '', opts.small ? 'small' : '', opts.danger ? 'danger' : ''].filter(Boolean).join(' ');
+        return `<button class="${cls}" type="button" ${opts.id ? `id="${L.esc(opts.id)}"` : ''} ${opts.disabled ? 'disabled' : ''} aria-label="${L.esc(opts.aria || label)}">${opts.icon ? L.icon(opts.icon) : ''}${L.esc(label)}</button>`;
+      },
+      pill(text, tone = '') { return `<span class="pill ${L.esc(tone)}">${L.esc(text)}</span>`; },
+      progress(pct, indeterminate = false) {
+        return `<div class="bar ${indeterminate ? 'indet' : ''}" role="progressbar" aria-valuenow="${indeterminate ? '' : Math.round(pct || 0)}"><i ${indeterminate ? '' : `style="width:${Math.max(0, Math.min(100, pct || 0))}%" `}></i></div>`;
+      },
+      empty(text) { return `<div class="empty" role="status">${L.esc(text)}</div>`; },
+      error(text) { return `<div class="msg err" role="alert">${L.esc(text)}</div>`; },
+      card(title, body) { return `<div class="card"><h3>${L.esc(title)}</h3>${body}</div>`; },
     },
     native(cmd, extra) {
       try { window.webkit.messageHandlers.lumina.postMessage(JSON.stringify(Object.assign({ cmd }, extra || {}))); } catch (e) { }
@@ -210,6 +262,15 @@
     },
     motionLevel() {
       const s = this.settings || {};
+      // Effective motion: user's saved accessibility choice capped by the power
+      // profile (server-computed effectiveMotionLevel). The saved choice itself
+      // is never changed by power profiles.
+      if (s.effectiveMotionLevel === 'full' || s.effectiveMotionLevel === 'subtle' || s.effectiveMotionLevel === 'off') return s.effectiveMotionLevel;
+      if (s.motionLevel === 'full' || s.motionLevel === 'subtle' || s.motionLevel === 'off') return s.motionLevel;
+      return s.reduceMotion ? 'off' : 'full';
+    },
+    savedMotionLevel() {
+      const s = this.settings || {};
       if (s.motionLevel === 'full' || s.motionLevel === 'subtle' || s.motionLevel === 'off') return s.motionLevel;
       return s.reduceMotion ? 'off' : 'full';
     },
@@ -222,6 +283,9 @@
     applySettings() {
       const s = this.settings; if (!s) return;
       const h = document.documentElement;
+      const ur = s.language === 'ur';
+      h.dir = ur ? 'rtl' : 'ltr';
+      h.lang = ur ? 'ur' : 'en';
       const level = this.motionLevel();
       // Subtle and Off both disable JS-driven motion (dock zoom, genie paths),
       // while the CSS classes decide how much visual transition remains.
@@ -235,6 +299,12 @@
       h.classList.toggle('no-shadows', s.perfShadows === false);
       h.classList.toggle('high-contrast', !!s.highContrast);
       h.classList.toggle('strong-focus', !!s.strongFocus);
+      // Language and RTL support
+      const lang = s.language || 'en';
+      h.setAttribute('lang', lang);
+      h.setAttribute('dir', lang === 'ur' ? 'rtl' : 'ltr');
+      document.body.setAttribute('lang', lang);
+      document.body.setAttribute('dir', lang === 'ur' ? 'rtl' : 'ltr');
       const scale = Math.max(80, Math.min(150, Number(s.uiScale) || 100)) / 100;
       h.style.setProperty('--ui-scale', String(scale));
       // Scale app windows only. Shell windows are positioned with screen
@@ -246,8 +316,10 @@
       h.style.setProperty('--accent-rgb', rgb.join(','));
       h.style.setProperty('--accent-2', `rgb(${rgb.map(c => Math.min(255, c + 40)).join(',')})`);
       const wv = encodeURIComponent(s.wallpaper);
-      h.style.setProperty('--wall-blur', s.transparency === false ? 'none' : `url("/api/wallpaper/blur?name=${wv}&theme=${s.theme}")`);
-      h.style.setProperty('--wall', `url("/api/wallpaper/file?name=${wv}")`);
+      const wurl = this.tokenUrl("/api/wallpaper/file?name=" + wv);
+      const burl = this.tokenUrl(`/api/wallpaper/blur?name=${wv}&theme=${encodeURIComponent(s.theme || "dark")}`);
+      h.style.setProperty('--wall-blur', s.transparency === false ? 'none' : `url("${burl}")`);
+      h.style.setProperty('--wall', `url("${wurl}")`);
       const themeKey = s.theme + '|' + s.accent;
       if (this._themeKey && this._themeKey !== themeKey) {
         h.classList.add('theme-shift');
@@ -264,7 +336,7 @@
       const map = { 'firefox-esr.desktop': 'browser', 'firefox.desktop': 'browser' };
       if (map[id]) return '/ui/img/apps/' + map[id] + '.svg';
       const ic = typeof app === 'string' ? '' : app.icon;
-      return ic ? '/api/icon?size=128&name=' + encodeURIComponent(ic) : '/ui/img/apps/launchpad.svg';
+      return ic ? this.tokenUrl('/api/icon?size=128&name=' + encodeURIComponent(ic)) : '/ui/img/apps/launchpad.svg';
     },
     /* Icon/image loader that never leaves a broken-image glyph behind.
        A single transient failure (a 429 while the session is still starting,
@@ -343,6 +415,10 @@
       for (let i = 0; i < 60; i++) {
         try { this.settings = await this.get('/api/settings'); break; } catch (e) { await new Promise(r => setTimeout(r, 300)); }
       }
+      // Load full English + Urdu catalogues from the local API (Master Plan 41)
+      this.get('/api/i18n').then(b => {
+        if (b && b.languages) { Object.assign(TRANSLATIONS, b.languages); this.emit('i18n', b); }
+      }).catch(() => {});
       this.applySettings();
       this.connect();
       this.native('ready');

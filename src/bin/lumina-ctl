@@ -1,15 +1,28 @@
 #!/bin/sh
 # lumina-ctl <command> [arg]  -  send a UI command to the running Lumina shell
 # commands: start cc launchpad search command taskview lock power notifications snip perf files settings taskmgr setup compat terminal
+# "lock" runs the trusted session locker directly (light-locker / LightDM
+# greeter) so locking works even if lumina-shell has crashed or is restarting.
+# It is also invoked by xss-lock on screen blank and suspend.
 TOK="$(cat "$HOME/.cache/lumina/api-token" 2>/dev/null)"
 HDR=""
 [ -n "$TOK" ] && HDR="-H X-Lumina-Token:$TOK"
+PORT="${LUMINA_PORT:-$(cat "$HOME/.cache/lumina/api-port" 2>/dev/null || echo 7700)}"
+case "$PORT" in *[!0-9]*|"") PORT=7700 ;; esac
+BASE="http://127.0.0.1:$PORT"
 cmd="${1:-start}"; arg="${2:-}"
 case "$cmd" in
-  files|settings|taskmgr|store|notepad|calculator|about|welcome|setup|compat) exec lumina-app "$cmd" ;;
+  lock)
+    # Real session lock: light-locker / LightDM greeter is a separate process
+    # that survives a shell crash, restart, VT switch or SIGTERM to lumina-shell.
+    if command -v light-locker-command >/dev/null 2>&1 && light-locker-command --lock >/dev/null 2>&1; then exit 0; fi
+    if command -v dm-tool >/dev/null 2>&1 && dm-tool lock >/dev/null 2>&1; then exit 0; fi
+    echo "No trusted session locker is available (install light-locker)." >&2
+    exit 1 ;;
+  files|settings|taskmgr|store|notepad|calculator|about|welcome|setup|compat|rescue|updates) exec lumina-app "$cmd" ;;
   check) exec lumina-app check ;;
   terminal) exec x-terminal-emulator ;;
-  snip) exec curl -s -m 3 -X POST -H 'Content-Type: application/json' $HDR -d "{\"mode\":\"${arg:-region}\"}" http://127.0.0.1:7700/api/snip >/dev/null ;;
+  snip) exec curl -s -m 3 -X POST -H 'Content-Type: application/json' $HDR -d "{\"mode\":\"${arg:-region}\"}" $BASE/api/snip >/dev/null ;;
 esac
 curl -s -m 3 -X POST -H 'Content-Type: application/json' $HDR \
-  -d "{\"cmd\":\"$cmd\",\"arg\":\"$arg\"}" http://127.0.0.1:7700/api/ui >/dev/null
+  -d "{\"cmd\":\"$cmd\",\"arg\":\"$arg\"}" $BASE/api/ui >/dev/null
