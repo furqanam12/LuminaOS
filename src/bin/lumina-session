@@ -13,6 +13,11 @@ export QT_QPA_PLATFORMTHEME=gtk3
 if [ -z "$DBUS_SESSION_BUS_ADDRESS" ]; then
   exec dbus-run-session -- "$0" "$@"
 fi
+# Session start timeline (seconds since the session began) for boot diagnostics.
+SLOG="$HOME/.cache/lumina-session.log"
+: > "$SLOG" 2>/dev/null || true
+slog() { printf '+%s %s\n' "$(date +%s.%N)" "$*" >> "$SLOG" 2>/dev/null || true; }
+slog "session start"
 dbus-update-activation-environment --systemd --all 2>/dev/null
 
 # Recovery boot parameters (GRUB recovery entries) and minimal-session marker
@@ -28,7 +33,11 @@ if [ -f "$HOME/.cache/lumina-minimal-session" ]; then LUMINA_SAFE_MODE=1; export
 # greeter (lumina-display-setup); when one already serves the seat, reuse it
 # instead of starting a second one.
 if command -v VBoxClient >/dev/null 2>&1 && [ -c /dev/vboxguest ]; then
-  if pgrep -f 'VBoxClient --vmsvga' >/dev/null 2>&1; then
+  vmsvga=0
+  for p in $(pgrep -f 'VBoxClient --vmsvga' 2>/dev/null); do
+    tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | grep -qx "DISPLAY=$DISPLAY" && vmsvga=1
+  done
+  if [ "$vmsvga" = 1 ]; then
     for s in --clipboard --checkhostversion --seamless --draganddrop; do
       VBoxClient "$s" >/dev/null 2>&1 &
     done
@@ -37,6 +46,7 @@ if command -v VBoxClient >/dev/null 2>&1 && [ -c /dev/vboxguest ]; then
   fi
 fi
 
+slog "display helper done"
 xsetroot -solid '#101018' -cursor_name left_ptr 2>/dev/null
 xfsettingsd --replace --daemon 2>/dev/null &
 # The dock is a tall, transparent, always-on-top WebKit window.  xfwm4's dock
@@ -46,17 +56,18 @@ xfsettingsd --replace --daemon 2>/dev/null &
 # glass shadow in CSS, so keep the compositor shadow off.  Enforce it here as
 # well as in the /etc/xdg default: profiles created before that default
 # changed can still carry show_dock_shadow=true.
+# Run it in the background: the D-Bus round-trip to xfconfd is not needed
+# before the shell starts, and xfwm4 picks the change up as it arrives.
 command -v xfconf-query >/dev/null 2>&1 && \
-  xfconf-query -c xfwm4 -p /general/show_dock_shadow -s false >/dev/null 2>&1
+  xfconf-query -c xfwm4 -p /general/show_dock_shadow -s false >/dev/null 2>&1 &
+slog "xfconf launched"
 xfwm4 --compositor=on --replace &
-# The shell maps its splash the moment it starts, so wait for the window
-# manager to own the display (usually ~150 ms) instead of a fixed sleep.
-i=0
-while [ "$i" -lt 30 ]; do
-  xprop -root _NET_SUPPORTING_WM_CHECK 2>/dev/null | grep -q 'window id' && break
-  sleep 0.05
-  i=$((i + 1))
-done
+# The shell maps its splash the moment it starts (~1.3s after launch), so the
+# window manager has that long to take over the display; the splash is a
+# full-screen undecorated window at 0,0 and is adopted by xfwm4 if it arrives
+# later.  Starting the shell right away instead of polling for the WM saves
+# the wait on the password -> desktop path.
+slog "wm launched (shell starts in parallel)"
 # Real session lock: light-locker locks through the LightDM greeter (PAM), is
 # a separate process from lumina-shell, and handles logind Lock/Sleep signals.
 command -v light-locker >/dev/null 2>&1 && light-locker >/dev/null 2>&1 &
@@ -98,6 +109,7 @@ fi
 # persistently broken shell cannot spin the CPU forever.  After 5 quick
 # crashes it writes diagnostics to ~/.cache/lumina-shell-crash.log, tries safe
 # mode once, and if that also fails falls back to xfwm4 + a terminal.
+slog "starting shell"
 crashes=0
 while true; do
   start=$(date +%s)

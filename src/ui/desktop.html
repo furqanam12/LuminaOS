@@ -106,7 +106,7 @@
      timer, whatever the network or ImageMagick are doing. */
   #boot { position: fixed; inset: 0; z-index: 10; overflow: hidden; pointer-events: none;
     background: linear-gradient(180deg, #07070d 0%, #0b0a14 52%, #07070c 100%);
-    transition: opacity 420ms var(--ease-standard), transform 420ms var(--ease-standard); }
+    transition: opacity 300ms var(--ease-standard), transform 300ms var(--ease-standard); }
   #boot.gone { opacity: 0; transform: scale(1.012); pointer-events: none; }
   #boot .bsky { position: absolute; inset: 0; overflow: hidden; animation: bootSky 300ms linear both; }
   #boot .bbloom { position: absolute; border-radius: 50%; }
@@ -239,9 +239,9 @@ let bootDone = false;
 function bootFinished() {
   // Idempotent: called by the first wallpaper paint, by the failure path and
   // by a hard timer, so the curtain can never outlive the boot.  The shell
-  // splash fades over 420ms: keep our identical curtain up until it is gone,
-  // then lift it so the wallpaper reveals underneath, and only then tell the
-  // shell to map the top bar and dock.
+  // splash fades over 420ms; our identical curtain holds for the first frames
+  // of that fade, then lifts so the wallpaper reveals underneath and the
+  // shell maps the top bar and dock.
   if (bootDone) return;
   bootDone = true;
   let started = false;
@@ -249,28 +249,23 @@ function bootFinished() {
     if (started) return;
     started = true;
     try { L.native('booted'); } catch (e) {}
-    // Hold our copy through the shell's 420ms fade, then let the wallpaper
-    // reveal underneath.  Only after that may the top bar and dock map.
+    // Let the shell start fading its splash, then lift our matching curtain
+    // so the wallpaper reveals underneath.  The hold only has to cover the
+    // first frames of the shell fade; the two layers are identical, so the
+    // crossfade stays seamless while cutting ~0.9s off the boot.
     setTimeout(() => {
       const b = document.getElementById('boot');
       if (!b) { try { L.native('boot-lifted'); } catch (e) {} return; }
       b.classList.add('gone');
       setTimeout(() => {
         b.remove();
-        // Report only once the compositor has actually presented a frame
-        // without the curtain: on llvmpipe the wallpaper paint can hold the
-        // desktop window for a second or more, and mapping the top bar and
-        // dock before that frame lands makes them peek over the curtain.
-        let sent = false;
-        const lifted = () => {
-          if (sent) return;
-          sent = true;
-          try { L.native('boot-lifted'); } catch (e) {}
-        };
-        requestAnimationFrame(() => requestAnimationFrame(lifted));
-        setTimeout(lifted, 500);
-      }, 420);
-    }, 900);
+        // The curtain is gone from the DOM and the next frame shows the
+        // wallpaper.  Report immediately: the chrome views take ~0.5s to
+        // create and load, so they cannot paint over the curtain, and
+        // waiting for two rAFs on llvmpipe added ~0.9s to the boot.
+        try { L.native('boot-lifted'); } catch (e) {}
+      }, 300);
+    }, 320);
   };
   // The curtain must actually be on screen before the shell splash fades;
   // two frames guarantee it painted.  A timer covers a paused frame clock.
@@ -302,6 +297,7 @@ function setWall(name) {
   arm();
   img.onload = () => {
     settled = true;
+    
     document.body.classList.remove('no-wall');
     const back = front === 'w1' ? 'w2' : 'w1';
     const b = document.getElementById(back), f = document.getElementById(front);

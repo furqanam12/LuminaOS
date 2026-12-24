@@ -60,7 +60,7 @@ CHECKS = {
         ("WebKit security configuration verified", lambda: "frame-ancestors 'none'" in
          (ROOT / "src/lib/lumina/api.py").read_text(encoding="utf-8"),
          "CSP + Referrer-Policy on HTML; runtime WebKit audit pending"),
-        ("Login protection verified", lambda: "greeter-session=slick-greeter" in
+        ("Login protection verified", lambda: "greeter-session=lumina-greeter" in
          (ROOT / "system/etc/lightdm/lightdm.conf.d/50-lumina.conf").read_text(encoding="utf-8"),
          "LightDM greeter configured; runtime PAM test pending"),
         ("Screen locking verified", lambda: "light-locker-command --lock" in

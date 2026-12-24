@@ -87,8 +87,17 @@ install -m 644 "$ROOT/system/etc/lightdm/lightdm.conf.d/50-lumina.conf" \
 install -m 644 "$ROOT/system/etc/lightdm/slick-greeter.conf" "$SHELL_DIR/etc/lightdm/"
 install -m 755 "$ROOT/system/usr/libexec/lumina/lumina-autologin" \
                "$ROOT/system/usr/libexec/lumina/lumina-vbox-setup" "$SHELL_DIR/usr/libexec/lumina/"
+install -m 755 "$ROOT/system/usr/libexec/lumina/lumina-greeter" \
+               "$ROOT/system/usr/libexec/lumina/lumina-greeter.py" "$SHELL_DIR/usr/libexec/lumina/"
+install -m 644 "$ROOT/system/usr/share/xgreeters/lumina-greeter.desktop" \
+               "$SHELL_DIR/usr/share/xgreeters/"
+install -m 644 "$ROOT/system/usr/share/lumina/lock/aurora-lock.jpg" \
+               "$SHELL_DIR/usr/share/lumina/lock/"
+install -m 755 "$ROOT/system/usr/libexec/lumina/lumina-display-setup" "$SHELL_DIR/usr/libexec/lumina/"
+install -m 644 "$ROOT/system/etc/lightdm/lightdm.conf.d/50-lumina.conf" \
+               "$SHELL_DIR/etc/lightdm/lightdm.conf.d/"
 install -m 644 "$ROOT/system/etc/systemd/system/lumina-autologin.service" "$SHELL_DIR/usr/lib/systemd/system/"
-install -m 644 "$ROOT/system/etc/udev/rules.d/10-vboxguest.rules" "$SHELL_DIR/etc/udev/rules.d/"
+install -m 644 "$ROOT/system/etc/udev/rules.d/99-lumina-vboxguest.rules" "$SHELL_DIR/etc/udev/rules.d/"
 make_pkg lumina-shell "lumina-core (= $DEBVER), lumina-ui (= $DEBVER), xfwm4, xfce4-settings, xfconf, lightdm, light-locker, xss-lock, xdotool, xclip, maim, imagemagick, dex, dbus-x11" \
   "x11" "LuminaOS desktop shell and session" \
   "Desktop shell, dock, control centre, notifications and session integration."

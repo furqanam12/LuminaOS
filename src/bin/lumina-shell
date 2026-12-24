@@ -7,6 +7,17 @@ window is a transparent WebKit view; the UI lives in /usr/share/lumina/ui.
 """
 import os, sys, json, time, math, threading, subprocess, shutil, signal
 
+_BOOT_T0 = time.monotonic()
+
+
+def bootlog(msg):
+    """One line per boot milestone (relative ms) in ~/.cache/lumina-shell.log."""
+    try:
+        print("[boot] +%5.0fms %s" % ((time.monotonic() - _BOOT_T0) * 1000.0, msg), flush=True)
+    except Exception:
+        pass
+
+
 ROOT = os.environ.get("LUMINA_ROOT", "/usr/share/lumina")
 sys.path.insert(0, os.path.join(ROOT, "lib"))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib"))
@@ -14,12 +25,31 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import gi
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
-gi.require_version("WebKit2", "4.1")
 gi.require_version("Wnck", "3.0")
-from gi.repository import Gtk, Gdk, GLib, Gio, WebKit2, Wnck, GdkPixbuf
+from gi.repository import Gtk, Gdk, GLib, Gio, Wnck, GdkPixbuf
 import cairo
 
+WebKit2 = None
+
+
+def _webkit():
+    """Import WebKit2 on first use.
+
+    The splash needs only Cairo and GTK; loading the WebKit library takes
+    most of a second from a cold disk cache, so the splash is on screen
+    before that cost is paid.
+    """
+    global WebKit2
+    if WebKit2 is None:
+        gi.require_version("WebKit2", "4.1")
+        from gi.repository import WebKit2 as _w
+        WebKit2 = _w
+    return WebKit2
+
+
 from lumina import api
+
+bootlog("modules loaded")
 
 PORT = int(os.environ.get("LUMINA_PORT", "7700"))
 BASE = "http://127.0.0.1:%d/ui/" % PORT
@@ -60,11 +90,13 @@ def _gpu_policy():
         pol = env
     else:
         pol = "always"
-    return WebKit2.HardwareAccelerationPolicy.NEVER if pol == "never" else WebKit2.HardwareAccelerationPolicy.ALWAYS
+    W = _webkit()
+    return W.HardwareAccelerationPolicy.NEVER if pol == "never" else W.HardwareAccelerationPolicy.ALWAYS
 
 
 def make_settings():
-    s = WebKit2.Settings()
+    W = _webkit()
+    s = W.Settings()
     s.set_enable_developer_extras(bool(os.environ.get("LUMINA_DEVTOOLS")))
     s.set_enable_write_console_messages_to_stdout(bool(os.environ.get("LUMINA_DEBUG")))
     s.set_enable_smooth_scrolling(True)
@@ -78,7 +110,7 @@ def make_settings():
     # AttributeError before the first window exists (no desktop at all), so
     # every version-specific setter is probed instead of assumed.
     if hasattr(s, "set_cache_model"):
-        s.set_cache_model(WebKit2.CacheModel.DOCUMENT_VIEWER)
+        s.set_cache_model(W.CacheModel.DOCUMENT_VIEWER)
     # Pages are served from http://127.0.0.1; they must not read local files.
     s.set_allow_file_access_from_file_urls(False)
     s.set_allow_universal_access_from_file_urls(False)
@@ -115,10 +147,11 @@ class ShellWindow(Gtk.Window):
             vis = self.get_screen().get_rgba_visual()
             if vis:
                 self.set_visual(vis)
-        ucm = WebKit2.UserContentManager()
+        W = _webkit()
+        ucm = W.UserContentManager()
         ucm.register_script_message_handler("lumina")
         ucm.connect("script-message-received::lumina", self.on_msg)
-        self.view = WebKit2.WebView.new_with_user_content_manager(ucm)
+        self.view = W.WebView.new_with_user_content_manager(ucm)
         self.view.set_settings(make_settings())
         self.view.set_background_color(Gdk.RGBA(0.043, 0.043, 0.063, 1) if opaque else Gdk.RGBA(0, 0, 0, 0))
         self.view.connect("context-menu", lambda *a: True)
@@ -133,7 +166,7 @@ class ShellWindow(Gtk.Window):
         self.view.load_uri(url)
 
     def on_policy(self, view, decision, kind):
-        if kind == WebKit2.PolicyDecisionType.NEW_WINDOW_ACTION:
+        if kind == _webkit().PolicyDecisionType.NEW_WINDOW_ACTION:
             uri = decision.get_navigation_action().get_request().get_uri()
             api.spawn(["xdg-open", uri])
             decision.ignore()
@@ -237,11 +270,22 @@ class SplashWindow(Gtk.Window):
 
     # ------------------------------------------------------------ lifecycle
     def _tick(self):
+        now = time.monotonic()
         if self.fade_t0 is not None:
-            if time.monotonic() - self.fade_t0 >= self.FADE_MS:
+            if now - self.fade_t0 >= self.FADE_MS:
                 self._timer = None
                 self.destroy()
                 return False
+            self.queue_draw()
+            return True
+        # Once the entrance has settled the splash only breathes.  Drawing it
+        # at ~12 fps instead of every 16 ms leaves the CPU and the GIL to the
+        # desktop page load and the API server, which are what the user is
+        # actually waiting for.
+        if now - self.t0 > 1.6:
+            if now - getattr(self, "_last_tick", 0.0) < 0.08:
+                return True
+            self._last_tick = now
         self.queue_draw()
         return True
 
@@ -452,7 +496,10 @@ class SplashWindow(Gtk.Window):
         if W < 16 or H < 16:
             return False
         try:
+            fresh = self._key != (W, H)
             self._ensure_assets(W, H)
+            if fresh:
+                bootlog("splash assets built %dx%d" % (W, H))
         except Exception:
             pass
         if self._bg is None:
@@ -664,6 +711,7 @@ class SplashWindow(Gtk.Window):
 
 class Shell:
     def __init__(self):
+        bootlog("shell init")
         self.apps_cache = None
         self.apps_time = 0
         self.icon_cache = {}
@@ -677,6 +725,7 @@ class Shell:
         self._revealed = False
         global PORT, BASE
         _srv = api.serve(self, int(os.environ.get("LUMINA_PORT", str(PORT))))
+        bootlog("api up")
         PORT = _srv.server_address[1]
         BASE = "http://127.0.0.1:%d/ui/" % PORT
         self.wnck = Wnck.Screen.get_default()
@@ -704,6 +753,7 @@ class Shell:
         # its first paint this is the only mapped window.
         try:
             self.splash = SplashWindow(self)
+            bootlog("splash mapped")
         except Exception:
             self.splash = None  # no splash is survivable; a crash loop is not
         # Session locking is a separate trusted process (light-locker via the
@@ -737,6 +787,7 @@ class Shell:
         # restacked above the fullscreen curtain by the WM.  Unlocking maps
         # them through set_chrome(True).
         self.desktop.show_all()
+        bootlog("desktop window mapped")
         self.start_notification_daemon()
         self.apply_initial()
         # Render the screen-sized wallpaper and the frosted-glass copy in the
@@ -773,6 +824,7 @@ class Shell:
         if getattr(self, "_chrome_made", False):
             return False
         self._chrome_made = True
+        bootlog("chrome windows created")
         H = Gdk.WindowTypeHint
         self.topbar = ShellWindow(self, "topbar", "topbar.html", H.DOCK, focusable=False)
         self.dock = ShellWindow(self, "dock", "dock.html", H.DOCK, focusable=False)
@@ -804,6 +856,7 @@ class Shell:
         if getattr(self, "startup_lock", False) and not getattr(self, "_lock_ready", False):
             return
         self._booted = True
+        bootlog("desktop booted")
         sp = getattr(self, "splash", None)
         if sp is not None:
             try:
@@ -811,12 +864,12 @@ class Shell:
             except Exception:
                 sp.destroy()
         # The desktop keeps its matching curtain up through the crossfade and
-        # reports "boot-lifted" once the wallpaper is revealed; the timer is
-        # only the fallback for a page that cannot send that message.
-        GLib.timeout_add(1600, self._reveal_chrome)
-        # Start the chrome views once the splash has faded: they get the CPU
-        # to themselves while the desktop curtain lifts.
-        GLib.timeout_add(450, self._make_chrome)
+        # reports "boot-lifted" once the wallpaper is revealed and painted;
+        # the timer is only the fallback for a page that cannot send it.
+        # Chrome views are created in _reveal_chrome() once the curtain is
+        # gone: creating five WebKit views blocks the main loop for ~0.5s,
+        # which used to freeze the curtain fade and hold the wallpaper back.
+        GLib.timeout_add(4000, self._reveal_chrome)
 
     def _reveal_chrome(self):
         if getattr(self, "_revealed", False):
@@ -951,6 +1004,7 @@ class Shell:
         elif cmd == "boot-lifted":
             # The desktop curtain is gone and the wallpaper is on screen: map
             # the top bar and dock now so they never peek over the curtain.
+            bootlog("desktop boot-lifted")
             self._reveal_chrome()
         elif cmd == "lock-ready":
             # The overlay painted the startup lock; the splash can go.

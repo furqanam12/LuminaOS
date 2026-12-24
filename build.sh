@@ -100,6 +100,11 @@ sudo mkdir -p "$CH/usr/share/icons/hicolor/scalable/apps"
 for f in "$SRC"/ui/img/apps/*.svg; do sudo install -m 644 "$f" "$CH/usr/share/icons/hicolor/scalable/apps/lumina-$(basename "$f")"; done
 sudo mkdir -p "$CH/usr/share/themes"; sudo rm -rf "$CH"/usr/share/themes/Lumina-*; sudo cp -r "$HERE"/build/themes/Lumina-* "$CH/usr/share/themes/"
 sudo rsync -a --chown=root:root "$SYS/" "$CH/"
+# /etc/lightdm/lightdm.conf is read after lightdm.conf.d and would override the
+# greeter-session chosen in 50-lumina.conf; keep it commented out.
+if [ -f "$CH/etc/lightdm/lightdm.conf" ]; then
+  sudo sed -i -E 's/^[[:space:]]*greeter-session[[:space:]]*=.*/#greeter-session (set in lightdm.conf.d\/50-lumina.conf)/' "$CH/etc/lightdm/lightdm.conf"
+fi
 # Live-only cleanup at install time (Calamares shellprocess -> lumina-live-cleanup)
 sudo install -m 755 "$SRC/libexec/lumina-live-cleanup" "$CH/usr/libexec/lumina/lumina-live-cleanup"
 sudo install -m 755 "$SRC/libexec/lumina-rescue" "$CH/usr/libexec/lumina/lumina-rescue"
@@ -110,8 +115,8 @@ sudo install -m 644 "$HERE/tools/calamares-add-cleanup.py" "$CH/tmp/calamares-ad
 sudo install -m 644 "$HERE/tools/build-manifest.py" "$CH/tmp/build-manifest.py"
 # 1.0.1 fix-port: make the autologin/VBox helpers executable and the
 # polkit/udev rules readable where the daemons expect them.
-sudo chmod 755 "$CH/usr/libexec/lumina/lumina-autologin" "$CH/usr/libexec/lumina/lumina-vbox-setup" "$CH/usr/libexec/lumina/lumina-display-setup"
-sudo chmod 644 "$CH/usr/share/polkit-1/rules.d/49-lumina.rules" "$CH/etc/udev/rules.d/10-vboxguest.rules"
+sudo chmod 755 "$CH/usr/libexec/lumina/lumina-autologin" "$CH/usr/libexec/lumina/lumina-vbox-setup" "$CH/usr/libexec/lumina/lumina-display-setup" "$CH/usr/libexec/lumina/lumina-greeter" "$CH/usr/libexec/lumina/lumina-greeter.py"
+sudo chmod 644 "$CH/usr/share/polkit-1/rules.d/49-lumina.rules" "$CH/etc/udev/rules.d/99-lumina-vboxguest.rules"
 # boot splash + installer artwork
 sudo rm -rf "$CH/usr/share/plymouth/themes/lumina"; sudo cp -r "$BRAND/plymouth/lumina" "$CH/usr/share/plymouth/themes/"
 sudo mkdir -p "$CH/usr/share/lumina/brand"; sudo cp "$BRAND"/logo-*.png "$BRAND"/calamares/*.png "$CH/usr/share/lumina/brand/"
@@ -199,7 +204,8 @@ update-desktop-database /usr/share/applications 2>/dev/null || true
 glib-compile-schemas /usr/share/glib-2.0/schemas 2>/dev/null || true
 python3 -m compileall -q /usr/share/lumina/lib >/dev/null 2>&1 || true
 # Register the live-session cleanup step in Calamares' exec sequence.
-python3 /tmp/calamares-add-cleanup.py /etc/calamares/settings.conf >/dev/null 2>&1 || true
+python3 /tmp/calamares-add-cleanup.py /etc/calamares/settings.conf
+grep -q lumina-cleanup /etc/calamares/settings.conf
 rm -f /tmp/calamares-add-cleanup.py
 systemctl enable NetworkManager lightdm lumina-autologin >/dev/null 2>&1 || true
 # Daily-driver services: printing (CUPS) and Bluetooth (BlueZ)

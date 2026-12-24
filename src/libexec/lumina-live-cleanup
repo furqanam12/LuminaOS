@@ -61,10 +61,19 @@ fi
 mkdir -p /etc/lightdm/lightdm.conf.d
 cat > /etc/lightdm/lightdm.conf.d/50-lumina.conf <<'CONF'
 [Seat:*]
-greeter-session=slick-greeter
+greeter-session=lumina-greeter
 user-session=lumina
+greeter-hide-users=false
+display-setup-script=/usr/libexec/lumina/lumina-display-setup
+greeter-setup-script=/usr/libexec/lumina/lumina-display-setup
 CONF
 chmod 644 /etc/lightdm/lightdm.conf.d/50-lumina.conf
+# /etc/lightdm/lightdm.conf is read after lightdm.conf.d and would override
+# the greeter chosen above; drop any uncommented greeter-session there.
+if [ -f /etc/lightdm/lightdm.conf ] && grep -qE '^[[:space:]]*greeter-session[[:space:]]*=' /etc/lightdm/lightdm.conf; then
+  sed -i -E 's/^[[:space:]]*greeter-session[[:space:]]*=.*/greeter-session=lumina-greeter/' /etc/lightdm/lightdm.conf
+  log "pinned greeter-session in /etc/lightdm/lightdm.conf"
+fi
 
 # 5. Tighten sudoers drop-in permissions
 if [ -d /etc/sudoers.d ]; then

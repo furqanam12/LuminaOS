@@ -13,18 +13,64 @@
 [ -n "${DISPLAY:-}" ] || exit 0
 command -v VBoxClient >/dev/null 2>&1 || exit 0
 [ -c /dev/vboxguest ] || exit 0
-pgrep -f 'VBoxClient --vmsvga' >/dev/null 2>&1 && exit 0
+
+display_of() {
+  tr '\0' '\n' < "/proc/$1/environ" 2>/dev/null | sed -n 's/^DISPLAY=//p' | head -1
+}
+
+# A helper already attached to THIS X display (the greeter's X server is
+# reused for the user session) needs no second copy.  A helper left over from
+# a previous X server must not count: it is not watching the new display.
+for p in $(pgrep -f 'VBoxClient --vmsvga' 2>/dev/null); do
+  [ "$(display_of "$p")" = "$DISPLAY" ] && exit 0
+done
+
+# Another display already has the helper: the lock screen (dm-tool lock,
+# light-locker) runs the greeter on its own X server, and VBoxClient can only
+# drive one display.  Copy that display's mode here with RandR so the lock
+# screen is as sharp as the session it covers.
+other=""
+for p in $(pgrep -f 'VBoxClient --vmsvga' 2>/dev/null); do
+  d=$(display_of "$p")
+  if [ -n "$d" ] && [ "$d" != "$DISPLAY" ]; then
+    other="$d"
+    other_auth=$(tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | sed -n 's/^XAUTHORITY=//p' | head -1)
+    break
+  fi
+done
+if [ -n "$other" ]; then
+  out=$(xrandr --query 2>/dev/null | sed -n 's/^\([A-Za-z0-9._-]*\) connected.*/\1/p' | head -1)
+  modeline=$(DISPLAY=$other XAUTHORITY=$other_auth xrandr --verbose 2>/dev/null | awk '
+    /\*current/ {
+      name = $1; clock = $3; sub(/MHz/, "", clock)
+      getline; h1 = $3; h2 = $5; h3 = $7; h4 = $9
+      getline; v1 = $3; v2 = $5; v3 = $7; v4 = $9
+      print name "|" clock " " h1 " " h2 " " h3 " " h4 " " v1 " " v2 " " v3 " " v4
+      exit
+    }')
+  mode=$(printf '%s' "$modeline" | cut -d'|' -f1)
+  timing=$(printf '%s' "$modeline" | cut -d'|' -f2)
+  if [ -n "$out" ] && [ -n "$mode" ] && [ -n "$timing" ]; then
+    if ! xrandr --query 2>/dev/null | grep -q "^   $mode "; then
+      xrandr --newmode "$mode" $timing >/dev/null 2>&1 || true
+      xrandr --addmode "$out" "$mode" >/dev/null 2>&1 || true
+    fi
+    xrandr --output "$out" --mode "$mode" >/dev/null 2>&1 || true
+  fi
+  exit 0
+fi
 
 setsid VBoxClient --vmsvga </dev/null >/dev/null 2>&1 &
 
 # Wait for the mode to change (normally ~0.2 s) so the greeter's first frame
-# is already at the host size; never block LightDM for long.
+# is already at the host size; never block LightDM for long.  Each xrandr
+# call costs ~50-100 ms on a loaded VM, so 8 ticks cap the wait near 1 s.
 mode() {
   xrandr --query 2>/dev/null | sed -n 's/^Screen 0:.*current \([0-9]* x [0-9]*\).*/\1/p'
 }
 before=$(mode)
 i=0
-while [ "$i" -lt 15 ]; do
+while [ "$i" -lt 8 ]; do
   sleep 0.1
   now=$(mode)
   [ -n "$now" ] && [ "$now" != "$before" ] && break

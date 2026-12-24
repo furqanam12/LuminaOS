@@ -1,0 +1,16 @@
+# LuminaOS: same unit as the distribution's systemd-user-sessions.service,
+# minus "After=network.target".  The greeter does not need the network, and
+# NetworkManager takes ~1.5 s to finish, which used to sit directly on the
+# boot -> greeter critical chain (systemd-user-sessions -> plymouth-quit-wait
+# -> getty@tty1 -> graphical.target -> lightdm).  nss-user-lookup.target is
+# kept so account lookups still work before sessions are allowed.
+[Unit]
+Description=Permit User Sessions
+Documentation=man:systemd-user-sessions.service(8)
+After=remote-fs.target nss-user-lookup.target home.mount
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/systemd/systemd-user-sessions start
+ExecStop=/usr/lib/systemd/systemd-user-sessions stop

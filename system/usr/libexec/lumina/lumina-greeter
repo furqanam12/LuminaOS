@@ -1,0 +1,22 @@
+#!/bin/sh
+# LuminaOS lock screen greeter launcher.
+#
+# Runs the Aurora greeter (lumina-greeter.py) and falls back to slick-greeter
+# if it cannot start or exits non-zero (missing Python/GTK, crash, killed by a
+# signal, or a failed LightDM connect), so the account can always be unlocked.
+# When LightDM stops the greeter to start the session it sends SIGTERM; the
+# trap below turns that into a clean exit 0.
+DIR=/usr/libexec/lumina
+PY=/usr/bin/python3
+if [ -x "$PY" ] && [ -f "$DIR/lumina-greeter.py" ]; then
+  "$PY" "$DIR/lumina-greeter.py" &
+  pid=$!
+  trap 'kill -TERM "$pid" 2>/dev/null; wait "$pid" 2>/dev/null; exit 0' TERM INT HUP
+  wait "$pid"
+  rc=$?
+  if [ "$rc" -eq 0 ]; then
+    exit 0
+  fi
+  logger -t lumina-greeter "lumina-greeter exited with status $rc; falling back to slick-greeter" 2>/dev/null || true
+fi
+exec /usr/sbin/slick-greeter

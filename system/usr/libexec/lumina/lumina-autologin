@@ -15,6 +15,17 @@ is_live() {
   [ -d /run/live/medium ] || [ -e /lib/live/mount/medium ] || return 1
 }
 
+# /etc/lightdm/lightdm.conf is read after lightdm.conf.d and would override
+# the greeter-session chosen in the drop-ins; keep it in step.
+pin_main_conf() {
+  MAIN=/etc/lightdm/lightdm.conf
+  [ -f "$MAIN" ] || return 0
+  grep -qE '^[[:space:]]*greeter-session[[:space:]]*=' "$MAIN" || return 0
+  tmp="${MAIN}.tmp.$$"
+  sed -E 's/^[[:space:]]*greeter-session[[:space:]]*=.*/greeter-session=lumina-greeter/' "$MAIN" > "$tmp" && mv "$tmp" "$MAIN"
+  chmod 644 "$MAIN" 2>/dev/null || true
+}
+
 cleanup_installed() {
   # Remove any live-session leftovers from an installed system (defence in
   # depth on top of lumina-live-cleanup at install time).
@@ -35,6 +46,8 @@ cleanup_installed() {
       ;;
   esac
 }
+
+pin_main_conf
 
 if is_live && id -u lumina >/dev/null 2>&1; then
   # Live session: ensure the live autologin drop-in is present.
@@ -83,7 +96,7 @@ done
 mkdir -p /etc/lightdm/lightdm.conf.d
 {
   echo "[Seat:*]"
-  echo "greeter-session=slick-greeter"
+  echo "greeter-session=lumina-greeter"
   echo "user-session=lumina"
   if [ -n "$AUTOLOGIN" ]; then
     echo "autologin-user=$AUTOLOGIN"

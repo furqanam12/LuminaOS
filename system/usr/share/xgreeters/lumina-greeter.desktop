@@ -1,0 +1,5 @@
+[Desktop Entry]
+Name=Lumina Greeter
+Comment=LuminaOS lock screen
+Exec=/usr/libexec/lumina/lumina-greeter
+Type=Application
