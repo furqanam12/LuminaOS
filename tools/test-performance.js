@@ -402,6 +402,19 @@ test('applySettings requests half-resolution blur for strip windows', SHARED, 'c
   assert.match(h.style.getPropertyValue('--wall-blur'), /w=1280&h=720/);
 });
 
+test('software renderer detection uses the GL renderer string, not only the PCI name', SHARED, 'applySys() {', () => {
+  const env = sandbox(), h = env.document.documentElement;
+  env.L.sys = { gpu: 'InnoTek Systemberatung GmbH VirtualBox Graphics Adapter', gpuRenderer: 'llvmpipe (LLVM 19.1.7, 256 bits)', softwareGL: true };
+  env.L.applySys();
+  assert.ok(h.classList.contains('software-gpu'));
+  env.L.sys = { gpu: 'NVIDIA Corporation AD106', gpuRenderer: 'NVIDIA GeForce RTX 4060/PCIe/SSE2', softwareGL: false };
+  env.L.applySys();
+  assert.ok(!h.classList.contains('software-gpu'));
+  env.L.sys = { gpu: 'llvmpipe' };
+  env.L.applySys();
+  assert.ok(h.classList.contains('software-gpu'));
+});
+
 test('dock ignores repeated geometry events and refreshes on change', DOCK, "L.on('geom'", async () => {
   const env = fixtureDock();
   env.eval('updateGlass = () => {}');

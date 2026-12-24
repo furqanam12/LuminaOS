@@ -364,8 +364,9 @@
     },
     motionOn() { return this.motionLevel() === 'full' && !(this.motion && this.motion.osReduced()); },
     applySys() {
-      const gpu = (((this.sys || {}).gpu) || '').toString().toLowerCase();
-      const soft = /llvmpipe|softpipe|virgl|swiftshader|software|mesa offscreen/.test(gpu);
+      const sys = this.sys || {};
+      const gpu = ((sys.gpu || '') + ' ' + (sys.gpuRenderer || '')).toString().toLowerCase();
+      const soft = !!sys.softwareGL || /llvmpipe|softpipe|swrast|virgl|swiftshader|software|mesa offscreen/.test(gpu);
       document.documentElement.classList.toggle('software-gpu', soft);
     },
     applySettings() {
