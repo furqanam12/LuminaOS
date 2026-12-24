@@ -973,7 +973,7 @@ class Shell:
             if self._perf_visible:
                 x, y, W, H = self.geom()
                 self.perf.move(x + W - 320, y + 40)
-                self.perf.resize(300, 320)
+                self.perf.resize(300, 420)
                 self.perf.show_all()
                 self.perf.present_with_time(Gdk.CURRENT_TIME)
                 # start stats updates
