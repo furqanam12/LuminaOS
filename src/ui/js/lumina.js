@@ -239,22 +239,23 @@
       try { tok = localStorage.getItem('lumina-token'); } catch (_) {}
       if (tok) h['X-Lumina-Token'] = tok;
       const sig = opts && opts.signal;
-      let r = await this._fetch(u, { headers: h, signal: sig });
+      const ms = opts && opts.timeoutMs;
+      let r = await this._fetch(u, { headers: h, signal: sig }, ms);
       if (r.status === 401) {
         // Data endpoints need the per-boot token; fetch it once and retry.
-        try { const j = await r.json(); if (j.error === 'authentication required') { const t = await this.get('/api/auth/token'); if (t.token) { localStorage.setItem('lumina-token', t.token); r = await this._fetch(u, { headers: { 'X-Lumina-Token': t.token }, signal: sig }); } } } catch (_) {}
+        try { const j = await r.json(); if (j.error === 'authentication required') { const t = await this.get('/api/auth/token'); if (t.token) { localStorage.setItem('lumina-token', t.token); r = await this._fetch(u, { headers: { 'X-Lumina-Token': t.token }, signal: sig }, ms); } } } catch (_) {}
       }
       const ct = r.headers.get('content-type') || '';
       return ct.includes('json') ? r.json() : r.text();
     },
-    async post(path, body, _retried) {
+    async post(path, body, opts, _retried) {
       const h = { 'Content-Type': 'application/json' };
       let tok = null;
       try { tok = localStorage.getItem('lumina-token'); } catch (_) {}
       if (tok) h['X-Lumina-Token'] = tok;
-      const r = await this._fetch(path, { method: 'POST', headers: h, body: JSON.stringify(body || {}) });
+      const r = await this._fetch(path, { method: 'POST', headers: h, body: JSON.stringify(body || {}) }, opts && opts.timeoutMs);
       if (r.status === 401 && !_retried) {
-        try { const j = await r.json(); if (j.error === 'authentication required') { const t = await this.get('/api/auth/token'); if (t.token) { localStorage.setItem('lumina-token', t.token); h['X-Lumina-Token'] = t.token; return this.post(path, body, true); } } } catch (_) {}
+        try { const j = await r.json(); if (j.error === 'authentication required') { const t = await this.get('/api/auth/token'); if (t.token) { localStorage.setItem('lumina-token', t.token); h['X-Lumina-Token'] = t.token; return this.post(path, body, opts, true); } } } catch (_) {}
       }
       return r.json().catch(() => ({}));
     },

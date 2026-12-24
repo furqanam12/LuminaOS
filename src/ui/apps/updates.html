@@ -100,7 +100,7 @@ function renderUpdates(r) {
 async function check() {
   setMsg(tr('updates.checking', 'Checking for updates (simulation only)…'));
   try {
-    const r = await L.get('/api/updates/check', { refresh: '1' });
+    const r = await L.get('/api/updates/check', { refresh: '1' }, { timeoutMs: 90000 });
     renderUpdates(r);
     setMsg(r && r.ok ? tr('updates.checked_at', 'Checked {time}. Nothing has been installed yet.', { time: L.time() }) : ((r && r.error) || tr('updates.check_failed', 'Update check failed.')), !(r && r.ok));
   } catch (e) {

@@ -201,7 +201,7 @@ async function runLocal(actionId) {
   });
   if (ok !== true) return;
   try {
-    const res = await L.post('/api/ai/execute', { action_id: actionId });
+    const res = await L.post('/api/ai/execute', { action_id: actionId }, { timeoutMs: 60000 });
     if (res && res.error && !res.output) pushMsg('assistant', tr('ai.check_failed', 'Check failed: {err}', { err: res.error }));
     else pushMsg('assistant', (res.ok ? '' : tr('ai.exit_code', 'Exit code {code} — ', { code: res.exit_code })) + (res.output || res.error || tr('ai.no_output', 'No output')), true);
   } catch (e) { pushMsg('assistant', tr('ai.run_failed', 'Could not run the check: {err}', { err: e.message }), true); }
@@ -244,7 +244,7 @@ async function handleSuggestedActions(actions) {
     });
     if (ok !== true) continue;
     try {
-      const result = await L.post('/api/ai/execute', { action_id: action.action_id, command: action.command });
+      const result = await L.post('/api/ai/execute', { action_id: action.action_id, command: action.command }, { timeoutMs: 60000 });
       if (result && result.output) pushMsg('assistant', (result.ok ? tr('ai.result_of', 'Result of {cmd}:\n\n', { cmd: action.command }) : tr('ai.failed_prefix', 'Failed: {err}\n\n', { err: result.error || tr('ai.error', 'error') })) + result.output, true);
       else pushMsg('assistant', tr('ai.could_not_run', 'Could not run {cmd}: {err}', { cmd: action.command, err: (result && (result.error || result.message)) || tr('ai.not_allowed', 'not allowed') }));
     } catch (e) { pushMsg('assistant', tr('ai.action_failed', 'Action failed: {err}', { err: e.message })); }
@@ -267,7 +267,7 @@ async function sendMessage() {
     const response = await L.post('/api/ai/chat', {
       model: currentModel,
       messages: conversation.filter(m => !m.raw).map(m => ({ role: m.role, content: m.content }))
-    });
+    }, { timeoutMs: 120000 });
     typing.remove();
     if (response && response.ok && response.message && response.message.content) {
       pushMsg('assistant', response.message.content);
