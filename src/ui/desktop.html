@@ -45,9 +45,10 @@
   .m-h { display: flex; justify-content: space-between; align-items: baseline; font-size: 12.5px; color: var(--fg-2); }
   .m-h b { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--fg); }
   .m-b { margin-top: 5px; height: 5px; border-radius: 5px; background: var(--line-2); overflow: hidden; }
-  /* Short: the meters refresh every 3s, and a long width transition repainted
-     the card (and re-blended the desktop) for half a second each time. */
-  .m-b i { display: block; height: 100%; border-radius: 5px; background: linear-gradient(90deg, var(--accent), #ff9f6b); transition: width 180ms var(--ease-std); }
+  /* No width transition: the meters refresh every 3s, and animating the width
+     repainted the card (and re-composited the whole desktop window) on every
+     frame of the animation -- a visible hitch every 3s on software rendering. */
+  .m-b i { display: block; height: 100%; border-radius: 5px; background: linear-gradient(90deg, var(--accent), #ff9f6b); }
   .meter[data-k="mem"] .m-b i { background: linear-gradient(90deg, #5ac8fa, #7d7aff); }
   .meter[data-k="disk"] .m-b i { background: linear-gradient(90deg, #34c759, #a3e635); }
   .sy-spark { margin-top: 12px; height: 34px; display: block; width: 100%; }

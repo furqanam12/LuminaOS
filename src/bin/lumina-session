@@ -22,6 +22,21 @@ case " $CMDLINE " in
 esac
 if [ -f "$HOME/.cache/lumina-minimal-session" ]; then LUMINA_SAFE_MODE=1; export LUMINA_SAFE_MODE; fi
 
+# VirtualBox Guest Additions: the display helper goes first so the screen is
+# already at the host size when the shell maps the splash, then clipboard,
+# seamless and drag & drop.  LightDM starts the same helper before the
+# greeter (lumina-display-setup); when one already serves the seat, reuse it
+# instead of starting a second one.
+if command -v VBoxClient >/dev/null 2>&1 && [ -c /dev/vboxguest ]; then
+  if pgrep -f 'VBoxClient --vmsvga' >/dev/null 2>&1; then
+    for s in --clipboard --checkhostversion --seamless --draganddrop; do
+      VBoxClient "$s" >/dev/null 2>&1 &
+    done
+  else
+    command -v VBoxClient-all >/dev/null 2>&1 && VBoxClient-all >/dev/null 2>&1 &
+  fi
+fi
+
 xsetroot -solid '#101018' -cursor_name left_ptr 2>/dev/null
 xfsettingsd --replace --daemon 2>/dev/null &
 # The dock is a tall, transparent, always-on-top WebKit window.  xfwm4's dock
@@ -34,7 +49,14 @@ xfsettingsd --replace --daemon 2>/dev/null &
 command -v xfconf-query >/dev/null 2>&1 && \
   xfconf-query -c xfwm4 -p /general/show_dock_shadow -s false >/dev/null 2>&1
 xfwm4 --compositor=on --replace &
-sleep 0.6
+# The shell maps its splash the moment it starts, so wait for the window
+# manager to own the display (usually ~150 ms) instead of a fixed sleep.
+i=0
+while [ "$i" -lt 30 ]; do
+  xprop -root _NET_SUPPORTING_WM_CHECK 2>/dev/null | grep -q 'window id' && break
+  sleep 0.05
+  i=$((i + 1))
+done
 # Real session lock: light-locker locks through the LightDM greeter (PAM), is
 # a separate process from lumina-shell, and handles logind Lock/Sleep signals.
 command -v light-locker >/dev/null 2>&1 && light-locker >/dev/null 2>&1 &
@@ -43,7 +65,6 @@ command -v xss-lock >/dev/null 2>&1 && xss-lock --transfer-sleep-lock -- lumina-
 /usr/libexec/polkit-mate-authentication-agent-1 >/dev/null 2>&1 &
 command -v xfce4-power-manager >/dev/null && xfce4-power-manager >/dev/null 2>&1 &
 command -v pipewire >/dev/null && ! pgrep -u "$(id -u)" -x pipewire >/dev/null && (pipewire & sleep 0.3; wireplumber & pipewire-pulse &) >/dev/null 2>&1
-command -v VBoxClient-all >/dev/null && VBoxClient-all >/dev/null 2>&1 &
 command -v spice-vdagent >/dev/null && spice-vdagent >/dev/null 2>&1 &
 # xdg autostart (respect Lumina's startup-app toggles; skipped in minimal/safe mode)
 if [ "${LUMINA_SAFE_MODE:-}" != "1" ]; then

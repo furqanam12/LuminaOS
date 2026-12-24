@@ -485,6 +485,69 @@ def wallpaper_file(name):
         return name
     return os.path.join(UI, "img", "wallpapers", name)
 
+
+_wall_cache_lock = threading.Lock()
+
+
+def _convert_cached(dst, build):
+    """Build a cached wallpaper derivative once, atomically.
+
+    An ImageMagick convert takes a second or two on a cold cache; the shell
+    pre-warms these at login, but a page request can still race it.  Serialise
+    and write through a temp file so a half-written JPEG is never served.
+    """
+    with _wall_cache_lock:
+        if os.path.exists(dst):
+            return
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        tmp = "%s.tmp-%d" % (dst, os.getpid())
+        try:
+            build(tmp)
+            if os.path.exists(tmp) and os.path.getsize(tmp) > 0:
+                os.replace(tmp, dst)
+        finally:
+            if os.path.exists(tmp):
+                try:
+                    os.unlink(tmp)
+                except OSError:
+                    pass
+
+
+def sized_wallpaper(name, w, h):
+    """Cached screen-sized copy of a wallpaper (see /api/wallpaper/sized)."""
+    src = wallpaper_file(name)
+    key = re.sub(r"[^A-Za-z0-9]", "_", name)
+    dst = os.path.join(CACHE, "wall-%s-%dx%d.jpg" % (key, w, h))
+    if not os.path.exists(dst) or os.path.getmtime(dst) < os.path.getmtime(src):
+        _convert_cached(dst, lambda out: sh(["convert", src, "-resize", "%dx%d^" % (w, h),
+                                             "-gravity", "center", "-extent", "%dx%d" % (w, h),
+                                             "-quality", "90", out], 20))
+    return dst if os.path.exists(dst) else src
+
+
+def blur_wallpaper(name, w, h):
+    """Cached frosted-glass copy of a wallpaper (see /api/wallpaper/blur)."""
+    src = wallpaper_file(name)
+    key = re.sub(r"[^A-Za-z0-9]", "_", name)
+    radius = max(1, round(14 * w / 640))
+    dst = os.path.join(CACHE, "blur-%s-%dx%d.jpg" % (key, w, h))
+    if not os.path.exists(dst) or os.path.getmtime(dst) < os.path.getmtime(src):
+        _convert_cached(dst, lambda out: sh(["convert", src, "-resize", "%dx%d^" % (w, h),
+                                             "-gravity", "center", "-extent", "%dx%d" % (w, h),
+                                             "-blur", "0x%d" % radius, "-modulate", "100,125",
+                                             "-quality", "85", out], 30))
+    return dst if os.path.exists(dst) else src
+
+
+def prewarm_wallpaper(name, w, h):
+    """Render the screen-sized and blur derivatives before the desktop asks."""
+    try:
+        sized_wallpaper(name, w, h)
+        blur_wallpaper(name, w, h)
+    except Exception:
+        pass
+
+
 # ----------------------------------------------------------------- event hub
 class Hub:
     def __init__(self):
@@ -2973,8 +3036,6 @@ class Handler(BaseHTTPRequestHandler):
             return self._file(dst if os.path.exists(dst) else src, cache=True)
         if p == "/api/wallpaper/blur":
             name = q.get("name") or get_settings()["wallpaper"]
-            src = self.wall_path(name)
-            key = re.sub(r"[^A-Za-z0-9]", "_", name)
             # Glass surfaces paint this image at screen size; a 640px source was
             # upscaled 3x on every repaint (slow on software rendering), so
             # render it at the requested screen size instead.  The blur radius
@@ -2984,15 +3045,9 @@ class Handler(BaseHTTPRequestHandler):
                 bh = max(180, min(2160, int(q.get("h", 360))))
             except Exception:
                 bw, bh = 640, 360
-            dst = os.path.join(CACHE, "blur-%s-%dx%d.jpg" % (key, bw, bh))
-            if not os.path.exists(dst) or os.path.getmtime(dst) < os.path.getmtime(src):
-                radius = max(1, round(14 * bw / 640))
-                sh(["convert", src, "-resize", "%dx%d^" % (bw, bh), "-gravity", "center",
-                    "-extent", "%dx%d" % (bw, bh), "-blur", "0x%d" % radius,
-                    "-modulate", "100,125", "-quality", "85", dst], 30)
             # no-store: a changed wallpaper must show up on the next paint, not
             # an hour later from the image cache (that was "set wallpaper, nothing happened")
-            return self._file(dst if os.path.exists(dst) else src, cache=False)
+            return self._file(blur_wallpaper(name, bw, bh), cache=False)
         if p == "/api/wallpaper/file":
             return self._file(self.wall_path(q.get("name") or get_settings()["wallpaper"]), cache=False)
         if p == "/api/wallpaper/sized":
@@ -3001,18 +3056,12 @@ class Handler(BaseHTTPRequestHandler):
             # made every animation that touches the desktop crawl.  Cached per
             # size and regenerated when the source changes.
             name = q.get("name") or get_settings()["wallpaper"]
-            src = self.wall_path(name)
             try:
                 w = max(320, min(3840, int(q.get("w", 1920))))
                 h = max(240, min(2160, int(q.get("h", 1080))))
             except Exception:
                 w, h = 1920, 1080
-            key = re.sub(r"[^A-Za-z0-9]", "_", name)
-            dst = os.path.join(CACHE, "wall-%s-%dx%d.jpg" % (key, w, h))
-            if not os.path.exists(dst) or os.path.getmtime(dst) < os.path.getmtime(src):
-                sh(["convert", src, "-resize", "%dx%d^" % (w, h), "-gravity", "center",
-                    "-extent", "%dx%d" % (w, h), "-quality", "90", dst], 20)
-            return self._file(dst if os.path.exists(dst) else src, cache=False)
+            return self._file(sized_wallpaper(name, w, h), cache=False)
         if p == "/api/store":
             return self._send(200, _catalog.enrich_catalog(store_catalog(), CONF_DIR, is_live_session()))
         if p == "/api/store/owner":

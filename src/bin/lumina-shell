@@ -695,6 +695,17 @@ class Shell:
 
         api.ensure_token()
         H = Gdk.WindowTypeHint
+        self.topbar = self.dock = self.toasts = self.overlay = self.perf = None
+        self._chrome_made = False
+        self._booted = False
+        # The splash is created before any WebKit view: constructing a WebKit
+        # window costs seconds on llvmpipe, and the first thing on screen must
+        # be the LuminaOS mark, not the bare X root.  Until the desktop reports
+        # its first paint this is the only mapped window.
+        try:
+            self.splash = SplashWindow(self)
+        except Exception:
+            self.splash = None  # no splash is survivable; a crash loop is not
         # Session locking is a separate trusted process (light-locker via the
         # LightDM greeter).  The old in-shell HTML overlay password box died
         # with lumina-shell and was not a security boundary, so it is no
@@ -703,12 +714,66 @@ class Shell:
         # lock again after sign-in, and LUMINA_LOCK=1 forces it for testing.
         force_lock = os.environ.get("LUMINA_LOCK", "").strip().lower() in ("1", "true", "yes", "on")
         try:
-            want_lock = force_lock or bool(api.get_settings().get("lockOnStartup", False))
+            settings = api.get_settings()
+            want_lock = force_lock or bool(settings.get("lockOnStartup", False))
         except Exception:
+            settings = {}
             want_lock = force_lock
         self.startup_lock = False
         self._real_lock_requested = want_lock
+        # Only the desktop view exists at boot.  The top bar, dock, overlay,
+        # toast and performance views are created by _make_chrome() after the
+        # desktop's first paint: six WebKit processes starting at once
+        # competed for the CPU and delayed the desktop by several seconds.
         self.desktop = ShellWindow(self, "desktop", "desktop.html", H.DESKTOP, focusable=True, opaque=True)
+        self.desktop.set_keep_below(True)
+        # performance overlay toggle: Super + P
+        self._perf_visible = False
+        self._toast_count = 0
+        self._chrome_visible = True
+        self.layout()
+        # With the startup lock the top bar and dock must stay unmapped: the
+        # splash is the first thing on screen, and a mapped dock/topbar can be
+        # restacked above the fullscreen curtain by the WM.  Unlocking maps
+        # them through set_chrome(True).
+        self.desktop.show_all()
+        self.start_notification_daemon()
+        self.apply_initial()
+        # Render the screen-sized wallpaper and the frosted-glass copy in the
+        # background while the desktop page loads, so its first paint never
+        # waits on an ImageMagick convert (or a resize re-request).
+        try:
+            wall = settings.get("wallpaper") or "aurora.jpg"
+            threading.Thread(target=api.prewarm_wallpaper, args=(wall, self.W, self.H),
+                             daemon=True).start()
+        except Exception:
+            pass
+        # WebKitGTK on llvmpipe can leave a newly mapped transparent view with
+        # no painted surface until something else forces a redraw.  The result
+        # was a dock that was mapped and 1920x400 (xwininfo said IsViewable)
+        # but painted nothing, until any /api/ui message happened to arrive.
+        # Nudge every shell view for as long as the session lives: items are
+        # added to the dock after the first paint, and a view that missed that
+        # paint stays stuck showing its first frame until another message
+        # arrives.  A repeating, cheap redraw makes it self-healing.
+        GLib.timeout_add(1200, self._nudge_views)
+        # The startup lock needs longer than a plain boot: WebKit may not have
+        # painted the lock layer yet, and lifting the curtain early shows a
+        # bare root window.  The lock page signals "lock-ready" when it has
+        # something on screen; this is only the hard safety net.
+        GLib.timeout_add(7000, self._boot_safety)
+        if getattr(self, "_real_lock_requested", False):
+            GLib.timeout_add(1500, self._request_real_lock)
+
+    def _make_chrome(self):
+        """Create the top bar, dock, toast, overlay and perf views.
+
+        Called once the desktop is on screen; each is its own WebKit process.
+        """
+        if getattr(self, "_chrome_made", False):
+            return False
+        self._chrome_made = True
+        H = Gdk.WindowTypeHint
         self.topbar = ShellWindow(self, "topbar", "topbar.html", H.DOCK, focusable=False)
         self.dock = ShellWindow(self, "dock", "dock.html", H.DOCK, focusable=False)
         self.toasts = ShellWindow(self, "toasts", "toasts.html", H.NOTIFICATION, focusable=False)
@@ -721,48 +786,11 @@ class Shell:
         self.topbar.set_keep_above(True)
         self.dock.set_keep_above(True)
         self.toasts.set_keep_above(True)
-        self.desktop.set_keep_below(True)
         self.overlay.connect("focus-out-event", self.on_overlay_blur)
-        # performance overlay toggle: Super + P
-        self._perf_visible = False
-        self.layout()
-        # With the startup lock the top bar and dock must stay unmapped: the
-        # splash is the first thing on screen, and a mapped dock/topbar can be
-        # restacked above the fullscreen curtain by the WM.  Unlocking maps
-        # them through set_chrome(True).
-        self.desktop.show_all()
-        # The top bar and the dock stay unmapped while the boot curtain is up:
-        # mapped keep-above views stacked over the splash and peeked around
-        # the desktop curtain.  _reveal_chrome maps them once the desktop is
-        # ready (or the lock layer has painted).
-        self._toast_count = 0
-        self._chrome_visible = True
         self.toasts.set_input_rects([])
         self.dock.set_input_rects([])
-        self.start_notification_daemon()
-        self.apply_initial()
-        # WebKitGTK on llvmpipe can leave a newly mapped transparent view with
-        # no painted surface until something else forces a redraw.  The result
-        # was a dock that was mapped and 1920x400 (xwininfo said IsViewable)
-        # but painted nothing, until any /api/ui message happened to arrive.
-        # Nudge every shell view for as long as the session lives: items are
-        # added to the dock after the first paint, and a view that missed that
-        # paint stays stuck showing its first frame until another message
-        # arrives.  A repeating, cheap redraw makes it self-healing.
-        GLib.timeout_add(1200, self._nudge_views)
-        # Created last so it stacks above every keep-above shell window, and
-        # before the first paint so the session never starts on a black root.
-        try:
-            self.splash = SplashWindow(self)
-        except Exception:
-            self.splash = None  # no splash is survivable; a crash loop is not
-        # The startup lock needs longer than a plain boot: WebKit may not have
-        # painted the lock layer yet, and lifting the curtain early shows a
-        # bare root window.  The lock page signals "lock-ready" when it has
-        # something on screen; this is only the hard safety net.
-        GLib.timeout_add(7000, self._boot_safety)
-        if getattr(self, "_real_lock_requested", False):
-            GLib.timeout_add(1500, self._request_real_lock)
+        self.layout()
+        return False
 
     def booted(self):
         """The desktop reported its first paint (or gave up): lift the curtain
@@ -786,11 +814,15 @@ class Shell:
         # reports "boot-lifted" once the wallpaper is revealed; the timer is
         # only the fallback for a page that cannot send that message.
         GLib.timeout_add(1600, self._reveal_chrome)
+        # Start the chrome views once the splash has faded: they get the CPU
+        # to themselves while the desktop curtain lifts.
+        GLib.timeout_add(450, self._make_chrome)
 
     def _reveal_chrome(self):
         if getattr(self, "_revealed", False):
             return False
         self._revealed = True
+        self._make_chrome()
         # The startup lock owns the screen; revealing the top bar and dock
         # while it is open would map them above the full-screen lock layer.
         self.set_chrome(not getattr(self, "overlay_full", False))
@@ -827,6 +859,8 @@ class Shell:
         # a hard horizontal seam across every window.  The JS message still
         # wakes a view that missed its first paint.
         for w in (self.desktop, self.topbar, self.dock, self.toasts, self.overlay):
+            if w is None:
+                continue
             try:
                 w.send("geom", self.geo)
             except Exception:
@@ -861,14 +895,17 @@ class Shell:
         DH = 340  # dock window height (room for magnification, labels and menus; input-shaped)
         DOCK_STRUT = 76
         self.desktop.move(x, y); self.desktop.resize(W, H); self.desktop.set_size_request(W, H)
-        self.topbar.move(x, y); self.topbar.set_size_request(W, TB); self.topbar.resize(W, TB)
-        self.dock.move(x, y + H - DH); self.dock.set_size_request(W, DH); self.dock.resize(W, DH)
-        self.toasts.move(x + W - 400, y + TB); self.toasts.set_size_request(400, H - TB - DOCK_STRUT); self.toasts.resize(400, H - TB - DOCK_STRUT)
-        self._place_overlay(self._overlay_rect, self._overlay_full)
+        if self.topbar is not None:
+            self.topbar.move(x, y); self.topbar.set_size_request(W, TB); self.topbar.resize(W, TB)
+            self.dock.move(x, y + H - DH); self.dock.set_size_request(W, DH); self.dock.resize(W, DH)
+            self.toasts.move(x + W - 400, y + TB); self.toasts.set_size_request(400, H - TB - DOCK_STRUT); self.toasts.resize(400, H - TB - DOCK_STRUT)
+            self._place_overlay(self._overlay_rect, self._overlay_full)
         self.geo = {"x": x, "y": y, "w": W, "h": H, "topbar": TB, "dockH": DH, "dockStrut": DOCK_STRUT}
 
         def struts():
             for win, top, bottom in ((self.topbar, TB, 0), (self.dock, 0, DOCK_STRUT)):
+                if win is None:
+                    continue
                 gw = win.get_window()
                 if not gw:
                     continue
@@ -880,7 +917,8 @@ class Shell:
             return False
         GLib.timeout_add(500, struts)
         for w in (self.desktop, self.topbar, self.dock, self.overlay, self.toasts):
-            w.send("geom", self.geo)
+            if w is not None:
+                w.send("geom", self.geo)
         return False
 
     def _set_strut(self, gw, vals):
@@ -948,6 +986,8 @@ class Shell:
             print("[%s] %s" % (win.name, m.get("msg")), flush=True)
 
     def _focus_overlay(self, tag=0):
+        if self.overlay is None:
+            return False
         try:
             # The X focus alone is not enough: the WebView widget must own
             # keyboard focus for the password field's DOM focus to receive
@@ -961,6 +1001,8 @@ class Shell:
         return False
 
     def _refocus_lock(self):
+        if self.overlay is None:
+            return False
         if not (getattr(self, "overlay_full", False) and getattr(self, "overlay_visible", False)):
             return False
         self.overlay.present_with_time(Gdk.CURRENT_TIME)
@@ -992,6 +1034,8 @@ class Shell:
 
     def show_overlay(self, show, rect=None, full=False):
         if show:
+            if not self._chrome_made:
+                self._make_chrome()
             if not self.overlay_visible:
                 self.overlay_visible = True
                 self._place_overlay(rect, full)
@@ -1046,6 +1090,8 @@ class Shell:
         It is a 400x974 transparent window over the widget column, and a mapped
         transparent window is blended by the compositor on every repaint of
         whatever lies underneath it."""
+        if self.toasts is None:
+            return
         want = self._toast_count > 0 and self._chrome_visible
         if want and not self.toasts.get_visible():
             self.toasts.show_all()
@@ -1055,6 +1101,8 @@ class Shell:
 
     def set_chrome(self, visible):
         self._chrome_visible = bool(visible)
+        if self.topbar is None:
+            return
         for w in (self.topbar, self.dock, self.toasts):
             want = visible and (w is not self.toasts or self._toast_count > 0)
             if want and not w.get_visible():

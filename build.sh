@@ -110,7 +110,7 @@ sudo install -m 644 "$HERE/tools/calamares-add-cleanup.py" "$CH/tmp/calamares-ad
 sudo install -m 644 "$HERE/tools/build-manifest.py" "$CH/tmp/build-manifest.py"
 # 1.0.1 fix-port: make the autologin/VBox helpers executable and the
 # polkit/udev rules readable where the daemons expect them.
-sudo chmod 755 "$CH/usr/libexec/lumina/lumina-autologin" "$CH/usr/libexec/lumina/lumina-vbox-setup"
+sudo chmod 755 "$CH/usr/libexec/lumina/lumina-autologin" "$CH/usr/libexec/lumina/lumina-vbox-setup" "$CH/usr/libexec/lumina/lumina-display-setup"
 sudo chmod 644 "$CH/usr/share/polkit-1/rules.d/49-lumina.rules" "$CH/etc/udev/rules.d/10-vboxguest.rules"
 # boot splash + installer artwork
 sudo rm -rf "$CH/usr/share/plymouth/themes/lumina"; sudo cp -r "$BRAND/plymouth/lumina" "$CH/usr/share/plymouth/themes/"
@@ -180,7 +180,7 @@ fi
 mkdir -p /etc/default/grub.d
 cat > /etc/default/grub.d/lumina.cfg <<'G'
 GRUB_DISTRIBUTOR="LuminaOS"
-GRUB_TIMEOUT=3
+GRUB_TIMEOUT=1
 GRUB_CMDLINE_LINUX_DEFAULT="quiet splash loglevel=3"
 GRUB_GFXMODE=1920x1080,1280x800,auto
 GRUB_THEME="/boot/grub/themes/lumina/theme.txt"
@@ -204,6 +204,12 @@ rm -f /tmp/calamares-add-cleanup.py
 systemctl enable NetworkManager lightdm lumina-autologin >/dev/null 2>&1 || true
 # Daily-driver services: printing (CUPS) and Bluetooth (BlueZ)
 systemctl enable cups bluetooth >/dev/null 2>&1 || true
+# Faster boot: LuminaOS uses none of these units, and snapd.seeded and
+# blueman-mechanism sat on the critical path to graphical.target (seconds).
+# accounts-daemon and udisks2 are D-Bus activated when something asks for them.
+systemctl mask snapd.service snapd.seeded.service snapd.socket snapd.apparmor.service \
+  blueman-mechanism.service e2scrub_reap.service >/dev/null 2>&1 || true
+systemctl disable accounts-daemon.service udisks2.service >/dev/null 2>&1 || true
 # daily security updates (enable the timer, not the oneshot service)
 systemctl enable lumina-auto-updates.timer >/dev/null 2>&1 || true
 # Flatpak is preinstalled; register the system-wide Flathub remote so the
@@ -225,6 +231,9 @@ fi
 if [ -f /usr/share/virtualbox/VBoxGuestAdditions.iso ]; then
   /usr/libexec/lumina/lumina-vbox-setup >/dev/null 2>&1 || true
   systemctl enable vboxadd.service vboxadd-service.service >/dev/null 2>&1 || true
+  # lumina-session starts the guest additions clients itself (display helper
+  # first); the XDG autostart copy would start a second set.
+  rm -f /etc/xdg/autostart/vboxclient.desktop
 fi
 # 1.0.1 fix-port: polkit rules — Debian 13's polkit only scans vendor + /run
 # rule dirs, so mirror the vendor rule into /etc as well.

@@ -1,0 +1,33 @@
+#!/bin/sh
+# LuminaOS: give the X server the real screen size before the greeter paints.
+#
+# The modesetting driver starts in the 1024x768 mode that VirtualBox's EDID
+# calls preferred.  VBoxClient --vmsvga asks the host for the window size and
+# switches to it, but the guest additions' X11 helper normally starts with
+# the user session -- seconds after the login screen has been drawn, and then
+# again after the desktop has laid out, forcing a mid-boot resize.
+#
+# LightDM runs this as root before the greeter (display-setup-script and
+# greeter-setup-script) with DISPLAY and XAUTHORITY set.  One helper serves
+# the whole seat: the user session reuses it instead of starting another.
+[ -n "${DISPLAY:-}" ] || exit 0
+command -v VBoxClient >/dev/null 2>&1 || exit 0
+[ -c /dev/vboxguest ] || exit 0
+pgrep -f 'VBoxClient --vmsvga' >/dev/null 2>&1 && exit 0
+
+setsid VBoxClient --vmsvga </dev/null >/dev/null 2>&1 &
+
+# Wait for the mode to change (normally ~0.2 s) so the greeter's first frame
+# is already at the host size; never block LightDM for long.
+mode() {
+  xrandr --query 2>/dev/null | sed -n 's/^Screen 0:.*current \([0-9]* x [0-9]*\).*/\1/p'
+}
+before=$(mode)
+i=0
+while [ "$i" -lt 15 ]; do
+  sleep 0.1
+  now=$(mode)
+  [ -n "$now" ] && [ "$now" != "$before" ] && break
+  i=$((i + 1))
+done
+exit 0
