@@ -3525,9 +3525,13 @@ class Handler(BaseHTTPRequestHandler):
             except (TypeError, ValueError):
                 w = 480
             now = time.time()
-            key = (xid, w)
+            # Geometry (g=x,y,w,h from the window list) is part of the key so a
+            # moved or resized window captures a fresh thumbnail immediately;
+            # an unchanged window keeps hitting the cache for 5s.
+            g = str(q.get("g", ""))[:40]
+            key = (xid, w, g)
             cached = _WINTHUMB_CACHE.get(key)
-            if cached and now - cached[0] < 3.0:
+            if cached and now - cached[0] < 5.0:
                 return self._send(200, cached[1], "image/jpeg")
             try:
                 out = subprocess.run(["import", "-silent", "-window", xid, "-resize", "%dx" % w, "jpg:-"],
@@ -4041,7 +4045,12 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as e:
                 return self._send(200, {"ok": False, "error": str(e)})
         if p == "/api/window":
-            return self._send(200, {"ok": S.window_action(int(b.get("xid", 0)), b.get("action")) if S else False})
+            xid = int(b.get("xid", 0))
+            action = b.get("action")
+            if action == "close":
+                for k in [k for k in _WINTHUMB_CACHE if k[0] == str(xid)]:
+                    _WINTHUMB_CACHE.pop(k, None)
+            return self._send(200, {"ok": S.window_action(xid, action) if S else False})
         if p == "/api/workspace":
             S.set_workspace(int(b.get("n", 0)))
             return self._send(200, {"ok": True})
