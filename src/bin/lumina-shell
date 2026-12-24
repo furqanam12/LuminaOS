@@ -167,6 +167,7 @@ class ShellWindow(Gtk.Window):
         self._crash_retries = 0
         self._crash_count = 0
         self._notify_recovery = False
+        self._load_failed = False
         self._crash_source = None
         # Each shell view is its own WebKitWebProcess.  If one is OOM-killed or
         # crashes, the window used to stay blank/frozen for the rest of the
@@ -182,6 +183,7 @@ class ShellWindow(Gtk.Window):
 
     def _reload(self):
         try:
+            self._load_failed = False
             self.view.load_uri(self._url)
             return True
         except Exception as e:
@@ -225,6 +227,7 @@ class ShellWindow(Gtk.Window):
             msg = getattr(error, "message", None) or str(error)
             if "cancel" in msg.lower():
                 return False
+            self._load_failed = True
             self._schedule_reload("load failed: %s" % msg)
             return True
         except Exception:
@@ -233,6 +236,8 @@ class ShellWindow(Gtk.Window):
     def on_load_changed(self, view, event):
         try:
             if event == _webkit().LoadEvent.FINISHED:
+                if getattr(self, "_load_failed", False):
+                    return
                 self._crash_retries = 0
                 if getattr(self, "_notify_recovery", False):
                     self._notify_recovery = False

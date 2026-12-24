@@ -128,7 +128,8 @@ class AppResilienceTests(unittest.TestCase):
                        "def _show_error_page(self, msg):",
                        "This app could not be loaded.",
                        "cmd:'reload'",
-                       'elif c == "reload":'):
+                       'elif c == "reload":',
+                       "self._load_failed = True"):
             self.assertIn(marker, APP, marker)
 
     def test_app_logs_and_link_guard(self):

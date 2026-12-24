@@ -374,6 +374,7 @@ def _load_gui():
             self._crash_retries = 0
             self._crash_count = 0
             self._notify_recovery = False
+            self._load_failed = False
             self._crash_source = None
             # A crashed/OOM-killed WebKit web process used to leave the window
             # transparent for the rest of the session; reload with backoff and
@@ -390,6 +391,7 @@ def _load_gui():
 
         def _reload(self):
             try:
+                self._load_failed = False
                 self.view.load_uri(self._url)
                 return True
             except Exception as e:
@@ -428,6 +430,7 @@ def _load_gui():
                 msg = getattr(error, "message", None) or str(error)
                 if "cancel" in msg.lower():
                     return False
+                self._load_failed = True
                 self._crash_retries = int(getattr(self, "_crash_retries", 0)) + 1
                 if self._crash_retries <= 3:
                     self._schedule_reload("load failed: %s" % msg)
@@ -440,6 +443,8 @@ def _load_gui():
         def on_load_changed(self, view, event):
             try:
                 if event == WebKit2.LoadEvent.FINISHED:
+                    if getattr(self, "_load_failed", False):
+                        return
                     self._crash_retries = 0
                     if getattr(self, "_notify_recovery", False):
                         self._notify_recovery = False
