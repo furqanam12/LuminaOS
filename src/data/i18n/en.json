@@ -2364,5 +2364,7 @@
   "settings.active_layout": "Active layout: {layout}",
   "settings.keyboard_layout_applied": "Applied keyboard layout",
   "settings.urdu_keyboard_note": "Urdu uses the Pakistan (pk) xkb layout with the urd-phonetic keymap; Alt+Shift switches between English and Urdu.",
-  "notif.backend.screenshot_failed.title": "Screenshot failed"
+  "notif.backend.screenshot_failed.title": "Screenshot failed",
+  "notif.backend.view_crashed.title": "A view crashed and was restored",
+  "notif.backend.view_crashed.body": "The {name} window was reloaded after a WebKit crash."
 }

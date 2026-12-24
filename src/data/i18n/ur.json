@@ -2364,5 +2364,7 @@
   "settings.active_layout": "فعال ترتیب: {layout}",
   "settings.keyboard_layout_applied": "لاگو کی بورڈ ترتیب",
   "settings.urdu_keyboard_note": "اردو پاکستان (pk) xkb ترتیب اور اردو فونیٹک کی میپ استعمال کرتی ہے؛ Alt+Shift انگریزی اور اردو کے درمیان تبدیل کرتا ہے۔",
-  "notif.backend.screenshot_failed.title": "اسکرین شاٹ ناکام"
+  "notif.backend.screenshot_failed.title": "اسکرین شاٹ ناکام",
+  "notif.backend.view_crashed.title": "ایک ویو کریش ہو گیا اور بحال ہو گیا",
+  "notif.backend.view_crashed.body": "{name} ونڈو WebKit کریش کے بعد دوبارہ لوڈ ہو گئی۔"
 }
