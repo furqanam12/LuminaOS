@@ -189,6 +189,7 @@ async function refreshBattery() {
 }
 function refreshTimers() {
   clearTimeout(statusTimer); statusTimer = null;
+  clearTimeout(batTimer); batTimer = null;
   statusGeneration++; statusRefreshPending = false;
   tick();
   if (timersReady && !document.hidden) { refresh(); refreshBattery(); }

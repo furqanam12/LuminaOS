@@ -4530,6 +4530,8 @@ class Handler(BaseHTTPRequestHandler):
                                     "translations": _i18n.load(lang)})
         if p == "/api/spaces":
             return self._send(200, _spaces.get_state(CONF_DIR))
+        if p == "/api/help/guide":
+            return self._send(200, help_guide())
         if p == "/api/lens/status":
             return self._send(200, _lens.status(get_settings(), CONF_DIR))
         if p == "/api/lens/search":
@@ -4739,8 +4741,6 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(400, {"ok": False, "error": "Only http and https links can be opened"})
             spawn(["xdg-open", url])
             return self._send(200, {"ok": True})
-        if p == "/api/help/guide":
-            return self._send(200, help_guide())
         if p == "/api/install/launch":
             if not (shutil.which("lumina-install") or os.path.exists("/usr/bin/lumina-install")):
                 return self._send(200, {"ok": False, "error": "The installer is not available in this session"})

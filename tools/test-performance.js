@@ -216,6 +216,7 @@ function mockStatus(env) {
   env.respondGet = endpoint => {
     if (endpoint === '/api/audio') return { available: true, volume: 50, muted: false };
     if (endpoint === '/api/net') return { primary: { type: 'wifi' } };
+    if (endpoint === '/api/stats') return { battery: null };
     if (endpoint === '/api/windows') return [];
     throw new Error(`Unexpected endpoint ${endpoint}`);
   };
@@ -224,7 +225,7 @@ function mockStatus(env) {
 const SHARED = 'src/ui/js/lumina.js', DESKTOP = 'src/ui/desktop.html', DOCK = 'src/ui/dock.html';
 const TOPBAR = 'src/ui/topbar.html', TASK = 'src/ui/apps/taskmgr.html';
 
-test('preset response replaces optimism with authoritative server effects', SHARED, 'async setSettings(patch)', async () => {
+test('preset response replaces optimism with authoritative server effects', SHARED, 'async setSettings(patch', async () => {
   const env = sandbox(), pending = deferred();
   env.respondPost = () => pending.promise;
   const events = []; env.L.on('settings', s => events.push(s));
@@ -514,14 +515,14 @@ test('topbar clock schedules exact minute boundaries and avoids unchanged text w
 
 test('topbar stops both timers and polling while hidden, resumes on visibility', TOPBAR, 'function refreshTimers()', async () => {
   const env = sandbox(); env.load(TOPBAR); mockStatus(env); await env.start();
-  assert.equal(env.timers.jobs.size, 2);
+  assert.equal(env.timers.jobs.size, 3);
   env.document.hidden = true; env.document.dispatch('visibilitychange');
   assert.equal(env.timers.jobs.size, 0);
   const calls = env.calls.length;
   await env.eval('refresh()'); env.eval('tick()');
   assert.equal(env.calls.length, calls); assert.equal(env.timers.jobs.size, 0);
   env.document.hidden = false; env.document.dispatch('visibilitychange'); await flush();
-  assert.equal(env.timers.jobs.size, 2); assert.equal(env.calls.length, calls + 2);
+  assert.equal(env.timers.jobs.size, 3); assert.equal(env.calls.length, calls + 3);
 });
 
 test('topbar status timer waits for both requests, avoids overlap and recovers rejection', TOPBAR, 'async function refresh()', async () => {
@@ -529,6 +530,7 @@ test('topbar status timer waits for both requests, avoids overlap and recovers r
   let active = 0, maxActive = 0;
   env.respondGet = endpoint => {
     if (endpoint === '/api/windows') return [];
+    if (endpoint === '/api/stats') return { battery: null };
     assert.ok(['/api/audio', '/api/net'].includes(endpoint));
     const pending = deferred(); requests.push({ endpoint, pending }); active++; maxActive = Math.max(maxActive, active);
     return pending.promise.finally(() => { active--; });
@@ -558,10 +560,11 @@ test('topbar low-power uses sixty-second awaited status interval without duplica
   assert.equal(env.timers.withDelay(20000).length, 1);
   env.L.settings.performancePreset = 'low-power'; env.L.emit('settings', env.L.settings); await flush();
   assert.equal(env.timers.withDelay(20000).length, 0);
-  assert.equal(env.timers.withDelay(60000).length, 1);
+  assert.equal(env.timers.withDelay(60000).length, 2);
   const statusId = env.eval('statusTimer'); assert.equal(env.timers.jobs.get(statusId).ms, 60000);
+  const batId = env.eval('batTimer'); assert.equal(env.timers.jobs.get(batId).ms, 60000);
   env.L.emit('settings', env.L.settings); env.L.emit('settings', env.L.settings); await flush();
-  assert.equal(env.timers.jobs.size, 2); assert.equal(env.timers.withDelay(60000).length, 1);
+  assert.equal(env.timers.jobs.size, 3); assert.equal(env.timers.withDelay(60000).length, 2);
 });
 
 test('topbar unchanged tray icons have no repeated innerHTML writes and events beat stale responses', TOPBAR, 'function setIcon(id, icon)', async () => {
@@ -587,7 +590,7 @@ test('topbar hiding in-flight status suppresses stale DOM and resuming still ref
   assert.equal(env.elements.get('vol').htmlWrites, 0); assert.equal(env.elements.get('net').htmlWrites, 0);
   assert.equal(env.timers.jobs.size, 0); assert.equal(env.eval('statusLoading'), false);
   mockStatus(env); env.document.hidden = false; env.document.dispatch('visibilitychange'); await flush();
-  assert.equal(env.elements.get('vol').htmlWrites, 1); assert.equal(env.timers.jobs.size, 2);
+  assert.equal(env.elements.get('vol').htmlWrites, 1); assert.equal(env.timers.jobs.size, 3);
 });
 
 function taskFixture() {
