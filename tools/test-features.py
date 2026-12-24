@@ -685,15 +685,39 @@ class SourceTests(unittest.TestCase):
         en = json.loads(self.read("src/data/i18n/en.json"))
         ur = json.loads(self.read("src/data/i18n/ur.json"))
         self.assertEqual(set(en), set(ur))
-        self.assertEqual(len(en), 77)
+        self.assertGreaterEqual(len(en), 340)
         self.assertEqual(ur["welcome"], "خوش آمدید")
         self.assertNotEqual(en["welcome"], ur["welcome"])
+        # Every key has text in both languages and interpolation placeholders match.
+        for k in en:
+            self.assertTrue(en[k].strip(), "empty English for " + k)
+            self.assertTrue(ur[k].strip(), "empty Urdu for " + k)
+            self.assertEqual(sorted(re.findall(r"\{(\w+)\}", en[k])), sorted(re.findall(r"\{(\w+)\}", ur[k])),
+                             "placeholder mismatch for " + k)
+        # Urdu is a real translation, not a copy of English (technical tokens may stay).
+        same = [k for k in en if en[k] == ur[k]]
+        self.assertLess(len(same), len(en) * 0.05, "too many untranslated keys: %s" % same[:10])
         # lumina.js has translation helper and RTL handling
         js = self.read("src/ui/js/lumina.js")
-        for marker in ("TRANSLATIONS", "t(key)", "this.get('/api/i18n')", "language",
+        for marker in ("TRANSLATIONS", "t(key", "this.get('/api/i18n')", "language",
                        "'ur'", "'en'", "setAttribute('dir'", "h.dir = ur ? 'rtl' : 'ltr'",
-                       "h.lang = ur ? 'ur' : 'en'"):
+                       "h.lang = ur ? 'ur' : 'en'", "applyI18n(", "data-i18n", "tr(key, fallback",
+                       "weekStart()", "appName("):
             self.assertIn(marker, js, "lumina.js missing " + marker)
+        # Static markup is wired with data-i18n attributes and every referenced
+        # key exists in both catalogues.
+        ui = ROOT / "src/ui"
+        pages = list(ui.glob("*.html")) + list((ui / "apps").glob("*.html"))
+        self.assertGreaterEqual(len(pages), 26)
+        wired = 0
+        for page in pages:
+            src = page.read_text(encoding="utf-8")
+            keys = re.findall(r'data-i18n(?:-\w+)?="([^"]+)"', src)
+            wired += len(keys)
+            for k in keys:
+                self.assertIn(k, en, "%s references unknown key %s" % (page.name, k))
+                self.assertIn(k, ur, "%s references key without Urdu %s" % (page.name, k))
+        self.assertGreaterEqual(wired, 250, "expected broad data-i18n coverage")
         # Settings has language selector
         settings = self.read("src/ui/apps/settings.html")
         self.assertIn('id="lang"', settings)

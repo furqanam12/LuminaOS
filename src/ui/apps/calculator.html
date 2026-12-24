@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html class="dark"><head><meta charset="utf-8"><title>Calculator</title>
+<html class="dark"><head><meta charset="utf-8"><title data-i18n="calculator">Calculator</title>
 <link rel="stylesheet" href="/ui/css/lumina.css"><link rel="stylesheet" href="/ui/css/window.css">
 <style>
 .col { flex: 1; display: flex; flex-direction: column; padding: 0 6px 6px; min-width: 0; }
@@ -41,12 +41,12 @@
 </style></head>
 <body>
 <div class="col">
-  <div class="top"><button class="icon-btn" id="mode" title="Switch mode"></button><b id="mt">Standard</b><button class="icon-btn" id="hb" title="History (Ctrl+H)"></button></div>
+  <div class="top"><button class="icon-btn" id="mode" title="Switch mode" data-i18n-title="calculator.switch_mode_title"></button><b id="mt" data-i18n="calculator.standard">Standard</b><button class="icon-btn" id="hb" title="History (Ctrl+H)" data-i18n-title="calculator.history_ctrl_h_title"></button></div>
   <div class="disp"><div class="expr" id="ex"></div><div class="val" id="v">0</div></div>
   <div class="mem"><button data-mem="mc">MC</button><button data-mem="mr">MR</button><button data-mem="m+">M+</button><button data-mem="m-">M−</button><button data-mem="ms">MS</button></div>
   <div class="keys" id="keys"></div>
 </div>
-<div class="hist" id="hist"><div class="h">History</div><div class="items" id="hl"></div><div style="padding:8px;text-align:right"><button class="icon-btn" id="hc" title="Clear history"></button></div></div>
+<div class="hist" id="hist"><div class="h" data-i18n="calculator.history">History</div><div class="items" id="hl"></div><div style="padding:8px;text-align:right"><button class="icon-btn" id="hc" title="Clear history" data-i18n-title="calculator.clear_history_title"></button></div></div>
 <script src="/ui/js/lumina.js"></script><script src="/ui/js/window.js"></script>
 <script>
 const L = Lumina, $ = s => document.querySelector(s);

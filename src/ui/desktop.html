@@ -175,20 +175,20 @@
 </style></head>
 <body>
 <div class="wall" id="w1"></div><div class="wall" id="w2"></div>
-<div id="icons" role="list" aria-label="Desktop icons"></div>
-<div id="widgets" aria-label="Desktop widgets">
+<div id="icons" role="list" aria-label="Desktop icons" data-i18n-aria="desktop.desktop_icons_aria"></div>
+<div id="widgets" aria-label="Desktop widgets" data-i18n-aria="desktop.desktop_widgets_aria">
   <section class="wg glass" id="wg-clock">
-    <div class="wg-top"><span class="wg-k">Clock</span><span class="wg-sub" id="cl-greet"></span></div>
+    <div class="wg-top"><span class="wg-k" data-i18n="desktop.clock">Clock</span><span class="wg-sub" id="cl-greet"></span></div>
     <div class="cl-time"><b id="cl-t">--:--</b><i id="cl-ap"></i></div>
     <div class="cl-date" id="cl-d"></div>
     <div class="cl-bar"><i id="cl-prog" style="width:0%"></i></div>
     <div class="cl-foot"><span id="cl-week"></span><span id="cl-uptime"></span></div>
   </section>
   <section class="wg glass" id="wg-sys">
-    <div class="wg-top"><span class="wg-k">System</span><span class="wg-sub" id="sy-procs"></span></div>
+    <div class="wg-top"><span class="wg-k" data-i18n="system">System</span><span class="wg-sub" id="sy-procs"></span></div>
     <div class="meter" data-k="cpu"><div class="m-h"><span>CPU</span><b id="sy-cpu">--</b></div><div class="m-b"><i id="sy-cpu-b" style="width:0%"></i></div></div>
-    <div class="meter" data-k="mem"><div class="m-h"><span>Memory</span><b id="sy-mem">--</b></div><div class="m-b"><i id="sy-mem-b" style="width:0%"></i></div></div>
-    <div class="meter" data-k="disk"><div class="m-h"><span>Storage</span><b id="sy-disk">--</b></div><div class="m-b"><i id="sy-disk-b" style="width:0%"></i></div></div>
+    <div class="meter" data-k="mem"><div class="m-h"><span data-i18n="desktop.memory">Memory</span><b id="sy-mem">--</b></div><div class="m-b"><i id="sy-mem-b" style="width:0%"></i></div></div>
+    <div class="meter" data-k="disk"><div class="m-h"><span data-i18n="storage">Storage</span><b id="sy-disk">--</b></div><div class="m-b"><i id="sy-disk-b" style="width:0%"></i></div></div>
     <svg class="sy-spark" id="sy-spark" viewBox="0 0 100 34" preserveAspectRatio="none" aria-hidden="true">
       <polygon id="sy-area" points=""></polygon>
       <polyline id="sy-line" points="" fill="none" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"></polyline>
@@ -196,12 +196,12 @@
     <div class="sy-net"><span>↓ <b id="sy-dn">--</b></span><span>↑ <b id="sy-up">--</b></span><span id="sy-temp"></span></div>
   </section>
   <section class="wg glass" id="wg-cal">
-    <div class="wg-top"><span class="wg-k" id="cal-m" role="button" tabindex="0" title="Back to today"></span><span class="cal-nav"><button id="cal-prev" title="Previous month" aria-label="Previous month">‹</button><button id="cal-next" title="Next month" aria-label="Next month">›</button></span></div>
+    <div class="wg-top"><span class="wg-k" id="cal-m" role="button" tabindex="0" title="Back to today" data-i18n-title="desktop.back_to_today_title"></span><span class="cal-nav"><button id="cal-prev" title="Previous month" aria-label="Previous month" data-i18n-title="desktop.previous_month_title" data-i18n-aria="desktop.previous_month_title">‹</button><button id="cal-next" title="Next month" aria-label="Next month" data-i18n-title="desktop.next_month_title" data-i18n-aria="desktop.next_month_title">›</button></span></div>
     <div class="cal-grid" id="cal-grid"></div>
   </section>
   <section class="wg glass" id="wg-notes">
-    <div class="wg-top"><span class="wg-k">Quick notes</span><span class="wg-sub" id="nt-state"></span></div>
-    <textarea id="nt" placeholder="Write a note…" aria-label="Quick notes" spellcheck="false"></textarea>
+    <div class="wg-top"><span class="wg-k" data-i18n="desktop.quick_notes">Quick notes</span><span class="wg-sub" id="nt-state"></span></div>
+    <textarea id="nt" placeholder="Write a note…" aria-label="Quick notes" spellcheck="false" data-i18n-placeholder="desktop.write_a_note_ph" data-i18n-aria="desktop.quick_notes"></textarea>
   </section>
 </div>
 <div id="rubber"></div>
@@ -472,7 +472,7 @@ document.addEventListener('contextmenu', (e) => {
   ]);
 });
 /* ---------- desktop widgets ---------- */
-const W = { cpuHist: [], calMonth: null, last: {} };
+const W = { cpuHist: [], calMonth: null, last: {}, lastNum: {}, spark: '' };
 const $w = (id) => document.getElementById(id);
 const pad2 = (n) => String(n).padStart(2, '0');
 /* The widgets refresh every second (clock) and every few seconds (stats).
@@ -484,10 +484,14 @@ function setText(id, v) {
   if (!el || W.last[id] === v) return;
   W.last[id] = v; el.textContent = v;
 }
-function setWidth(id, v) {
+function setWidth(id, v, tol) {
   const el = $w(id);
   if (!el || W.last[id] === v) return;
-  W.last[id] = v; el.style.width = v;
+  const num = parseFloat(v);
+  // Meters only need half-percent precision: a 0.1% jitter repainted the
+  // whole card (and the opaque desktop window) for no visible change.
+  if (tol && W.lastNum[id] != null && Math.abs(num - W.lastNum[id]) < tol) return;
+  W.last[id] = v; W.lastNum[id] = num; el.style.width = v;
 }
 function glassPos() {
   // Align the frosted wallpaper backdrop of each card with its screen position.
@@ -509,7 +513,7 @@ function fmtRate(bps) {
 }
 function setMeter(k, pct, label) {
   setText('sy-' + k, label);
-  setWidth('sy-' + k + '-b', (Number.isFinite(pct) ? Math.max(0, Math.min(100, pct)) : 0).toFixed(1) + '%');
+  setWidth('sy-' + k + '-b', (Number.isFinite(pct) ? Math.max(0, Math.min(100, pct)) : 0).toFixed(1) + '%', 0.5);
 }
 function drawSpark() {
   const h = W.cpuHist, n = h.length;
@@ -519,8 +523,11 @@ function drawSpark() {
     const y = 33 - Math.max(0, Math.min(100, v)) / 100 * 31;
     return x.toFixed(1) + ',' + y.toFixed(1);
   });
-  $w('sy-line').setAttribute('points', pts.join(' '));
-  $w('sy-area').setAttribute('points', '0,34 ' + pts.join(' ') + ' 100,34');
+  const line = pts.join(' ');
+  if (line === W.spark) return;
+  W.spark = line;
+  $w('sy-line').setAttribute('points', line);
+  $w('sy-area').setAttribute('points', '0,34 ' + line + ' 100,34');
 }
 function tick() {
   if (!L.settings.widgets) return;
@@ -612,13 +619,13 @@ function apply(s) {
   }
   glassPos(); renderCal(); tick();
   if (widgetTickTimer === null) widgetTickTimer = setInterval(tick, 1000);
-  const delay = s.performancePreset === 'low-power' ? 10000 : 3000;
+  const delay = s.performancePreset === 'low-power' ? 10000 : 5000;
   if (widgetStatsTimer === null || widgetStatsDelay !== delay) {
     clearInterval(widgetStatsTimer); widgetStatsDelay = delay;
     widgetStatsTimer = setInterval(stats, delay); stats();
   }
 }
-L.init().then(s => { apply(s); loadIcons(); setInterval(loadIcons, 15000); });
+L.init().then(s => { apply(s); loadIcons(); setInterval(loadIcons, 60000); });
 L.on('settings', apply);
 let wgSlideTimer = null;
 L.on('ui', m => {

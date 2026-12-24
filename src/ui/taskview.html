@@ -35,14 +35,18 @@
   .empty { position: fixed; inset: 0; display: grid; place-items: center; color: rgba(255,255,255,.7); font-size: 14px; }
   #hint { position: fixed; left: 0; right: 0; bottom: 14px; text-align: center; font-size: calc(12px * var(--ui-scale, 1)); color: rgba(255,255,255,.55); }
 </style></head><body>
-<div id="bg"></div><div id="wins" role="dialog" aria-label="Task view"></div><div id="hint">Click a window to switch to it · Esc to close</div>
+<div id="bg"></div><div id="wins" role="dialog" aria-label="Task view" data-i18n-aria="taskview"></div><div id="hint" data-i18n="overlay.click_a_window_to_switch_to_it_esc_to_close">Click a window to switch to it · Esc to close</div>
 <script src="js/lumina.js"></script>
 <script>
 const L = Lumina, $ = s => document.getElementById(s);
-let wins = [], closing = false, winsSig = '', closeAt = 0;
+let wins = [], closing = false, winsSig = '', closeAt = 0, tvToken = Date.now();
 
 function close() {
   if (closing) return; closing = true; closeAt = Date.now();
+  // Fresh capture token for the next open; while the view stays open the same
+  // URL is reused so re-renders hit the browser cache instead of re-running
+  // ImageMagick import for every window on every windows event.
+  tvToken = Date.now();
   document.querySelectorAll('.tw').forEach(el => el.classList.add('out'));
   setTimeout(() => L.native('taskview', { show: false }), 200);
 }
@@ -54,7 +58,7 @@ function render() {
     const icon = w.appId ? L.appIcon(w.appId) : (w.icon || '/ui/img/app-generic.svg');
     const shot = w.minimized
       ? `<img class="big" src="${L.esc(icon)}">`
-      : `<img class="shot" src="${L.tokenUrl('/api/winthumb?xid=' + w.xid + '&w=520&t=' + Date.now())}" onerror="this.className='big';this.src='${L.esc(icon)}'">`;
+      : `<img class="shot" src="${L.tokenUrl('/api/winthumb?xid=' + w.xid + '&w=520&t=' + tvToken)}" onerror="this.className='big';this.src='${L.esc(icon)}'">`;
     return `<div class="tw" data-i="${i}" data-xid="${w.xid}" style="animation-delay:${Math.min(i, 6) * 20}ms">
       <div class="h"><img src="${L.esc(icon)}" onerror="Lumina.imgFail(this,'img/app-generic.svg')"><span>${L.esc(w.title || w.app || 'Window')}</span>
       <button class="x" type="button" data-x="${i}" title="Close" aria-label="Close window">${L.icon('x')}</button></div>

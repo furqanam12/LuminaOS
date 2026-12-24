@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html class="dark"><head><meta charset="utf-8"><title>Lumina Rescue</title>
+<html class="dark"><head><meta charset="utf-8"><title data-i18n="rescue">Lumina Rescue</title>
 <link rel="stylesheet" href="/ui/css/lumina.css"><link rel="stylesheet" href="/ui/css/window.css">
 <style>
   .wrap { display: flex; flex-direction: column; height: 100%; background: var(--bg-win); }
@@ -29,40 +29,40 @@
 <div class="wrap">
   <div class="hero">
     <div class="icon"><img src="/ui/img/apps/rescue.svg" alt=""></div>
-    <div><h1>Lumina Rescue</h1><div class="muted">Let's get your computer working again — five recovery levels</div></div>
+    <div><h1 data-i18n="rescue">Lumina Rescue</h1><div class="muted" data-i18n="rescue.let_s_get_your_computer_working_again_five_r">Let's get your computer working again — five recovery levels</div></div>
   </div>
   <div class="content">
     <div class="banner" id="snapnote"></div>
 
-    <div class="lvl" id="l1"><div class="hd"><span><span class="num">1</span><h2>Interface recovery</h2></span><span class="pill" id="l1s">Checking…</span></div>
-      <div class="desc">Reset the dock, restore the default wallpaper, disable widgets and restore a safe appearance. Your settings are saved as a revision so you can undo this.</div>
+    <div class="lvl" id="l1"><div class="hd"><span><span class="num">1</span><h2 data-i18n="rescue.interface_recovery">Interface recovery</h2></span><span class="pill" id="l1s" data-i18n="overlay.checking">Checking…</span></div>
+      <div class="desc" data-i18n="rescue.reset_the_dock_restore_the_default_wallpaper">Reset the dock, restore the default wallpaper, disable widgets and restore a safe appearance. Your settings are saved as a revision so you can undo this.</div>
       <div class="warn" id="l1warn"></div>
-      <div class="rowbtns"><button class="btn primary" id="l1go">Reset interface</button></div>
+      <div class="rowbtns"><button class="btn primary" id="l1go" data-i18n="rescue.reset_interface">Reset interface</button></div>
       <div class="status" id="l1out"></div></div>
 
-    <div class="lvl" id="l2"><div class="hd"><span><span class="num">2</span><h2>Session recovery</h2></span><span class="pill" id="l2s">Checking…</span></div>
-      <div class="desc">Start a minimal session on the next boot, disable optional startup applications (moved, not deleted) and repair damaged settings.</div>
+    <div class="lvl" id="l2"><div class="hd"><span><span class="num">2</span><h2 data-i18n="rescue.session_recovery">Session recovery</h2></span><span class="pill" id="l2s" data-i18n="overlay.checking">Checking…</span></div>
+      <div class="desc" data-i18n="rescue.start_a_minimal_session_on_the_next_boot_dis">Start a minimal session on the next boot, disable optional startup applications (moved, not deleted) and repair damaged settings.</div>
       <div class="warn" id="l2warn"></div>
-      <div class="rowbtns"><button class="btn primary" id="l2go">Start session recovery</button></div>
+      <div class="rowbtns"><button class="btn primary" id="l2go" data-i18n="rescue.start_session_recovery">Start session recovery</button></div>
       <div class="status" id="l2out"></div></div>
 
-    <div class="lvl" id="l3"><div class="hd"><span><span class="num">3</span><h2>Operating system recovery</h2></span><span class="pill" id="l3s">Checking…</span></div>
-      <div class="desc">Repair interrupted package transactions, inspect installed kernels and check system snapshot status.</div>
+    <div class="lvl" id="l3"><div class="hd"><span><span class="num">3</span><h2 data-i18n="rescue.operating_system_recovery">Operating system recovery</h2></span><span class="pill" id="l3s" data-i18n="overlay.checking">Checking…</span></div>
+      <div class="desc" data-i18n="rescue.repair_interrupted_package_transactions_insp">Repair interrupted package transactions, inspect installed kernels and check system snapshot status.</div>
       <div class="warn" id="l3warn"></div>
-      <div class="rowbtns"><button class="btn primary" id="l3fix">Repair package updates</button><button class="btn" id="l3kern">List kernels</button><button class="btn" id="l3snap">Snapshot status</button></div>
+      <div class="rowbtns"><button class="btn primary" id="l3fix" data-i18n="rescue.repair_package_updates">Repair package updates</button><button class="btn" id="l3kern" data-i18n="rescue.list_kernels">List kernels</button><button class="btn" id="l3snap" data-i18n="rescue.snapshot_status">Snapshot status</button></div>
       <div class="out" id="l3out"></div></div>
 
-    <div class="lvl" id="l4"><div class="hd"><span><span class="num">4</span><h2>Personal data recovery</h2></span><span class="pill" id="l4s">Checking…</span></div>
-      <div class="desc">Restore from verified personal backups, recover Notepad drafts, and export diagnostics. Personal files are never deleted automatically.</div>
+    <div class="lvl" id="l4"><div class="hd"><span><span class="num">4</span><h2 data-i18n="rescue.personal_data_recovery">Personal data recovery</h2></span><span class="pill" id="l4s" data-i18n="overlay.checking">Checking…</span></div>
+      <div class="desc" data-i18n="rescue.restore_from_verified_personal_backups_recov">Restore from verified personal backups, recover Notepad drafts, and export diagnostics. Personal files are never deleted automatically.</div>
       <div class="warn" id="l4warn"></div>
       <div id="l4list"></div>
-      <div class="rowbtns" style="margin-top:8px"><button class="btn" id="l4diag">Export diagnostics</button><button class="btn" id="l4notes">Open Notepad drafts</button><button class="btn" id="l4maint">Open Maintenance</button></div>
+      <div class="rowbtns" style="margin-top:8px"><button class="btn" id="l4diag" data-i18n="rescue.export_diagnostics">Export diagnostics</button><button class="btn" id="l4notes" data-i18n="rescue.open_notepad_drafts">Open Notepad drafts</button><button class="btn" id="l4maint" data-i18n="rescue.open_maintenance">Open Maintenance</button></div>
       <div class="status" id="l4out"></div></div>
 
-    <div class="lvl" id="l5"><div class="hd"><span><span class="num">5</span><h2>Reinstallation</h2></span><span class="pill warn">Destructive if confirmed</span></div>
+    <div class="lvl" id="l5"><div class="hd"><span><span class="num">5</span><h2 data-i18n="rescue.reinstallation">Reinstallation</h2></span><span class="pill warn" data-i18n="rescue.destructive_if_confirmed">Destructive if confirmed</span></div>
       <div class="desc" id="l5desc"></div>
       <div class="warn" id="l5warn"></div>
-      <div class="rowbtns"><button class="btn danger" id="l5go">Launch installer</button></div>
+      <div class="rowbtns"><button class="btn danger" id="l5go" data-i18n="rescue.launch_installer">Launch installer</button></div>
       <div class="status" id="l5out"></div></div>
   </div>
 </div>

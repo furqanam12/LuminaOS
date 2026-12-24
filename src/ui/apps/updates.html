@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html class="dark"><head><meta charset="utf-8"><title>Update Centre</title>
+<html class="dark"><head><meta charset="utf-8"><title data-i18n="updates">Update Centre</title>
 <link rel="stylesheet" href="/ui/css/lumina.css"><link rel="stylesheet" href="/ui/css/window.css">
 <style>
   .wrap { display: flex; flex-direction: column; height: 100%; background: var(--bg-win); }
@@ -28,36 +28,36 @@
 <div class="wrap">
   <div class="hero">
     <div class="icon"><img src="/ui/img/apps/updates.svg" alt=""></div>
-    <div><h1>Update Centre</h1><div class="muted" id="sub">System and security updates</div></div>
+    <div><h1 data-i18n="updates">Update Centre</h1><div class="muted" id="sub" data-i18n="updates.system_and_security_updates">System and security updates</div></div>
   </div>
   <div class="content">
-    <div class="banner" id="channel-note">Checking release channel…</div>
+    <div class="banner" id="channel-note" data-i18n="updates.checking_release_channel">Checking release channel…</div>
     <div class="rowbtns">
-      <button class="btn primary" id="chk">Check for updates</button>
-      <button class="btn" id="ins" style="display:none">Install all</button>
+      <button class="btn primary" id="chk" data-i18n="about.check_for_updates">Check for updates</button>
+      <button class="btn" id="ins" style="display:none" data-i18n="updates.install_all">Install all</button>
       <label class="muted" style="font-size:12px;display:inline-flex;gap:6px;align-items:center"><input type="checkbox" id="prebak" checked> Create a personal backup first</label>
     </div>
     <div class="bar" id="bar"><i id="bar-fill"></i></div>
     <div class="msg" id="msg" role="status"></div>
 
-    <div class="h2">Pending updates</div>
-    <div class="card" style="padding:0" id="pending"><div class="item"><span class="d">Checking…</span></div></div>
+    <div class="h2" data-i18n="updates.pending_updates">Pending updates</div>
+    <div class="card" style="padding:0" id="pending"><div class="item"><span class="d" data-i18n="overlay.checking">Checking…</span></div></div>
 
-    <div class="h2" id="rec-h" style="display:none">Interrupted update</div>
+    <div class="h2" id="rec-h" style="display:none" data-i18n="updates.interrupted_update">Interrupted update</div>
     <div class="card" id="rec" style="display:none;padding:14px 16px;margin-bottom:12px">
-      <b>A previous update did not finish</b>
-      <div class="muted" style="margin:4px 0 10px;font-size:12px">Package consistency can be checked and repaired without touching your personal files.</div>
-      <button class="btn primary small" id="repair">Repair package updates</button>
+      <b data-i18n="updates.a_previous_update_did_not_finish">A previous update did not finish</b>
+      <div class="muted" style="margin:4px 0 10px;font-size:12px" data-i18n="updates.package_consistency_can_be_checked_and_repai">Package consistency can be checked and repaired without touching your personal files.</div>
+      <button class="btn primary small" id="repair" data-i18n="rescue.repair_package_updates">Repair package updates</button>
     </div>
 
-    <div class="h2">Automatic security updates</div>
+    <div class="h2" data-i18n="maintenance.automatic_security_updates_aria">Automatic security updates</div>
     <div class="card" style="padding:12px 14px"><div class="item" style="padding:0;border:0">
-      <span><b>Daily security updates</b><div class="d" id="au-mech">Checking…</div></span>
-      <input type="checkbox" id="au" aria-label="Automatic daily security updates">
+      <span><b data-i18n="updates.daily_security_updates">Daily security updates</b><div class="d" id="au-mech" data-i18n="overlay.checking">Checking…</div></span>
+      <input type="checkbox" id="au" aria-label="Automatic daily security updates" data-i18n-aria="maintenance.automatic_daily_security_updates">
     </div></div>
 
-    <div class="h2">Update history</div>
-    <div class="card" style="padding:0" id="history"><div class="item"><span class="d">Loading…</span></div></div>
+    <div class="h2" data-i18n="updates.update_history">Update history</div>
+    <div class="card" style="padding:0" id="history"><div class="item"><span class="d" data-i18n="loading">Loading…</span></div></div>
   </div>
 </div>
 <script src="/ui/js/lumina.js"></script><script src="/ui/js/window.js"></script>

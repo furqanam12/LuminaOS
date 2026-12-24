@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html class="dark"><head><meta charset="utf-8"><title>LuminaOS Universal Compatibility</title>
+<html class="dark"><head><meta charset="utf-8"><title data-i18n="compat.luminaos_universal_compatibility">LuminaOS Universal Compatibility</title>
 <link rel="stylesheet" href="/ui/css/lumina.css"><link rel="stylesheet" href="/ui/css/window.css">
 <style>
 .wrap { display: flex; flex-direction: column; height: 100%; background: var(--bg-win); }
@@ -32,99 +32,99 @@
 <div class="wrap">
   <div class="hero">
     <div>
-      <h1>Compatibility wizard</h1>
-      <p>Universal multi-platform app support: Windows (.exe), Linux (.deb, .AppImage, .flatpak, .snap, .rpm), Kali Linux Tools, and macOS alternatives.</p>
+      <h1 data-i18n="compat.compatibility_wizard">Compatibility wizard</h1>
+      <p data-i18n="compat.universal_multi_platform_app_support_windows">Universal multi-platform app support: Windows (.exe), Linux (.deb, .AppImage, .flatpak, .snap, .rpm), Kali Linux Tools, and macOS alternatives.</p>
     </div>
-    <button class="btn small" id="termfix-top">Terminal Health & Fix</button>
+    <button class="btn small" id="termfix-top" data-i18n="compat.terminal_health_fix">Terminal Health & Fix</button>
   </div>
 
   <div class="tabs">
-    <div class="tab active" data-tab="all">All Platforms</div>
-    <div class="tab" data-tab="centre">Compatibility Centre</div>
-    <div class="tab" data-tab="windows">Windows (.exe/.msi)</div>
-    <div class="tab" data-tab="linux">Linux Formats</div>
-    <div class="tab" data-tab="kali">Kali Linux & Security</div>
-    <div class="tab" data-tab="mac">macOS Apps</div>
-    <div class="tab" data-tab="android">Android (APK)</div>
+    <div class="tab active" data-tab="all" data-i18n="compat.all_platforms">All Platforms</div>
+    <div class="tab" data-tab="centre" data-i18n="compat.compatibility_centre">Compatibility Centre</div>
+    <div class="tab" data-tab="windows" data-i18n="compat.windows_exe_msi">Windows (.exe/.msi)</div>
+    <div class="tab" data-tab="linux" data-i18n="compat.linux_formats">Linux Formats</div>
+    <div class="tab" data-tab="kali" data-i18n="compat.kali_linux_security">Kali Linux & Security</div>
+    <div class="tab" data-tab="mac" data-i18n="compat.macos_apps">macOS Apps</div>
+    <div class="tab" data-tab="android" data-i18n="compat.android_apk">Android (APK)</div>
   </div>
 
   <div class="body">
-    <div class="banner" id="topbanner">Universal application layer active: double-click software packages from Files or the Store to automatically install them.</div>
+    <div class="banner" id="topbanner" data-i18n="compat.universal_application_layer_active_double_cl">Universal application layer active: double-click software packages from Files or the Store to automatically install them.</div>
 
     <!-- Compatibility Centre: honest status labels, profiles, gating, associations -->
     <div class="card tab-sec" data-cat="centre">
-      <h2>Compatibility Centre</h2>
-      <p>Status labels describe the tested environment. "Unknown" means not tested — never a claim that it should work.</p>
-      <div id="centre">Loading compatibility centre…</div>
-      <div style="margin-top:12px"><button class="btn small" id="export-report">Export compatibility report</button></div>
+      <h2 data-i18n="compat.compatibility_centre">Compatibility Centre</h2>
+      <p data-i18n="compat.status_labels_describe_the_tested_environmen">Status labels describe the tested environment. "Unknown" means not tested — never a claim that it should work.</p>
+      <div id="centre" data-i18n="compat.loading_compatibility_centre">Loading compatibility centre…</div>
+      <div style="margin-top:12px"><button class="btn small" id="export-report" data-i18n="compat.export_compatibility_report">Export compatibility report</button></div>
     </div>
 
     <!-- Section 1: System Checks -->
     <div class="card tab-sec" data-cat="all">
-      <h2>1. Check this system</h2>
-      <p>Core environment checks before configuring compatibility layers.</p>
-      <div id="checks">Checking…</div>
+      <h2 data-i18n="compat.1_check_this_system">1. Check this system</h2>
+      <p data-i18n="compat.core_environment_checks_before_configuring_c">Core environment checks before configuring compatibility layers.</p>
+      <div id="checks" data-i18n="overlay.checking">Checking…</div>
     </div>
 
     <!-- Section 2: Windows programs -->
     <div class="card tab-sec" data-cat="windows">
-      <h2>2. Windows programs (.exe, .msi, .bat)</h2>
-      <p>Wine runs many Windows desktop applications; compatibility and performance vary by app. Double-click any .exe in Files to start.</p>
+      <h2 data-i18n="compat.2_windows_programs_exe_msi_bat">2. Windows programs (.exe, .msi, .bat)</h2>
+      <p data-i18n="compat.wine_runs_many_windows_desktop_applications">Wine runs many Windows desktop applications; compatibility and performance vary by app. Double-click any .exe in Files to start.</p>
       <div id="wine"></div>
       <div class="acts">
-        <button class="btn primary" id="wineset">Set up Wine</button>
-        <button class="btn" id="winecfg">Wine settings</button>
-        <button class="btn" id="winetricks">Winetricks (DLLs & Fonts)</button>
-        <button class="btn" id="winefull">Install Wine Multiarch</button>
+        <button class="btn primary" id="wineset" data-i18n="compat.set_up_wine">Set up Wine</button>
+        <button class="btn" id="winecfg" data-i18n="compat.wine_settings">Wine settings</button>
+        <button class="btn" id="winetricks" data-i18n="compat.winetricks_dlls_fonts">Winetricks (DLLs & Fonts)</button>
+        <button class="btn" id="winefull" data-i18n="compat.install_wine_multiarch">Install Wine Multiarch</button>
       </div>
     </div>
 
     <!-- Section 3: Kali Linux Suite & Terminal -->
     <div class="card tab-sec" data-cat="kali">
-      <h2>3. Kali Linux Suite & Security Terminal</h2>
-      <p>Run Kali Linux penetration testing and security tools (Nmap, Wireshark, Metasploit, Burp Suite, John) with dedicated Kali terminal.</p>
+      <h2 data-i18n="compat.3_kali_linux_suite_security_terminal">3. Kali Linux Suite & Security Terminal</h2>
+      <p data-i18n="compat.run_kali_linux_penetration_testing_and_secur">Run Kali Linux penetration testing and security tools (Nmap, Wireshark, Metasploit, Burp Suite, John) with dedicated Kali terminal.</p>
       <div id="kali"></div>
       <div class="acts">
-        <button class="btn primary" id="kaliterm">Open Kali Terminal</button>
-        <button class="btn" id="kalisetup">Configure Kali Repositories</button>
-        <button class="btn" id="kalitools">Install Top 10 Kali Tools</button>
-        <button class="btn" id="termrepair">Repair Terminal Launchers</button>
+        <button class="btn primary" id="kaliterm" data-i18n="compat.open_kali_terminal">Open Kali Terminal</button>
+        <button class="btn" id="kalisetup" data-i18n="compat.configure_kali_repositories">Configure Kali Repositories</button>
+        <button class="btn" id="kalitools" data-i18n="compat.install_top_10_kali_tools">Install Top 10 Kali Tools</button>
+        <button class="btn" id="termrepair" data-i18n="compat.repair_terminal_launchers">Repair Terminal Launchers</button>
       </div>
     </div>
 
     <!-- Section 4: Universal Linux applications -->
     <div class="card tab-sec" data-cat="linux">
-      <h2>4. Flatpak, AppImage, Snap & RPM Linux apps</h2>
-      <p>Flatpak extends the Lumina Store with thousands of sandboxed Flathub apps. AppImages run portably with zero installation.</p>
+      <h2 data-i18n="compat.4_flatpak_appimage_snap_rpm_linux_apps">4. Flatpak, AppImage, Snap & RPM Linux apps</h2>
+      <p data-i18n="compat.flatpak_extends_the_lumina_store_with_thousa">Flatpak extends the Lumina Store with thousands of sandboxed Flathub apps. AppImages run portably with zero installation.</p>
       <div id="linuxapps"></div>
       <div class="acts">
-        <button class="btn primary" id="flatstore">Open Store</button>
-        <button class="btn" id="flatset">Configure Flatpak & Flathub</button>
-        <button class="btn" id="appimageset">Enable AppImage Runner</button>
-        <button class="btn" id="snapset">Set up Snapcraft</button>
+        <button class="btn primary" id="flatstore" data-i18n="check.open_store">Open Store</button>
+        <button class="btn" id="flatset" data-i18n="compat.configure_flatpak_flathub">Configure Flatpak & Flathub</button>
+        <button class="btn" id="appimageset" data-i18n="compat.enable_appimage_runner">Enable AppImage Runner</button>
+        <button class="btn" id="snapset" data-i18n="compat.set_up_snapcraft">Set up Snapcraft</button>
       </div>
     </div>
 
     <!-- Section 5: macOS Applications -->
     <div class="card tab-sec" data-cat="mac">
-      <h2>5. macOS applications (.dmg, .pkg, Mach-O)</h2>
-      <p>macOS apps use Apple Cocoa and Mach-O formats. LuminaOS can inspect DMG archives and suggests Linux native equivalents; it does not include a macOS runtime.</p>
+      <h2 data-i18n="compat.5_macos_applications_dmg_pkg_mach_o">5. macOS applications (.dmg, .pkg, Mach-O)</h2>
+      <p data-i18n="compat.macos_apps_use_apple_cocoa_and_mach_o_format">macOS apps use Apple Cocoa and Mach-O formats. LuminaOS can inspect DMG archives and suggests Linux native equivalents; it does not include a macOS runtime.</p>
       <div id="macapps"></div>
       <div class="acts">
-        <button class="btn" id="macinfo">Darling Translation Info</button>
-        <button class="btn" id="macextract">Inspect DMG Archive</button>
-        <button class="btn primary" id="macalt">Find Native App Equivalent</button>
+        <button class="btn" id="macinfo" data-i18n="compat.darling_translation_info">Darling Translation Info</button>
+        <button class="btn" id="macextract" data-i18n="compat.inspect_dmg_archive">Inspect DMG Archive</button>
+        <button class="btn primary" id="macalt" data-i18n="compat.find_native_app_equivalent">Find Native App Equivalent</button>
       </div>
     </div>
 
     <!-- Section 6: Android applications -->
     <div class="card tab-sec" data-cat="android">
-      <h2>6. Android applications (Waydroid)</h2>
-      <p>Waydroid runs Android apps in a container. It needs binder kernel support and works on an installed system. On an X11 desktop LuminaOS opens a nested Weston window automatically through the Android apps launcher. It is not available in the live session.</p>
+      <h2 data-i18n="compat.6_android_applications_waydroid">6. Android applications (Waydroid)</h2>
+      <p data-i18n="compat.waydroid_runs_android_apps_in_a_container_it">Waydroid runs Android apps in a container. It needs binder kernel support and works on an installed system. On an X11 desktop LuminaOS opens a nested Weston window automatically through the Android apps launcher. It is not available in the live session.</p>
       <div id="android"></div>
       <div class="acts">
-        <button class="btn primary" id="androidset">Set up Android support</button>
-        <button class="btn" id="androidopen">Open Android apps</button>
+        <button class="btn primary" id="androidset" data-i18n="compat.set_up_android_support">Set up Android support</button>
+        <button class="btn" id="androidopen" data-i18n="compat.open_android_apps">Open Android apps</button>
       </div>
     </div>
 
@@ -133,9 +133,9 @@
   </div>
 
   <div class="foot">
-    <span class="muted" id="summary">Checking compatibility…</span>
-    <button class="btn" id="termquick">Test Terminal</button>
-    <button class="btn primary" id="done">Done</button>
+    <span class="muted" id="summary" data-i18n="compat.checking_compatibility">Checking compatibility…</span>
+    <button class="btn" id="termquick" data-i18n="compat.test_terminal">Test Terminal</button>
+    <button class="btn primary" id="done" data-i18n="check.done">Done</button>
   </div>
 </div>
 

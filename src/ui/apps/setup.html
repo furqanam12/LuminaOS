@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html class="dark"><head><meta charset="utf-8"><title>LuminaOS setup</title>
+<html class="dark"><head><meta charset="utf-8"><title data-i18n="setup.luminaos_setup">LuminaOS setup</title>
 <link rel="stylesheet" href="/ui/css/lumina.css"><link rel="stylesheet" href="/ui/css/window.css">
 <style>
 body { font-size: 13px; }
@@ -34,47 +34,47 @@ h2 { margin: 0 0 6px; font-size: 17px; font-weight: 600; }
 [hidden] { display: none !important; }
 </style></head><body>
 <div class="wrap">
-  <div class="hero"><h1>Set up LuminaOS</h1><p>A short, optional setup for your installed system. You can change every setting later.</p></div>
-  <div class="note" id="liveNote" hidden><span id="liveText"></span> <button class="btn small" id="installLive">Install LuminaOS</button></div>
+  <div class="hero"><h1 data-i18n="setup.set_up_luminaos">Set up LuminaOS</h1><p data-i18n="setup.a_short_optional_setup_for_your_installed_sy">A short, optional setup for your installed system. You can change every setting later.</p></div>
+  <div class="note" id="liveNote" hidden><span id="liveText"></span> <button class="btn small" id="installLive" data-i18n="setup.install_luminaos">Install LuminaOS</button></div>
   <div class="error" id="errorBox" hidden></div>
   <div class="body">
     <section class="step on" data-step="0">
-      <h2>Secure your account</h2>
-      <p class="hint">Leave the new password blank to keep the password you entered during installation.</p>
+      <h2 data-i18n="setup.secure_your_account">Secure your account</h2>
+      <p class="hint" data-i18n="setup.leave_the_new_password_blank_to_keep_the_pas">Leave the new password blank to keep the password you entered during installation.</p>
       <div class="card">
-        <div class="rowline"><span>Signed in as</span><b id="userVal">—</b></div>
-        <div class="field"><label for="cur">Current password</label><input class="input" id="cur" type="password" autocomplete="current-password"></div>
-        <div class="field"><label for="pw1">New password</label><input class="input" id="pw1" type="password" autocomplete="new-password"><small>Use at least 8 characters.</small></div>
-        <div class="field"><label for="pw2">Confirm new password</label><input class="input" id="pw2" type="password" autocomplete="new-password"></div>
+        <div class="rowline"><span data-i18n="setup.signed_in_as">Signed in as</span><b id="userVal">—</b></div>
+        <div class="field"><label for="cur" data-i18n="setup.current_password">Current password</label><input class="input" id="cur" type="password" autocomplete="current-password"></div>
+        <div class="field"><label for="pw1" data-i18n="setup.new_password">New password</label><input class="input" id="pw1" type="password" autocomplete="new-password"><small data-i18n="setup.use_at_least_8_characters">Use at least 8 characters.</small></div>
+        <div class="field"><label for="pw2" data-i18n="setup.confirm_new_password">Confirm new password</label><input class="input" id="pw2" type="password" autocomplete="new-password"></div>
       </div>
     </section>
     <section class="step" data-step="1">
-      <h2>Name this device</h2>
-      <p class="hint">The name appears on your network and in Settings → About.</p>
-      <div class="card"><div class="field"><label for="host">Device name</label><input class="input" id="host" maxlength="63"><small>Letters, numbers and hyphens only.</small></div></div>
+      <h2 data-i18n="setup.name_this_device">Name this device</h2>
+      <p class="hint" data-i18n="setup.the_name_appears_on_your_network_and_in_sett">The name appears on your network and in Settings → About.</p>
+      <div class="card"><div class="field"><label for="host" data-i18n="setup.device_name">Device name</label><input class="input" id="host" maxlength="63"><small data-i18n="setup.letters_numbers_and_hyphens_only">Letters, numbers and hyphens only.</small></div></div>
     </section>
     <section class="step" data-step="2">
-      <h2>Region and time</h2>
-      <p class="hint">Choose your time zone so the clock and updates use the correct local time.</p>
-      <div class="card"><div class="field"><label for="zone">Time zone</label><select class="input" id="zone"></select></div></div>
+      <h2 data-i18n="setup.region_and_time">Region and time</h2>
+      <p class="hint" data-i18n="setup.choose_your_time_zone_so_the_clock_and_updat">Choose your time zone so the clock and updates use the correct local time.</p>
+      <div class="card"><div class="field"><label for="zone" data-i18n="setup.time_zone">Time zone</label><select class="input" id="zone"></select></div></div>
     </section>
     <section class="step" data-step="3">
-      <h2>Make it yours</h2>
-      <p class="hint">These choices are saved with your Lumina settings.</p>
+      <h2 data-i18n="setup.make_it_yours">Make it yours</h2>
+      <p class="hint" data-i18n="setup.these_choices_are_saved_with_your_lumina_set">These choices are saved with your Lumina settings.</p>
       <div class="card">
-        <div class="field"><label for="theme">Appearance</label><select class="input" id="theme"><option value="dark">Dark</option><option value="light">Light</option></select></div>
-        <div class="field"><label for="accent">Accent colour</label><select class="input" id="accent"><option value="#ff375f">Pink</option><option value="#0a84ff">Blue</option><option value="#30d158">Green</option><option value="#ff9f0a">Orange</option><option value="#bf5af2">Purple</option></select></div>
-        <div class="field"><label for="preset">Performance</label><select class="input" id="preset"><option value="balanced">Balanced — full visual effects</option><option value="low-power">VM / low-power — fewer effects</option><option value="custom">Custom — keep my choices</option></select></div>
+        <div class="field"><label for="theme" data-i18n="setup.appearance">Appearance</label><select class="input" id="theme"><option value="dark" data-i18n="setup.dark">Dark</option><option value="light" data-i18n="setup.light">Light</option></select></div>
+        <div class="field"><label for="accent" data-i18n="setup.accent_colour">Accent colour</label><select class="input" id="accent"><option value="#ff375f" data-i18n="setup.pink">Pink</option><option value="#0a84ff" data-i18n="setup.blue">Blue</option><option value="#30d158" data-i18n="setup.green">Green</option><option value="#ff9f0a" data-i18n="setup.orange">Orange</option><option value="#bf5af2" data-i18n="setup.purple">Purple</option></select></div>
+        <div class="field"><label for="preset">Performance</label><select class="input" id="preset"><option value="balanced" data-i18n="setup.balanced_full_visual_effects">Balanced — full visual effects</option><option value="low-power" data-i18n="setup.vm_low_power_fewer_effects">VM / low-power — fewer effects</option><option value="custom" data-i18n="setup.custom_keep_my_choices">Custom — keep my choices</option></select></div>
       </div>
     </section>
     <section class="step" data-step="4">
-      <h2>You're ready</h2>
-      <p class="hint">This final check confirms that the installed system has the expected Lumina components and recovery option.</p>
-      <div class="card"><div class="checks" id="checks">Checking your system…</div></div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" id="finish">Finish setup</button><button class="btn" id="essentials">Get Store essentials</button></div>
+      <h2 data-i18n="setup.you_re_ready">You're ready</h2>
+      <p class="hint" data-i18n="setup.this_final_check_confirms_that_the_installed">This final check confirms that the installed system has the expected Lumina components and recovery option.</p>
+      <div class="card"><div class="checks" id="checks" data-i18n="setup.checking_your_system">Checking your system…</div></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" id="finish" data-i18n="setup.finish_setup">Finish setup</button><button class="btn" id="essentials" data-i18n="setup.get_store_essentials">Get Store essentials</button></div>
     </section>
   </div>
-  <div class="foot"><button class="btn ghost" id="skip">Skip</button><div class="sp"></div><div class="dots" id="dots"></div><div class="sp"></div><button class="btn" id="prev">Back</button><button class="btn primary" id="next">Next</button></div>
+  <div class="foot"><button class="btn ghost" id="skip" data-i18n="setup.skip">Skip</button><div class="sp"></div><div class="dots" id="dots"></div><div class="sp"></div><button class="btn" id="prev" data-i18n="setup.back">Back</button><button class="btn primary" id="next" data-i18n="notepad.next">Next</button></div>
 </div>
 <script src="/ui/js/lumina.js"></script><script src="/ui/js/window.js"></script>
 <script>

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html class="dark"><head><meta charset="utf-8"><title>Maintenance &amp; Recovery</title>
+<html class="dark"><head><meta charset="utf-8"><title data-i18n="maintenance">Maintenance &amp; Recovery</title>
 <link rel="stylesheet" href="/ui/css/lumina.css"><link rel="stylesheet" href="/ui/css/window.css">
 <style>
   .wrap { display: flex; flex-direction: column; height: 100%; background: var(--bg-win); }
@@ -37,7 +37,7 @@
 <div class="wrap">
   <div class="hero">
     <div class="icon"><img src="/ui/img/apps/maintenance.svg" alt=""></div>
-    <div><h1>Maintenance &amp; Recovery</h1><div class="muted" id="sub">Personal backups, system snapshots and update settings</div></div>
+    <div><h1 data-i18n="maintenance">Maintenance &amp; Recovery</h1><div class="muted" id="sub" data-i18n="maintenance.personal_backups_system_snapshots_and_update">Personal backups, system snapshots and update settings</div></div>
   </div>
   <div class="content">
     <div class="h2" id="h-personal"></div>
@@ -45,13 +45,13 @@
     <div class="card" style="padding:14px 16px">
       <div class="scope-grid" id="scopes"></div>
       <div class="destrow">
-        <label for="dest" class="muted" style="font-size:12px">Save to</label>
-        <input class="input" id="dest" type="text" spellcheck="false" aria-label="Backup destination path">
+        <label for="dest" class="muted" style="font-size:12px" data-i18n="maintenance.save_to">Save to</label>
+        <input class="input" id="dest" type="text" spellcheck="false" aria-label="Backup destination path" data-i18n-aria="maintenance.backup_destination_path_aria">
         <button class="btn primary" id="mkb" type="button"></button>
-        <button class="btn" id="rst" type="button">Restore from file…</button>
+        <button class="btn" id="rst" type="button" data-i18n="maintenance.restore_from_file">Restore from file…</button>
       </div>
       <div class="prog" id="prog" aria-live="polite">
-        <div class="top"><b id="prog-title">Working…</b><button class="btn small" id="prog-cancel" type="button" style="display:none">Cancel</button></div>
+        <div class="top"><b id="prog-title" data-i18n="maintenance.working">Working…</b><button class="btn small" id="prog-cancel" type="button" style="display:none" data-i18n="cancel">Cancel</button></div>
         <div class="bar" id="prog-bar"><i id="prog-fill"></i></div>
         <div class="meta"><span id="prog-detail"></span><span id="prog-eta"></span></div>
       </div>
@@ -59,17 +59,17 @@
     </div>
 
     <div class="h2" id="h-backups"></div>
-    <div class="card" style="padding:0" id="backups"><div class="item"><span class="d">Loading backups…</span></div></div>
+    <div class="card" style="padding:0" id="backups"><div class="item"><span class="d" data-i18n="maintenance.loading_backups">Loading backups…</span></div></div>
 
     <div class="h2" id="h-snapshots"></div>
-    <p class="explain">System snapshots (btrfs) let you roll back operating-system files. They are <b>not</b> a backup of your Documents or Pictures — use a personal backup for those.</p>
-    <div class="card" style="padding:0" id="snapshots"><div class="item"><span class="d">Loading snapshots…</span></div></div>
+    <p class="explain">System snapshots (btrfs) let you roll back operating-system files. They are <b data-i18n="maintenance.not">not</b> a backup of your Documents or Pictures — use a personal backup for those.</p>
+    <div class="card" style="padding:0" id="snapshots"><div class="item"><span class="d" data-i18n="maintenance.loading_snapshots">Loading snapshots…</span></div></div>
 
     <div class="h2" id="h-updates"></div>
     <div class="card" style="padding:12px 14px">
       <div class="switchrow">
-        <span><b>Automatic daily security updates</b><div class="d" id="au-mech">Checking…</div></span>
-        <input type="checkbox" id="au" aria-label="Automatic security updates">
+        <span><b data-i18n="maintenance.automatic_daily_security_updates">Automatic daily security updates</b><div class="d" id="au-mech" data-i18n="overlay.checking">Checking…</div></span>
+        <input type="checkbox" id="au" aria-label="Automatic security updates" data-i18n-aria="maintenance.automatic_security_updates_aria">
       </div>
     </div>
 

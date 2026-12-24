@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html class="dark"><head><meta charset="utf-8"><title>AI Assistant</title>
+<html class="dark"><head><meta charset="utf-8"><title data-i18n="ai">AI Assistant</title>
 <link rel="stylesheet" href="/ui/css/lumina.css"><link rel="stylesheet" href="/ui/css/window.css">
 <style>
   .wrap { display: flex; flex-direction: column; height: 100%; background: var(--bg-win); }
@@ -53,21 +53,21 @@
 <div class="wrap">
   <div class="hero">
     <div class="icon"><img src="/ui/img/apps/ai-assistant.svg" alt=""></div>
-    <div><h1>AI Assistant</h1><div class="sub">Optional assistant &middot; local read-only checks work offline</div></div>
+    <div><h1 data-i18n="ai">AI Assistant</h1><div class="sub" data-i18n="ai.optional_assistant_local_read_only_checks_wo">Optional assistant &middot; local read-only checks work offline</div></div>
     <div class="spacer"></div>
-    <div class="status" aria-live="polite"><span class="status-dot offline" id="status-dot"></span><span id="status-text">Checking…</span></div>
-    <button class="btn small" id="setup-api" type="button" title="Configure or replace your Nous Portal API key"></button>
-    <button class="btn small" id="clear-api" type="button" style="display:none" title="Remove the saved API key"></button>
-    <button class="btn small" id="refresh-models" type="button" title="Re-check connection and refresh models" aria-label="Refresh"></button>
+    <div class="status" aria-live="polite"><span class="status-dot offline" id="status-dot"></span><span id="status-text" data-i18n="overlay.checking">Checking…</span></div>
+    <button class="btn small" id="setup-api" type="button" title="Configure or replace your Nous Portal API key" data-i18n-title="ai.configure_or_replace_your_nous_portal_api_ke_title"></button>
+    <button class="btn small" id="clear-api" type="button" style="display:none" title="Remove the saved API key" data-i18n-title="ai.remove_the_saved_api_key_title"></button>
+    <button class="btn small" id="refresh-models" type="button" title="Re-check connection and refresh models" aria-label="Refresh" data-i18n-title="ai.re_check_connection_and_refresh_models_title" data-i18n-aria="refresh"></button>
   </div>
 
   <div class="notice" id="privacy-note">
-    <b>Optional cloud assistant.</b> Only the chat messages you send are transmitted to Nous Portal over HTTPS; nothing is uploaded automatically and the assistant is never required for LuminaOS features. You can remove the key at any time.
+    <b data-i18n="ai.optional_cloud_assistant">Optional cloud assistant.</b> Only the chat messages you send are transmitted to Nous Portal over HTTPS; nothing is uploaded automatically and the assistant is never required for LuminaOS features. You can remove the key at any time.
   </div>
 
   <div class="local" id="local-checks">
-    <h2>Local diagnostics &mdash; no API key or internet needed</h2>
-    <div class="hint">Read-only checks run by LuminaOS itself. Each one asks for confirmation first and never changes your system.</div>
+    <h2 data-i18n="ai.local_diagnostics_no_api_key_or_internet_nee">Local diagnostics &mdash; no API key or internet needed</h2>
+    <div class="hint" data-i18n="ai.read_only_checks_run_by_luminaos_itself_each">Read-only checks run by LuminaOS itself. Each one asks for confirmation first and never changes your system.</div>
     <div class="local-row" id="local-btns">
       <button class="btn small" type="button" data-action="system_info"></button>
       <button class="btn small" type="button" data-action="memory_info"></button>
@@ -79,11 +79,11 @@
   </div>
 
   <div class="keyhint" id="api-warning">
-    <b>Cloud chat needs a Nous Portal API key.</b> Local diagnostics above still work without one.
-    Get a key from the Nous Portal, then click <b>Set up key</b>. Check current plan limits and pricing on the portal itself.
+    <b data-i18n="ai.cloud_chat_needs_a_nous_portal_api_key">Cloud chat needs a Nous Portal API key.</b> Local diagnostics above still work without one.
+    Get a key from the Nous Portal, then click <b data-i18n="ai.set_up_key">Set up key</b>. Check current plan limits and pricing on the portal itself.
     <div class="row">
-      <button class="btn small primary" id="open-portal" type="button">Open Nous Portal API keys</button>
-      <button class="btn small" id="setup-api-2" type="button">Set up key</button>
+      <button class="btn small primary" id="open-portal" type="button" data-i18n="ai.open_nous_portal_api_keys">Open Nous Portal API keys</button>
+      <button class="btn small" id="setup-api-2" type="button" data-i18n="ai.set_up_key">Set up key</button>
     </div>
   </div>
 
@@ -91,13 +91,13 @@
 
   <div class="composer">
     <div class="composer-top">
-      <label for="model-select" class="sub" style="font-size:12px;color:var(--fg-2)">Cloud model</label>
-      <select id="model-select" aria-label="Cloud model" disabled><option>Loading…</option></select>
+      <label for="model-select" class="sub" style="font-size:12px;color:var(--fg-2)" data-i18n="ai.cloud_model">Cloud model</label>
+      <select id="model-select" aria-label="Cloud model" disabled data-i18n-aria="ai.cloud_model"><option data-i18n="loading">Loading…</option></select>
       <span class="sub" id="model-note" style="font-size:11.5px;color:var(--fg-2)"></span>
     </div>
     <div class="inputrow">
-      <textarea id="msg-input" rows="1" placeholder="Ask the cloud assistant… (requires an API key)" aria-label="Message" disabled></textarea>
-      <button class="send" id="send-btn" type="button" aria-label="Send message" disabled></button>
+      <textarea id="msg-input" rows="1" placeholder="Ask the cloud assistant… (requires an API key)" aria-label="Message" disabled data-i18n-placeholder="ai.ask_the_cloud_assistant_requires_an_api_key_ph" data-i18n-aria="ai.message_aria"></textarea>
+      <button class="send" id="send-btn" type="button" aria-label="Send message" disabled data-i18n-aria="ai.send_message_aria"></button>
     </div>
   </div>
 </div>

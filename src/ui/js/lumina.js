@@ -140,13 +140,57 @@
     en: { welcome: 'Welcome', settings: 'Settings', cancel: 'Cancel', save: 'Save', ok: 'OK', yes: 'Yes', no: 'No' },
     ur: { welcome: 'خوش آمدید', settings: 'ترتیبات', cancel: 'منسوخ', save: 'محفوظ کریں', ok: 'ٹھیک ہے', yes: 'ہاں', no: 'نہیں' }
   };
+  // App ids -> catalogue keys, so the shell can show app names in the chosen
+  // language even though the desktop entries are read under the session locale.
+  const APP_KEYS = {
+    about: 'about', 'ai-assistant': 'ai', android: 'app.android', calculator: 'calculator', check: 'app.check',
+    compat: 'app.compat', files: 'files', install: 'app.install', 'kali-terminal': 'app.kali_terminal',
+    maintenance: 'maintenance', notepad: 'notepad', performance: 'performance', photos: 'photos', rescue: 'rescue',
+    security: 'security', settings: 'settings', setup: 'app.setup', snip: 'snip', store: 'store', taskmgr: 'taskmgr',
+    terminal: 'app.terminal', updates: 'updates', welcome: 'welcome',
+  };
   const L = window.Lumina = {
     icon, icons: P, qs, settings: null, sys: null, geom: null, listeners: {}, ready: false,
     win: qs.get('win') || '',
-    /** Simple translation helper. Usage: L.t('welcome') */
-    t(key) {
+    /** Translation helper. Usage: L.t('welcome') or L.t('files.items', {n: 3}) */
+    t(key, vars) {
       const lang = (this.settings && this.settings.language) || 'en';
-      return (TRANSLATIONS[lang] || TRANSLATIONS.en)[key] || key;
+      const cat = TRANSLATIONS[lang] || {};
+      let s = cat[key];
+      if (s == null) s = (TRANSLATIONS.en || {})[key];
+      if (s == null) s = key;
+      if (vars) s = String(s).replace(/\{(\w+)\}/g, (m, k) => (vars[k] != null ? vars[k] : m));
+      return s;
+    },
+    /** Translate with an English fallback for keys the catalogue does not have yet. */
+    tr(key, fallback, vars) {
+      const v = this.t(key, vars);
+      return v && v !== key ? v : (fallback != null ? fallback : key);
+    },
+    lang() { return (this.settings && this.settings.language) || 'en'; },
+    isRTL() { return this.lang() === 'ur'; },
+    /** Localised app name for an /api/apps entry (or an app id). */
+    appName(app) {
+      const id = typeof app === 'string' ? app : (app && app.id) || '';
+      const raw = typeof app === 'string' ? app : ((app && (app.name || app.id)) || '');
+      const key = APP_KEYS[String(id).replace(/^lumina-/, '').replace(/\.desktop$/, '')];
+      if (key) { const v = this.t(key); if (v && v !== key) return v; }
+      return raw;
+    },
+    /** Translate static markup: [data-i18n], [data-i18n-title], [data-i18n-placeholder], [data-i18n-aria], [data-i18n-html]. */
+    applyI18n(root) {
+      const scope = root && typeof root.querySelectorAll === 'function' ? root : document;
+      const each = (sel, fn) => scope.querySelectorAll(sel).forEach(el => {
+        const k = el.getAttribute(sel.slice(1, -1));
+        if (!k) return;
+        const v = this.t(k);
+        if (v !== k) fn(el, v);
+      });
+      each('[data-i18n]', (el, v) => { el.textContent = v; });
+      each('[data-i18n-html]', (el, v) => { el.innerHTML = v; });
+      each('[data-i18n-title]', (el, v) => { el.title = v; });
+      each('[data-i18n-placeholder]', (el, v) => { el.placeholder = v; });
+      each('[data-i18n-aria]', (el, v) => { el.setAttribute('aria-label', v); });
     },
     async get(path, params) {
       const u = new URL(path, location.origin);
@@ -335,6 +379,13 @@
       h.setAttribute('dir', lang === 'ur' ? 'rtl' : 'ltr');
       document.body.setAttribute('lang', lang);
       document.body.setAttribute('dir', lang === 'ur' ? 'rtl' : 'ltr');
+      // Re-translate static markup and let pages re-render dynamic text when
+      // the language changes (or on the first settings load).
+      if (this._lang !== lang) {
+        this._lang = lang;
+        this.applyI18n();
+        this.emit('i18n', { language: lang, rtl: lang === 'ur' });
+      }
       const scale = Math.max(80, Math.min(150, Number(s.uiScale) || 100)) / 100;
       h.style.setProperty('--ui-scale', String(scale));
       // Scale app windows only. Shell windows are positioned with screen
@@ -355,7 +406,12 @@
       const wv = encodeURIComponent(s.wallpaper);
       const wurl = this.tokenUrl("/api/wallpaper/file?name=" + wv);
       const sw = (this.geom && this.geom.w) || screen.width, sh = (this.geom && this.geom.h) || screen.height;
-      const burl = this.tokenUrl(`/api/wallpaper/blur?name=${wv}&theme=${encodeURIComponent(s.theme || "dark")}&w=${sw}&h=${sh}`);
+      // Narrow shell strips (top bar, dock) only need a half-resolution blur:
+      // CSS scales it back to screen size, and decoding a quarter of the
+      // pixels saves ~5 MB per window on software rendering.
+      const bs = Number(h.dataset.blurScale) || 1;
+      const bw = Math.max(1, Math.round(sw * bs)), bh = Math.max(1, Math.round(sh * bs));
+      const burl = this.tokenUrl(`/api/wallpaper/blur?name=${wv}&theme=${encodeURIComponent(s.theme || "dark")}&w=${bw}&h=${bh}`);
       h.style.setProperty('--wall-blur', s.transparency === false ? 'none' : `url("${burl}")`);
       h.style.setProperty('--wall', `url("${wurl}")`);
       const themeKey = s.theme + '|' + s.accent;
@@ -455,7 +511,7 @@
       }
       // Load full English + Urdu catalogues from the local API (Master Plan 41)
       this.get('/api/i18n').then(b => {
-        if (b && b.languages) { Object.assign(TRANSLATIONS, b.languages); this.emit('i18n', b); }
+        if (b && b.languages) { Object.assign(TRANSLATIONS, b.languages); this.applyI18n(); this.emit('i18n', b); }
       }).catch(() => {});
       this.applySettings();
       this.connect();
@@ -485,11 +541,40 @@
       return (i ? b.toFixed(b < 10 ? d : (b < 100 ? 1 : 0)) : b) + ' ' + u[i];
     },
     locale() { return (this.settings && this.settings.language) === 'ur' ? 'ur-PK' : 'en-GB'; },
+    /** Locale-aware date string. Accepts a Date, epoch seconds/ms, or nothing for now. */
+    date(d, opts) {
+      if (d == null) d = new Date();
+      else if (!(d instanceof Date)) d = new Date(typeof d === 'number' && d < 1e12 ? d * 1000 : d);
+      return d.toLocaleDateString(this.locale(), opts || { weekday: 'short', day: 'numeric', month: 'short' });
+    },
+    /** Locale-aware number formatting (grouping, digits). */
+    num(n, opts) {
+      const v = Number(n);
+      if (!isFinite(v)) return String(n == null ? '' : n);
+      try { return v.toLocaleString(this.locale(), opts || {}); } catch (e) { return String(v); }
+    },
+    /** First day of the week for the active locale: 0 = Sunday … 6 = Saturday. */
+    weekStart() {
+      try {
+        const loc = new Intl.Locale(this.locale());
+        const wi = loc.weekInfo || (loc.getWeekInfo && loc.getWeekInfo());
+        if (wi && wi.firstDay) return wi.firstDay % 7;
+      } catch (e) { }
+      return this.lang() === 'ur' ? 0 : 1;
+    },
+    /** Short weekday names in locale order, starting at weekStart(). */
+    weekdays(style) {
+      const fmt = new Intl.DateTimeFormat(this.locale(), { weekday: style || 'short' });
+      const start = this.weekStart(), out = [];
+      // 2024-01-07 is a Sunday; walk from it so the order is locale-independent.
+      for (let i = 0; i < 7; i++) out.push(fmt.format(new Date(2024, 0, 7 + ((start + i) % 7))));
+      return out;
+    },
     rel(t) {
       const s = (Date.now() / 1000) - t;
-      if (s < 60) return 'now';
-      if (s < 3600) return Math.floor(s / 60) + ' min ago';
-      if (s < 86400) return Math.floor(s / 3600) + ' h ago';
+      if (s < 60) return this.tr('common.now', 'now');
+      if (s < 3600) return this.tr('common.min_ago', '{n} min ago', { n: Math.floor(s / 60) });
+      if (s < 86400) return this.tr('common.h_ago', '{n} h ago', { n: Math.floor(s / 3600) });
       return new Date(t * 1000).toLocaleDateString(this.locale(), { day: 'numeric', month: 'short' });
     },
     time(d, sec) {

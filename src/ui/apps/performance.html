@@ -43,43 +43,43 @@ h2 { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: u
     <img src="/ui/img/apps/performance.svg" alt="">
     <div>
       <h1>Performance</h1>
-      <p>Live system load and the visual settings that keep LuminaOS responsive.</p>
+      <p data-i18n="performance.live_system_load_and_the_visual_settings_tha">Live system load and the visual settings that keep LuminaOS responsive.</p>
     </div>
   </div>
   <div class="body">
     <div class="grid">
       <div class="stat cpu"><div class="k">CPU</div><div class="v" id="s-cpu">–</div><div class="b"><i id="b-cpu" style="width:0%"></i></div></div>
-      <div class="stat mem"><div class="k">Memory</div><div class="v" id="s-mem">–</div><div class="b"><i id="b-mem" style="width:0%"></i></div></div>
-      <div class="stat disk"><div class="k">Storage</div><div class="v" id="s-disk">–</div><div class="b"><i id="b-disk" style="width:0%"></i></div></div>
-      <div class="stat net"><div class="k">Network</div><div class="v" id="s-net">–</div><div class="b"><i id="b-net" style="width:0%"></i></div></div>
+      <div class="stat mem"><div class="k" data-i18n="desktop.memory">Memory</div><div class="v" id="s-mem">–</div><div class="b"><i id="b-mem" style="width:0%"></i></div></div>
+      <div class="stat disk"><div class="k" data-i18n="storage">Storage</div><div class="v" id="s-disk">–</div><div class="b"><i id="b-disk" style="width:0%"></i></div></div>
+      <div class="stat net"><div class="k" data-i18n="network">Network</div><div class="v" id="s-net">–</div><div class="b"><i id="b-net" style="width:0%"></i></div></div>
     </div>
     <svg class="spark" viewBox="0 0 100 34" preserveAspectRatio="none" aria-hidden="true">
       <polygon id="sp-area" points=""></polygon>
       <polyline id="sp-line" points="" fill="none" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"></polyline>
     </svg>
-    <h2>Performance preset</h2>
+    <h2 data-i18n="performance.performance_preset">Performance preset</h2>
     <div class="presets">
-      <button class="preset" data-p="balanced"><b>Balanced</b><small>Full visual effects: blur, shadows, motion and dock magnification.</small></button>
-      <button class="preset" data-p="low-power"><b>VM / low-power</b><small>Fewer effects for virtual machines and older PCs. Changes apply immediately.</small></button>
-      <button class="preset" data-p="custom"><b>Custom</b><small>Keep your own choices from the switches below.</small></button>
+      <button class="preset" data-p="balanced"><b data-i18n="performance.balanced">Balanced</b><small data-i18n="performance.full_visual_effects_blur_shadows_motion_and">Full visual effects: blur, shadows, motion and dock magnification.</small></button>
+      <button class="preset" data-p="low-power"><b data-i18n="performance.vm_low_power">VM / low-power</b><small data-i18n="performance.fewer_effects_for_virtual_machines_and_older">Fewer effects for virtual machines and older PCs. Changes apply immediately.</small></button>
+      <button class="preset" data-p="custom"><b data-i18n="performance.custom">Custom</b><small data-i18n="performance.keep_your_own_choices_from_the_switches_belo">Keep your own choices from the switches below.</small></button>
     </div>
-    <h2>Visual effects</h2>
+    <h2 data-i18n="performance.visual_effects">Visual effects</h2>
     <div class="rows">
-      <div class="row"><div class="t"><b>Motion</b><small>Full: springs and spatial movement. Subtle: short fades only. Off: no motion.</small></div>
-        <select class="input" id="p-motion" style="width:150px" aria-label="Motion"><option value="full">Full</option><option value="subtle">Subtle</option><option value="off">Off</option></select></div>
-      <div class="row"><div class="t"><b>Transparency &amp; blur</b><small>Use solid panels instead of blurred wallpaper</small></div>
-        <label class="switch"><input type="checkbox" id="p-glass" aria-label="Transparency and blur"><span></span></label></div>
-      <div class="row"><div class="t"><b>Dock magnification</b><small>Grow icons under the pointer; requires Full motion</small></div>
-        <label class="switch"><input type="checkbox" id="p-dock" aria-label="Dock magnification"><span></span></label></div>
-      <div class="row"><div class="t"><b>Window shadows</b><small>Native and built-in app shadows; compositing stays enabled</small></div>
-        <label class="switch"><input type="checkbox" id="p-shadow" aria-label="Window shadows"><span></span></label></div>
+      <div class="row"><div class="t"><b data-i18n="performance.motion">Motion</b><small data-i18n="performance.full_springs_and_spatial_movement_subtle_sho">Full: springs and spatial movement. Subtle: short fades only. Off: no motion.</small></div>
+        <select class="input" id="p-motion" style="width:150px" aria-label="Motion" data-i18n-aria="performance.motion"><option value="full" data-i18n="performance.full">Full</option><option value="subtle" data-i18n="performance.subtle">Subtle</option><option value="off" data-i18n="overlay.off">Off</option></select></div>
+      <div class="row"><div class="t"><b data-i18n="performance.transparency_blur">Transparency &amp; blur</b><small data-i18n="performance.use_solid_panels_instead_of_blurred_wallpape">Use solid panels instead of blurred wallpaper</small></div>
+        <label class="switch"><input type="checkbox" id="p-glass" aria-label="Transparency and blur" data-i18n-aria="performance.transparency_and_blur_aria"><span></span></label></div>
+      <div class="row"><div class="t"><b data-i18n="performance.dock_magnification">Dock magnification</b><small data-i18n="performance.grow_icons_under_the_pointer_requires_full_m">Grow icons under the pointer; requires Full motion</small></div>
+        <label class="switch"><input type="checkbox" id="p-dock" aria-label="Dock magnification" data-i18n-aria="performance.dock_magnification"><span></span></label></div>
+      <div class="row"><div class="t"><b data-i18n="performance.window_shadows">Window shadows</b><small data-i18n="performance.native_and_built_in_app_shadows_compositing">Native and built-in app shadows; compositing stays enabled</small></div>
+        <label class="switch"><input type="checkbox" id="p-shadow" aria-label="Window shadows" data-i18n-aria="performance.window_shadows"><span></span></label></div>
     </div>
-    <div class="muted" style="margin-top:12px;font-size:12px;line-height:1.55">Power Saver limits animation workload without changing your accessibility Motion preference. Effective motion: <b id="p-eff">full</b></div>
+    <div class="muted" style="margin-top:12px;font-size:12px;line-height:1.55">Power Saver limits animation workload without changing your accessibility Motion preference. Effective motion: <b id="p-eff" data-i18n="performance.full_2">full</b></div>
   </div>
   <div class="foot">
-    <span class="muted" id="p-info">Reading system load…</span>
-    <button class="btn" id="p-task">Open Task Manager</button>
-    <button class="btn primary" id="p-done">Done</button>
+    <span class="muted" id="p-info" data-i18n="performance.reading_system_load">Reading system load…</span>
+    <button class="btn" id="p-task" data-i18n="performance.open_task_manager">Open Task Manager</button>
+    <button class="btn primary" id="p-done" data-i18n="check.done">Done</button>
   </div>
 </div>
 <script src="/ui/js/lumina.js"></script><script src="/ui/js/window.js"></script>

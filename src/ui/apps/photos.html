@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html class="dark"><head><meta charset="utf-8"><title>Photos</title>
+<html class="dark"><head><meta charset="utf-8"><title data-i18n="photos">Photos</title>
 <link rel="stylesheet" href="/ui/css/lumina.css"><link rel="stylesheet" href="/ui/css/window.css">
 <style>
 .col { flex: 1; display: flex; flex-direction: column; min-width: 0; position: relative; }
@@ -26,9 +26,9 @@
 .strip img.on { opacity: 1; outline: 2px solid var(--accent); transform: scale(1.06); }
 </style></head>
 <body><div class="col" id="col">
-  <div class="bar"><button class="icon-btn" id="back" style="display:none"></button><div class="ttl" id="ttl">Gallery</div>
-    <span id="vtools" style="display:none;gap:2px"><button class="icon-btn" id="zo" title="Zoom out"></button><span id="zl" class="muted" style="font-size:12px;width:44px;text-align:center;display:inline-block">Fit</span><button class="icon-btn" id="zi" title="Zoom in"></button>
-    <button class="icon-btn" id="rot" title="Rotate (Ctrl+R)"></button><button class="icon-btn" id="wall" title="Set as wallpaper"></button><button class="icon-btn" id="del" title="Delete"></button><button class="icon-btn" id="info" title="Open folder"></button><button class="icon-btn" id="play" title="Slideshow"></button></span></div>
+  <div class="bar"><button class="icon-btn" id="back" style="display:none"></button><div class="ttl" id="ttl" data-i18n="photos.gallery">Gallery</div>
+    <span id="vtools" style="display:none;gap:2px"><button class="icon-btn" id="zo" title="Zoom out" data-i18n-title="photos.zoom_out_title"></button><span id="zl" class="muted" style="font-size:12px;width:44px;text-align:center;display:inline-block" data-i18n="photos.fit">Fit</span><button class="icon-btn" id="zi" title="Zoom in" data-i18n-title="photos.zoom_in_title"></button>
+    <button class="icon-btn" id="rot" title="Rotate (Ctrl+R)" data-i18n-title="photos.rotate_ctrl_r_title"></button><button class="icon-btn" id="wall" title="Set as wallpaper" data-i18n-title="photos.set_as_wallpaper_title"></button><button class="icon-btn" id="del" title="Delete" data-i18n-title="photos.delete_title"></button><button class="icon-btn" id="info" title="Open folder" data-i18n-title="photos.open_folder_title"></button><button class="icon-btn" id="play" title="Slideshow" data-i18n-title="photos.slideshow_title"></button></span></div>
   <div class="gal" id="gal"></div>
   <div class="view" id="view"><img id="img"><button class="nav-a" id="pv" style="left:14px"></button><button class="nav-a" id="nx" style="right:14px"></button></div>
   <div class="strip" id="strip"></div>

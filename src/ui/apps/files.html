@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html class="dark"><head><meta charset="utf-8"><title>File Explorer</title>
+<html class="dark"><head><meta charset="utf-8"><title data-i18n="files.file_explorer">File Explorer</title>
 <link rel="stylesheet" href="/ui/css/lumina.css"><link rel="stylesheet" href="/ui/css/window.css">
 <style>
 .tabs { display: flex; align-items: flex-end; gap: 2px; align-self: stretch; padding-top: 6px; min-width: 0; }
@@ -76,10 +76,10 @@ table.list td img { width: 18px; height: 18px; vertical-align: middle; margin-ri
 <body>
 <div class="col">
   <div class="navbar">
-    <button class="icon-btn" id="bk" title="Back (Alt+Left)"></button><button class="icon-btn" id="fw" title="Forward"></button>
-    <button class="icon-btn" id="upb" title="Up (Alt+Up)"></button><button class="icon-btn" id="rf" title="Refresh (F5)"></button>
+    <button class="icon-btn" id="bk" title="Back (Alt+Left)" data-i18n-title="files.back_alt_left_title"></button><button class="icon-btn" id="fw" title="Forward" data-i18n-title="files.forward_title"></button>
+    <button class="icon-btn" id="upb" title="Up (Alt+Up)" data-i18n-title="files.up_alt_up_title"></button><button class="icon-btn" id="rf" title="Refresh (F5)" data-i18n-title="files.refresh_f5_title"></button>
     <div class="addr" id="addr"></div>
-    <div class="search"><span id="sic"></span><input id="q" placeholder="Search"></div>
+    <div class="search"><span id="sic"></span><input id="q" placeholder="Search" data-i18n-placeholder="search"></div>
   </div>
   <div class="toolbar" id="tbar"></div>
   <div style="flex:1;display:flex;min-height:0">

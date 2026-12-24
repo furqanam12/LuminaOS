@@ -1,5 +1,5 @@
 <!doctype html>
-<html class="dark" lang="en" dir="ltr"><head><meta charset="utf-8"><title>Dock</title>
+<html class="dark" lang="en" dir="ltr" data-blur-scale="0.5"><head><meta charset="utf-8"><title>Dock</title>
 <script>try{var m=localStorage.getItem('lumina-motion');if(m&&m!=='full'){var h=document.documentElement;h.classList.add('reduce-motion');if(m==='off')h.classList.add('motion-off');if(m==='subtle')h.classList.add('motion-subtle');}}catch(e){}</script>
 <link rel="stylesheet" href="css/lumina.css">
 <style>
@@ -65,6 +65,12 @@
     opacity: 0; pointer-events: none; transition: opacity 120ms var(--ease-standard) 0ms, transform 200ms var(--spring-control) 0ms; box-shadow: 0 6px 20px rgba(0,0,0,.3); }
   .light .tip { background: rgba(255,255,255,.95); color: #222; border-color: rgba(0,0,0,.08); }
   .it:hover .tip { opacity: 1; transform: translateX(-50%); transition-delay: 320ms; }
+  /* Software rendering (llvmpipe): a hover repaints the transparent dock strip
+     through Xorg, so skip the lift transform and animate only the tooltip's
+     opacity.  Hardware GPUs keep the full spring hover. */
+  html.software-gpu .it:hover .ic, html.software-gpu .it:active .ic { transform: none; }
+  html.software-gpu .tip { transform: translateX(-50%); transition: opacity 120ms var(--ease-standard) 0ms; }
+  html.software-gpu .it:hover .tip { transform: translateX(-50%); }
   /* The dock is a separate always-on-top window, so its tooltips used to be
      painted over the Start menu / Launchpad footer.  Hide them while an
      overlay owns the screen. */
@@ -88,7 +94,7 @@
 </style></head>
 <body>
 <div id="dockwrap"><div id="dock" class="glass" data-hit role="toolbar" aria-label="Dock"></div></div>
-<div id="bell" class="glass" data-hit title="Notifications" role="button" aria-label="Notifications"><span class="n" id="bn">0</span></div>
+<div id="bell" class="glass" data-hit title="Notifications" role="button" aria-label="Notifications" data-i18n-title="notifications" data-i18n-aria="notifications"><span class="n" id="bn">0</span></div>
 <script src="js/lumina.js"></script>
 <script>
 const L = Lumina, $ = (s) => document.getElementById(s);
@@ -275,7 +281,7 @@ function ctx(e, it) {
    neighbours or detach the pill background), so the cost is reduced instead:
    icon centres are measured once per hover, scales are quantised, and glass /
    hit-testing is published on a short debounce rather than every frame. */
-let mx = null, magnifyFrame = null, glassTimer = null, centers = [], baseS = 44;
+let mx = null, magnifyFrame = null, glassTimer = null, centers = [], baseS = 44, lastGeomKey = '';
 function magnifyEnabled() { return L.settings.dockMagnify !== false && (L.motionOn ? L.motionOn() : !L.settings.reduceMotion); }
 function measureIcons() {
   centers = [...$('dock').children].filter(el => el.classList.contains('it')).map(el => {
@@ -285,7 +291,7 @@ function measureIcons() {
 }
 function scheduleGlass() {
   if (glassTimer) return;
-  glassTimer = setTimeout(() => { glassTimer = null; updateGlass(); }, 90);
+  glassTimer = setTimeout(() => { glassTimer = null; updateGlass(); }, 200);
 }
 function magnify() {
   const on = magnifyEnabled() && mx != null;
@@ -329,6 +335,10 @@ $('dock').addEventListener('mouseleave', () => {
 });
 
 function updateGlass() {
+  // While the pointer is magnifying the dock the pill is still moving: skip
+  // the layout reads and the dockrect POST until it settles (mouseleave /
+  // resetMagnify schedule a trailing update).
+  if (mx != null && magnifyEnabled()) { scheduleGlass(); return; }
   const g = L.geom || { w: innerWidth, h: screen.height, dockH: innerHeight };
   const ox = g.x || 0, oy = (g.h || screen.height) - innerHeight;
   const panels = [$('dock'), $('bell')].map(el => ({ el, rect: el.getBoundingClientRect() }));
@@ -377,7 +387,11 @@ L.on('notification', d => { if (!d.silent) { $('bell').classList.remove('ring');
 L.on('notifications-changed', loadNotifs);
 // The shell lifts its boot curtain, then asks the dock to rise into place.
 L.on('reveal', () => { const d = $('dock'); if (d) { d.style.animation = 'none'; void d.offsetWidth; d.style.animation = ''; } });
-L.on('geom', () => setTimeout(updateGlass, 50));
+L.on('geom', () => {
+  const g = L.geom || {}, k = [g.x, g.y, g.w, g.h].join(',');
+  if (k === lastGeomKey) return;
+  lastGeomKey = k; setTimeout(updateGlass, 50);
+});
 L.on('reshape', () => { L._lastHit = null; updateGlass(); });
 L.on('ui', m => {
   if (m.cmd === 'overlay-state') { overlayMode = m.mode; $('dock').classList.toggle('tips-off', !!m.mode); build(); }

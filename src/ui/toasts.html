@@ -49,7 +49,7 @@
   @keyframes osdIn { from { opacity: 0; transform: translateY(-8px) scale(.98); } to { opacity: 1; transform: none; } }
 </style></head>
 <body>
-<div id="stack" role="region" aria-live="polite" aria-label="Notifications"></div>
+<div id="stack" role="region" aria-live="polite" aria-label="Notifications" data-i18n-aria="notifications"></div>
 <script src="js/lumina.js"></script>
 <script>
 const L = Lumina, stack = document.getElementById('stack'), EASE = 'cubic-bezier(.2,.8,.2,1)';
@@ -223,7 +223,20 @@ L.on('settings', s => {
   if (lastBri !== null && Number.isFinite(b) && b !== lastBri) showOsd('bri', b, false);
   if (Number.isFinite(b)) lastBri = b;
 });
-L.on('notification', d => { if (!d.silent) show(d.n); });
+const seenNotifs = new Set();
+L.on('notification', d => {
+  if (!d || d.silent) return;
+  // The shell may deliver the first banner directly when it created this
+  // window on demand, and the desktop's BroadcastChannel fan-out can also
+  // arrive: show each notification id once.
+  const id = d.n && d.n.id;
+  if (id != null) {
+    if (seenNotifs.has(id)) return;
+    seenNotifs.add(id);
+    if (seenNotifs.size > 200) seenNotifs.delete(seenNotifs.values().next().value);
+  }
+  show(d.n);
+});
 L.on('ui', m => {
   if (m.cmd === 'overlay-state') {
     overlayMode = m.mode;

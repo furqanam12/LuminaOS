@@ -6,74 +6,74 @@
 </head>
 <body>
 <!-- Start -->
-<div id="start" class="pop glass" role="dialog" aria-label="Start">
-  <div class="top"><label class="search"><span id="s-ic"></span><input id="sq" placeholder="Search apps, files and the web" aria-label="Search apps, files and the web" autocomplete="off"></label></div>
+<div id="start" class="pop glass" role="dialog" aria-label="Start" data-i18n-aria="start">
+  <div class="top"><label class="search"><span id="s-ic"></span><input id="sq" placeholder="Search apps, files and the web" aria-label="Search apps, files and the web" autocomplete="off" data-i18n-placeholder="overlay.search_apps_files_and_the_web_ph" data-i18n-aria="overlay.search_apps_files_and_the_web_ph"></label></div>
   <div class="body">
     <div class="pane" id="p-home">
-      <div class="sec"><b>Pinned</b><div class="pill" id="allbtn" role="button" tabindex="0">All Apps <span id="chev1"></span></div></div>
+      <div class="sec"><b data-i18n="overlay.pinned">Pinned</b><div class="pill" id="allbtn" role="button" tabindex="0">All Apps <span id="chev1"></span></div></div>
       <div class="grid6" id="pinned"></div>
-      <div class="sec"><b>Recommended</b><div class="pill" id="morebtn" role="button" tabindex="0">More <span id="chev2"></span></div></div>
+      <div class="sec"><b data-i18n="overlay.recommended">Recommended</b><div class="pill" id="morebtn" role="button" tabindex="0">More <span id="chev2"></span></div></div>
       <div class="rec" id="recent"></div>
     </div>
     <div class="pane off-r" id="p-all">
-      <div class="sec"><b>All Apps</b><div class="pill" id="backbtn" role="button" tabindex="0"><span id="chev3"></span> Back</div></div>
+      <div class="sec"><b data-i18n="overlay.all_apps">All Apps</b><div class="pill" id="backbtn" role="button" tabindex="0"><span id="chev3"></span> Back</div></div>
       <div class="alist" id="alllist"></div>
     </div>
     <div class="pane off-r" id="p-search"><div class="sres has" id="sres1" style="border:0;padding:0"></div></div>
   </div>
   <div class="foot"><div class="user" id="userbtn" role="button" tabindex="0"><div class="avatar" id="av1">L</div><span id="uname">Live User</span></div><div style="flex:1"></div>
-    <button class="icon-btn" id="pwrbtn" title="Power" aria-label="Power"></button></div>
+    <button class="icon-btn" id="pwrbtn" title="Power" aria-label="Power" data-i18n-title="power" data-i18n-aria="power"></button></div>
 </div>
 
 <!-- Control Center -->
-<div id="cc" class="pop glass" role="dialog" aria-label="Control Centre">
+<div id="cc" class="pop glass" role="dialog" aria-label="Control Centre" data-i18n-aria="control_centre">
   <div class="ccg stg">
-    <div class="tile" id="t-net"><div class="tc"></div><div><b>Network</b><small id="t-net-s">Checking…</small></div></div>
-    <div class="tile" id="t-dark"><div class="tc"></div><div><b>Dark Mode</b><small id="t-dark-s">On</small></div></div>
-    <div class="tile" id="t-bt"><div class="tc"></div><div><b>Bluetooth</b><small id="t-bt-s">Not available</small></div></div>
-    <div class="tile" id="t-focus"><div class="tc"></div><div><b>Focus</b><small id="t-focus-s">Off</small></div></div>
+    <div class="tile" id="t-net"><div class="tc"></div><div><b data-i18n="network">Network</b><small id="t-net-s" data-i18n="overlay.checking">Checking…</small></div></div>
+    <div class="tile" id="t-dark"><div class="tc"></div><div><b data-i18n="overlay.dark_mode">Dark Mode</b><small id="t-dark-s" data-i18n="overlay.on">On</small></div></div>
+    <div class="tile" id="t-bt"><div class="tc"></div><div><b data-i18n="bluetooth">Bluetooth</b><small id="t-bt-s" data-i18n="overlay.not_available">Not available</small></div></div>
+    <div class="tile" id="t-focus"><div class="tc"></div><div><b data-i18n="focus">Focus</b><small id="t-focus-s" data-i18n="overlay.off">Off</small></div></div>
   </div>
   <div class="ccard"><div class="hd">Sound<span id="volv">0%</span></div>
-    <div class="fat-slider"><div class="fill" id="volf"></div><span id="voli"></span><input type="range" id="vol" min="0" max="100" aria-label="Volume"></div></div>
-  <div class="ccard"><div class="hd">Display<span><label style="cursor:pointer" id="nl">Night light</label></span></div>
-    <div class="fat-slider"><div class="fill" id="brf"></div><span id="bri"></span><input type="range" id="br" min="30" max="100" aria-label="Brightness"></div></div>
+    <div class="fat-slider"><div class="fill" id="volf"></div><span id="voli"></span><input type="range" id="vol" min="0" max="100" aria-label="Volume" data-i18n-aria="volume"></div></div>
+  <div class="ccard"><div class="hd">Display<span><label style="cursor:pointer" id="nl" data-i18n="overlay.night_light">Night light</label></span></div>
+    <div class="fat-slider"><div class="fill" id="brf"></div><span id="bri"></span><input type="range" id="br" min="30" max="100" aria-label="Brightness" data-i18n-aria="brightness"></div></div>
   <div class="ccb stg">
     <div class="tile" id="t-task"></div><div class="tile" id="b-snip"></div><div class="tile" id="b-set"></div><div class="tile" id="b-lock"></div><div class="tile" id="b-pow"></div>
   </div>
-  <div class="ccard desks"><b>Desktops</b><div class="d" id="desks"></div></div>
-  <div class="ccard desks"><b>Spaces</b><div class="d" id="spaces-quick"></div></div>
+  <div class="ccard desks"><b data-i18n="desktops">Desktops</b><div class="d" id="desks"></div></div>
+  <div class="ccard desks"><b data-i18n="spaces">Spaces</b><div class="d" id="spaces-quick"></div></div>
 </div>
 
 <!-- Notification center -->
-<div id="nc" role="region" aria-label="Notifications">
-  <div class="panel glass" id="nlist-w"><div class="hd"><b>Notifications</b><span class="pill" id="act-badge" style="display:none"></span><div id="nhead-acts" style="display:flex;gap:4px"><button class="btn small ghost" id="act-tab" title="Show running operations">Activity</button><button class="btn small ghost" id="nsnooze" title="Snooze for 15 minutes">Snooze</button><button class="btn small ghost" id="nclear">Clear all</button></div></div><div id="nlist" aria-live="polite"></div></div>
-  <div class="panel glass" id="activity-w" style="display:none;flex:1;min-height:120px;flex-direction:column"><div class="hd"><b>Activity Centre</b><button class="btn small ghost" id="act-back">Notifications</button></div><div id="actlist"></div></div>
-  <div class="panel glass focusrow"><div style="display:flex;align-items:center;gap:10px"><span id="fic"></span><div><b style="font-weight:600">Focus</b><br><small class="muted">Silence notification banners</small></div></div>
-    <label class="switch"><input type="checkbox" id="fsw" aria-label="Focus"><span></span></label></div>
-  <div class="panel glass cal"><div class="big" id="cbig"></div><div class="ch"><b id="cmonth"></b><div><button class="icon-btn" id="cprev" title="Previous month" aria-label="Previous month"></button><button class="icon-btn" id="cnext" title="Next month" aria-label="Next month"></button></div></div><div class="grid" id="cgrid"></div></div>
+<div id="nc" role="region" aria-label="Notifications" data-i18n-aria="notifications">
+  <div class="panel glass" id="nlist-w"><div class="hd"><b data-i18n="notifications">Notifications</b><span class="pill" id="act-badge" style="display:none"></span><div id="nhead-acts" style="display:flex;gap:4px"><button class="btn small ghost" id="act-tab" title="Show running operations" data-i18n-title="overlay.show_running_operations_title" data-i18n="overlay.activity">Activity</button><button class="btn small ghost" id="nsnooze" title="Snooze for 15 minutes" data-i18n-title="overlay.snooze_for_15_minutes_title" data-i18n="overlay.snooze">Snooze</button><button class="btn small ghost" id="nclear" data-i18n="overlay.clear_all">Clear all</button></div></div><div id="nlist" aria-live="polite"></div></div>
+  <div class="panel glass" id="activity-w" style="display:none;flex:1;min-height:120px;flex-direction:column"><div class="hd"><b data-i18n="activity">Activity Centre</b><button class="btn small ghost" id="act-back" data-i18n="notifications">Notifications</button></div><div id="actlist"></div></div>
+  <div class="panel glass focusrow"><div style="display:flex;align-items:center;gap:10px"><span id="fic"></span><div><b style="font-weight:600" data-i18n="focus">Focus</b><br><small class="muted" data-i18n="overlay.silence_notification_banners">Silence notification banners</small></div></div>
+    <label class="switch"><input type="checkbox" id="fsw" aria-label="Focus" data-i18n-aria="focus"><span></span></label></div>
+  <div class="panel glass cal"><div class="big" id="cbig"></div><div class="ch"><b id="cmonth"></b><div><button class="icon-btn" id="cprev" title="Previous month" aria-label="Previous month" data-i18n-title="desktop.previous_month_title" data-i18n-aria="desktop.previous_month_title"></button><button class="icon-btn" id="cnext" title="Next month" aria-label="Next month" data-i18n-title="desktop.next_month_title" data-i18n-aria="desktop.next_month_title"></button></div></div><div class="grid" id="cgrid"></div></div>
 </div>
 
 <!-- Spotlight search -->
-<div id="search" class="pop glass" role="dialog" aria-label="Search"><div class="sbox"><span id="s2-ic"></span><input id="sq2" placeholder="Search LuminaOS" aria-label="Search LuminaOS" autocomplete="off"></div><div class="sres" id="sres2"></div></div>
+<div id="search" class="pop glass" role="dialog" aria-label="Search" data-i18n-aria="search"><div class="sbox"><span id="s2-ic"></span><input id="sq2" placeholder="Search LuminaOS" aria-label="Search LuminaOS" autocomplete="off" data-i18n-placeholder="overlay.search_luminaos_ph" data-i18n-aria="overlay.search_luminaos_ph"></div><div class="sres" id="sres2"></div></div>
 
 <!-- Command palette -->
-<div id="command" class="pop glass" role="dialog" aria-label="Command palette"><div class="sbox"><span id="c-ic"></span><input id="cq" placeholder="Type a command or setting…" aria-label="Type a command or setting" autocomplete="off"><kbd>Ctrl K</kbd></div><div class="sres" id="cres"></div></div>
+<div id="command" class="pop glass" role="dialog" aria-label="Command palette" data-i18n-aria="overlay.command_palette_aria"><div class="sbox"><span id="c-ic"></span><input id="cq" placeholder="Type a command or setting…" aria-label="Type a command or setting" autocomplete="off" data-i18n-placeholder="overlay.type_a_command_or_setting_ph" data-i18n-aria="overlay.type_a_command_or_setting_aria"><kbd>Ctrl K</kbd></div><div class="sres" id="cres"></div></div>
 
 <!-- Launchpad -->
-<div id="launchpad" class="layer" role="dialog" aria-label="Launchpad"><div class="lpin"><label class="search"><span id="lp-ic"></span><input id="lpq" placeholder="Search" aria-label="Search apps" autocomplete="off"></label><div id="lpgrid"></div></div></div>
+<div id="launchpad" class="layer" role="dialog" aria-label="Launchpad" data-i18n-aria="overlay.launchpad_aria"><div class="lpin"><label class="search"><span id="lp-ic"></span><input id="lpq" placeholder="Search" aria-label="Search apps" autocomplete="off" data-i18n-placeholder="search" data-i18n-aria="overlay.search_apps_aria"></label><div id="lpgrid"></div></div></div>
 
 <!-- Task view -->
-<div id="taskview" class="layer" role="dialog" aria-label="Task view"><div id="tvwins"></div><div id="tvdesks"></div><div id="tvhint">Click a window to switch to it · Esc to close</div></div>
+<div id="taskview" class="layer" role="dialog" aria-label="Task view" data-i18n-aria="taskview"><div id="tvwins"></div><div id="tvdesks"></div><div id="tvhint" data-i18n="overlay.click_a_window_to_switch_to_it_esc_to_close">Click a window to switch to it · Esc to close</div></div>
 
 <!-- Power -->
-<div id="power" class="layer" role="dialog" aria-label="Power"><div class="pc">
+<div id="power" class="layer" role="dialog" aria-label="Power" data-i18n-aria="power"><div class="pc">
   <div class="pb" data-a="lock"><i></i>Lock</div><div class="pb" data-a="suspend"><i></i>Sleep</div><div class="pb" data-a="hibernate"><i></i>Hibernate</div><div class="pb" data-a="logout"><i></i>Sign out</div>
-  <div class="pb" data-a="reboot"><i></i>Restart</div><div class="pb" data-a="shutdown"><i></i>Shut down</div></div><div class="note">Press Esc to cancel</div></div>
+  <div class="pb" data-a="reboot"><i></i>Restart</div><div class="pb" data-a="shutdown"><i></i>Shut down</div></div><div class="note" data-i18n="overlay.press_esc_to_cancel">Press Esc to cancel</div></div>
 
 <script src="js/lumina.js"></script>
 <script>
 const L = Lumina, $ = (s) => document.getElementById(s), I = L.icon;
-let closingEl = null, HOMEDIR = '', apps = [], byId = {}, mode = null, hideT = null, dockRects = [], windows = [], ws = { count: 4, active: 0 }, sys = {}, net = null, audio = null;
+let closingEl = null, HOMEDIR = '', apps = [], byId = {}, mode = null, hideT = null, closeSeq = 0, dockRects = [], windows = [], ws = { count: 4, active: 0 }, sys = {}, net = null, audio = null, tvToken = 0, allListDirty = true, lastGeomKey = '';
 const POPUPS = ['start', 'cc', 'notifications', 'search', 'command', 'menu'];
 const SETTINGS_PAGES = [
   ['System', 'system', 'monitor'], ['Display', 'display', 'monitor'], ['Sound', 'sound', 'volume'], ['Notifications', 'notifications', 'bell'],
@@ -144,6 +144,7 @@ function inputRegion() {
 function open(m, arg) {
   if (mode === m) return close();
   clearTimeout(hideT);
+  closeSeq++;
   if (closingEl) { closingEl.classList.remove('vis'); closingEl = null; }
   const prev = mode;
   if (prev) { const p = el(prev); if (p) { p.classList.remove('show'); if (p.classList.contains('layer')) p.classList.remove('vis'); } if (prev === 'menu') L.closeMenu(); }
@@ -170,7 +171,25 @@ function close(cb) {
   if (m === 'menu') L.closeMenu();
   syncActPoll();
   L.ui('overlay-state', { mode: null });
-  hideT = setTimeout(() => { closingEl = null; if (e && e.classList.contains('layer')) e.classList.remove('vis'); if (!mode) L.native('overlay', { show: false }); else L.native('overlay', { show: true, full: mode === 'power', rect: windowRect(mode) }); if (typeof cb === 'function') cb(); }, 180);
+  // Hide the window as soon as the close transition ends (or after a short
+  // fallback for layers, whose opacity is driven by .vis) instead of waiting
+  // a fixed 180ms.  A sequence token ignores a late transitionend from a
+  // panel that was reopened in the meantime.
+  const seq = ++closeSeq;
+  let done = false;
+  const finish = () => {
+    if (done || seq !== closeSeq) return;
+    done = true;
+    clearTimeout(hideT);
+    if (e) e.removeEventListener('transitionend', onEnd);
+    closingEl = null;
+    if (e && e.classList.contains('layer')) e.classList.remove('vis');
+    if (!mode) L.native('overlay', { show: false }); else L.native('overlay', { show: true, full: mode === 'power', rect: windowRect(mode) });
+    if (typeof cb === 'function') cb();
+  };
+  const onEnd = (ev) => { if (ev.target === e) finish(); };
+  if (e) e.addEventListener('transitionend', onEnd);
+  hideT = setTimeout(finish, 140);
 }
 function focusFor(m) {
   if (m === 'start') { $('sq').value = ''; showPane('p-home'); $('sq').focus(); }
@@ -184,7 +203,7 @@ function prepare(m, arg) {
   if (m === 'notifications') { renderCal(); if (activityOpen) renderActivity(); else renderNotifs(); }
   if (m === 'command') renderCommands('');
   if (m === 'launchpad') renderLaunchpad('');
-  if (m === 'taskview') renderTaskview();
+  if (m === 'taskview') { tvToken = Date.now(); renderTaskview(); }
   if (m === 'search') {
     const q = arg && typeof arg.q === 'string' ? arg.q : '', s = $('search');
     // Opened from the top-bar search field: drop the panel right under it.
@@ -258,6 +277,7 @@ function showPane(id) {
     if (p !== id) e.classList.add(p === 'p-home' ? 'off-l' : 'off-r');
   });
   if (id === 'p-all') {
+    if (allListDirty) renderAllApps();
     const al = $('alllist');
     al.classList.remove('stagger-tight'); void al.offsetWidth; al.classList.add('stagger-tight');
   }
@@ -291,13 +311,12 @@ function renderUser() {
   const n = s.fullname || s.user || 'User';
   $('uname').textContent = n; $('av1').textContent = (n[0] || 'U').toUpperCase();
 }
-async function renderStart() {
-  const box = $('pinned'); box.innerHTML = ''; box.classList.remove('stagger'); void box.offsetWidth; box.classList.add('stagger');
-  const pinnedApps = (L.settings.startPinned || []).map(id => byId[id]).filter(Boolean).slice(0, 18);
-  if (!pinnedApps.length) box.innerHTML = '<div class="empty" style="grid-column:1/-1">Pin apps to see them here.</div>';
-  else pinnedApps.forEach(a => box.appendChild(gi(a)));
+/* The All-apps list (~100 rows with icons) is built the first time the pane
+   is opened instead of on every Start open; renderStart only marks it dirty. */
+function renderAllApps() {
   const al = $('alllist'); al.innerHTML = '';
-  if (!apps.length) al.innerHTML = '<div class="empty">No apps found</div>';
+  allListDirty = false;
+  if (!apps.length) { al.innerHTML = '<div class="empty">No apps found</div>'; return; }
   let letter = '';
   apps.forEach(a => {
     const l = (a.name[0] || '#').toUpperCase();
@@ -307,6 +326,14 @@ async function renderStart() {
     d.onclick = () => launch(a.id); d.oncontextmenu = (e) => { e.preventDefault(); appCtx(e, a); };
     al.appendChild(d);
   });
+}
+async function renderStart() {
+  const box = $('pinned'); box.innerHTML = ''; box.classList.remove('stagger'); void box.offsetWidth; box.classList.add('stagger');
+  const pinnedApps = (L.settings.startPinned || []).map(id => byId[id]).filter(Boolean).slice(0, 18);
+  if (!pinnedApps.length) box.innerHTML = '<div class="empty" style="grid-column:1/-1">Pin apps to see them here.</div>';
+  else pinnedApps.forEach(a => box.appendChild(gi(a)));
+  allListDirty = true;
+  if (mode === 'start' && !$('p-all').classList.contains('off-r')) renderAllApps();
   const rec = await L.get('/api/fs/recent', { limit: 6 }).catch(() => []);
   const rb = $('recent');
   rb.innerHTML = rec.length ? '' : '<div class="empty" style="grid-column:1/-1">Files you open will show up here.</div>';
@@ -468,19 +495,29 @@ function ccSettings() {
   $('nl').style.color = s.nightLight ? 'var(--accent)' : '';
   $('desks').innerHTML = Array.from({ length: Math.max(1, Math.min(ws.count, 6)) }, (_, i) => `<i class="dchip${i === ws.active ? ' on' : ''}" data-n="${i}" tabindex="0" role="button" aria-label="Desktop ${i + 1}">${i + 1}</i>`).join('');
 }
-async function renderCC() {
+function withTimeout(p, ms) {
+  return Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
+}
+/* Each tile fills in as its own request settles (1.5s cap): a slow or missing
+   Bluetooth daemon can no longer hold up the Network or Sound tiles. */
+function renderCC() {
   ccSettings();
-  const [ar, nr, br] = await Promise.allSettled([L.get('/api/audio'), L.get('/api/net'), L.get('/api/bt')]);
-  if (ar.status === 'fulfilled' && ar.value) { audio = ar.value; setAudio(audio); }
-  else { $('volv').textContent = 'Unavailable'; $('voli').innerHTML = I('volumex'); }
-  if (nr.status === 'fulfilled' && nr.value) {
-    net = nr.value; const p = net.primary;
+  renderSpacesQuick();
+  withTimeout(L.get('/api/audio'), 1500).then(a => {
+    if (!a) throw new Error('empty');
+    audio = a; setAudio(audio);
+  }).catch(() => { $('volv').textContent = 'Unavailable'; $('voli').innerHTML = I('volumex'); });
+  withTimeout(L.get('/api/net'), 1500).then(netv => {
+    if (!netv) throw new Error('empty');
+    net = netv; const p = net.primary;
     $('t-net').classList.toggle('on', !!p && net.enabled);
     $('t-net').querySelector('.tc').innerHTML = I(p && p.type === 'wifi' ? 'wifi' : p ? 'ethernet' : 'globe');
     $('t-net-s').textContent = !net.available ? 'Not available' : !net.enabled ? 'Off' : p ? (p.type === 'wifi' ? p.connection : 'Ethernet') : 'Disconnected';
-  } else { $('t-net').classList.remove('on'); $('t-net-s').textContent = 'Unavailable'; }
-  if (br.status === 'fulfilled' && br.value) { $('t-bt').classList.toggle('na', !br.value.available); $('t-bt-s').textContent = br.value.available ? 'On' : 'Not available'; }
-  else { $('t-bt').classList.add('na'); $('t-bt-s').textContent = 'Unavailable'; }
+  }).catch(() => { $('t-net').classList.remove('on'); $('t-net-s').textContent = 'Unavailable'; });
+  withTimeout(L.get('/api/bt'), 1500).then(br => {
+    if (!br) throw new Error('empty');
+    $('t-bt').classList.toggle('na', !br.available); $('t-bt-s').textContent = br.available ? 'On' : 'Not available';
+  }).catch(() => { $('t-bt').classList.add('na'); $('t-bt-s').textContent = 'Unavailable'; });
 }
 function setSlider(id, fill, v, min) { $(id).value = v; $(fill).style.setProperty('--v', ((v - (min || 0)) / (100 - (min || 0))).toFixed(3)); }
 function setAudio(a) {
@@ -516,7 +553,7 @@ async function renderSpacesQuick() {
     if (r.ok) { await L.setSettings(r.settingsPatch || {}); L.notify('Space', el.dataset.space, 'layout', 'LuminaOS'); renderSpacesQuick(); }
   });
 }
-renderSpacesQuick();
+// renderSpacesQuick() runs when the Control Centre opens (renderCC).
 
 // ---------- Notifications + calendar
 function nIcon(n) {
@@ -651,7 +688,7 @@ function syncActPoll() {
   if (on && !actTimer) { updateActBadge(); actTimer = setInterval(updateActBadge, 5000); }
   else if (!on && actTimer) { clearInterval(actTimer); actTimer = null; }
 }
-L.on('ops', () => { updateActBadge(); if (mode === 'notifications' && activityOpen) renderActivity(); });
+L.on('ops', () => { if (mode === 'notifications') { updateActBadge(); if (activityOpen) renderActivity(); } });
 $('fsw').onchange = (e) => L.setSettings({ focus: e.target.checked, focusUntil: 0 });
 let calOff = 0;
 function renderCal(dir) {
@@ -710,7 +747,7 @@ async function renderTaskview() {
     const d = document.createElement('div'); d.className = 'tw'; d.dataset.xid = String(x.xid); d.style.animationDelay = i * 40 + 'ms';
     const icon = x.appId ? L.appIcon(byId[x.appId] || x.appId) : x.icon;
     d.innerHTML = `<div class="h"><img src="${icon}" onerror="Lumina.imgFail(this,'img/app-generic.svg')"><span>${L.esc(x.title)}</span><button class="x" type="button" aria-label="Close window">${I('x')}</button></div>
-      <div class="th">${x.minimized ? `<img class="big" src="${icon}">` : `<img class="shot" src="${L.tokenUrl('/api/winthumb?xid=' + x.xid + '&w=520&t=' + Date.now())}" onerror="this.className='big';this.src='${L.esc(icon)}'">`}</div>`;
+      <div class="th">${x.minimized ? `<img class="big" src="${icon}">` : `<img class="shot" src="${L.tokenUrl('/api/winthumb?xid=' + x.xid + '&w=520&t=' + tvToken)}" onerror="this.className='big';this.src='${L.esc(icon)}'">`}</div>`;
     d.onclick = (e) => { if (e.target.closest('.x')) return; close(); L.post('/api/window', { xid: x.xid, action: 'activate' }); };
     d.querySelector('.x').onclick = (e) => { e.stopPropagation(); L.post('/api/window', { xid: x.xid, action: 'close' }); d.classList.add('out'); setTimeout(() => d.remove(), 220); };
     box.appendChild(d);
@@ -774,7 +811,11 @@ L.on('notifications-changed', () => { if (mode === 'notifications' && !activityO
 L.on('notification', () => { if (mode === 'notifications') renderNotifs(); });
 L.on('settings', () => { if (mode === 'cc') ccSettings(); });
 L.on('sys', s => { sys = s; if (mode === 'start') renderUser(); });
-L.on('geom', () => glassPos());
+L.on('geom', () => {
+  const g = L.geom || {}, k = [g.x, g.y, g.w, g.h].join(',');
+  if (k === lastGeomKey) return;
+  lastGeomKey = k; glassPos();
+});
 addEventListener('resize', () => { glassPos(); if (mode && POPUPS.includes(mode)) inputRegion(); });
 async function loadApps() { apps = await L.get('/api/apps'); byId = {}; apps.forEach(a => byId[a.id] = a); }
 /* Re-render whichever surface is open once the app list arrives: opening

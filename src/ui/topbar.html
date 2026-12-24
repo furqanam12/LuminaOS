@@ -1,5 +1,5 @@
 <!doctype html>
-<html class="dark" lang="en" dir="ltr"><head><meta charset="utf-8"><title>Top bar</title>
+<html class="dark" lang="en" dir="ltr" data-blur-scale="0.5"><head><meta charset="utf-8"><title>Top bar</title>
 <script>try{var m=localStorage.getItem('lumina-motion');if(m&&m!=='full'){var h=document.documentElement;h.classList.add('reduce-motion');if(m==='off')h.classList.add('motion-off');if(m==='subtle')h.classList.add('motion-subtle');}}catch(e){}</script>
 <link rel="stylesheet" href="css/lumina.css">
 <style>
@@ -50,14 +50,14 @@
 </style></head>
 <body>
 <div id="bar" class="glass">
-  <div class="tb" id="logo" title="Start" aria-label="Start"><img src="img/apps/logo.svg" alt=""></div>
+  <div class="tb" id="logo" title="Start" aria-label="Start" data-i18n-title="start" data-i18n-aria="start"><img src="img/apps/logo.svg" alt=""></div>
   <div class="tb" id="app"><span>Desktop</span></div>
-  <div class="tb" id="tsearch" role="button" aria-label="Search apps, files and the web"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg><span class="ph">Search apps, files and the web</span></div>
+  <div class="tb" id="tsearch" role="button" aria-label="Search apps, files and the web" data-i18n-aria="overlay.search_apps_files_and_the_web_ph"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg><span class="ph" data-i18n="overlay.search_apps_files_and_the_web_ph">Search apps, files and the web</span></div>
   <div class="sp"></div>
-  <div class="tb" id="tray-more" title="Hidden windows" aria-label="Hidden windows"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg><span class="cnt" id="tray-cnt"></span></div>
-  <div class="tb" id="tray" title="Control Centre" aria-label="Control Centre"><span id="focusdot"></span><span id="net"></span><span id="vol"></span><span id="disp"></span></div>
-  <div class="tb" id="clock" title="Notifications" aria-label="Notifications"><span id="date"></span><span id="time"></span></div>
-  <div class="tb qbtn" id="qs-btn" title="Quick settings" aria-label="Quick settings"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 0 1-4 0v-.1A1.7 1.7 0 0 0 7 19.4a1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 1.2 14H1a2 2 0 0 1 0-4h.1A1.7 1.7 0 0 0 2.6 7a1.6 1.6 0 0 0-.3-1.8l-.1-.1A2 2 0 1 1 5 2.3l.1.1a1.6 1.6 0 0 0 1.8.3H7a1.7 1.7 0 0 0 1-1.5V1a2 2 0 0 1 4 0v.1A1.7 1.7 0 0 0 16.9 2.6a1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V7a1.7 1.7 0 0 0 1.5 1H23a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></div>
+  <div class="tb" id="tray-more" title="Hidden windows" aria-label="Hidden windows" data-i18n-title="topbar.hidden_windows_title" data-i18n-aria="topbar.hidden_windows_title"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg><span class="cnt" id="tray-cnt"></span></div>
+  <div class="tb" id="tray" title="Control Centre" aria-label="Control Centre" data-i18n-title="control_centre" data-i18n-aria="control_centre"><span id="focusdot"></span><span id="net"></span><span id="vol"></span><span id="disp"></span></div>
+  <div class="tb" id="clock" title="Notifications" aria-label="Notifications" data-i18n-title="notifications" data-i18n-aria="notifications"><span id="date"></span><span id="time"></span></div>
+  <div class="tb qbtn" id="qs-btn" title="Quick settings" aria-label="Quick settings" data-i18n-title="topbar.quick_settings_title" data-i18n-aria="topbar.quick_settings_title"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 0 1-4 0v-.1A1.7 1.7 0 0 0 7 19.4a1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 1.2 14H1a2 2 0 0 1 0-4h.1A1.7 1.7 0 0 0 2.6 7a1.6 1.6 0 0 0-.3-1.8l-.1-.1A2 2 0 1 1 5 2.3l.1.1a1.6 1.6 0 0 0 1.8.3H7a1.7 1.7 0 0 0 1-1.5V1a2 2 0 0 1 4 0v.1A1.7 1.7 0 0 0 16.9 2.6a1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V7a1.7 1.7 0 0 0 1.5 1H23a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></div>
 </div>
 <script src="js/lumina.js"></script>
 <script>
