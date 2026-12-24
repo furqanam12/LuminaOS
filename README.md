@@ -168,7 +168,7 @@ asking them to install basics first:
 
 ```
 Implementation:               In progress (all 7 implementation stages complete in source)
-Automated source tests:       Passed — 384 checks on Windows AND Debian 13 Linux
+Automated source tests:       Passed — 389 checks on Windows AND Debian 13 Linux
 Linux runtime verification:   Partial — 6 .deb packages built, systemd units verified,
                               /proc benchmarks + installed-system check run; no ISO rebuilt yet
 VM validation:                Partial — older installed VM booted over SSH; new ISO not built/booted

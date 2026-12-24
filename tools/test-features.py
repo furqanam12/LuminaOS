@@ -13,6 +13,7 @@ import tempfile
 import time
 import types
 import unittest
+import zipfile
 from unittest.mock import mock_open, patch
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -590,6 +591,29 @@ class SourceTests(unittest.TestCase):
         self.assertNotIn("/ui/img/apps/settings.svg", check)
         self.assertIn("Icon=lumina-about", self.read("src/data/applications/lumina-check.desktop"))
         self.assertTrue((ROOT / "src/ui/img/apps/about.svg").is_file())
+
+    def test_sample_files_and_build_install(self):
+        """The three sample files are valid and build.sh installs them for users."""
+        samples = ROOT / "src/data/samples"
+        pdf = samples / "LuminaOS-Welcome.pdf"
+        docx = samples / "LuminaOS-Sample.docx"
+        mp4 = samples / "LuminaOS-Sample.mp4"
+        for p in (pdf, docx, mp4):
+            self.assertTrue(p.is_file(), p.name + " missing")
+            self.assertGreater(p.stat().st_size, 100, p.name + " is empty")
+        self.assertTrue(pdf.read_bytes().startswith(b"%PDF"), "PDF header missing")
+        with zipfile.ZipFile(docx) as z:
+            self.assertIn("word/document.xml", z.namelist())
+        data = mp4.read_bytes()
+        self.assertIn(b"ftyp", data[:64], "MP4 ftyp box missing")
+        self.assertLess(mp4.stat().st_size, 1024 * 1024, "sample video should stay under 1 MB")
+        build = self.read("build.sh")
+        for marker in ("/etc/skel/Documents/Lumina Samples", "/usr/share/lumina/samples",
+                       "LuminaOS-Welcome.pdf", "LuminaOS-Sample.docx", "LuminaOS-Sample.mp4"):
+            self.assertIn(marker, build)
+        gen = ROOT / "tools/gen-samples.py"
+        self.assertTrue(gen.is_file(), "tools/gen-samples.py missing")
+        compile(gen.read_text(encoding="utf-8"), str(gen), "exec")
 
     def test_language_i18n_and_rtl_support(self):
         """Urdu/English catalogues, language selector and RTL layout rules."""

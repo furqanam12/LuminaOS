@@ -23,7 +23,7 @@
 - Documentation: 10 ADRs, 10 security policies, ownership/CODEOWNERS, roadmap,
   known issues, Prism design system, graphics compatibility matrix, English and
   Urdu user guides, technical deliverables traceability.
-- Automated source validation: `bash tools/run-tests.sh` passes **384 checks**
+- Automated source validation: `bash tools/run-tests.sh` passes **389 checks**
   across 16 suites on Windows and on Debian 13 (`Linux luminaos-pc 6.12.117+deb13-amd64`).
 - Release gate (`tools/release-gate.py`): 71 checks — **41 evidenced, 30
   pending, 0 failed** (`NOT READY FOR STABLE`).

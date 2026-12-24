@@ -42,7 +42,7 @@
   stages 2-6, QA pyramid, AI, installer, release, motion, Python performance
   and JavaScript performance.  CI, the release wrapper and the build docs now
   use it; the JS performance suite was updated for the new motion CSS/desktop
-  startup timers and all 25 JS / 98 Python performance checks pass (384 checks
+  startup timers and all 25 JS / 99 Python performance checks pass (389 checks
   total across 16 suites).
 - **GPG-signed ISO support.** `tools/sign-iso.sh` creates and verifies a
   detached ASCII-armored `.asc` signature.  `build.sh` and

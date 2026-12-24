@@ -79,6 +79,12 @@ sudo rsync -a --exclude __pycache__ "$SRC/ui" "$SRC/lib" "$SRC/data" "$L/"
 sudo mkdir -p "$CH/usr/share/doc/lumina-os"
 sudo install -m 644 "$HERE/docs/USER-GUIDE.md" "$HERE/docs/USER-GUIDE-UR.md" \
   "$HERE/AI_ASSISTANT_README.md" "$HERE/AI_QUICKSTART.md" "$CH/usr/share/doc/lumina-os/"
+# Sample files so the bundled apps can be tried offline (live and installed users)
+sudo mkdir -p "$CH/etc/skel/Documents/Lumina Samples" "$CH/usr/share/lumina/samples"
+sudo install -m 644 "$SRC/data/samples/LuminaOS-Welcome.pdf" "$SRC/data/samples/LuminaOS-Sample.docx" \
+  "$SRC/data/samples/LuminaOS-Sample.mp4" "$CH/etc/skel/Documents/Lumina Samples/"
+sudo install -m 444 "$SRC/data/samples/LuminaOS-Welcome.pdf" "$SRC/data/samples/LuminaOS-Sample.docx" \
+  "$SRC/data/samples/LuminaOS-Sample.mp4" "$CH/usr/share/lumina/samples/"
 for b in lumina-shell lumina-app lumina-ctl lumina-session lumina-install lumina-terminal lumina-snapshot lumina-android; do sudo install -m 755 "$SRC/bin/$b" "$CH/usr/bin/$b"; done
 sudo install -m 755 "$SRC/libexec/lumina-pkg" "$CH/usr/libexec/lumina/lumina-pkg"
 # Optional standalone AI debug wrapper (never enabled as a system service).
