@@ -7,30 +7,48 @@
      gradient instead of a black hole. */
   body.no-wall { background: radial-gradient(120% 100% at 20% 0%, #1b2030 0%, #0b0b10 62%); }
   .wall { position: fixed; inset: 0; background-size: cover; background-position: center; opacity: 0;
-    transition: opacity 400ms ease; transform: none; }
+    transition: opacity 400ms var(--ease-enter); transform: none; }
   .wall.on { opacity: 1; }
   #icons { position: fixed; z-index: 5; top: 44px; left: 14px; bottom: 90px; display: grid; grid-auto-flow: column;
     grid-template-rows: repeat(auto-fill, 96px); grid-auto-columns: 88px; gap: 4px; }
   .di { width: 88px; height: 96px; display: flex; flex-direction: column; align-items: center; padding-top: 6px; border-radius: 8px;
-    border: 1px solid transparent; transition: background var(--m-feedback) var(--ease-std), transform 140ms var(--spring-control); animation: popIn 320ms var(--spring-ui) both; }
-  .di:hover { background: rgba(255,255,255,.12); transform: translateY(-1px); }
-  .di:active { transform: scale(.96); }
+    border: 1px solid transparent; position: relative; z-index: 1;
+    transition: background var(--m-feedback) var(--ease-std), border-color var(--m-feedback) var(--ease-std), transform 140ms var(--spring-control);
+    animation: popIn 280ms var(--ease-spring) backwards; }
+  .di:hover { background: rgba(255,255,255,.12); transform: translateY(-2px); }
+  .di:active { transform: scale(.95); }
   .di.sel { background: rgba(var(--accent-rgb), .28); border-color: rgba(var(--accent-rgb), .55); }
-  .di img { width: 48px; height: 48px; object-fit: contain; filter: drop-shadow(0 2px 4px rgba(0,0,0,.4)); transition: transform 140ms var(--spring-control); }
+  .di img { width: 48px; height: 48px; object-fit: contain; filter: drop-shadow(0 2px 4px rgba(0,0,0,.4)); transition: transform 160ms var(--spring-control); }
   .di:hover img { transform: translateY(-2px) scale(1.03); }
+  /* launch feedback: the icon presses in and a soft accent ring blooms */
+  .di::before { content: ""; position: absolute; left: 50%; top: 6px; width: 48px; height: 48px; margin-left: -24px; border-radius: 14px;
+    box-shadow: 0 0 0 2px rgba(var(--accent-rgb), .75), 0 0 18px rgba(var(--accent-rgb), .55); opacity: 0; pointer-events: none; }
+  .di.launching { animation: diLaunch 320ms var(--ease-spring) both; }
+  .di.launching::before { animation: diRing 420ms var(--ease-enter) both; }
+  @keyframes diLaunch { 0% { transform: scale(1); } 30% { transform: scale(.9); } 65% { transform: scale(1.06); } 100% { transform: scale(1); } }
+  @keyframes diRing { 0% { opacity: 0; transform: scale(.7); } 35% { opacity: 1; } 100% { opacity: 0; transform: scale(1.35); } }
+  /* drag lift: shadow overlay fades in, tile follows the pointer, spring-return on drop */
+  .di::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    box-shadow: 0 10px 24px rgba(0,0,0,.45); opacity: 0; transition: opacity var(--m-swift) var(--ease-standard); }
+  .di.dragging { z-index: 4; background: rgba(255,255,255,.14); cursor: grabbing; }
+  .di.dragging::after { opacity: 1; }
+  .di.dragging img { transform: scale(1.06); }
   .di span { margin-top: 5px; font-size: 12px; color: #fff; text-align: center; line-height: 1.25; max-width: 84px; overflow: hidden;
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; text-shadow: 0 1px 3px rgba(0,0,0,.8); word-break: break-word; }
   /* Desktop widgets: a right-hand column of frosted glass cards. */
   #widgets { position: fixed; z-index: 5; right: 24px; top: 46px; width: 318px; display: none; flex-direction: column; gap: 14px;
-    transition: transform 560ms cubic-bezier(.22,1,.36,1); will-change: transform; }
+    transition: transform 420ms var(--ease-enter); }
   #widgets.on { display: flex; }
+  /* will-change only while the stack is actually sliding: a permanent
+     promotion of a 318px column costs memory and repaints on llvmpipe. */
+  #widgets.sliding { will-change: transform; }
   /* Slide the whole stack aside while a right-hand panel (notifications /
      control centre) is open, so it sits beside the panel instead of under it. */
   #widgets.shift { transform: translateX(var(--wg-shift, -372px)); }
-  .wg { border-radius: 22px; padding: 15px 18px 17px; color: var(--fg); animation: riseIn 420ms var(--ease-enter) both; }
-  .wg:nth-child(2) { animation-delay: 50ms; }
-  .wg:nth-child(3) { animation-delay: 100ms; }
-  .wg:nth-child(4) { animation-delay: 150ms; }
+  .wg { border-radius: 22px; padding: 15px 18px 17px; color: var(--fg); animation: riseIn 360ms var(--ease-enter) backwards; }
+  .wg:nth-child(2) { animation-delay: 40ms; }
+  .wg:nth-child(3) { animation-delay: 80ms; }
+  .wg:nth-child(4) { animation-delay: 120ms; }
   .wg-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
   .wg-k { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--fg-3); }
   .wg-sub { font-size: 11.5px; color: var(--fg-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -39,7 +57,7 @@
   .cl-time i { font-style: normal; font-size: 15px; font-weight: 500; color: var(--fg-3); }
   .cl-date { margin-top: 6px; font-size: 14px; color: var(--fg-2); }
   .cl-bar { margin-top: 14px; height: 4px; border-radius: 4px; background: var(--line-2); overflow: hidden; }
-  .cl-bar i { display: block; height: 100%; border-radius: 4px; background: var(--accent); transition: width 600ms var(--ease-std); }
+  .cl-bar i { display: block; height: 100%; border-radius: 4px; background: var(--accent); }
   .cl-foot { display: flex; justify-content: space-between; margin-top: 8px; font-size: 11.5px; color: var(--fg-3); }
   .meter + .meter { margin-top: 10px; }
   .m-h { display: flex; justify-content: space-between; align-items: baseline; font-size: 12.5px; color: var(--fg-2); }
@@ -64,6 +82,10 @@
   .cal-grid span.h { font-size: 10.5px; font-weight: 600; color: var(--fg-3); text-transform: uppercase; }
   .cal-grid span.o { color: var(--fg-4); }
   .cal-grid span.t { background: var(--accent); color: #fff; font-weight: 700; }
+  .cal-grid.cal-next { animation: calNext 180ms var(--ease-enter) backwards; }
+  .cal-grid.cal-prev { animation: calPrev 180ms var(--ease-enter) backwards; }
+  @keyframes calNext { from { opacity: 0; transform: translateX(8px); } to { opacity: 1; transform: none; } }
+  @keyframes calPrev { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
   #nt { width: 100%; height: 86px; resize: none; border: 0; outline: 0; background: transparent; color: var(--fg); font: inherit; font-size: 13px; line-height: 1.45; }
   #nt::placeholder { color: var(--fg-3); }
   /* Boot curtain - "First Light / Aurora".  It mirrors the shell splash so
@@ -223,7 +245,18 @@ function bootFinished() {
       b.classList.add('gone');
       setTimeout(() => {
         b.remove();
-        try { L.native('boot-lifted'); } catch (e) {}
+        // Report only once the compositor has actually presented a frame
+        // without the curtain: on llvmpipe the wallpaper paint can hold the
+        // desktop window for a second or more, and mapping the top bar and
+        // dock before that frame lands makes them peek over the curtain.
+        let sent = false;
+        const lifted = () => {
+          if (sent) return;
+          sent = true;
+          try { L.native('boot-lifted'); } catch (e) {}
+        };
+        requestAnimationFrame(() => requestAnimationFrame(lifted));
+        setTimeout(lifted, 500);
       }, 420);
     }, 900);
   };
@@ -270,6 +303,35 @@ function setWall(name) {
   img.src = url;
 }
 const ICONMAP = { folder: 'files', 'inode/directory': 'files' };
+/* Desktop icon drag: lift, follow the pointer, spring back to the grid slot.
+   Icon positions are grid-owned (no persistence API in 1.1), so the drop is a
+   tactile settle rather than a reorder. */
+let drag = null;
+function dragMove(e) {
+  if (!drag) return;
+  const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+  if (!drag.moved && Math.hypot(dx, dy) < 6) return;
+  if (!drag.moved) { drag.moved = true; drag.el.classList.add('dragging'); }
+  const now = performance.now(), dt = Math.max(1, now - drag.t);
+  drag.vx = (dx - drag.x) / dt; drag.vy = (dy - drag.y) / dt;
+  drag.x = dx; drag.y = dy; drag.t = now;
+  drag.el.style.transform = `translate(${dx}px, ${dy}px) scale(1.04)`;
+}
+function dragEnd(e) {
+  if (!drag) return;
+  const d = drag; drag = null;
+  window.removeEventListener('pointermove', dragMove);
+  window.removeEventListener('pointerup', dragEnd);
+  window.removeEventListener('pointercancel', dragEnd);
+  if (!d.moved) return;
+  d.el.classList.remove('dragging');
+  const dx = e.clientX - d.sx, dy = e.clientY - d.sy;
+  const vx = Math.max(-2, Math.min(2, d.vx * 1000)), vy = Math.max(-2, Math.min(2, d.vy * 1000));
+  if (L.motion && L.motion.springTransform) {
+    L.motion.springTransform(d.el, { from: { x: dx, y: dy, scale: 1.04 }, to: { x: 0, y: 0, scale: 1 }, velocity: { x: vx, y: vy }, preset: 'snap' });
+  } else d.el.style.transform = '';
+  d.el.dataset.dragged = '1'; setTimeout(() => { delete d.el.dataset.dragged; }, 80);
+}
 function fileIcon(f) {
   if (f.dir) return '/ui/img/apps/files.svg';
   if (f.desktopApp) return L.appIcon(f.desktopApp);
@@ -304,12 +366,28 @@ async function loadIcons(force = false) {
       el.className = 'di'; el.style.animationDelay = (iconsPainted ? 0 : Math.min(i, 6) * 24) + 'ms';
       el.innerHTML = `<img src="${L.esc(it.icon)}" onerror="Lumina.imgFail(this,'/ui/img/apps/files.svg')"><span>${L.esc(it.name)}</span>`;
       el.onmousedown = (e) => { e.stopPropagation(); if (!e.ctrlKey) { document.querySelectorAll('.di.sel').forEach(x => x.classList.remove('sel')); } el.classList.add('sel'); };
-      el.ondblclick = () => {
+      el.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0) return;
+        L.ripple(el, e);
+        drag = { el, sx: e.clientX, sy: e.clientY, x: 0, y: 0, vx: 0, vy: 0, t: performance.now(), moved: false };
+        window.addEventListener('pointermove', dragMove);
+        window.addEventListener('pointerup', dragEnd);
+        window.addEventListener('pointercancel', dragEnd);
+      });
+      const launch = () => {
         if (it.appId) {
           const r = el.getBoundingClientRect(), g = L.geom || {};
           try { localStorage.setItem('lumina-launch-origin', JSON.stringify({ id: it.appId, x: (g.x || 0) + r.left + r.width / 2, y: (g.y || 0) + r.top + r.height / 2, t: Date.now() })); } catch (e) { }
         }
+        if (L.motion && L.motion.on()) {
+          el.classList.remove('launching'); void el.offsetWidth; el.classList.add('launching');
+          setTimeout(() => el.classList.remove('launching'), 420);
+        }
         it.open();
+      };
+      el.ondblclick = () => { if (el.dataset.dragged) return; launch(); };
+      el.onkeydown = (e) => {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); launch(); }
       };
       el.oncontextmenu = (e) => {
         e.preventDefault(); e.stopPropagation();
@@ -342,13 +420,20 @@ document.addEventListener('mousedown', (e) => {
   L.ui('close');
   document.querySelectorAll('.di.sel').forEach(x => x.classList.remove('sel'));
   const r = document.getElementById('rubber'); const sx = e.clientX, sy = e.clientY;
-  const mv = (ev) => {
-    const x = Math.min(sx, ev.clientX), y = Math.min(sy, ev.clientY), w = Math.abs(ev.clientX - sx), h = Math.abs(ev.clientY - sy);
+  let raf = 0, last = null;
+  const apply = () => {
+    raf = 0; if (!last) return;
+    const { x, y, w, h } = last;
     Object.assign(r.style, { display: 'block', left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
     document.querySelectorAll('.di').forEach(d => { const b = d.getBoundingClientRect();
       d.classList.toggle('sel', b.right > x && b.left < x + w && b.bottom > y && b.top < y + h); });
   };
-  const up = () => { r.style.display = 'none'; removeEventListener('mousemove', mv); removeEventListener('mouseup', up); };
+  const mv = (ev) => {
+    const x = Math.min(sx, ev.clientX), y = Math.min(sy, ev.clientY), w = Math.abs(ev.clientX - sx), h = Math.abs(ev.clientY - sy);
+    last = { x, y, w, h };
+    if (!raf) raf = requestAnimationFrame(apply);
+  };
+  const up = () => { if (raf) cancelAnimationFrame(raf); raf = 0; r.style.display = 'none'; removeEventListener('mousemove', mv); removeEventListener('mouseup', up); };
   addEventListener('mousemove', mv); addEventListener('mouseup', up);
 });
 document.addEventListener('contextmenu', (e) => {
@@ -462,7 +547,7 @@ async function stats() {
     if (statsRefreshPending) { statsRefreshPending = false; stats(); }
   }
 }
-function renderCal() {
+function renderCal(dir) {
   const now = new Date();
   const m = W.calMonth || new Date(now.getFullYear(), now.getMonth(), 1);
   const y = m.getFullYear(), mo = m.getMonth();
@@ -476,10 +561,12 @@ function renderCal() {
   for (let d = 1; d <= days; d++) html += '<span' + (thisMonth && d === today ? ' class="t"' : '') + '>' + d + '</span>';
   const tail = (7 - (startDow + days) % 7) % 7;
   for (let i = 1; i <= tail; i++) html += '<span class="o">' + i + '</span>';
-  $w('cal-grid').innerHTML = html;
+  const g = $w('cal-grid');
+  g.innerHTML = html;
+  if (dir) { g.classList.remove('cal-next', 'cal-prev'); void g.offsetWidth; g.classList.add(dir > 0 ? 'cal-next' : 'cal-prev'); }
 }
-$w('cal-prev').onclick = () => { const m = W.calMonth || new Date(); W.calMonth = new Date(m.getFullYear(), m.getMonth() - 1, 1); renderCal(); };
-$w('cal-next').onclick = () => { const m = W.calMonth || new Date(); W.calMonth = new Date(m.getFullYear(), m.getMonth() + 1, 1); renderCal(); };
+$w('cal-prev').onclick = () => { const m = W.calMonth || new Date(); W.calMonth = new Date(m.getFullYear(), m.getMonth() - 1, 1); renderCal(-1); };
+$w('cal-next').onclick = () => { const m = W.calMonth || new Date(); W.calMonth = new Date(m.getFullYear(), m.getMonth() + 1, 1); renderCal(1); };
 $w('cal-m').onclick = () => { W.calMonth = null; renderCal(); };
 const nt = $w('nt');
 let ntTimer = null;
@@ -511,6 +598,7 @@ function apply(s) {
 }
 L.init().then(s => { apply(s); loadIcons(); setInterval(loadIcons, 15000); });
 L.on('settings', apply);
+let wgSlideTimer = null;
 L.on('ui', m => {
   if (m.cmd === 'desktop-refresh') loadIcons(true);
   if (m.cmd === 'overlay-state') {
@@ -518,8 +606,15 @@ L.on('ui', m => {
     // the stack sits at right:24, so shift by panel + gap - 24.
     const shift = m.mode === 'notifications' ? 372 : m.mode === 'cc' ? 344 : 0;
     const w = $w('widgets');
+    const was = w.classList.contains('shift');
     w.style.setProperty('--wg-shift', shift ? '-' + shift + 'px' : '0px');
     w.classList.toggle('shift', !!shift);
+    if (was !== !!shift) {
+      // Promote only for the duration of the slide.
+      w.classList.add('sliding');
+      clearTimeout(wgSlideTimer);
+      wgSlideTimer = setTimeout(() => w.classList.remove('sliding'), 460);
+    }
   }
 });
 </script></body></html>

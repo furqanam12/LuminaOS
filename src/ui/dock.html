@@ -17,8 +17,10 @@
   @keyframes dockIn { from { transform: translateY(120%); } to { transform: none; } }
   .it { position: relative; width: calc(var(--s) * var(--k, 1) + 6px); height: calc(var(--s) + 2px); display: flex; align-items: flex-end; justify-content: center;
     transition: width 140ms var(--ease-std); }
-  .it .ic { width: calc(var(--s) * var(--k, 1)); height: calc(var(--s) * var(--k, 1)); transition: width 150ms var(--spring-control), height 150ms var(--spring-control);
+  .it .ic { width: calc(var(--s) * var(--k, 1)); height: calc(var(--s) * var(--k, 1)); transition: width 150ms var(--spring-control), height 150ms var(--spring-control), transform 160ms var(--spring-control);
     display: grid; place-items: center; border-radius: 12px; position: relative; bottom: calc((var(--k, 1) - 1) * 10px); transform-origin: 50% 100%; }
+  .it:hover .ic { transform: translateY(-3px); }
+  .it:active .ic { transform: translateY(-1px); }
   .it .ic img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 2px 3px rgba(0,0,0,.3)); transition: transform 160ms var(--spring-control), filter 160ms var(--ease-std); }
   .it:active .ic img { transform: scale(.86); filter: brightness(.82) drop-shadow(0 2px 3px rgba(0,0,0,.3)); }
   .it.sys .ic { color: #fff; border-radius: 12px; transition: background var(--t-fast), width 120ms var(--ease-out), height 120ms var(--ease-out); }
@@ -33,10 +35,12 @@
   .it.sys.on .ic { background: rgba(255,255,255,.16); }
   .it .ic.logo img { width: 70%; height: 70%; transition: transform 500ms var(--spring); }
   .it.on .ic.logo img { transform: rotate(90deg); }
-  .dot { position: absolute; bottom: -5px; left: 50%; width: 5px; height: 3px; border-radius: 3px; background: var(--fg-3); transform: translateX(-50%) scaleX(0);
-    transition: transform var(--dur-3) var(--spring-control), width var(--dur-3) var(--spring-control), background var(--dur-2) var(--ease-std); }
-  .run .dot { transform: translateX(-50%) scaleX(1); background: var(--accent); width: 6px; }
-  .act .dot { width: 16px; background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+  /* running indicator: fixed 16px pill scaled with transform (no width animation) */
+  .dot { position: absolute; bottom: -5px; left: 50%; width: 16px; height: 3px; border-radius: 3px; background: var(--fg-3);
+    transform: translateX(-50%) scaleX(.3); opacity: .75;
+    transition: transform var(--dur-3) var(--spring-control), background var(--dur-2) var(--ease-std), opacity var(--dur-2) var(--ease-std); }
+  .run .dot { transform: translateX(-50%) scaleX(.42); background: var(--accent); opacity: 1; }
+  .act .dot { transform: translateX(-50%) scaleX(1); background: var(--accent); opacity: 1; box-shadow: 0 0 10px var(--accent); }
   .act .ic::before { content: ""; position: absolute; inset: -2px; border-radius: 13px; background: rgba(255,255,255,.15); z-index: -1; transition: opacity 200ms var(--spring); }
 .act .ic::after { content: ""; position: absolute; inset: -4px; border-radius: 16px; background: var(--accent); opacity: 0; z-index: -1; transition: opacity 200ms var(--spring); }
 .act.on .ic::after { opacity: .25; }
@@ -55,23 +59,24 @@
   @keyframes launchPress { 0% { transform: scale(1); } 50% { transform: scale(.72); } 100% { transform: scale(1); } }
   .tip { position: absolute; bottom: calc(100% + 18px + (var(--k, 1) - 1) * 18px); left: 50%; transform: translateX(-50%) translateY(4px); white-space: nowrap;
     padding: 5px 10px; border-radius: 8px; font-size: 12px; background: rgba(28,28,36,.92); color: #fff; border: 1px solid rgba(255,255,255,.12);
-    opacity: 0; pointer-events: none; transition: opacity 120ms ease 0ms, transform 200ms var(--spring); box-shadow: 0 6px 20px rgba(0,0,0,.3); }
+    opacity: 0; pointer-events: none; transition: opacity 120ms var(--ease-standard) 0ms, transform 200ms var(--spring-control) 0ms; box-shadow: 0 6px 20px rgba(0,0,0,.3); }
   .light .tip { background: rgba(255,255,255,.95); color: #222; border-color: rgba(0,0,0,.08); }
-  .it:hover .tip { opacity: 1; transform: translateX(-50%); transition-delay: 260ms; }
+  .it:hover .tip { opacity: 1; transform: translateX(-50%); transition-delay: 320ms; }
   /* The dock is a separate always-on-top window, so its tooltips used to be
      painted over the Start menu / Launchpad footer.  Hide them while an
      overlay owns the screen. */
   #dock.tips-off .tip { opacity: 0 !important; }
-  .new { animation: popIn 420ms var(--spring) both; }
+  .new { animation: popIn 420ms var(--spring) backwards; }
   .out { animation: popIn 260ms reverse both; }
   #bell { position: fixed; right: 10px; bottom: 10px; width: 44px; height: 44px; border-radius: 13px; display: grid; place-items: center; color: #fff;
-    animation: dockIn2 320ms var(--spring-soft) 80ms both; transition: transform var(--t-fast) var(--spring); }
+    animation: dockIn2 320ms var(--spring-soft) 80ms backwards; transition: transform var(--t-fast) var(--spring-control); }
   #bell.glass::after { background: rgba(20,20,28,.5); }
   .light #bell { color: #222; } .light #bell.glass::after { background: rgba(250,250,253,.55); }
   #bell:hover { transform: scale(1.06); } #bell:active { transform: scale(.92); }
   #bell svg { width: 18px; height: 18px; }
   #bell .n { position: absolute; display: none; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 11px;
-    font-weight: 700; place-items: center; animation: popIn 220ms var(--spring); }
+    font-weight: 700; place-items: center; animation: popIn 220ms var(--ease-spring) backwards; }
+  #bell .n.pop { animation: popIn 220ms var(--ease-spring) backwards; }
   #bell.has .n { display: grid; } #bell.has svg { display: none; }
   #bell.ring svg { animation: ring 600ms ease; }
   @keyframes ring { 0%,100% { transform: rotate(0); } 15% { transform: rotate(18deg); } 30% { transform: rotate(-16deg); } 45% { transform: rotate(10deg); } 60% { transform: rotate(-6deg); } }
@@ -132,13 +137,17 @@ function build() {
       el.dataset.key = it.key;
       if (it.sep) el.className = 'sep';
       else {
-        el.className = 'it' + (it.sys ? ' sys' : '') + (L.ready && Date.now() - startT > 1500 ? ' new' : '');
+        el.className = 'it' + (it.sys ? ' sys' : '');
         const name = it.name || (it.app && it.app.name) || '';
         const img = it.app ? `<div class="ic"><img src="${L.appIcon(it.app)}" onerror="Lumina.imgFail(this,'img/app-generic.svg')"></div>`
                   : it.xwin ? `<div class="ic"><img src="/api/winicon?xid=${it.xwin.xid}" onerror="Lumina.imgFail(this,'img/app-generic.svg')"></div>` : it.html;
         el.innerHTML = img + `<div class="dot"></div><div class="tip">${L.esc(name)}</div>`;
         el.onclick = (e) => { it.click ? it.click() : clickApp(it); };
         el.oncontextmenu = (e) => { e.preventDefault(); ctx(e, it); };
+        if (L.ready && Date.now() - startT > 1500) {
+          el.classList.add('new');
+          setTimeout(() => el.classList.remove('new'), 520);
+        }
       }
     }
     keep.add(it.key);
@@ -316,7 +325,11 @@ new ResizeObserver(() => updateGlass()).observe($('dock'));
 $('bell').onclick = () => L.ui('notifications');
 async function loadApps() { apps = await L.get('/api/apps'); appsById = {}; apps.forEach(a => appsById[a.id] = a); build(); }
 async function loadNotifs() { const n = await L.get('/api/notifications'); setCount((n.items || n).length); }
-function setCount(c) { nCount = c; $('bn').textContent = c > 9 ? '9+' : c; $('bell').classList.toggle('has', c > 0); }
+function setCount(c) {
+  const changed = c !== nCount;
+  nCount = c; $('bn').textContent = c > 9 ? '9+' : c; $('bell').classList.toggle('has', c > 0);
+  if (changed && c > 0) { const n = $('bn'); n.classList.remove('pop'); void n.offsetWidth; n.classList.add('pop'); }
+}
 const startT = Date.now();
 function applySize() { baseS = L.settings.dockSize || 44; document.documentElement.style.setProperty('--s', baseS + 'px'); setTimeout(updateGlass, 50); requestAnimationFrame(measureIcons); }
 L.on('windows', ws => { windows = ws || []; build(); });

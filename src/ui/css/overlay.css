@@ -9,9 +9,11 @@ body { color: var(--fg); }
 /* bottom sheet: rises with mass, settles without a hard stop */
 #start { width: 620px; height: min(660px, calc(100vh - 140px)); left: calc(50% - 310px); bottom: 78px; display: flex; flex-direction: column; overflow: hidden;
   transform-origin: 50% 100%; transform: translateY(36px) scale(.97);
-  transition: transform var(--dur-4) var(--spring-ui), opacity var(--dur-2) var(--ease-std), height 200ms var(--ease-standard); border-radius: 20px; }
-/* entering uses the state rule's timing, leaving falls back to the base rule */
-#start.show { transition: transform var(--m-spatial) var(--spring-ui), opacity var(--m-swift) var(--ease-std), height 200ms var(--ease-standard); }
+  transition: transform var(--m-spatial) var(--spring-ui), opacity var(--m-swift) var(--ease-std); border-radius: 20px; }
+/* entering uses the state rule's timing, leaving falls back to the base rule.
+   Height is not transitioned: the panel resizes in one frame and the pane
+   content carries the motion, so no layout animation runs on llvmpipe. */
+#start.show { transition: transform var(--m-spatial) var(--spring-ui), opacity var(--m-swift) var(--ease-std); }
 #start:not(.show) { pointer-events: none; }
 #start.show { transform: none; opacity: 1; }
 #start .top { padding: 20px 24px 0; }
@@ -28,11 +30,13 @@ body { color: var(--fg); }
 .pill svg { width: 12px; height: 12px; }
 .grid6 { display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; }
 .gi { height: 86px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; border-radius: 8px;
-  transition: background var(--t-fast), transform var(--t-fast) var(--spring); position: relative; overflow: hidden; }
+  transition: background var(--m-feedback) var(--ease-standard), transform var(--m-feedback) var(--spring-control); position: relative; overflow: hidden; }
 .gi:hover { background: var(--hover); }
 .gi:active { transform: scale(.94); }
-.gi img { width: 38px; height: 38px; object-fit: contain; transition: transform 300ms var(--spring); }
+.gi img { width: 38px; height: 38px; object-fit: contain; transition: transform 240ms var(--spring-control); }
 .gi:hover img { transform: translateY(-2px) scale(1.06); }
+.gi.launching { animation: giLaunch 180ms var(--ease-enter) forwards; }
+@keyframes giLaunch { to { transform: scale(.92); opacity: .55; } }
 .gi span { font-size: 11.5px; max-width: 92px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg); }
 .rec { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
 .ri2 { display: flex; align-items: center; gap: 12px; padding: 8px 10px; border-radius: 8px; transition: background var(--t-fast); min-width: 0; }
@@ -115,14 +119,17 @@ body { color: var(--fg); }
 #nlist-w .hd b { font-size: 14px; font-weight: 600; }
 #nlist { flex: 1; overflow-y: auto; scroll-behavior: smooth; display: flex; flex-direction: column; gap: 8px; }
 .nitem { display: flex; gap: 10px; padding: 11px 12px; border-radius: 12px; background: var(--card); border: 1px solid var(--line); position: relative;
-  animation: slideUp 220ms var(--spring-soft) backwards; transition: transform 220ms var(--spring-soft), opacity 160ms; }
+  animation: slideUp 220ms var(--spring-soft) backwards; transition: transform 220ms var(--spring-soft), opacity 160ms var(--ease-standard); touch-action: pan-y; }
 .nitem.gone { transform: translateX(110%); opacity: 0; }
+.nitem.swiping { transition: none; }
 .nitem img { width: 30px; height: 30px; border-radius: 8px; object-fit: cover; flex: none; }
 .nitem .a { font-size: 11px; color: var(--fg-3); display: flex; justify-content: space-between; }
 .nitem b { display: block; font-size: 12.5px; font-weight: 600; margin-top: 2px; }
 .nitem p { margin: 2px 0 0; font-size: 12px; color: var(--fg-2); line-height: 1.35; }
-.nitem .x { position: absolute; right: 8px; top: 8px; opacity: 0; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--hover); }
-.nitem:hover .x { opacity: 1; }
+.nitem .x { position: absolute; right: 8px; top: 8px; opacity: 0; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--hover);
+  transition: opacity var(--m-feedback) var(--ease-standard), transform var(--m-feedback) var(--spring-control); }
+.nitem .x:active { transform: scale(.88); }
+.nitem:hover .x, .nitem:focus-within .x { opacity: 1; }
 .nitem .x svg { width: 12px; height: 12px; }
 .nitem .acts { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
 .nitem .acts .btn { height: 24px; padding: 0 9px; font-size: 11px; }
@@ -135,6 +142,10 @@ body { color: var(--fg); }
 .cal .grid span.o { color: var(--fg-4); }
 .cal .grid span:not(.h):hover { background: var(--hover); }
 .cal .grid span.t { background: var(--accent); color: #fff; font-weight: 600; }
+.cal .grid.cal-next { animation: calNext 180ms var(--ease-enter) backwards; }
+.cal .grid.cal-prev { animation: calPrev 180ms var(--ease-enter) backwards; }
+@keyframes calNext { from { opacity: 0; transform: translateX(8px); } to { opacity: 1; transform: none; } }
+@keyframes calPrev { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
 .cal .big { font-size: 13px; color: var(--fg-2); margin-bottom: 10px; }
 .focusrow { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; border-radius: 12px; }
 
@@ -149,7 +160,8 @@ body { color: var(--fg); }
 .sres { max-height: 420px; overflow-y: auto; scroll-behavior: smooth; padding: 0 10px 10px; border-top: 1px solid var(--line); opacity: 0; visibility: hidden; transition: opacity var(--dur-2) var(--ease-std), visibility var(--dur-2) var(--ease-std); }
 .sres.has { opacity: 1; visibility: visible; }
 .sres .g { font-size: 11px; font-weight: 600; color: var(--fg-3); margin: 10px 10px 4px; text-transform: uppercase; letter-spacing: .04em; }
-.sres .ai { display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 10px; border-radius: 10px; }
+.sres .ai { display: flex; align-items: center; gap: 12px; height: 44px; padding: 0 10px; border-radius: 10px;
+  transition: background var(--m-feedback) var(--ease-standard), color var(--m-feedback) var(--ease-standard); }
 .sres .ai img, .sres .ai .gl { width: 28px; height: 28px; object-fit: contain; flex: none; }
 .sres .ai .gl { display: grid; place-items: center; border-radius: 8px; background: var(--accent); color: #fff; }
 .sres .ai .gl svg { width: 15px; height: 15px; }
@@ -189,6 +201,8 @@ body { color: var(--fg); }
 @keyframes zoomOut { to { transform: scale(2.2); opacity: 0; } }
 .lpi.launch { animation: lpiLaunch 260ms var(--ease-exit) forwards; }
 @keyframes lpiLaunch { 0% { transform: scale(1); } 30% { transform: scale(.92); } 100% { transform: scale(2.2); opacity: 0; } }
+/* filtering re-renders the grid on every keystroke: don't replay the entrance */
+#lpgrid.filtering .lpi { animation: none; }
 
 /* ---------- Task view */
 #taskview { background: rgba(6,6,10,.45); opacity: 0; visibility: hidden; transition: opacity var(--m-standard) var(--ease-std), visibility var(--m-standard) var(--ease-std); }
@@ -196,22 +210,29 @@ body { color: var(--fg); }
 #taskview.show { opacity: 1; visibility: visible; }
 #tvwins { position: absolute; left: 40px; right: 40px; top: 64px; bottom: 200px; display: flex; flex-wrap: wrap; align-content: center; justify-content: center; gap: 46px; overflow: auto; scroll-behavior: smooth; padding: 14px; }
 .tw { width: 380px; display: flex; flex-direction: column; gap: 10px; color: #fff; animation: twIn 340ms var(--spring-ui) backwards; position: relative; }
+/* hover glow is an overlay on the card (the thumbnail clips its own children
+   to crop the screenshot), so no box-shadow is animated on the 380x230 card */
+.tw::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 230px; border-radius: 14px; pointer-events: none;
+  box-shadow: 0 0 0 3px rgba(var(--accent-rgb), .45), 0 24px 60px rgba(var(--accent-rgb), .25); opacity: 0; transition: opacity 200ms var(--ease-standard); }
+.tw:hover::after { opacity: 1; }
 .tw .h { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 0 6px; }
 .tw .h img { width: 18px; height: 18px; }
 .tw .h span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tw .h .x { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; opacity: 0; background: rgba(255,255,255,.14); transition: opacity 120ms, transform 160ms var(--spring-control); }
 .tw .h .x:hover { background: var(--tl-red); transform: scale(1.1); }
 .tw .h .x svg { width: 13px; height: 13px; }
-.tw:hover .h .x { opacity: 1; }
+.tw:hover .h .x, .tw:focus-within .h .x { opacity: 1; }
 .tw .th { height: 230px; border-radius: 14px; overflow: hidden; background: rgba(30,30,40,.65); border: 1px solid rgba(255,255,255,.14);
-  display: grid; place-items: center; box-shadow: 0 20px 50px rgba(0,0,0,.5); transition: transform 240ms var(--spring-ui), border-color 200ms, box-shadow 200ms;
+  display: grid; place-items: center; box-shadow: 0 20px 50px rgba(0,0,0,.5); transition: transform 240ms var(--spring-ui), border-color 200ms;
   transform: scale(.995); transform-origin: center; }
-.tw:hover .th { transform: scale(1.035); border-color: rgba(var(--accent-rgb), .9); box-shadow: 0 0 0 3px rgba(var(--accent-rgb), .45), 0 24px 60px rgba(var(--accent-rgb), .25); }
+.tw:hover .th { transform: scale(1.035); border-color: rgba(var(--accent-rgb), .9); }
 /* crop like the standalone task view: a 16:9 thumb in this 1.65:1 frame
    letterboxes against the wallpaper */
 .tw .th img.shot { width: 100%; height: 100%; object-fit: cover; }
 .tw .th img.big { width: 80px; height: 80px; filter: drop-shadow(0 4px 12px rgba(0,0,0,.4)); }
 @keyframes twIn { from { opacity: 0; transform: scale(.9) translateY(14px); } to { opacity: 1; transform: none; } }
+.tw.out { animation: twOut 200ms var(--win-close) forwards; pointer-events: none; }
+@keyframes twOut { to { opacity: 0; transform: scale(.9) translateY(14px); } }
 #tvdesks { position: absolute; left: 0; right: 0; bottom: 84px; display: flex; justify-content: center; gap: 16px; }
 .tvd { width: 170px; color: #fff; text-align: center; font-size: 12px; animation: slideUp 300ms var(--spring-soft) backwards; }
 .tvd .p { height: 92px; border-radius: 10px; margin-bottom: 6px; background: var(--wall) center/cover; border: 2px solid rgba(255,255,255,.18);
@@ -243,7 +264,8 @@ body { color: var(--fg); }
 .op { padding: 9px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--card-a); }
 .op .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12.5px; margin-bottom: 6px; }
 .op .bar, .op-bar { height: 5px; border-radius: 3px; background: rgba(128,128,128,.22); overflow: hidden; margin: 5px 0 4px; }
-.op-bar i { display: block; height: 100%; background: var(--accent); border-radius: 3px; transition: width .25s ease; }
-.op-bar.indet i { width: 35%; animation: opSlide 1.2s ease-in-out infinite alternate; }
-@keyframes opSlide { from { margin-left: 0; } to { margin-left: 65%; } }
+.op-bar i { display: block; height: 100%; width: 100%; background: var(--accent); border-radius: 3px; transform-origin: left center;
+  transform: scaleX(var(--p, 0)); transition: transform var(--m-standard) var(--ease-standard); }
+.op-bar.indet i { width: 35%; transform: none; animation: opSlide 1.2s ease-in-out infinite alternate; }
+@keyframes opSlide { from { transform: translateX(-100%); } to { transform: translateX(190%); } }
 .op .acts { display: flex; gap: 6px; margin-top: 6px; }

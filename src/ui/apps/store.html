@@ -19,12 +19,12 @@
 .rail .sp { flex: 1; }
 .rail .badge { position: absolute; top: 3px; right: 12px; min-width: 16px; height: 16px; border-radius: 8px; background: var(--accent); color: #fff; font-size: 10px; display: grid; place-items: center; padding: 0 4px; }
 .pane { flex: 1; min-width: 0; overflow-y: auto; border-top-left-radius: 10px; background: var(--card); border-left: 1px solid var(--line); border-top: 1px solid var(--line); padding: 22px 30px 30px; }
-.page { animation: pageIn 220ms var(--ease-enter) both; }
+.page { animation: pageIn 220ms var(--ease-enter) backwards; }
 @keyframes pageIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 h2 { font-size: 20px; font-weight: 600; margin: 0 0 14px; } h3 { font-size: 15px; font-weight: 600; margin: 26px 0 10px; display: flex; align-items: center; gap: 8px; }
 h3 a { margin-left: auto; font-size: 12px; font-weight: 500; color: var(--accent); cursor: default; }
 .hero { position: relative; height: 230px; border-radius: 14px; overflow: hidden; }
-.slide { position: absolute; inset: 0; display: flex; align-items: center; padding: 0 40px; gap: 30px; opacity: 0; transform: scale(1.02); transition: opacity 400ms ease, transform 600ms var(--ease-out); }
+.slide { position: absolute; inset: 0; display: flex; align-items: center; padding: 0 40px; gap: 30px; opacity: 0; transform: scale(1.02); transition: opacity 320ms var(--ease-standard), transform 420ms var(--ease-enter); }
 .slide.on { opacity: 1; transform: none; z-index: 1; }
 .slide img { width: 120px; height: 120px; filter: drop-shadow(0 12px 22px rgba(0,0,0,.35)); }
 .slide .tx { color: #fff; max-width: 460px; }
@@ -32,18 +32,23 @@ h3 a { margin-left: auto; font-size: 12px; font-weight: 500; color: var(--accent
 .slide .tx h1 { margin: 4px 0 6px; font-size: 30px; letter-spacing: -.02em; }
 .slide .tx p { margin: 0 0 14px; opacity: .88; line-height: 1.5; }
 .slide .tx .btn { background: rgba(255,255,255,.95); color: #111; border: 0; }
-.hdots { position: absolute; bottom: 12px; left: 40px; display: flex; gap: 6px; z-index: 2; }
-.hdots i { width: 6px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.5); transition: width var(--t) var(--spring); }
-.hdots i.on { width: 20px; background: #fff; }
+.hdots { position: absolute; bottom: 12px; left: 40px; display: flex; gap: 2px; z-index: 2; }
+.hdots i { width: 20px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.5); transform: scaleX(.3); transform-origin: left center;
+  transition: transform var(--m-standard) var(--spring-control), background var(--m-standard) var(--ease-standard); }
+.hdots i.on { transform: scaleX(1); background: #fff; }
 .cats { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 18px; }
 .chip { height: 32px; padding: 0 14px; border-radius: 16px; display: flex; align-items: center; gap: 7px; background: var(--card-a); border: 1px solid var(--line); font-size: 12.5px;
-  transition: transform var(--t-fast) var(--spring), background var(--t-fast); }
-.chip svg { width: 15px; height: 15px; color: var(--accent); } .chip:hover { background: var(--card-h); transform: translateY(-2px); } .chip.on { background: var(--accent); color: #fff; border-color: transparent; } .chip.on svg { color: #fff; }
+  transition: transform var(--m-swift) var(--spring-control), background var(--m-feedback) var(--ease-standard); }
+.chip svg { width: 15px; height: 15px; color: var(--accent); } .chip:hover { background: var(--card-h); transform: translateY(-2px); } .chip:active { transform: scale(.96); } .chip.on { background: var(--accent); color: #fff; border-color: transparent; } .chip.on svg { color: #fff; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; }
-.ac { display: flex; gap: 12px; padding: 12px; border-radius: 10px; background: var(--card-a); border: 1px solid var(--line); align-items: center;
-  transition: transform var(--m-feedback) var(--spring-control), background var(--m-feedback) var(--ease-std), box-shadow var(--m-swift); animation: cardIn 260ms var(--ease-enter) both; }
+.ac { display: flex; gap: 12px; padding: 12px; border-radius: 10px; background: var(--card-a); border: 1px solid var(--line); align-items: center; position: relative;
+  transition: transform var(--m-feedback) var(--spring-control), background var(--m-feedback) var(--ease-std); animation: cardIn 260ms var(--ease-enter) backwards; }
 @keyframes cardIn { from { opacity: 0; transform: translateY(8px) scale(.985); } }
-.ac:hover { background: var(--card-h); transform: translateY(-3px); box-shadow: 0 10px 24px rgba(0,0,0,.18); }
+.ac::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; box-shadow: 0 10px 24px rgba(0,0,0,.18);
+  opacity: 0; transition: opacity var(--m-swift) var(--ease-standard); }
+.ac:hover { background: var(--card-h); transform: translateY(-3px); }
+.ac:hover::after { opacity: 1; }
+.ac:active { transform: translateY(-1px) scale(.99); }
 .ac img { width: 48px; height: 48px; flex: none; transition: transform var(--t) var(--spring); } .ac:hover img { transform: scale(1.08) rotate(-3deg); }
 .ac .t { flex: 1; min-width: 0; } .ac b { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ac small { color: var(--fg-3); font-size: 11.5px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.4; }
@@ -58,12 +63,12 @@ h3 a { margin-left: auto; font-size: 12px; font-weight: 500; color: var(--accent
 .ring span { font-size: 8.5px; font-weight: 600; }
 /* detail page */
 .det { display: flex; gap: 26px; align-items: center; padding: 22px; border-radius: 14px; background: linear-gradient(135deg, rgba(var(--accent-rgb), .22), transparent 70%), var(--card-a); border: 1px solid var(--line); }
-.det img { width: 110px; height: 110px; animation: popIn 300ms var(--ease-enter) both; }
+.det img { width: 110px; height: 110px; animation: popIn 300ms var(--ease-enter) backwards; }
 @keyframes popIn { from { opacity: 0; transform: scale(.6) rotate(-10deg); } }
 .det h1 { margin: 0 0 4px; font-size: 26px; } .det p { color: var(--fg-2); margin: 0 0 14px; line-height: 1.5; max-width: 520px; }
 .det .acts { display: flex; gap: 8px; align-items: center; }
 .det .prog { width: 260px; height: 4px; border-radius: 2px; background: var(--fg-4); overflow: hidden; margin-top: 12px; display: none; }
-.det .prog i { display: block; height: 100%; background: var(--accent); width: 0; transition: width 300ms var(--ease-out); }
+.det .prog i { display: block; height: 100%; background: var(--accent); width: 100%; transform-origin: left center; transform: scaleX(var(--p, 0)); transition: transform 300ms var(--ease-out); }
 .det .last { font-size: 11px; color: var(--fg-3); margin-top: 6px; max-width: 520px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 14px; }
 .facts .card { padding: 12px 14px; } .facts small { color: var(--fg-3); font-size: 11px; display: block; } .facts b { font-weight: 600; }
@@ -110,7 +115,7 @@ function btnFor(a) {
   return a.installed ? `<button class="btn" data-open="${a.id}">Open</button>` : `<button class="btn primary" data-get="${a.id}">Get</button>`;
 }
 function card(a, k) {
-  return `<div class="ac" data-id="${a.id}" style="animation-delay:${Math.min(k, 16) * 25}ms"><img src="${ico(a)}"><div class="t"><b>${L.esc(a.name)}</b><small>${L.esc(a.desc)}</small>
+  return `<div class="ac" data-id="${a.id}" style="animation-delay:${Math.min(k, 8) * 14}ms"><img src="${ico(a)}"><div class="t"><b>${L.esc(a.name)}</b><small>${L.esc(a.desc)}</small>
     <div class="tag">${a.installed ? `<span class="ok">${L.icon('check')}</span>Installed` : (a.kind === 'flatpak' ? 'Flathub' : a.kind === 'android' ? 'Experimental' : 'Debian')}</div></div><div class="ib">${btnFor(a)}</div></div>`;
 }
 function bindCards(root) {
@@ -226,7 +231,7 @@ function drawDetailActs() {
   const a = cur, j = jobFor(a), el = $('#dacts'); if (!el) return;
   if (j) {
     el.innerHTML = `<div class="spinner"></div><span>${j.remove ? 'Removing' : 'Installing'}… ${j.progress ? Math.round(j.progress) + '%' : ''}</span>`;
-    $('#dprog').style.display = 'block'; $('#dprog i').style.width = (j.progress || 3) + '%'; $('#dlast').textContent = j.last || 'Preparing…';
+    $('#dprog').style.display = 'block'; $('#dprog i').style.setProperty('--p', ((j.progress || 3) / 100).toFixed(3)); $('#dlast').textContent = j.last || 'Preparing…';
   } else {
     $('#dprog').style.display = 'none'; $('#dlast').textContent = '';
     el.innerHTML = a.installed ? `<button class="btn primary" id="dopen">Open</button><button class="btn" id="drm">${L.icon('trash')} Uninstall</button>` : `<button class="btn primary" id="dget">${L.icon('download')} Install</button>`;

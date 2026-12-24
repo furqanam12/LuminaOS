@@ -20,12 +20,12 @@
   .destrow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
   .destrow input { flex: 1; min-width: 260px; }
   .prog { display: none; margin: 10px 0 4px; padding: 11px 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--card); }
-  .prog.on { display: block; }
+  .prog.on { display: block; animation: slideUp 200ms var(--ease-enter) backwards; }
   .prog .top { display: flex; justify-content: space-between; gap: 10px; align-items: center; font-size: 12.5px; margin-bottom: 7px; }
   .bar { height: 7px; border-radius: 4px; background: rgba(128,128,128,.22); overflow: hidden; }
-  .bar i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 4px; transition: width .25s ease; }
-  .bar.indet i { width: 35%; animation: slide 1.2s ease-in-out infinite alternate; }
-  @keyframes slide { from { margin-left: 0; } to { margin-left: 65%; } }
+  .bar i { display: block; height: 100%; width: 100%; background: var(--accent); border-radius: 4px; transform-origin: left center; transform: scaleX(var(--p, 0)); transition: transform 250ms var(--ease-standard); }
+  .bar.indet i { width: 35%; transform: none; animation: slide 1.2s ease-in-out infinite alternate; }
+  @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(190%); } }
   .prog .meta { font-size: 11.5px; color: var(--fg-2); margin-top: 6px; display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
   .msg { margin-top: 10px; color: var(--fg-2); font-size: 12.5px; line-height: 1.5; }
   .msg.err { color: #ff6b6b; }
@@ -106,10 +106,10 @@ function showProgress(op) {
   $('#prog-title').textContent = op.title + ' — ' + (op.status === 'running' ? 'in progress' : op.status);
   const bar = $('#prog-bar');
   if (op.indeterminate || op.progress == null) {
-    bar.classList.add('indet'); $('#prog-fill').style.width = '';
+    bar.classList.add('indet'); $('#prog-fill').style.removeProperty('--p');
     $('#prog-detail').textContent = op.done != null && op.unit === 'bytes' ? fmtSize(op.done) + ' read' : 'Preparing…';
   } else {
-    bar.classList.remove('indet'); $('#prog-fill').style.width = Math.max(2, Math.min(100, op.progress)) + '%';
+    bar.classList.remove('indet'); $('#prog-fill').style.setProperty('--p', (Math.max(2, Math.min(100, op.progress)) / 100).toFixed(3));
     let detail = Math.round(op.progress) + '%';
     if (op.unit === 'bytes' && op.total) detail += ' · ' + fmtSize(op.done || 0) + ' of ' + fmtSize(op.total);
     else if (op.unit === 'files' && op.total) detail += ' · ' + (op.done || 0) + ' of ' + op.total + ' files';

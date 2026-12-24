@@ -9,7 +9,7 @@ body { font-size: 13px; }
 .hero p { margin: 6px 0 0; color: var(--fg-3); line-height: 1.5; }
 .body { flex: 1; overflow-y: auto; padding: 24px 30px; }
 .step { display: none; max-width: 720px; }
-.step.on { display: block; }
+.step.on { display: block; animation: slideUp 220ms var(--ease-enter) backwards; }
 h2 { margin: 0 0 6px; font-size: 17px; font-weight: 600; }
 .hint { color: var(--fg-3); line-height: 1.6; margin: 0 0 18px; }
 .card { padding: 18px; margin-bottom: 12px; }
@@ -28,8 +28,9 @@ h2 { margin: 0 0 6px; font-size: 17px; font-weight: 600; }
 .foot { display: flex; align-items: center; gap: 10px; padding: 14px 30px; border-top: 1px solid var(--line); }
 .foot .sp { flex: 1; }
 .dots { display: flex; gap: 6px; }
-.dots i { width: 7px; height: 7px; border-radius: 4px; background: var(--fg-4); }
-.dots i.on { width: 22px; background: var(--accent); }
+.dots { gap: 2px; }
+.dots i { width: 22px; height: 7px; border-radius: 4px; background: var(--fg-4); transform: scaleX(.32); transform-origin: left center; transition: transform var(--m-standard) var(--spring-control), background var(--m-standard) var(--ease-standard); }
+.dots i.on { transform: scaleX(1); background: var(--accent); }
 [hidden] { display: none !important; }
 </style></head><body>
 <div class="wrap">

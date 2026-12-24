@@ -280,7 +280,7 @@
       if (s.motionLevel === 'full' || s.motionLevel === 'subtle' || s.motionLevel === 'off') return s.motionLevel;
       return s.reduceMotion ? 'off' : 'full';
     },
-    motionOn() { return this.motionLevel() === 'full'; },
+    motionOn() { return this.motionLevel() === 'full' && !(this.motion && this.motion.osReduced()); },
     applySys() {
       const gpu = (((this.sys || {}).gpu) || '').toString().toLowerCase();
       const soft = /llvmpipe|softpipe|virgl|swiftshader|software|mesa offscreen/.test(gpu);
@@ -305,6 +305,7 @@
       h.classList.toggle('no-shadows', s.perfShadows === false);
       h.classList.toggle('high-contrast', !!s.highContrast);
       h.classList.toggle('strong-focus', !!s.strongFocus);
+      if (this.motion && this.motion.sync) this.motion.sync();
       // Language and RTL support
       const lang = s.language || 'en';
       h.setAttribute('lang', lang);
@@ -473,10 +474,13 @@
       L.closeMenu();
       const m = document.createElement('div');
       m.className = 'menu';
+      m.setAttribute('role', 'menu');
       items.forEach(it => {
         if (it === '-') { m.insertAdjacentHTML('beforeend', '<div class="sep"></div>'); return; }
         const d = document.createElement('div');
         d.className = 'mi' + (it.danger ? ' danger' : '') + (it.disabled ? ' dis' : '');
+        d.setAttribute('role', 'menuitem');
+        d.tabIndex = -1;
         d.innerHTML = (it.img ? `<img class="mi-img" src="${L.esc(it.img)}" onerror="Lumina.imgFail(this,'/ui/img/apps/launchpad.svg')">` : it.icon ? icon(it.icon) : '<span style="width:15px"></span>') + `<span>${L.esc(it.label)}</span>` + (it.kbd ? `<kbd>${it.kbd}</kbd>` : '');
         d.onclick = (e) => { e.stopPropagation(); L.closeMenu(); it.action && it.action(); };
         m.appendChild(d);
@@ -484,11 +488,33 @@
       document.body.appendChild(m);
       // offsetWidth/Height: layout size, unaffected by the open animation
       const r = { width: m.offsetWidth, height: m.offsetHeight };
-      m.style.transformOrigin = 'top left';
-      if (x + r.width > innerWidth - 6) { x = Math.max(6, x - r.width); m.style.transformOrigin = 'top right'; }
-      if (y + r.height > innerHeight - 6) { y = Math.max(6, y - r.height); }
+      let flipX = false, flipY = false;
+      if (x + r.width > innerWidth - 6) { x = Math.max(6, x - r.width); flipX = true; }
+      if (y + r.height > innerHeight - 6) { y = Math.max(6, y - r.height); flipY = true; }
+      // Grow from the click point: the corner nearest the pointer is the origin.
+      m.style.transformOrigin = (flipY ? 'bottom' : 'top') + ' ' + (flipX ? 'right' : 'left');
       m.style.left = x + 'px'; m.style.top = y + 'px';
       L._menu = m; L._menuClose = onClose;
+      // Keyboard path: arrows move, Enter activates, Esc closes.
+      const focusables = () => [...m.querySelectorAll('.mi:not(.dis)')];
+      const focusAt = (i) => {
+        const list = focusables(); if (!list.length) return;
+        const el = list[(i + list.length) % list.length];
+        if (el && typeof el.focus === 'function') el.focus();
+      };
+      m.addEventListener('keydown', (e) => {
+        const list = focusables();
+        const at = list.indexOf(document.activeElement);
+        if (e.key === 'ArrowDown') { e.preventDefault(); focusAt(at + 1); }
+        else if (e.key === 'ArrowUp') { e.preventDefault(); focusAt(at < 0 ? list.length - 1 : at - 1); }
+        else if (e.key === 'Home') { e.preventDefault(); focusAt(0); }
+        else if (e.key === 'End') { e.preventDefault(); focusAt(list.length - 1); }
+        else if (e.key === 'Enter' || e.key === ' ') {
+          const el = document.activeElement;
+          if (el && el.classList && el.classList.contains('mi')) { e.preventDefault(); el.click(); }
+        } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); L.closeMenu(); }
+      });
+      setTimeout(() => { if (L._menu === m) focusAt(0); }, 0);
       setTimeout(() => document.addEventListener('mousedown', L._menuOut = (e) => { if (!m.contains(e.target)) L.closeMenu(); }), 0);
       return m;
     },
@@ -549,10 +575,7 @@
       });
     },
     ripple(el, e) {
-      const r = el.getBoundingClientRect(); const s = Math.max(r.width, r.height);
-      const d = document.createElement('i'); d.className = 'ripple';
-      d.style.cssText = `width:${s}px;height:${s}px;left:${e.clientX - r.left - s / 2}px;top:${e.clientY - r.top - s / 2}px`;
-      el.appendChild(d); setTimeout(() => d.remove(), 600);
+      if (this.motion) this.motion.ripple(el, e);
     },
 
     /* quick settings panel (topbar) */
@@ -596,6 +619,244 @@
       setTimeout(() => d.classList.add('on'), 10);
     },
   };
+
+  /* =====================================================================
+     LuminaOS motion layer (Aurora) — docs/MOTION-SYSTEM.md
+     Springs, tracked WAAPI, FLIP, origin-aware transforms, capped stagger
+     and reduced-motion gating.  Everything degrades to an immediate state
+     change when motion is Subtle/Off or the OS asks for reduced motion.
+     ===================================================================== */
+  const SPRINGS = {
+    pop: { stiffness: 520, damping: 30, mass: 1 },
+    soft: { stiffness: 300, damping: 28, mass: 1 },
+    snap: { stiffness: 640, damping: 44, mass: 1 },
+    gentle: { stiffness: 220, damping: 26, mass: 1 },
+  };
+  const springCache = {};
+  function springCfg(preset) {
+    if (preset && typeof preset === 'object') {
+      const base = typeof preset.preset === 'string' ? (SPRINGS[preset.preset] || SPRINGS.pop) : SPRINGS.pop;
+      return Object.assign({}, base, preset);
+    }
+    return SPRINGS[preset] || SPRINGS.pop;
+  }
+  function springSamples(preset, opts) {
+    const c = springCfg(preset), o = opts || {};
+    const k = c.stiffness, d = c.damping, m = c.mass || 1;
+    const restDelta = o.restDelta == null ? 0.002 : o.restDelta;
+    const restSpeed = o.restSpeed == null ? 0.02 : o.restSpeed;
+    const maxMs = o.maxMs || 900;
+    const dt = 1 / 240;
+    let x = 0, v = Number(o.velocity) || 0, t = 0, lastSample = 0;
+    const values = [0];
+    while (t < maxMs / 1000) {
+      const a = (-k * (x - 1) - d * v) / m;
+      v += a * dt; x += v * dt; t += dt;
+      if (t - lastSample >= 1 / 60) { values.push(x); lastSample = t; }
+      if (Math.abs(x - 1) < restDelta && Math.abs(v) < restSpeed) break;
+    }
+    values.push(1);
+    return { duration: Math.max(120, Math.round(t * 1000)), values };
+  }
+  function springEasing(preset, opts) {
+    const key = (typeof preset === 'string' ? preset : JSON.stringify(preset)) + '|' + JSON.stringify(opts || {});
+    if (springCache[key]) return springCache[key];
+    const s = springSamples(preset, opts);
+    const css = 'linear(' + s.values.map(v => String(Math.round(v * 1000) / 1000)).join(', ') + ')';
+    springCache[key] = { css, duration: s.duration };
+    return springCache[key];
+  }
+  const motion = {
+    springs: SPRINGS,
+    _anims: new Set(),
+    _springs: new Set(),
+    _lastLevel: null,
+    level() { return L.motionLevel(); },
+    osReduced() {
+      try { return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; }
+    },
+    on() { return this.level() === 'full' && !this.osReduced(); },
+    duration(ms) {
+      const lv = this.level();
+      if (lv === 'off' || this.osReduced()) return 0;
+      if (lv === 'subtle') return Math.min(ms, 120);
+      return ms;
+    },
+    stagger(i, step, cap) { return Math.min(Math.max(0, i | 0), cap == null ? 6 : cap) * (step == null ? 24 : step); },
+    springEasing(preset, opts) { return springEasing(preset, opts); },
+    _track(a) {
+      if (!a) return a;
+      this._anims.add(a);
+      const drop = () => this._anims.delete(a);
+      try { if (a.finished && a.finished.then) a.finished.then(drop, drop); } catch (e) { drop(); }
+      return a;
+    },
+    play(el, frames, opts) {
+      if (!el || typeof el.animate !== 'function') return null;
+      const o = Object.assign({}, opts || {});
+      const force = !!o.force; delete o.force;
+      if (!force && !this.on()) return null;
+      let dur = o.duration == null ? 240 : o.duration;
+      if (o.easing && typeof o.easing === 'object') {
+        const se = springEasing(o.easing.preset || o.easing, o.easing);
+        o.easing = se.css;
+        if (o.duration == null) dur = se.duration;
+      }
+      dur = force ? dur : this.duration(dur);
+      if (dur <= 0) return null;
+      o.duration = dur;
+      let a;
+      try { a = el.animate(frames, o); } catch (e) { return null; }
+      return this._track(a);
+    },
+    cancel(el) {
+      this._anims.forEach(a => {
+        try { if (!el || (a.effect && a.effect.target === el)) a.cancel(); } catch (e) { }
+      });
+    },
+    cancelAll() {
+      this._anims.forEach(a => { try { a.cancel(); } catch (e) { } });
+      this._anims.clear();
+      this._springs.forEach(h => { try { h.cancel(); } catch (e) { } });
+      this._springs.clear();
+    },
+    spring(opts) {
+      const o = opts || {};
+      const from = Number(o.from) || 0, to = o.to == null ? 1 : Number(o.to);
+      const cfg = springCfg(o.preset || o);
+      const k = cfg.stiffness, d = cfg.damping, m = cfg.mass || 1;
+      const restDelta = o.restDelta == null ? 0.001 : o.restDelta;
+      const restSpeed = o.restSpeed == null ? 0.02 : o.restSpeed;
+      let x = from, v = Number(o.velocity) || 0, raf = null, done = false, last = 0;
+      const handle = {
+        cancel() { if (done) return; done = true; if (raf != null) cancelAnimationFrame(raf); motion._springs.delete(handle); if (o.onCancel) o.onCancel(); },
+        finish() { if (done) return; done = true; if (raf != null) cancelAnimationFrame(raf); motion._springs.delete(handle); if (o.onUpdate) o.onUpdate(to, 0); if (o.onComplete) o.onComplete(); },
+      };
+      if (!this.on()) {
+        if (o.onUpdate) o.onUpdate(to, 0);
+        if (o.onComplete) o.onComplete();
+        return handle;
+      }
+      const now = () => (typeof performance !== 'undefined' && performance.now ? performance.now() : Date.now());
+      const step = (ts) => {
+        if (done) return;
+        const t = typeof ts === 'number' ? ts : now();
+        if (!last) last = t;
+        let dt = Math.min(0.05, Math.max(0, (t - last) / 1000)); last = t;
+        while (dt > 0) {
+          const h = Math.min(dt, 1 / 240);
+          const a = (-k * (x - to) - d * v) / m;
+          v += a * h; x += v * h; dt -= h;
+        }
+        if (o.onUpdate) o.onUpdate(x, v);
+        if (Math.abs(x - to) < restDelta && Math.abs(v) < restSpeed) {
+          done = true; motion._springs.delete(handle);
+          if (o.onUpdate) o.onUpdate(to, 0);
+          if (o.onComplete) o.onComplete();
+          return;
+        }
+        raf = requestAnimationFrame(step);
+      };
+      this._springs.add(handle);
+      raf = requestAnimationFrame(step);
+      return handle;
+    },
+    springTransform(el, opts) {
+      const o = opts || {};
+      const from = Object.assign({ x: 0, y: 0, scale: 1 }, o.from || {});
+      const to = Object.assign({ x: 0, y: 0, scale: 1 }, o.to || {});
+      const vel = o.velocity || {};
+      const cur = { x: from.x, y: from.y, scale: from.scale };
+      const write = () => {
+        if (!el) return;
+        const rest = Math.abs(cur.x) < 0.02 && Math.abs(cur.y) < 0.02 && Math.abs(cur.scale - 1) < 0.001;
+        el.style.transform = rest ? '' : `translate(${cur.x.toFixed(2)}px, ${cur.y.toFixed(2)}px) scale(${cur.scale.toFixed(4)})`;
+      };
+      if (!this.on()) { if (el) el.style.transform = ''; if (o.onComplete) o.onComplete(); return { cancel() { }, finish() { } }; }
+      const handles = [];
+      let pending = 3;
+      const done = () => { if (--pending === 0) { if (el) el.style.transform = ''; if (o.onComplete) o.onComplete(); } };
+      const mk = (key, f, t, v) => this.spring({
+        from: f, to: t, velocity: v, preset: o.preset || 'snap',
+        onUpdate: (val) => { cur[key] = val; write(); },
+        onComplete: done,
+      });
+      handles.push(mk('x', from.x, to.x, vel.x || 0));
+      handles.push(mk('y', from.y, to.y, vel.y || 0));
+      handles.push(mk('scale', from.scale, to.scale, 0));
+      return { cancel() { handles.forEach(h => h.cancel()); if (el) el.style.transform = ''; }, finish() { handles.forEach(h => h.finish()); } };
+    },
+    capture(els) {
+      const m = new Map();
+      (els || []).forEach(el => { if (el && el.getBoundingClientRect) m.set(el, el.getBoundingClientRect()); });
+      return m;
+    },
+    flip(els, before, opts) {
+      if (!this.on()) return;
+      const o = opts || {};
+      (els || []).forEach((el, i) => {
+        const b = before && before.get ? before.get(el) : null;
+        if (!b || !el.getBoundingClientRect) return;
+        const a = el.getBoundingClientRect();
+        const dx = b.left - a.left, dy = b.top - a.top;
+        if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+        this.play(el, [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], {
+          duration: o.duration || 220, easing: o.easing || 'cubic-bezier(.2,.8,.2,1)',
+          delay: o.stagger ? this.stagger(i, o.stagger, o.cap) : 0,
+        });
+      });
+    },
+    flipList(container, mutate, opts) {
+      const o = opts || {};
+      const key = o.key || (el => el.dataset && (el.dataset.id != null ? el.dataset.id : el.dataset.key));
+      const before = new Map();
+      if (container) [...container.children].forEach(el => { const k = key(el); if (k != null) before.set(String(k), el.getBoundingClientRect()); });
+      if (mutate) mutate();
+      if (!container || !this.on()) return;
+      [...container.children].forEach(el => {
+        const k = key(el); if (k == null) return;
+        const b = before.get(String(k)); if (!b) return;
+        const a = el.getBoundingClientRect();
+        const dx = b.left - a.left, dy = b.top - a.top;
+        if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+        this.play(el, [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: o.duration || 220, easing: o.easing || 'cubic-bezier(.2,.8,.2,1)' });
+      });
+    },
+    origin(el, x, y, opts) {
+      if (!el || !el.getBoundingClientRect) return;
+      const r = el.getBoundingClientRect();
+      const o = opts || {};
+      const min = o.min == null ? 0 : o.min, max = o.max == null ? 100 : o.max;
+      const clamp = (v) => Math.max(min, Math.min(max, v));
+      const ox = r.width ? clamp((x - r.left) / r.width * 100) : 50;
+      const oy = r.height ? clamp((y - r.top) / r.height * 100) : 50;
+      el.style.transformOrigin = `${ox.toFixed(1)}% ${oy.toFixed(1)}%`;
+    },
+    ripple(el, e) {
+      if (!el || !this.on()) return;
+      const r = el.getBoundingClientRect(); const s = Math.max(r.width, r.height) * 1.1;
+      const d = document.createElement('i'); d.className = 'ripple';
+      el.classList.add('rip');
+      const cx = e && e.clientX != null ? e.clientX - r.left : r.width / 2;
+      const cy = e && e.clientY != null ? e.clientY - r.top : r.height / 2;
+      d.style.cssText = `width:${s}px;height:${s}px;left:${cx - s / 2}px;top:${cy - s / 2}px`;
+      el.appendChild(d); setTimeout(() => d.remove(), 560);
+    },
+    sync() {
+      const lv = this.level();
+      if (this._lastLevel !== null && this._lastLevel !== lv && lv !== 'full') this.cancelAll();
+      this._lastLevel = lv;
+    },
+  };
+  L.motion = motion;
+  try {
+    if (typeof matchMedia === 'function') {
+      const mq = matchMedia('(prefers-reduced-motion: reduce)');
+      const onChange = () => { try { L.motion.cancelAll(); } catch (e) { } };
+      if (mq.addEventListener) mq.addEventListener('change', onChange);
+      else if (mq.addListener) mq.addListener(onChange);
+    }
+  } catch (e) { }
 
   /* Global keyboard shortcuts (work in every shell page) */
   (function () {
@@ -657,7 +918,7 @@
 
   /* Keyboard accessibility: expose common clickable surfaces to Tab and
      activate them with Enter or Space. Native controls keep their own behavior. */
-  const KEY_CLASSES = ['nav', 'tile', 'opt', 'swatch', 'wall', 'gi', 'pitem', 'it', 'di', 'ai', 'tab', 'gi'];
+  const KEY_CLASSES = ['nav', 'tile', 'opt', 'swatch', 'wall', 'gi', 'pitem', 'it', 'di', 'ai', 'tab', 'lpi', 'ri2', 'tw', 'pb', 'tvd', 'q', 'switch-item'];
   function enhanceKeyboard(root) {
     if (!root || !root.querySelectorAll) return;
     KEY_CLASSES.forEach(cls => {

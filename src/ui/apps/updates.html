@@ -15,7 +15,7 @@
   .h2 { font-size: 13px; font-weight: 600; color: var(--fg-2); margin: 18px 0 8px; }
   .banner { padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r); background: var(--card); margin-bottom: 12px; font-size: 12.5px; line-height: 1.55; }
   .bar { height: 7px; border-radius: 4px; background: rgba(128,128,128,.22); overflow: hidden; margin-top: 8px; display: none; }
-  .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .25s ease; }
+  .bar i { display: block; height: 100%; width: 100%; background: var(--accent); transform-origin: left center; transform: scaleX(var(--p, 0)); transition: transform 250ms var(--ease-standard); }
   .msg { margin-top: 10px; font-size: 12.5px; color: var(--fg-2); line-height: 1.5; }
   .msg.err { color: #ff6b6b; }
   .pill { padding: 2px 8px; border-radius: 999px; font-size: 11px; border: 1px solid var(--line); color: var(--fg-2); }
@@ -75,13 +75,13 @@ async function finishJob(message, err) {
 function onJob(j) {
   if (!installJob || !j || j.id !== installJob) return;
   if (j.state === 'running') {
-    $('#bar').style.display = ''; $('#bar-fill').style.width = Math.max(8, Math.min(100, j.progress || 8)) + '%';
+    $('#bar').style.display = ''; $('#bar-fill').style.setProperty('--p', (Math.max(8, Math.min(100, j.progress || 8)) / 100).toFixed(3));
     setMsg('Installing updates…' + (j.last ? ' ' + j.last : ''));
   } else if (j.state === 'done') {
-    $('#bar-fill').style.width = '100%';
+    $('#bar-fill').style.setProperty('--p', '1');
     finishJob('Update finished.');
   } else if (j.state === 'failed') {
-    $('#bar-fill').style.width = '100%';
+    $('#bar-fill').style.setProperty('--p', '1');
     finishJob('Update failed: ' + (j.last || 'check Update history for details.'), true);
   }
 }
@@ -112,7 +112,7 @@ async function installAll() {
     if (!b.ok) { setMsg('Backup failed: ' + (b.error || 'unknown') + '. Updates were not started.', true); return; }
   }
   setMsg('Installing updates…');
-  $('#bar').style.display = ''; $('#bar-fill').style.width = '8%';
+  $('#bar').style.display = ''; $('#bar-fill').style.setProperty('--p', '0.08');
   const r = await L.post('/api/update/install', {});
   if (!r || !r.id) { setMsg((r && (r.error || r.msg)) || 'Update could not be started.', true); return; }
   installJob = r.id;

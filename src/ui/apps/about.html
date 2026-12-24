@@ -4,14 +4,14 @@
 <style>
 .titlebar .tt { display: none; }
 .c { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 6px 30px 24px; text-align: center; overflow-y: auto; }
-.logo { width: 108px; height: 108px; animation: spinIn 500ms var(--spring-ui) both; filter: drop-shadow(0 10px 30px rgba(var(--accent-rgb), .45)); }
+.logo { width: 108px; height: 108px; animation: spinIn 500ms var(--spring-ui) backwards; filter: drop-shadow(0 10px 30px rgba(var(--accent-rgb), .45)); }
 @keyframes spinIn { from { opacity: 0; transform: rotate(-120deg) scale(.4); } to { opacity: 1; transform: none; } }
-h1 { font-size: 30px; font-weight: 700; margin: 14px 0 0; letter-spacing: -.02em; animation: slideUp 300ms 80ms var(--ease-enter) both; }
+h1 { font-size: 30px; font-weight: 700; margin: 14px 0 0; letter-spacing: -.02em; animation: slideUp 240ms 60ms var(--ease-enter) backwards; }
 h1 span { background: linear-gradient(90deg, var(--accent-2), var(--accent)); -webkit-background-clip: text; color: transparent; }
-.ver { color: var(--fg-3); margin: 4px 0 18px; animation: slideUp 300ms 130ms var(--ease-enter) both; }
-dl { display: grid; grid-template-columns: 110px 1fr; gap: 8px 14px; text-align: left; font-size: 12.5px; width: 100%; max-width: 400px; padding: 14px 18px; animation: slideUp 300ms 180ms var(--ease-enter) both; }
+.ver { color: var(--fg-3); margin: 4px 0 18px; animation: slideUp 240ms 100ms var(--ease-enter) backwards; }
+dl { display: grid; grid-template-columns: 110px 1fr; gap: 8px 14px; text-align: left; font-size: 12.5px; width: 100%; max-width: 400px; padding: 14px 18px; animation: slideUp 240ms 140ms var(--ease-enter) backwards; }
 dt { color: var(--fg-3); } dd { margin: 0; user-select: text; -webkit-user-select: text; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.btns { display: flex; gap: 8px; margin-top: 16px; animation: slideUp 300ms 230ms var(--ease-enter) both; }
+.btns { display: flex; gap: 8px; margin-top: 16px; animation: slideUp 240ms 180ms var(--ease-enter) backwards; }
 .legal { font-size: 11px; color: var(--fg-3); margin-top: 16px; line-height: 1.6; }
 </style></head>
 <body><div class="c">

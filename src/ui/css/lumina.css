@@ -22,11 +22,25 @@
   --m-spatial: 380ms;
   --m-screen: 460ms;
   --m-stagger: 24ms;
+  --m-stagger-tight: 14ms;
+
+  /* distances and scales (Aurora motion system, docs/MOTION-SYSTEM.md) */
+  --m-offset-nudge: 6px;
+  --m-offset-rise: 12px;
+  --m-offset-sheet: 24px;
+  --m-offset-panel: 36px;
+  --m-lift: -2px;
+  --m-press: .96;
+  --m-press-sm: .93;
+  --m-pop-from: .9;
+  --m-unfold: .95;
+  --m-overshoot: 1.04;
 
   --ease-standard: cubic-bezier(.2, .8, .2, 1);
   --ease-enter: cubic-bezier(.16, 1, .3, 1);
   --ease-exit: cubic-bezier(.4, 0, 1, 1);
   --ease-spring: cubic-bezier(.34, 1.3, .64, 1);
+  --ease-spring-soft: cubic-bezier(.22, 1.1, .36, 1);
 
   /* Legacy aliases: existing surfaces inherit the new tiers without a
      risky rewrite of every declaration. */
@@ -110,7 +124,10 @@ html.reduce-motion, html.motion-off { --scroll-smooth: auto; }
 html.theme-shift, html.theme-shift body, html.theme-shift .titlebar, html.theme-shift .side,
 html.theme-shift .main, html.theme-shift .card, html.theme-shift .row, html.theme-shift .glass,
 html.theme-shift .glass::after, html.theme-shift .tile, html.theme-shift .ccard,
-html.theme-shift .nitem, html.theme-shift .toast, html.theme-shift .menu {
+html.theme-shift .nitem, html.theme-shift .toast, html.theme-shift .menu,
+html.theme-shift .panel, html.theme-shift .modal, html.theme-shift .di, html.theme-shift .wg,
+html.theme-shift .btn, html.theme-shift .chip, html.theme-shift .pill, html.theme-shift .input,
+html.theme-shift .search, html.theme-shift .nav, html.theme-shift .tab, html.theme-shift .pop {
   transition: background-color 220ms var(--ease-standard), color 220ms var(--ease-standard),
               border-color 220ms var(--ease-standard) !important;
 }
@@ -207,7 +224,7 @@ img { -webkit-user-drag: none; }
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 32px; padding: 0 14px;
   border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--card); color: var(--fg);
-  transition: background var(--dur-1) var(--ease-std), transform var(--dur-1) var(--spring-control), border-color var(--dur-1) var(--ease-std), box-shadow var(--dur-2) var(--ease-std);
+  transition: background var(--dur-1) var(--ease-std), transform var(--dur-1) var(--spring-control), border-color var(--dur-1) var(--ease-std), color var(--dur-1) var(--ease-std);
   white-space: nowrap; outline: none;
 }
 .btn:hover { background: var(--card-h); }
@@ -247,21 +264,24 @@ select.input { padding-right: 26px; appearance: none; -webkit-appearance: none;
   background-repeat: no-repeat; background-position: right 8px center; background-size: 14px; }
 select.input option { background: var(--bg); color: var(--fg); }
 
-/* toggle switch */
+/* toggle switch: the input stays focusable (visually hidden) so keyboard
+   users can toggle it; the thumb stretches with scaleX instead of width. */
 .switch { position: relative; width: 40px; height: 20px; flex: none; display: inline-block; }
-.switch input { display: none; }
+.switch input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; z-index: 1; }
+.switch:focus-within span { outline: 2px solid var(--accent); outline-offset: 2px; }
 .switch span {
   position: absolute; inset: 0; border-radius: 20px; border: 1px solid var(--fg-3); background: transparent;
-  transition: background var(--t), border-color var(--t);
+  transition: background var(--m-standard) var(--ease-standard), border-color var(--m-standard) var(--ease-standard);
 }
 .switch span::after {
   content: ""; position: absolute; left: 3px; top: 3px; width: 12px; height: 12px; border-radius: 50%;
-  background: var(--fg-2); transition: transform var(--t) var(--spring), width var(--t-fast), background var(--t);
+  background: var(--fg-2); transform-origin: left center;
+  transition: transform var(--m-standard) var(--ease-spring), background var(--m-standard) var(--ease-standard);
 }
-.switch:active span::after { width: 16px; }
+.switch:active span::after { transform: scaleX(1.33); }
 .switch input:checked + span { background: var(--accent); border-color: var(--accent); }
 .switch input:checked + span::after { transform: translateX(20px); background: #fff; }
-.switch:active input:checked + span::after { transform: translateX(16px); }
+.switch:active input:checked + span::after { transform: translateX(16px) scaleX(1.33); }
 
 /* slider (HarmonyOS / Control Center style) */
 .slider { -webkit-appearance: none; appearance: none; width: 100%; height: 4px; border-radius: 4px; outline: none;
@@ -271,8 +291,8 @@ select.input option { background: var(--bg); color: var(--fg); }
 .slider:active::-webkit-slider-thumb { transform: scale(1.18); }
 .fat-slider { position: relative; height: 30px; border-radius: 15px; background: rgba(255,255,255,.14); overflow: hidden; }
 .light .fat-slider { background: rgba(0,0,0,.08); }
-.fat-slider .fill { position: absolute; inset: 0 auto 0 0; background: rgba(255,255,255,.92); border-radius: 15px 0 0 15px;
-  transition: width 90ms linear; }
+.fat-slider .fill { position: absolute; inset: 0; background: rgba(255,255,255,.92); border-radius: 15px;
+  transform-origin: left center; transform: scaleX(var(--v, 0)); transition: transform var(--m-feedback) linear; }
 .light .fat-slider .fill { background: #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.05); }
 .fat-slider svg { position: absolute; left: 10px; top: 7px; width: 16px; height: 16px; color: #666; z-index: 2; pointer-events: none; }
 .fat-slider input { position: absolute; inset: 0; opacity: 0; width: 100%; margin: 0; cursor: pointer; }
@@ -282,9 +302,17 @@ select.input option { background: var(--bg); color: var(--fg); }
 .row {
   display: flex; align-items: center; gap: 14px; padding: 12px 16px; min-height: 58px;
   background: var(--card); border: 1px solid var(--line); border-radius: var(--r-sm); margin-bottom: 4px;
-  transition: background var(--t-fast);
+  position: relative; transition: background var(--t-fast);
 }
+/* Hover elevation is an overlay whose static shadow fades in, not an animated
+   box-shadow (which repaints the row on every frame on llvmpipe). */
+.row.click::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  box-shadow: 0 4px 14px rgba(0,0,0,.14); opacity: 0; transition: opacity var(--m-swift) var(--ease-standard); }
 .row.click:hover { background: var(--card-h); }
+.row.click:hover::after { opacity: 1; }
+.row.click:active { transform: scale(.995); }
+.row.click .chev { transition: transform var(--m-swift) var(--ease-enter); }
+.row.click:hover .chev { transform: translateX(3px); }
 .row .ri { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; background: var(--accent); color: #fff; flex: none; }
 .row .ri svg { width: 16px; height: 16px; }
 .row .rt { flex: 1; min-width: 0; }
@@ -301,12 +329,15 @@ select.input option { background: var(--bg); color: var(--fg); }
 .chip:hover { background: var(--card-h); }
 .chip.on { background: var(--accent); color: #fff; border-color: transparent; }
 .progress { height: 4px; border-radius: 4px; background: var(--fg-4); overflow: hidden; }
-.progress > i { display: block; height: 100%; background: var(--accent); border-radius: 4px; transition: width var(--t); }
+.progress > i { display: block; height: 100%; background: var(--accent); border-radius: 4px; }
 .progress.ind > i { width: 30% !important; animation: indet 1.2s var(--ease-out) infinite; }
 @keyframes indet { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
 .spinner { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--fg-4); border-top-color: var(--accent); animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .empty { text-align: center; color: var(--fg-3); padding: 28px 10px; font-size: 12.5px; }
+/* inline status messages appear with a short rise instead of popping in */
+.msg { animation: slideUp 200ms var(--ease-enter) backwards; }
+.banner, .notice { animation: slideUp 220ms var(--ease-enter) backwards; }
 
 /* context menu (shared) */
 .menu {
@@ -314,8 +345,13 @@ select.input option { background: var(--bg); color: var(--fg); }
   background: var(--glass-strong); border: 1px solid var(--line-2); box-shadow: var(--shadow);
   transform-origin: top left; animation: menuIn 180ms var(--spring-soft);
 }
-.menu .mi { display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 10px; border-radius: 6px; font-size: 12.5px; }
-.menu .mi:hover { background: var(--hover); }
+.menu .mi { display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 10px; border-radius: 6px; font-size: 12.5px;
+  animation: menuItemIn 140ms var(--ease-enter) backwards; outline: none; }
+.menu .mi:nth-child(2) { animation-delay: 12ms } .menu .mi:nth-child(3) { animation-delay: 24ms }
+.menu .mi:nth-child(4) { animation-delay: 36ms } .menu .mi:nth-child(5) { animation-delay: 48ms }
+.menu .mi:nth-child(n+6) { animation-delay: 60ms }
+.menu .mi:hover, .menu .mi:focus { background: var(--hover); }
+.menu .mi:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .menu .mi svg { width: 15px; height: 15px; color: var(--fg-2); }
 .menu .mi img.mi-img { width: 15px; height: 15px; object-fit: contain; border-radius: 3px; flex: none; }
 .menu .mi kbd { margin-left: auto; font-family: var(--font); font-size: 11px; color: var(--fg-3); }
@@ -323,6 +359,7 @@ select.input option { background: var(--bg); color: var(--fg); }
 .menu .sep { height: 1px; background: var(--line); margin: 4px 6px; }
 .menu .mi.dis { opacity: .4; pointer-events: none; }
 @keyframes menuIn { from { opacity: 0; transform: scale(.94) translateY(-4px); } to { opacity: 1; transform: none; } }
+@keyframes menuItemIn { from { opacity: 0; transform: translateY(-2px); } to { opacity: 1; transform: none; } }
 
 /* dialogs inside windows */
 .modal-bg { position: absolute; inset: 0; background: rgba(0,0,0,.35); display: grid; place-items: center; z-index: 500;
@@ -339,18 +376,31 @@ select.input option { background: var(--bg); color: var(--fg); }
 @keyframes popIn { from { opacity: 0; transform: scale(.9); } to { opacity: 1; transform: none; } }
 @keyframes slideUp { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 @keyframes riseIn { from { opacity: 0; transform: translateY(24px) scale(.98); } to { opacity: 1; transform: none; } }
-.stagger > * { animation: slideUp 380ms var(--spring-soft) both; }
-.stagger > *:nth-child(1) { animation-delay: 0ms } .stagger > *:nth-child(2) { animation-delay: 25ms }
-.stagger > *:nth-child(3) { animation-delay: 50ms } .stagger > *:nth-child(4) { animation-delay: 75ms }
-.stagger > *:nth-child(5) { animation-delay: 100ms } .stagger > *:nth-child(6) { animation-delay: 125ms }
-.stagger > *:nth-child(7) { animation-delay: 150ms } .stagger > *:nth-child(8) { animation-delay: 175ms }
-.stagger > *:nth-child(9) { animation-delay: 200ms } .stagger > *:nth-child(n+10) { animation-delay: 220ms }
+/* backwards, not both: a filled animation keeps overriding transform and
+   would silently disable :hover / :active lifts on the same element. */
+.stagger > * { animation: slideUp var(--m-standard) var(--ease-enter) backwards; }
+.stagger > *:nth-child(1) { animation-delay: 0ms } .stagger > *:nth-child(2) { animation-delay: 24ms }
+.stagger > *:nth-child(3) { animation-delay: 48ms } .stagger > *:nth-child(4) { animation-delay: 72ms }
+.stagger > *:nth-child(5) { animation-delay: 96ms } .stagger > *:nth-child(6) { animation-delay: 120ms }
+.stagger > *:nth-child(7) { animation-delay: 144ms } .stagger > *:nth-child(8) { animation-delay: 168ms }
+.stagger > *:nth-child(9) { animation-delay: 192ms } .stagger > *:nth-child(n+10) { animation-delay: 216ms }
+.stagger-tight > * { animation: slideUp var(--m-swift) var(--ease-enter) backwards; }
+.stagger-tight > *:nth-child(1) { animation-delay: 0ms } .stagger-tight > *:nth-child(2) { animation-delay: 14ms }
+.stagger-tight > *:nth-child(3) { animation-delay: 28ms } .stagger-tight > *:nth-child(4) { animation-delay: 42ms }
+.stagger-tight > *:nth-child(5) { animation-delay: 56ms } .stagger-tight > *:nth-child(6) { animation-delay: 70ms }
+.stagger-tight > *:nth-child(7) { animation-delay: 84ms } .stagger-tight > *:nth-child(8) { animation-delay: 98ms }
+.stagger-tight > *:nth-child(9) { animation-delay: 112ms } .stagger-tight > *:nth-child(n+10) { animation-delay: 126ms }
+.m-rise { animation: slideUp var(--m-standard) var(--ease-enter) backwards; }
+.m-pop { animation: popIn 280ms var(--ease-spring) backwards; }
+.m-fade { animation: fadeIn 200ms var(--ease-standard) backwards; }
 
 .ic { width: 16px; height: 16px; flex: none; }
 .app-ic { width: 40px; height: 40px; object-fit: contain; flex: none; }
+.rip { position: relative; overflow: hidden; }
 .ripple { position: absolute; border-radius: 50%; background: currentColor; opacity: .18; transform: scale(0); pointer-events: none;
-  animation: ripple 520ms var(--ease-out); }
+  animation: ripple 520ms var(--ease-enter); }
 @keyframes ripple { to { transform: scale(2.6); opacity: 0; } }
+html.reduce-motion .ripple, html.motion-off .ripple { display: none; }
 
 /* keyboard shortcuts overlay */
 .shortcuts { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: grid; place-items: center;
@@ -409,9 +459,9 @@ select.input option { background: var(--bg); color: var(--fg); }
 @keyframes scrimOut { to { opacity: 0; } }
 @keyframes sheetIn { from { opacity: 0; transform: scale(.92) translateY(10px); } to { opacity: 1; transform: none; } }
 @keyframes sheetOut { to { opacity: 0; transform: scale(.95) translateY(6px); } }
-/* cards get the HarmonyOS 16-18px radius + a lifted transition instead of snapping */
-.card, .row { transition: background var(--dur-1) var(--ease-std), border-color var(--dur-1) var(--ease-std), box-shadow var(--dur-2) var(--spring-control); }
-.row.click:hover { box-shadow: 0 4px 14px rgba(0,0,0,.12); }
+/* cards and rows cross-fade their colours; hover elevation is the ::after
+   overlay above, so no box-shadow is animated on these surfaces. */
+.card, .row { transition: background var(--dur-1) var(--ease-std), border-color var(--dur-1) var(--ease-std); }
 /* tiles that respond to press: scale down on down, spring back on up */
 .pressable { transition: transform var(--dur-2) var(--spring-control), background var(--dur-1) var(--ease-std); }
 .pressable:active { transform: scale(.96); }
@@ -423,6 +473,13 @@ select.input option { background: var(--bg); color: var(--fg); }
 .chip, .qbtn, .nav, .menu .mi, .row.click { transition: transform var(--dur-2) var(--spring-control), background var(--dur-1) var(--ease-std); }
 .chip:active, .qbtn:active, .nav:active, .row.click:active, .menu .mi:active { transform: scale(.97); }
 .menu .mi:active { background: var(--hover); }
+/* keyboard shortcuts overlay + Alt+Tab switcher */
+.shortcuts { transition: opacity var(--m-standard) var(--ease-standard); }
+.sc-panel { transition: transform var(--m-spatial) var(--spring-ui), opacity var(--m-swift) var(--ease-standard); }
+.switcher { transition: opacity var(--m-swift) var(--ease-standard); }
+.switcher-panel { animation: sheetIn var(--m-standard) var(--spring-ui) backwards; }
+.switch-item { transition: background var(--m-feedback) var(--ease-standard), border-color var(--m-feedback) var(--ease-standard), transform var(--m-swift) var(--spring-control); }
+.switch-item.on { transform: translateY(-2px); }
 
 /* ---------- cost control ----------
    Horizon/llvmpipe cannot afford a backdrop filter per surface on top of

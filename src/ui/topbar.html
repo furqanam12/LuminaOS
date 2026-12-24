@@ -4,7 +4,7 @@
 <style>
   #bar { position: fixed; inset: 0; height: 30px; display: flex; align-items: center; padding: 0 6px 0 4px; gap: 2px;
     color: #fff; font-size: 12.5px; --gx: 0px; --gy: 0px; border: 0; box-shadow: none;
-    border-bottom: 1px solid rgba(255,255,255,.07); animation: barIn 220ms var(--ease-enter) both; }
+    border-bottom: 1px solid rgba(255,255,255,.07); animation: barIn 220ms var(--ease-enter) backwards; }
   .light #bar { color: #1c1c22; border-bottom-color: rgba(0,0,0,.06); }
   #bar.glass::after { background: rgba(14,14,20,.55); }
   .light #bar.glass::after { background: rgba(250,250,252,.6); }
@@ -31,6 +31,7 @@
   #tray-more.open svg { transform: rotate(180deg); }
   #tray-more .cnt { font-size: 10.5px; font-weight: 600; color: var(--accent); min-width: 0; }
   #tray-more .cnt:empty { display: none; }
+  #tray-more .cnt.pop { animation: trayPop 220ms var(--spring-control); }
   /* Search bar in the top bar (replaces the File / Window / Help menus).
      The top bar is a dock-type window and cannot take keyboard focus, so the
      bar opens the Spotlight search panel right below it, which can. */
@@ -94,7 +95,11 @@ function onWindows(ws) {
 function updateHidden() {
   const c = $('tray-cnt'), b = $('tray-more'); if (!c || !b) return;
   const n = windows.filter(w => w.minimized).length;
-  c.textContent = n ? String(n) : '';
+  const next = n ? String(n) : '';
+  if (c.textContent !== next) {
+    c.textContent = next;
+    if (next) { c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); }
+  }
 }
 let pendingTray = null;
 $('tray-more').onclick = (e) => {

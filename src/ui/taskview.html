@@ -6,20 +6,23 @@
   #bg { position: fixed; inset: 0; background: var(--wall-blur) center/cover; filter: brightness(.5); z-index: -1; }
   #wins { position: fixed; left: 40px; right: 40px; top: 56px; bottom: 46px; display: flex; flex-wrap: wrap;
     align-content: center; justify-content: center; gap: 46px; overflow: auto; padding: 14px; }
-  .tw { width: 380px; display: flex; flex-direction: column; gap: 10px; animation: twIn 340ms var(--spring-ui) both; cursor: pointer; }
+  .tw { width: 380px; display: flex; flex-direction: column; gap: 10px; animation: twIn 340ms var(--spring-ui) backwards; cursor: pointer; position: relative; }
+  .tw::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 230px; border-radius: 14px; pointer-events: none;
+    box-shadow: 0 0 0 3px rgba(var(--accent-rgb), .45), 0 24px 60px rgba(var(--accent-rgb), .25); opacity: 0; transition: opacity 200ms var(--ease-standard); }
+  .tw:hover::after { opacity: 1; }
   .tw .h { display: flex; align-items: center; gap: 8px; font-size: 12.5px; padding: 0 4px; }
   .tw .h img { width: 18px; height: 18px; }
   .tw .h span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tw .h .x { width: 24px; height: 24px; border-radius: 6px; display: grid; place-items: center; opacity: 0;
-    background: rgba(255,255,255,.12); transition: opacity 120ms; }
-  .tw:hover .h .x { opacity: 1; }
-  .tw .h .x:hover { background: var(--tl-red); }
+    background: rgba(255,255,255,.12); transition: opacity 120ms, transform 160ms var(--spring-control); }
+  .tw:hover .h .x, .tw:focus-within .h .x { opacity: 1; }
+  .tw .h .x:hover { background: var(--tl-red); transform: scale(1.1); }
   .tw .h .x svg { width: 13px; height: 13px; }
   .tw .th { height: 230px; border-radius: 14px; overflow: hidden; background: rgba(30,30,40,.65);
     border: 1px solid rgba(255,255,255,.14); display: grid; place-items: center; box-shadow: 0 20px 50px rgba(0,0,0,.5);
-    transition: transform 240ms var(--spring-ui), border-color 200ms, box-shadow 200ms;
+    transition: transform 240ms var(--spring-ui), border-color 200ms;
     transform: scale(.995); transform-origin: center; }
-  .tw:hover .th { transform: scale(1.035); border-color: rgba(var(--accent-rgb), .9); box-shadow: 0 24px 60px rgba(var(--accent-rgb), .25); }
+  .tw:hover .th { transform: scale(1.035); border-color: rgba(var(--accent-rgb), .9); }
   /* a thumb is a scale model of the window: the screenshot keeps its own
      aspect ratio, so a 16:9 window in this 1.65:1 frame leaves wallpaper bars
      on both sides.  Crop instead. */
@@ -44,13 +47,14 @@ function close() {
 }
 function render() {
   const box = $('wins');
+  const prev = new Map([...box.querySelectorAll('.tw')].map(el => [el.dataset.xid, el.getBoundingClientRect()]));
   if (!wins.length) { box.innerHTML = '<div class="empty">No open windows</div>'; return; }
   box.innerHTML = wins.map((w, i) => {
     const icon = w.appId ? L.appIcon(w.appId) : (w.icon || '/ui/img/app-generic.svg');
     const shot = w.minimized
       ? `<img class="big" src="${L.esc(icon)}">`
       : `<img class="shot" src="${L.tokenUrl('/api/winthumb?xid=' + w.xid + '&w=520&t=' + Date.now())}" onerror="this.className='big';this.src='${L.esc(icon)}'">`;
-    return `<div class="tw" data-i="${i}" style="animation-delay:${Math.min(i, 6) * 20}ms">
+    return `<div class="tw" data-i="${i}" data-xid="${w.xid}" style="animation-delay:${Math.min(i, 6) * 20}ms">
       <div class="h"><img src="${L.esc(icon)}" onerror="Lumina.imgFail(this,'img/app-generic.svg')"><span>${L.esc(w.title || w.app || 'Window')}</span>
       <div class="x" data-x="${i}" title="Close">${L.icon('x')}</div></div>
       <div class="th">${shot}</div></div>`;
@@ -67,8 +71,16 @@ function render() {
     e.stopPropagation();
     const w = wins[+x.dataset.x];
     L.post('/api/window', { xid: w.xid, action: 'close' });
-    x.closest('.tw').style.opacity = '.3';
+    x.closest('.tw').classList.add('out');
   });
+  if (L.motion && L.motion.on()) {
+    box.querySelectorAll('.tw').forEach(el => {
+      const b = prev.get(el.dataset.xid); if (!b) return;
+      const a = el.getBoundingClientRect();
+      const dx = b.left - a.left, dy = b.top - a.top;
+      if (Math.abs(dx) > 1 || Math.abs(dy) > 1) L.motion.play(el, [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    });
+  }
 }
 L.on('windows', ws => {
   if (Date.now() - closeAt > 500) closing = false;

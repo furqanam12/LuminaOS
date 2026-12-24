@@ -162,6 +162,80 @@ class MotionContractTests(unittest.TestCase):
             self.assertNotIn("900ms", src, name)
             self.assertNotIn("520ms", src, name)
 
+    # ---- Aurora motion layer (LUMI-19) ---------------------------------
+    def test_motion_layer_is_shared_and_complete(self):
+        for needle in ("L.motion = motion", "springEasing", "springTransform", "flipList",
+                       "capture(els)", "origin(el, x, y, opts)", "cancelAll()", "osReduced()",
+                       "stagger(i, step, cap)", "ripple(el, e)", "sync()"):
+            self.assertIn(needle, LUMINA_JS, needle)
+        for preset in ("pop:", "soft:", "snap:", "gentle:"):
+            self.assertIn(preset, LUMINA_JS)
+        # Springs become a CSS linear() easing so a pop is still two keyframes.
+        self.assertIn("'linear('", LUMINA_JS)
+
+    def test_motion_layer_honours_os_reduced_motion(self):
+        self.assertIn("matchMedia('(prefers-reduced-motion: reduce)')", LUMINA_JS)
+        self.assertIn("motionOn() { return this.motionLevel() === 'full' && !(this.motion && this.motion.osReduced()); }", LUMINA_JS)
+        self.assertIn("if (this.motion && this.motion.sync) this.motion.sync();", LUMINA_JS)
+        self.assertIn("if (!el || !this.on()) return;", LUMINA_JS)
+
+    def test_no_layout_property_animations_in_shell(self):
+        self.assertNotIn("height 200ms", OVERLAY_CSS)
+        self.assertNotIn("transition: width", CSS)
+        self.assertNotIn("transition: width", OVERLAY_CSS)
+        self.assertNotIn("transition: width", WINDOW_CSS)
+        self.assertNotIn("margin-left: 65%", OVERLAY_CSS)
+        self.assertNotIn("margin-left: 65%", (UI / "apps/maintenance.html").read_text(encoding="utf-8"))
+        # Dock magnification is the one documented layout-driven interaction.
+        self.assertIn("transition: width 140ms", DOCK)
+        for name in ("perf.html", "apps/performance.html", "apps/maintenance.html", "apps/updates.html"):
+            src = (UI / name).read_text(encoding="utf-8")
+            self.assertIn("scaleX(", src, name)
+
+    def test_entrances_use_backwards_fill(self):
+        # A filled animation keeps overriding transform and disables hover/press.
+        self.assertIn("animation: popIn 280ms var(--ease-spring) backwards", DESKTOP)
+        self.assertIn(".stagger > * { animation: slideUp var(--m-standard) var(--ease-enter) backwards; }", CSS)
+        self.assertIn("animation: tIn 240ms var(--ease-enter) backwards", TOASTS)
+        self.assertIn("animation: twIn 340ms var(--spring-ui) backwards", TASKVIEW)
+        self.assertIn("animation: slideUp 220ms var(--spring-soft) backwards", OVERLAY_CSS)
+        self.assertIn("animation: barIn 220ms var(--ease-enter) backwards", (UI / "topbar.html").read_text(encoding="utf-8"))
+
+    def test_will_change_is_ephemeral_only(self):
+        self.assertNotIn("will-change", CSS)
+        self.assertNotIn("will-change: transform; }", DESKTOP.split("#widgets.sliding", 1)[0])
+        self.assertIn("#widgets.sliding { will-change: transform; }", DESKTOP)
+        self.assertIn("classList.add('sliding')", DESKTOP)
+        self.assertIn("classList.remove('sliding')", DESKTOP)
+
+    def test_menus_are_keyboard_navigable(self):
+        for needle in ("m.setAttribute('role', 'menu')", "d.setAttribute('role', 'menuitem')",
+                       "ArrowDown", "ArrowUp", "focusAt", "flipY ? 'bottom' : 'top'"):
+            self.assertIn(needle, LUMINA_JS, needle)
+
+    def test_osd_and_swipe_live_in_the_notification_strip(self):
+        for needle in ("showOsd", "osdIn", "L.on('audio'", "L.on('settings'", "overlayMode === 'cc'",
+                       "preset: 'snap'", "classList.add('out')"):
+            self.assertIn(needle, TOASTS, needle)
+        self.assertIn(".osd", TOASTS)
+
+    def test_switches_and_sliders_are_transform_based(self):
+        self.assertIn(".switch:active span::after { transform: scaleX(1.33); }", CSS)
+        self.assertIn(".fat-slider .fill", CSS)
+        self.assertIn("transform: scaleX(var(--v, 0))", CSS)
+        self.assertIn("setProperty('--v'", OVERLAY)
+
+    def test_motion_docs_exist_and_are_linked(self):
+        doc = (ROOT / "docs/MOTION-SYSTEM.md").read_text(encoding="utf-8")
+        for heading in ("## 1. Motion personality", "## 2. Tokens", "## 3. Choreography rules",
+                        "## 4. Motion levels and reduced motion", "## 5. Performance rules",
+                        "## 6. Per-surface specification", "## 7. Accessibility",
+                        "## 8. Traceability and verification", "## 9. Known limits"):
+            self.assertIn(heading, doc, heading)
+        self.assertTrue((ROOT / "docs/architecture/ADR-011-motion-system.md").is_file())
+        prism = (ROOT / "docs/PRISM-DESIGN-SYSTEM.md").read_text(encoding="utf-8")
+        self.assertIn("MOTION-SYSTEM.md", prism)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

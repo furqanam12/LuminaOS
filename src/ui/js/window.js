@@ -20,6 +20,15 @@
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   let winAnim = null;
   const stopWinAnim = () => { try { if (winAnim) winAnim.cancel(); } catch (e) { } winAnim = null; };
+  // The current visual pose of the window, so a close that interrupts a
+  // minimise/restore starts from what is on screen instead of snapping.
+  function currentPose(w) {
+    try {
+      const cs = getComputedStyle(w);
+      return { opacity: cs.opacity || '1', transform: cs.transform && cs.transform !== 'none' ? cs.transform : 'none' };
+    } catch (e) { return { opacity: '1', transform: 'none' }; }
+  }
+  const play = (el, frames, opts) => (L.motion && L.motion.play ? L.motion.play(el, frames, opts) : null);
 
   // The dock publishes the screen-space centre of every icon.  Windows use it
   // to collapse toward the real icon rather than a hard-coded point below the
@@ -130,12 +139,12 @@
         mx.innerHTML = L.icon(W.maximized ? 'restore' : 'max');
         mx.title = W.maximized ? 'Restore down' : 'Maximise';
         if (stateReady && wasMax !== W.maximized && motionOn()) {
-          // Native geometry snaps instantly; a very short content settle hides
-          // the seam without pretending the window itself was morphed.
-          try {
-            wb.animate([{ opacity: .92, transform: 'scale(.997)' }, { opacity: 1, transform: 'none' }],
-              { duration: 140, easing: 'cubic-bezier(.2,.8,.2,1)' });
-          } catch (e) { }
+          // Native geometry snaps instantly; a short content settle hides the
+          // seam without pretending the window itself was morphed.  The origin
+          // sits at the titlebar so maximise reads as growing from the top.
+          wb.style.transformOrigin = W.maximized ? '50% 0%' : '50% 50%';
+          play(wb, [{ opacity: .9, transform: 'scale(.992)' }, { opacity: 1, transform: 'none' }],
+            { duration: 220, easing: 'cubic-bezier(.16,1,.3,1)' });
         }
         stateReady = true;
         if (!W.minimized) W.state = W.maximized ? 'maximized' : 'open';
@@ -152,11 +161,11 @@
         if (!w || !motionOn()) { if (APP) L.ui('win-restored', { id: APP }); return; }
         const v = W._minVec || minimizeVector();
         w.style.transformOrigin = `${v.ox}% ${v.oy}%`;
-        winAnim = w.animate([
+        winAnim = play(w, [
           { opacity: 0, transform: `translate(${v.x * 0.8}px, ${v.y * 0.8}px) scale(.34,.26)` },
           { opacity: 1, transform: 'none' },
         ], { duration: 340, easing: 'cubic-bezier(.16,1,.3,1)' });
-        winAnim.finished.catch(() => { });
+        if (winAnim) winAnim.finished.catch(() => { });
         if (APP) L.ui('win-restored', { id: APP });
       });
       L.on('args', a => { W.args = a || []; opts.onArgs && opts.onArgs(W.args); });
@@ -172,14 +181,18 @@
     close() {
       if (W._closing) return;
       W._closing = true; W.state = 'closing';
-      stopWinAnim();
       const w = document.getElementById('win');
+      // Capture the on-screen pose before cancelling a running minimise or
+      // restore so an interrupted close never snaps back to full size first.
+      const pose = w ? currentPose(w) : { opacity: '1', transform: 'none' };
+      stopWinAnim();
       if (!w || !motionOn()) { L.native('close-now'); return; }
       let sent = false;
       const done = () => { if (sent) return; sent = true; L.native('close-now'); };
       w.style.pointerEvents = 'none';
-      winAnim = w.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.98)' }],
+      winAnim = play(w, [{ opacity: pose.opacity, transform: pose.transform }, { opacity: 0, transform: 'scale(.985)' }],
         { duration: 160, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' });
+      if (!winAnim) { done(); return; }
       winAnim.finished.then(done).catch(done);
       setTimeout(done, 260);
     },
@@ -196,7 +209,8 @@
       const frames = keys
         ? [{ opacity: 1, transform: 'none' }, { opacity: .9, transform: 'scale(.92)' }, { opacity: 0, transform: 'scale(.18)' }]
         : [{ opacity: 1, transform: 'none' }, { opacity: .35, transform: `translate(${v.x * 0.45}px, ${v.y * 0.45}px) scale(.5,.4)` }, { opacity: 0, transform: `translate(${v.x}px, ${v.y}px) scale(.18,.14)` }];
-      winAnim = w.animate(frames, { duration: keys ? 300 : 340, easing: keys ? 'cubic-bezier(.4,0,1,1)' : 'cubic-bezier(.5,0,.75,0)', fill: 'forwards' });
+      winAnim = play(w, frames, { duration: keys ? 300 : 340, easing: keys ? 'cubic-bezier(.4,0,1,1)' : 'cubic-bezier(.5,0,.75,0)', fill: 'forwards' });
+      if (!winAnim) { L.native('minimize'); setTimeout(() => { W.minimizing = false; }, 3000); return; }
       let sent = false;
       const done = () => { if (sent || W._closing || !W.minimizing) return; sent = true; L.native('minimize'); };
       winAnim.finished.then(done).catch(done);

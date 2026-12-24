@@ -6,12 +6,13 @@
 .bar { display: flex; align-items: center; gap: 6px; padding: 6px 12px 12px; }
 .bar .btn.ghost { height: 32px; }
 .seg { display: flex; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 2px; }
-.seg button { border: 0; background: transparent; height: 28px; padding: 0 10px; border-radius: 6px; display: flex; align-items: center; gap: 6px; font-size: 12.5px; white-space: nowrap; color: var(--fg-2); transition: background var(--t-fast); }
+.seg button { border: 0; background: transparent; height: 28px; padding: 0 10px; border-radius: 6px; display: flex; align-items: center; gap: 6px; font-size: 12.5px; white-space: nowrap; color: var(--fg-2); transition: background var(--m-feedback) var(--ease-standard), color var(--m-feedback) var(--ease-standard), transform var(--m-feedback) var(--spring-control); }
+.seg button:active { transform: scale(.95); }
 .seg button svg { width: 15px; height: 15px; }
 .seg button.on { background: var(--card-a); color: var(--fg); }
 .hint { flex: 1; display: grid; place-items: center; color: var(--fg-3); font-size: 12.5px; text-align: center; padding: 10px; }
 .shot { flex: 1; min-height: 0; display: none; padding: 0 12px 12px; }
-.shot img { width: 100%; height: 100%; object-fit: contain; border-radius: 8px; background: repeating-conic-gradient(var(--card) 0 25%, transparent 0 50%) 0 0/16px 16px; animation: popIn 260ms var(--ease-enter); }
+.shot img { width: 100%; height: 100%; object-fit: contain; border-radius: 8px; background: repeating-conic-gradient(var(--card) 0 25%, transparent 0 50%) 0 0/16px 16px; animation: popIn 260ms var(--ease-enter) backwards; }
 .has .shot { display: block; } .has .hint { display: none; }
 </style></head>
 <body><div class="col" id="col">

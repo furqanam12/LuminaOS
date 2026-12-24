@@ -22,30 +22,35 @@
 .hero .lnk { color: var(--accent); font-size: 12.5px; margin-top: 8px; display: inline-block; }
 .lnk { color: var(--accent); cursor: pointer; } .lnk:hover { text-decoration: underline; }
 .quick { display: flex; gap: 10px; margin-bottom: 18px; flex-wrap: wrap; }
-.quick .q { display: flex; gap: 10px; align-items: center; padding: 10px 14px 10px 10px; border-radius: 8px; min-width: 210px; }
+.quick .q { display: flex; gap: 10px; align-items: center; padding: 10px 14px 10px 10px; border-radius: 8px; min-width: 210px;
+  transition: background var(--m-feedback) var(--ease-standard), transform var(--m-feedback) var(--spring-control); }
 .quick .q:hover { background: var(--hover); }
+.quick .q:active { transform: scale(.98); }
 .quick .ri { width: 36px; height: 36px; border-radius: 10px; }
 .group { margin-bottom: 4px; }
 .row .ctl { display: flex; align-items: center; gap: 10px; flex: none; }
 .row.sub { margin-top: -4px; border-top-left-radius: 0; border-top-right-radius: 0; padding-left: 58px; }
 .row .slider { width: 220px; }
 .sw-row { display: flex; gap: 10px; flex-wrap: wrap; }
-.swatch { width: 34px; height: 34px; border-radius: 50%; border: 3px solid transparent; transition: transform var(--t-fast) var(--spring), border-color var(--t-fast); box-shadow: inset 0 0 0 1px rgba(0,0,0,.2); }
+.swatch { width: 34px; height: 34px; border-radius: 50%; border: 3px solid transparent; transition: transform var(--m-swift) var(--spring-control), border-color var(--m-feedback) var(--ease-standard); box-shadow: inset 0 0 0 1px rgba(0,0,0,.2); }
 .swatch:hover { transform: scale(1.12); }
+.swatch:active { transform: scale(.96); }
 .swatch.on { border-color: var(--fg); transform: scale(1.06); }
 .themes { display: grid; grid-template-columns: repeat(2, 200px); gap: 14px; }
-.theme { border-radius: 10px; border: 2px solid var(--line-2); overflow: hidden; transition: border-color var(--t-fast), transform var(--t-fast) var(--spring); }
+.theme { border-radius: 10px; border: 2px solid var(--line-2); overflow: hidden; transition: border-color var(--m-feedback) var(--ease-standard), transform var(--m-swift) var(--spring-control); }
 .theme:hover { transform: translateY(-2px); }
+.theme:active { transform: translateY(0) scale(.99); }
 .theme.on { border-color: var(--accent); }
 .theme .tp { height: 110px; background-size: cover; position: relative; }
 .theme .tp i { position: absolute; left: 24px; top: 22px; right: 24px; bottom: 18px; border-radius: 6px; }
 .theme .tp i::after { content: ""; position: absolute; left: 10px; top: 12px; width: 50%; height: 7px; border-radius: 4px; background: var(--accent); }
 .theme span { display: block; padding: 8px 12px; font-size: 12.5px; }
 .walls { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
-.wall { border-radius: 8px; overflow: hidden; position: relative; aspect-ratio: 16/10; border: 2px solid transparent; transition: transform var(--t-fast) var(--spring), border-color var(--t-fast);
-  animation: popIn 300ms var(--spring-soft) both; }
+.wall { border-radius: 8px; overflow: hidden; position: relative; aspect-ratio: 16/10; border: 2px solid transparent; transition: transform var(--m-swift) var(--spring-control), border-color var(--m-feedback) var(--ease-standard);
+  animation: popIn 240ms var(--ease-enter) backwards; }
 .wall img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .wall:hover { transform: scale(1.03); }
+.wall:active { transform: scale(.98); }
 .wall.on { border-color: var(--accent); }
 .wall.on::after { content: ""; position: absolute; right: 6px; top: 6px; width: 18px; height: 18px; border-radius: 50%; background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/12px no-repeat; }
 .credit { font-size: 11px; color: var(--fg-3); margin-top: 8px; line-height: 1.6; }
@@ -53,7 +58,7 @@
 .kv { display: grid; grid-template-columns: 180px 1fr; gap: 10px 16px; font-size: 13px; padding: 16px; }
 .kv dt { color: var(--fg-3); } .kv dd { margin: 0; user-select: text; -webkit-user-select: text; }
 .bar { height: 8px; border-radius: 6px; background: var(--fg-4); overflow: hidden; display: flex; }
-.bar i { display: block; height: 100%; background: var(--accent); transition: width 600ms var(--ease-out); }
+.bar i { display: block; height: 100%; width: 100%; background: var(--accent); transform-origin: left center; transform: scaleX(var(--p, 0)); transition: transform 420ms var(--ease-out); }
 .stat { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }
 .stat::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c, var(--fg-3)); }
 .applist .row { min-height: 52px; padding: 8px 16px; }
@@ -372,7 +377,7 @@ const PAGES = {
     const pct = Math.round(d.disk.used / d.disk.total * 100);
     const snaps = (sn.items || []).map(x => `<div class="row"><div class="rt"><b>${L.esc(x.name)}</b><small>${new Date(x.created * 1000).toLocaleString('en-GB')}</small></div><button class="btn small danger" data-snapdel="${L.esc(x.name)}">Delete</button></div>`).join('');
     pg.innerHTML = head() + `<div class="card" style="padding:18px;margin-bottom:12px"><div style="display:flex;justify-content:space-between;margin-bottom:10px"><b style="font-weight:600">System (/)</b><span class="muted">${L.bytes(d.disk.used)} used of ${L.bytes(d.disk.total)}</span></div>
-      <div class="bar"><i style="width:${pct}%"></i></div><div style="display:flex;gap:16px;margin-top:10px"><span class="stat" style="--c:var(--accent)">Used ${pct}%</span><span class="stat">Free ${L.bytes(d.disk.total - d.disk.used)}</span></div></div>
+      <div class="bar"><i style="--p:${(pct / 100).toFixed(3)}"></i></div><div style="display:flex;gap:16px;margin-top:10px"><span class="stat" style="--c:var(--accent)">Used ${pct}%</span><span class="stat">Free ${L.bytes(d.disk.total - d.disk.used)}</span></div></div>
       <div class="h2">Drives</div>${(pl.drives || []).map(x => row(x.removable ? 'usb' : 'hdd', L.esc(x.name), `${L.esc(x.dev)} · ${x.fs} · ${L.bytes(x.size)}${x.mount ? ' · mounted at ' + L.esc(x.mount) : ''}`, x.mount ? `<button class="btn small" data-open="${L.esc(x.mount)}">Open</button>` : '')).join('') || '<div class="card empty">No other drives</div>'}
       <div class="h2">System snapshots</div>
       ${sn.supported ? `<div class="card" style="padding:14px;margin-bottom:10px"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div><b style="font-weight:600">Btrfs snapshots</b><div class="muted" style="font-size:12px">Read-only system snapshots stored in ${L.esc(sn.dir || '/.snapshots')}.</div></div><button class="btn small primary" id="snapcreate">Create snapshot</button></div>${snaps ? '<div style="margin-top:10px">' + snaps + '</div>' : '<div class="muted" style="margin-top:10px">No snapshots yet.</div>'}</div>`
@@ -490,7 +495,7 @@ const PAGES = {
   },
   async walls(pg) {
     const w = await L.get('/api/wallpapers');
-    pg.innerHTML = head() + `<div class="walls">${w.items.map((x, i) => `<div class="wall ${S().wallpaper === x.name ? 'on' : ''}" data-n="${L.esc(x.name)}" style="animation-delay:${i * 30}ms"><img src="${x.url}" loading="lazy"></div>`).join('')}</div>
+    pg.innerHTML = head() + `<div class="walls">${w.items.map((x, i) => `<div class="wall ${S().wallpaper === x.name ? 'on' : ''}" data-n="${L.esc(x.name)}" style="animation-delay:${Math.min(i, 8) * 14}ms"><img src="${x.url}" loading="lazy"></div>`).join('')}</div>
       <div style="margin-top:14px;display:flex;gap:8px"><button class="btn" id="browse">${I('folder')} Browse photos</button></div>
       <div class="h2">Photo credits</div><div class="credit">${(w.credits || []).map(c => `<div><b>${L.esc((c.title || c.file).replace(/^File:/, "").replace(/\.jpe?g$/i, ""))}</b> by ${L.esc(c.artist || c.author)} · ${L.esc(c.license)} · <a href="${L.esc(c.source || c.url)}" target="_blank">Wikimedia Commons</a></div>`).join('')}</div>`;
     pg.querySelectorAll('.wall').forEach(t => t.onclick = async () => {
@@ -707,7 +712,7 @@ const PAGES = {
   async update(pg) {
     pg.innerHTML = head('Update & drivers') + `<div class="hero"><div class="ri" style="width:64px;height:64px;border-radius:18px;background:var(--accent);color:#fff;display:grid;place-items:center" id="uic">${I('update').replace('class="ic"', 'class="ic" style="width:30px;height:30px"')}</div>
       <div style="flex:1"><h2 id="ut">${localStorage.upCount ? localStorage.upCount + ' updates available' : "You're up to date"}</h2><div class="muted" id="us">${localStorage.lastCheck ? 'Last checked: ' + new Date(+localStorage.lastCheck).toLocaleString('en-GB') : 'Not checked yet'}</div>
-      <div class="progress" id="up" style="margin-top:10px;display:none;width:280px"><i style="display:block;height:100%;width:0;background:var(--accent);transition:width .4s"></i></div></div>
+      <div class="progress" id="up" style="margin-top:10px;display:none;width:280px"><i style="display:block;height:100%;width:100%;background:var(--accent);transform-origin:left center;transform:scaleX(var(--p,0));transition:transform .4s var(--ease-out)"></i></div></div>
       <button class="btn primary" id="chk">Check for updates</button><button class="btn" id="ins" style="display:${localStorage.upCount ? '' : 'none'}">Install all</button></div>
       <div class="h2">Drivers</div>${row('monitor', 'Graphics', L.esc(SYS.gpu || 'Unknown'), '<span class="pill ok">In use</span>')}
       ${row('puzzle', 'VirtualBox Guest Additions', 'Shared clipboard, display resizing, shared folders', `<span class="pill ${/virtualbox|innotek/i.test(SYS.vendor + SYS.product) ? 'ok' : ''}">${/virtualbox|innotek/i.test(SYS.vendor + SYS.product) ? 'Active' : 'Not a VirtualBox VM'}</span>`)}
@@ -726,7 +731,7 @@ const PAGES = {
     });
     const upd = j => {
       if (j.kind !== 'update') return;
-      const bar = $('#up'); if (!bar) return; bar.style.display = j.state === 'running' ? '' : 'none'; bar.firstElementChild.style.width = (j.progress || 5) + '%';
+      const bar = $('#up'); if (!bar) return; bar.style.display = j.state === 'running' ? '' : 'none'; bar.firstElementChild.style.setProperty('--p', ((j.progress || 5) / 100).toFixed(3));
       if (j.state === 'done' && j.updates) { localStorage.lastCheck = Date.now(); localStorage.upCount = j.updates.length || ''; $('#ut').textContent = j.updates.length ? j.updates.length + ' updates available' : "You're up to date"; $('#us').textContent = j.updates.slice(0, 6).join(', ') + (j.updates.length > 6 ? '…' : ''); $('#ins').style.display = j.updates.length ? '' : 'none'; }
       else if (j.state === 'done') { localStorage.upCount = ''; $('#ut').textContent = 'Updates installed'; $('#ins').style.display = 'none'; }
       else if (j.state === 'failed') { $('#ut').textContent = "Couldn't check for updates"; $('#us').textContent = 'Check your internet connection and try again.'; }

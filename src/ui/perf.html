@@ -9,7 +9,8 @@
   .k { font-size: 10px; letter-spacing: .05em; text-transform: uppercase; color: rgba(255,255,255,.55); }
   .v { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
   .bar { height: 4px; border-radius: 2px; background: rgba(255,255,255,.14); overflow: hidden; }
-  .bar i { display: block; height: 100%; width: 0; border-radius: 2px; background: var(--accent); transition: width .4s var(--ease-out); }
+  .bar i { display: block; height: 100%; width: 100%; border-radius: 2px; background: var(--accent); transform-origin: left center;
+    transform: scaleX(0); transition: transform .4s var(--ease-out); }
   .row.net .bar i { background: #10b981; }
   #fps-bar i { background: #30d158; }
   #up { margin-top: 6px; font-size: 11px; color: rgba(255,255,255,.55); }
@@ -26,9 +27,10 @@
 <script>
 const L = Lumina, $ = s => document.getElementById(s);
 const pct = v => (Math.max(0, Math.min(100, Number(v) || 0))).toFixed(0) + '%';
+function setBar(id, v) { $(id).style.transform = 'scaleX(' + (Math.max(0, Math.min(100, Number(v) || 0)) / 100).toFixed(3) + ')'; }
 function setRow(bar, val, v) {
-  if (v == null || Number.isNaN(Number(v))) { $(bar).style.width = '0%'; $(val).textContent = '…'; return; }
-  $(bar).style.width = Math.max(0, Math.min(100, Number(v) || 0)) + '%'; $(val).textContent = pct(v);
+  if (v == null || Number.isNaN(Number(v))) { setBar(bar, 0); $(val).textContent = '…'; return; }
+  setBar(bar, v); $(val).textContent = pct(v);
 }
 L.on('perf', d => {
   if (!d) return;
@@ -36,7 +38,7 @@ L.on('perf', d => {
   if (d.cpu == null) $('cpu').textContent = 'Measuring…';
   // rx/tx arrive as bytes/second
   const rate = (Number(d.rx) || 0) + (Number(d.tx) || 0);
-  $('net-bar').style.width = Math.max(0, Math.min(100, rate / (1024 * 1024) * 100)) + '%';
+  setBar('net-bar', rate / (1024 * 1024) * 100);
   $('net').textContent = L.bytes(rate) + '/s';
   if (d.uptime != null) {
     const h = Math.floor(d.uptime / 3600), m = Math.floor(d.uptime % 3600 / 60);
@@ -53,7 +55,7 @@ let frames = 0, jank = 0, sampleStart = performance.now(), lastFrame = sampleSta
   lastFrame = now;
   if (now - sampleStart >= 500) {
     const fps = Math.round(frames * 1000 / (now - sampleStart));
-    $('fps-bar').style.width = Math.max(0, Math.min(100, fps / 60 * 100)) + '%';
+    setBar('fps-bar', fps / 60 * 100);
     $('fps').textContent = fps + ' / ' + jank + 'j';
     frames = 0; jank = 0; sampleStart = now;
   }

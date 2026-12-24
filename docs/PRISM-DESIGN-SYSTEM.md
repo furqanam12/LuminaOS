@@ -26,6 +26,13 @@ Motion is never a functional requirement: `html.reduce-motion` sets every durati
 available. Accessibility preferences (reduce motion, high contrast, strong focus) are
 independent of power profiles.
 
+The full motion vocabulary (Aurora personality, duration/easing/distance/scale
+tokens, spring presets, choreography, per-surface specification, performance and
+accessibility rules) is specified in [MOTION-SYSTEM.md](MOTION-SYSTEM.md) and
+[ADR-011-motion-system](architecture/ADR-011-motion-system.md). The shared JS
+layer is `L.motion` in `src/ui/js/lumina.js`; the CSS tokens live under the
+motion block in `src/ui/css/lumina.css`.
+
 ## Shared components
 
 `L.ui` in `src/ui/js/lumina.js` provides `button`, `pill`, `progress`, `empty`,

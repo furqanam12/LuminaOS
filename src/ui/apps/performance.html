@@ -13,7 +13,7 @@
 .stat .k { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--fg-3); }
 .stat .v { font-size: 26px; font-weight: 300; margin-top: 4px; font-variant-numeric: tabular-nums; }
 .stat .b { margin-top: 10px; height: 5px; border-radius: 5px; background: var(--line-2); overflow: hidden; }
-.stat .b i { display: block; height: 100%; border-radius: 5px; background: var(--accent); transition: width .5s var(--ease-std); }
+.stat .b i { display: block; height: 100%; width: 100%; border-radius: 5px; background: var(--accent); transform-origin: left center; transform: scaleX(var(--p, 0)); transition: transform 420ms var(--ease-standard); }
 .stat.cpu .b i { background: linear-gradient(90deg, var(--accent), #ff9f6b); }
 .stat.mem .b i { background: linear-gradient(90deg, #5ac8fa, #7d7aff); }
 .stat.disk .b i { background: linear-gradient(90deg, #34c759, #a3e635); }
@@ -23,7 +23,8 @@
 .spark polyline { stroke: var(--accent); }
 h2 { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--fg-3); margin: 22px 0 10px; }
 .presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
-.preset { text-align: left; border: 1px solid var(--line); background: var(--card-a); border-radius: 14px; padding: 14px 16px; cursor: pointer; color: var(--fg); font: inherit; transition: border-color .15s, background .15s; }
+.preset { text-align: left; border: 1px solid var(--line); background: var(--card-a); border-radius: 14px; padding: 14px 16px; cursor: pointer; color: var(--fg); font: inherit; transition: border-color var(--m-feedback) var(--ease-standard), background var(--m-feedback) var(--ease-standard), transform var(--m-feedback) var(--spring-control); }
+.preset:active { transform: scale(.985); }
 .preset:hover { background: var(--card-h); }
 .preset.on { border-color: var(--accent); background: var(--sel); box-shadow: inset 0 0 0 1px var(--accent); }
 .preset b { display: block; font-size: 13.5px; font-weight: 600; }
@@ -98,7 +99,7 @@ function fmtDur(sec) {
 }
 function setStat(k, pct, text) {
   $('#s-' + k).textContent = text;
-  $('#b-' + k).style.width = (Number.isFinite(pct) ? Math.max(0, Math.min(100, pct)) : 0).toFixed(1) + '%';
+  $('#b-' + k).style.setProperty('--p', ((Number.isFinite(pct) ? Math.max(0, Math.min(100, pct)) : 0) / 100).toFixed(3));
 }
 function drawSpark() {
   const n = hist.length; if (!n) return;

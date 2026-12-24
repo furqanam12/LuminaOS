@@ -8,19 +8,21 @@
 .gal { flex: 1; overflow-y: auto; padding: 0 16px 16px; }
 .gal h2 { font-size: 20px; font-weight: 600; margin: 6px 0 12px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px; }
-.grid div { aspect-ratio: 4/3; border-radius: 6px; overflow: hidden; background: var(--card); animation: popIn 200ms var(--ease-enter) both; transition: transform var(--m-feedback) var(--spring-control); }
+.grid div { aspect-ratio: 4/3; border-radius: 6px; overflow: hidden; background: var(--card); animation: popIn 200ms var(--ease-enter) backwards; transition: transform var(--m-feedback) var(--spring-control); }
 .grid div:hover { transform: scale(1.03); }
+.grid div:active { transform: scale(.98); }
 .grid img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .view { flex: 1; display: none; position: relative; overflow: hidden; background: rgba(0,0,0,.25); }
 .viewing .view { display: block; } .viewing .gal { display: none; }
 .view img { position: absolute; left: 50%; top: 50%; max-width: none; transform-origin: center; transition: transform 240ms var(--ease-enter); will-change: transform; }
-.view img.enter { animation: zoomIn 260ms var(--spring-ui); }
+.view img.enter { animation: zoomIn 260ms var(--spring-ui) backwards; }
 @keyframes zoomIn { from { opacity: 0; scale: .92; } to { opacity: 1; scale: 1; } }
-.nav-a { position: absolute; top: 50%; margin-top: -22px; width: 44px; height: 44px; border-radius: 50%; background: var(--glass-strong); border: 1px solid var(--line-2); display: grid; place-items: center; opacity: 0; transition: opacity var(--t-fast); }
+.nav-a { position: absolute; top: 50%; margin-top: -22px; width: 44px; height: 44px; border-radius: 50%; background: var(--glass-strong); border: 1px solid var(--line-2); display: grid; place-items: center; opacity: 0; transition: opacity var(--m-feedback) var(--ease-standard), transform var(--m-feedback) var(--spring-control); }
+.nav-a:active { transform: scale(.92); }
 .view:hover .nav-a { opacity: 1; } .nav-a svg { width: 18px; height: 18px; }
 .strip { display: none; gap: 4px; padding: 8px 12px; overflow-x: auto; justify-content: center; }
 .viewing .strip { display: flex; }
-.strip img { width: 54px; height: 40px; object-fit: cover; border-radius: 4px; opacity: .55; transition: opacity var(--t-fast), transform var(--t-fast) var(--spring); flex: none; }
+.strip img { width: 54px; height: 40px; object-fit: cover; border-radius: 4px; opacity: .55; transition: opacity var(--m-feedback) var(--ease-standard), transform var(--m-swift) var(--spring-control); flex: none; }
 .strip img.on { opacity: 1; outline: 2px solid var(--accent); transform: scale(1.06); }
 </style></head>
 <body><div class="col" id="col">
@@ -44,8 +46,8 @@ async function gallery() {
     const sh = r.items.find(i => i.dir && i.name === 'Screenshots'); if (sh) { const r2 = await L.get('/api/fs/list', { path: sh.path }); mine = mine.concat(r2.items.filter(i => isImg(i.name)).map(i => i.path)); } }
   const w = await L.get('/api/wallpapers');
   const walls = w.items.filter(x => !x.name.startsWith('user:')).map(x => x.url);
-  $('#gal').innerHTML = `<h2>Pictures</h2>${mine.length ? `<div class="grid">${mine.map((p, i) => `<div data-g="m" data-i="${i}" style="animation-delay:${i * 20}ms"><img loading="lazy" src="/api/fs/thumb?path=${encodeURIComponent(p)}"></div>`).join('')}</div>` : '<div class="card empty">Pictures and screenshots you save show up here.</div>'}
-    <h2 style="margin-top:22px">LuminaOS wallpapers</h2><div class="grid">${walls.map((p, i) => `<div data-g="w" data-i="${i}" style="animation-delay:${i * 30}ms"><img loading="lazy" src="${p}"></div>`).join('')}</div>`;
+  $('#gal').innerHTML = `<h2>Pictures</h2>${mine.length ? `<div class="grid">${mine.map((p, i) => `<div data-g="m" data-i="${i}" style="animation-delay:${Math.min(i, 10) * 12}ms"><img loading="lazy" src="/api/fs/thumb?path=${encodeURIComponent(p)}"></div>`).join('')}</div>` : '<div class="card empty">Pictures and screenshots you save show up here.</div>'}
+    <h2 style="margin-top:22px">LuminaOS wallpapers</h2><div class="grid">${walls.map((p, i) => `<div data-g="w" data-i="${i}" style="animation-delay:${Math.min(i, 10) * 14}ms"><img loading="lazy" src="${p}"></div>`).join('')}</div>`;
   $('#gal').querySelectorAll('[data-g]').forEach(d => d.onclick = () => open(d.dataset.g === 'm' ? mine : walls, +d.dataset.i));
 }
 async function openPath(p) {
@@ -64,7 +66,7 @@ function load() {
   im.src = src(p); const n = decodeURIComponent(p.split('/').pop());
   $('#ttl').textContent = n + `  ·  ${idx + 1} of ${list.length}`; LWin.setTitle(n + ' - Photos');
   $('#strip').querySelectorAll('img').forEach(x => x.classList.toggle('on', +x.dataset.k === idx));
-  const on = $('#strip .on'); on && on.scrollIntoView({ inline: 'center', behavior: 'smooth' });
+  const on = $('#strip .on'); on && on.scrollIntoView({ inline: 'center', behavior: (L.motion && L.motion.on()) ? 'smooth' : 'auto' });
   $('#del').style.display = p.startsWith('/ui/') ? 'none' : '';
 }
 function fit() { const im = $('#img'), v = $('#view'); const sw = v.clientWidth / (rot % 180 ? im.naturalHeight : im.naturalWidth), sh = v.clientHeight / (rot % 180 ? im.naturalWidth : im.naturalHeight); apply(Math.min(1, sw, sh), true); }

@@ -5,12 +5,14 @@
   #stack { position: fixed; top: 10px; right: 10px; width: 360px; display: flex; flex-direction: column; gap: 10px; }
   .toast { display: flex; gap: 12px; padding: 13px 14px; border-radius: 16px; background: rgba(28,28,36,.9); color: #fff;
     border: 1px solid rgba(255,255,255,.12); box-shadow: 0 12px 40px rgba(0,0,0,.4); position: relative;
-    animation: tIn 240ms var(--ease-enter) both; transition: transform 190ms var(--spring-ui), opacity 140ms var(--ease-std);
+    animation: tIn 240ms var(--ease-enter) backwards; transition: transform 190ms var(--spring-ui), opacity 140ms var(--ease-std), border-color var(--m-feedback) var(--ease-standard);
     touch-action: pan-y; will-change: transform, opacity;
     }
   .light .toast { background: rgba(252,252,254,.95); color: #1c1c22; border-color: rgba(0,0,0,.08); }
+  .toast:hover { border-color: rgba(255,255,255,.24); }
+  .light .toast:hover { border-color: rgba(0,0,0,.16); }
   /* dismiss: lift and collapse, the way a HarmonyOS banner retracts */
-  .toast.out { transform: translateX(110%) scale(.98); opacity: 0; }
+  .toast.out { transform: translateX(110%) scale(.98); opacity: 0; transition: transform 190ms var(--ease-exit), opacity 160ms var(--ease-exit); }
   .toast.dragging { transition: none; cursor: grabbing; }
   @keyframes tIn { from { transform: translateY(-12px) scale(.98); opacity: 0; } to { transform: none; opacity: 1; } }
   .toast img { width: 36px; height: 36px; border-radius: 9px; object-fit: cover; flex: none; }
@@ -27,7 +29,22 @@
     transform-origin: left; animation: life 6s linear forwards; }
   .toast:hover .bar { animation-play-state: paused; }
   @keyframes life { to { transform: scaleX(0); } }
-  #osd { position: fixed; top: 10px; left: 50%; transform: translateX(-50%); }
+  /* volume / brightness HUD: lives at the top of the notification strip */
+  .osd { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 16px; background: rgba(28,28,36,.92); color: #fff;
+    border: 1px solid rgba(255,255,255,.12); box-shadow: 0 12px 40px rgba(0,0,0,.4); pointer-events: none;
+    animation: osdIn 200ms var(--ease-enter) backwards; transition: opacity 180ms var(--ease-exit), transform 180ms var(--ease-exit); }
+  .light .osd { background: rgba(252,252,254,.95); color: #1c1c22; border-color: rgba(0,0,0,.08); }
+  .osd.out { opacity: 0; transform: translateY(-8px) scale(.98); }
+  .osd .oi { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: rgba(255,255,255,.12); flex: none; }
+  .light .osd .oi { background: rgba(0,0,0,.06); }
+  .osd .oi svg { width: 17px; height: 17px; }
+  .osd .ob { flex: 1; min-width: 0; }
+  .osd .ob b { display: block; font-size: 12.5px; font-weight: 600; }
+  .osd .ob small { display: block; font-size: 11px; color: var(--fg-3); margin-bottom: 6px; }
+  .osd .ot { height: 4px; border-radius: 4px; background: rgba(128,128,128,.3); overflow: hidden; }
+  .osd .ot i { display: block; height: 100%; width: 100%; border-radius: 4px; background: var(--accent); transform-origin: left center;
+    transform: scaleX(var(--v, 0)); transition: transform 90ms linear; }
+  @keyframes osdIn { from { opacity: 0; transform: translateY(-8px) scale(.98); } to { opacity: 1; transform: none; } }
 </style></head>
 <body>
 <div id="stack"></div>
@@ -42,23 +59,23 @@ function iconUrl(n) {
   return '/ui/img/apps/logo.svg';
 }
 function hit() { setTimeout(() => L.hit('.toast'), 30); }
-/* The shell maps the toast window only while a banner is on screen: a mapped
-   transparent 400x974 window is blended on every repaint of the widgets under
-   it. */
+/* The shell maps the toast window only while a banner (or the OSD) is on
+   screen: a mapped transparent 400x974 window is blended on every repaint of
+   the widgets under it. */
 let lastCount = -1;
 function syncCount() {
-  const n = [...stack.children].filter(x => !x.classList.contains('out')).length;
+  const n = [...stack.children].filter(x => !x.classList.contains('out') && (x.classList.contains('toast') || x.classList.contains('osd'))).length;
   if (n === lastCount) return;
   lastCount = n;
   L.native('toasts', { count: n });
 }
 function shiftUp(el, delta) {
   if (!delta) return;
-  el.animate([{ transform: `translateY(${delta}px)` }, { transform: 'none' }],
-    { duration: 180, easing: EASE });
+  const a = L.motion && L.motion.play ? L.motion.play(el, [{ transform: `translateY(${delta}px)` }, { transform: 'none' }], { duration: 200, easing: EASE }) : null;
+  if (!a) el.style.transform = '';
 }
 function trim() {
-  const live = [...stack.children].filter(x => !x.classList.contains('out'));
+  const live = [...stack.children].filter(x => x.classList.contains('toast') && !x.classList.contains('out'));
   if (live.length > 4 && live[live.length - 1]._close) live[live.length - 1]._close(1);
 }
 function show(n) {
@@ -84,7 +101,8 @@ function show(n) {
     t.classList.remove('dragging');
     t.style.transform = `translateX(${dir < 0 ? -110 : 110}%) scale(.98)`;
     t.style.opacity = '0';
-    const sibs = [...stack.children].filter(x => x !== t);
+    t.classList.add('out');
+    const sibs = [...stack.children].filter(x => x !== t && x.classList.contains('toast'));
     const before = new Map(sibs.map(x => [x, x.getBoundingClientRect().top]));
     let removed = false;
     const finish = () => {
@@ -139,9 +157,10 @@ function show(n) {
     const dx = e.clientX - startX;
     if (dx > 100 || v > .5) { close(1); return; }
     if (dx < -100 || v < -.5) { close(-1); return; }
-    t.animate([{ transform: t.style.transform || `translateX(${dx}px)`, opacity: t.style.opacity || '1' },
-               { transform: 'none', opacity: '1' }], { duration: 220, easing: 'cubic-bezier(.34,1.3,.64,1)' })
-      .finished.then(() => { t.style.transform = ''; t.style.opacity = ''; }).catch(() => { });
+    const from = t.style.transform || `translateX(${dx}px)`, op = t.style.opacity || '1';
+    const clear = () => { t.style.transform = ''; t.style.opacity = ''; };
+    const a = L.motion && L.motion.play ? L.motion.play(t, [{ transform: from, opacity: op }, { transform: 'none', opacity: '1' }], { duration: 260, easing: { preset: 'snap' } }) : null;
+    if (a) a.finished.then(clear, clear); else clear();
     if (!done) arm();
     hit();
   };
@@ -149,20 +168,58 @@ function show(n) {
   t.addEventListener('pointercancel', end);
 
   // Make room for the new banner instead of snapping the stack down.
-  const old = [...stack.children];
+  const old = [...stack.children].filter(x => x.classList.contains('toast'));
   const before = new Map(old.map(x => [x, x.getBoundingClientRect().top]));
   stack.prepend(t);
+  if (osdEl) stack.prepend(osdEl);
   syncCount();
   old.forEach(x => shiftUp(x, before.get(x) - x.getBoundingClientRect().top));
-  while (stack.children.length > 5) {
-    const oldest = [...stack.children].filter(x => x !== t && !x.classList.contains('out')).pop();
+  while (stack.children.length > 6) {
+    const oldest = [...stack.children].filter(x => x !== t && x.classList.contains('toast') && !x.classList.contains('out')).pop();
     if (!oldest || !oldest._close) break;
     oldest._close(1); break;
   }
   arm(); hit(); trim();
 }
+
+/* ---------- volume / brightness OSD ---------- */
+let osdEl = null, osdTimer = null, lastVol = null, lastBri = null, overlayMode = null;
+function showOsd(kind, value, muted) {
+  if (overlayMode === 'cc') return;
+  if (!osdEl) { osdEl = document.createElement('div'); osdEl.className = 'osd'; stack.prepend(osdEl); }
+  const pct = Math.max(0, Math.min(100, Number(value) || 0));
+  const label = kind === 'vol' ? (muted ? 'Muted' : 'Volume') : 'Brightness';
+  const icon = kind === 'vol' ? (muted || pct === 0 ? 'volumex' : pct < 40 ? 'volumelow' : 'volume') : 'sun';
+  osdEl.innerHTML = `<div class="oi">${L.icon(icon)}</div><div class="ob"><b>${label}</b><small>${muted ? 'Muted' : Math.round(pct) + '%'}</small><div class="ot"><i style="--v:${(pct / 100).toFixed(3)}"></i></div></div>`;
+  osdEl.classList.remove('out');
+  osdEl.style.animation = 'none'; void osdEl.offsetWidth; osdEl.style.animation = '';
+  syncCount(); hit();
+  clearTimeout(osdTimer);
+  osdTimer = setTimeout(() => {
+    if (!osdEl) return;
+    osdEl.classList.add('out');
+    setTimeout(() => { if (osdEl && osdEl.classList.contains('out')) { osdEl.remove(); osdEl = null; syncCount(); hit(); } }, 200);
+  }, 1600);
+}
+L.on('audio', a => {
+  if (!a) return;
+  const v = a.muted ? 0 : Number(a.volume);
+  if (lastVol !== null && v !== lastVol) showOsd('vol', v, !!a.muted);
+  lastVol = v;
+});
+L.on('settings', s => {
+  if (!s) return;
+  const b = Number(s.brightness);
+  if (lastBri !== null && Number.isFinite(b) && b !== lastBri) showOsd('bri', b, false);
+  if (Number.isFinite(b)) lastBri = b;
+});
 L.on('notification', d => { if (!d.silent) show(d.n); });
-L.on('ui', m => { if (m.cmd === 'overlay-state' && m.mode === 'notifications') { stack.innerHTML = ''; hit(); syncCount(); } });
+L.on('ui', m => {
+  if (m.cmd === 'overlay-state') {
+    overlayMode = m.mode;
+    if (m.mode === 'notifications') { stack.innerHTML = ''; osdEl = null; hit(); syncCount(); }
+  }
+});
 L.on('reshape', () => { L._lastHit = null; hit(); });
-L.init();
+L.init().then(s => { if (s) { lastBri = Number(s.brightness); } });
 </script></body></html>

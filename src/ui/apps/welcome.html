@@ -10,7 +10,7 @@
 .titlebar { background: transparent; }
 .stage { flex: 1; position: relative; overflow: hidden; }
 .step { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 10px 50px 80px; text-align: center;
-  opacity: 0; pointer-events: none; transform: translateX(36px); transition: opacity 260ms var(--ease-out), transform 320ms var(--ease-enter); }
+  opacity: 0; pointer-events: none; transform: translateX(36px); transition: opacity 240ms var(--ease-standard), transform 320ms var(--ease-enter); }
 .step.on { opacity: 1; pointer-events: auto; transform: none; }
 .step.past { transform: translateX(-60px); }
 .step h1 { font-size: 34px; font-weight: 700; margin: 0 0 8px; letter-spacing: -.02em; }
@@ -27,18 +27,18 @@
    logo still animates in with its step. */
 .logo { width: 96px; height: 96px; margin-bottom: 14px; }
 .opts { display: flex; gap: 16px; }
-.opt { width: 200px; border-radius: 14px; border: 2px solid var(--line-2); overflow: hidden; background: var(--card); transition: transform var(--t) var(--spring), border-color var(--t-fast); }
-.opt:hover { transform: translateY(-4px); } .opt.on { border-color: var(--accent); }
+.opt { width: 200px; border-radius: 14px; border: 2px solid var(--line-2); overflow: hidden; background: var(--card); transition: transform var(--m-standard) var(--spring-control), border-color var(--m-feedback) var(--ease-standard); }
+.opt:hover { transform: translateY(-4px); } .opt:active { transform: translateY(-1px) scale(.99); } .opt.on { border-color: var(--accent); }
 .opt .pv { height: 112px; background: var(--wall) center/cover; position: relative; }
 .opt .pv i { position: absolute; left: 22px; right: 22px; top: 20px; bottom: 16px; border-radius: 8px; }
 .opt .pv i::before { content: ""; position: absolute; left: 10px; top: 12px; width: 50%; height: 7px; border-radius: 4px; background: var(--accent); }
 .opt span { display: block; padding: 9px; font-weight: 500; }
 .sw { display: flex; gap: 10px; margin-bottom: 22px; }
-.sw div { width: 34px; height: 34px; border-radius: 50%; border: 3px solid transparent; transition: transform var(--t-fast) var(--spring); }
-.sw div:hover { transform: scale(1.15); } .sw div.on { border-color: var(--fg); }
+.sw div { width: 34px; height: 34px; border-radius: 50%; border: 3px solid transparent; transition: transform var(--m-swift) var(--spring-control), border-color var(--m-feedback) var(--ease-standard); }
+.sw div:hover { transform: scale(1.15); } .sw div:active { transform: scale(.96); } .sw div.on { border-color: var(--fg); }
 .walls { display: grid; grid-template-columns: repeat(4, 120px); gap: 8px; }
-.walls img { width: 120px; height: 72px; object-fit: cover; border-radius: 8px; border: 2px solid transparent; transition: transform var(--t-fast) var(--spring); }
-.walls img:hover { transform: scale(1.05); } .walls img.on { border-color: var(--accent); }
+.walls img { width: 120px; height: 72px; object-fit: cover; border-radius: 8px; border: 2px solid transparent; transition: transform var(--m-swift) var(--spring-control), border-color var(--m-feedback) var(--ease-standard); }
+.walls img:hover { transform: scale(1.05); } .walls img:active { transform: scale(.98); } .walls img.on { border-color: var(--accent); }
 .feat { display: grid; grid-template-columns: repeat(3, 190px); gap: 12px; text-align: left; }
 .feat .card { padding: 14px; }
 .feat img { width: 34px; height: 34px; margin-bottom: 8px; }
@@ -47,9 +47,10 @@
 .keys div { display: flex; justify-content: space-between; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 12.5px; }
 kbd { font-family: var(--font); font-size: 11px; padding: 2px 7px; border-radius: 5px; background: var(--card-a); border: 1px solid var(--line-2); border-bottom-width: 2px; margin-left: 3px; }
 .foot { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; padding: 18px 26px; gap: 10px; }
-.dots { flex: 1; display: flex; gap: 6px; justify-content: center; }
-.dots i { width: 7px; height: 7px; border-radius: 4px; background: var(--fg-4); transition: width var(--t) var(--spring), background var(--t); }
-.dots i.on { width: 22px; background: var(--accent); }
+.dots { flex: 1; display: flex; gap: 2px; justify-content: center; }
+.dots i { width: 22px; height: 7px; border-radius: 4px; background: var(--fg-4); transform: scaleX(.32); transform-origin: left center;
+  transition: transform var(--m-standard) var(--spring-control), background var(--m-standard) var(--ease-standard); }
+.dots i.on { transform: scaleX(1); background: var(--accent); }
 </style></head>
 <body><div class="bgw"></div><div class="stage" id="stage">
   <div class="step"><img class="logo" src="/ui/img/apps/logo.svg"><div class="hello">Hello</div><p>Welcome to LuminaOS, a desktop that brings together the Windows 11 layout, the polish of macOS and the soft, fluid feel of HarmonyOS. Let's set it up in a minute.</p></div>

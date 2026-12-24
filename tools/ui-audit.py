@@ -14,7 +14,7 @@ import sys
 import urllib.parse
 import urllib.request
 
-PORT = 7801
+PORT = int(os.environ.get("UI_AUDIT_PORT", "7801"))
 CHROME = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
 BASE = "http://127.0.0.1:%d" % PORT
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".tmp-shots")
@@ -96,9 +96,12 @@ CASES = [
 ]
 
 
+_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
 def arm(act, theme="dark"):
     url = BASE + "/_ctl?" + urllib.parse.urlencode({"act": act, "theme": theme})
-    urllib.request.urlopen(url, timeout=10).read()
+    _OPENER.open(url, timeout=10).read()
 
 
 def audit(case):
@@ -122,7 +125,7 @@ def audit(case):
     act = "setTimeout(function(){%s setTimeout(function(){%s},%d)},0)" % (pre, collect, case.get("wait", 700))
     arm(act, case.get("theme", "dark"))
     os.makedirs(OUT, exist_ok=True)
-    cmd = [CHROME, "--headless=new", "--disable-gpu", "--hide-scrollbars",
+    cmd = [CHROME, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--no-proxy-server",
            "--window-size=1920,1080", "--force-device-scale-factor=1",
            "--user-data-dir=" + PROFILE, "--virtual-time-budget=9000", "--dump-dom",
            BASE + "/ui/" + case["page"]] + case.get("flags", [])
