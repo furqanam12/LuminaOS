@@ -286,7 +286,7 @@ function ctx(e, it) {
   };
   // The window is pill-sized while magnification is off; grow it to 340px
   // first so the menu is never clipped, then position it after the resize.
-  if (dockH < 340) { menuOpen = true; syncDockHeight(true); setTimeout(openMenu, 90); }
+  if (dockH < 340) { menuOpen = true; syncDockHeight(true); setTimeout(openMenu, 120); }
   else openMenu();
 }
 

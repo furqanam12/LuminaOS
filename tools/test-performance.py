@@ -375,7 +375,7 @@ class ShellHotPathTests(unittest.TestCase):
         self.assertIn("function desiredDockH()", dock)
         self.assertIn("function syncDockHeight(force)", dock)
         self.assertIn("L.native('dockh', { h: want });", dock)
-        self.assertIn("if (dockH < 340) { menuOpen = true; syncDockHeight(true); setTimeout(openMenu, 90); }", dock)
+        self.assertIn("if (dockH < 340) { menuOpen = true; syncDockHeight(true); setTimeout(openMenu, 120); }", dock)
         shell = self.read("src/bin/lumina-shell")
         self.assertIn("def _set_dock_height(self, h):", shell)
         self.assertIn('elif cmd == "dockh":', shell)
