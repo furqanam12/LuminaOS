@@ -617,6 +617,7 @@ nt.oninput = () => {
     catch (e) { $w('nt-state').textContent = tr('desktop.not_saved', 'Not saved'); }
   }, 700);
 };
+let calKey = '';
 function apply(s) {
   setWall(s.wallpaper);
   const on = !!s.widgets;
@@ -628,7 +629,11 @@ function apply(s) {
     widgetTickTimer = null; widgetStatsTimer = null; widgetStatsDelay = 0;
     return;
   }
-  glassPos(); renderCal(); tick();
+  // Rebuilding the calendar on every settings event (a brightness drag posts
+  // one every ~120 ms) repainted the whole widget column for nothing.
+  const ck = [s.language, L.weekStart()].join('|');
+  if (ck !== calKey) { calKey = ck; glassPos(); renderCal(); }
+  tick();
   if (widgetTickTimer === null) widgetTickTimer = setInterval(tick, 1000);
   const delay = s.performancePreset === 'low-power' ? 10000 : 5000;
   if (widgetStatsTimer === null || widgetStatsDelay !== delay) {
@@ -643,6 +648,8 @@ let wgSlideTimer = null;
 L.on('ui', m => {
   if (m.cmd === 'desktop-refresh') loadIcons(true);
   if (m.cmd === 'overlay-state') {
+    // Nothing to slide out of the way when the widget column is hidden.
+    if (!L.settings || !L.settings.widgets) return;
     // Notifications panel is 370px wide at right:10, control centre 344px at right:8;
     // the stack sits at right:24, so shift by panel + gap - 24.
     const shift = m.mode === 'notifications' ? 372 : m.mode === 'cc' ? 344 : 0;

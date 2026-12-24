@@ -50,16 +50,16 @@ kbd { font-family: var(--font); font-size: 11px; padding: 2px 7px; border-radius
 .dots { flex: 1; display: flex; gap: 2px; justify-content: center; }
 .dots i { width: 22px; height: 7px; border-radius: 4px; background: var(--fg-4); transform: scaleX(.32); transform-origin: left center;
   transition: transform var(--m-standard) var(--spring-control), background var(--m-standard) var(--ease-standard); }
-.dots i.on { transform: scaleX(1); background: var(--accent); }
+.dots i.on { transform: scaleX(1); background: var(--accent-solid, var(--accent)); }
 </style></head>
 <body><div class="bgw"></div><div class="stage" id="stage">
-  <div class="step"><img alt="" class="logo" src="/ui/img/apps/logo.svg"><div class="hello" data-i18n="welcome.hello">Hello</div><p data-i18n="welcome.welcome_to_luminaos_a_desktop_that_brings_to">Welcome to LuminaOS, a desktop that brings together the Windows 11 layout, the polish of macOS and the soft, fluid feel of HarmonyOS. Let's set it up in a minute.</p></div>
+  <div class="step"><img class="logo" src="/ui/img/apps/logo.svg" alt=""><div class="hello" data-i18n="welcome.hello">Hello</div><p data-i18n="welcome.welcome_to_luminaos_a_desktop_that_brings_to">Welcome to LuminaOS, a desktop that brings together the Windows 11 layout, the polish of macOS and the soft, fluid feel of HarmonyOS. Let's set it up in a minute.</p></div>
   <div class="step"><h1 data-i18n="welcome.choose_your_look">Choose your look</h1><p data-i18n="welcome.change_later">You can change this any time in Settings > Personalisation.</p><div class="opts" id="themes"></div></div>
   <div class="step"><h1 data-i18n="setup.make_it_yours">Make it yours</h1><p data-i18n="welcome.pick_an_accent_colour_and_a_wallpaper">Pick an accent colour and a wallpaper.</p><div class="sw" id="acc"></div><div class="walls" id="walls"></div></div>
   <div class="step"><h1 data-i18n="welcome.your_apps_your_way">Your apps, your way</h1><p data-i18n="welcome.luminaos_includes_everyday_apps_and_can_run">LuminaOS includes everyday apps and can run many Windows programs. Get more from the Lumina Store.</p>
-    <div class="feat"><div class="card"><img alt="" src="/ui/img/apps/store.svg"><b data-i18n="store">Lumina Store</b><small data-i18n="welcome.browsers_office_media_and_games_installed_in">Browsers, office, media and games, installed in one click.</small></div>
-    <div class="card"><img alt="" src="/ui/img/apps/windows.svg"><b data-i18n="welcome.windows_programs">Windows programs</b><small data-i18n="welcome.double_click_an_exe_or_msi_to_run_it_with_wi">Double-click an .exe or .msi to run it with Wine.</small></div>
-    <div class="card"><img alt="" src="/ui/img/apps/android.svg"><b data-i18n="welcome.android_apps">Android apps</b><small data-i18n="welcome.experimental_support_through_waydroid_on_ins">Experimental support through Waydroid on installed systems.</small></div></div>
+    <div class="feat"><div class="card"><img src="/ui/img/apps/store.svg" alt=""><b data-i18n="store">Lumina Store</b><small data-i18n="welcome.browsers_office_media_and_games_installed_in">Browsers, office, media and games, installed in one click.</small></div>
+    <div class="card"><img src="/ui/img/apps/windows.svg" alt=""><b data-i18n="welcome.windows_programs">Windows programs</b><small data-i18n="welcome.double_click_an_exe_or_msi_to_run_it_with_wi">Double-click an .exe or .msi to run it with Wine.</small></div>
+    <div class="card"><img src="/ui/img/apps/android.svg" alt=""><b data-i18n="welcome.android_apps">Android apps</b><small data-i18n="welcome.experimental_support_through_waydroid_on_ins">Experimental support through Waydroid on installed systems.</small></div></div>
     <div style="margin-top:20px"><button class="btn primary" id="ess" data-i18n="welcome.get_the_essentials">Get the essentials</button></div></div>
   <div class="step" id="sk"><h1 data-i18n="welcome.handy_shortcuts">Handy shortcuts</h1><p data-i18n="welcome.work_faster_with_the_keyboard">Work faster with the keyboard.</p><div class="keys">
     <div><span data-i18n="welcome.sc.start_menu">Start menu</span><span><kbd>Super</kbd></span></div><div><span data-i18n="search">Search</span><span><kbd>Super</kbd><kbd>S</kbd></span></div>
@@ -68,7 +68,7 @@ kbd { font-family: var(--font); font-size: 11px; padding: 2px 7px; border-radius
     <div><span data-i18n="common.task_manager">Task Manager</span><span><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>Esc</kbd></span></div><div><span data-i18n="cc.snip">Snip</span><span><kbd>Super</kbd><kbd>Shift</kbd><kbd>S</kbd></span></div>
     <div><span data-i18n="app.terminal">Terminal</span><span><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>T</kbd></span></div><div><span data-i18n="welcome.sc.switch_windows">Switch windows</span><span><kbd>Alt</kbd><kbd>Tab</kbd></span></div>
     <div><span data-i18n="welcome.sc.snap_window">Snap window</span><span><kbd>Super</kbd><kbd>←</kbd><kbd>→</kbd></span></div><div><span data-i18n="common.close_window">Close window</span><span><kbd>Alt</kbd><kbd>F4</kbd></span></div></div></div>
-  <div class="step"><img alt="" class="logo" src="/ui/img/apps/logo.svg"><h1 data-i18n="welcome.you_re_all_set">You're all set</h1><p id="donep" data-i18n="welcome.enjoy_luminaos">Enjoy LuminaOS.</p><div style="display:flex;gap:8px"><button class="btn primary" id="fin" data-i18n="welcome.get_started">Get started</button><button class="btn" id="inst" style="display:none" data-i18n="setup.install_luminaos">Install LuminaOS</button></div></div>
+  <div class="step"><img class="logo" src="/ui/img/apps/logo.svg" alt=""><h1 data-i18n="welcome.you_re_all_set">You're all set</h1><p id="donep" data-i18n="welcome.enjoy_luminaos">Enjoy LuminaOS.</p><div style="display:flex;gap:8px"><button class="btn primary" id="fin" data-i18n="welcome.get_started">Get started</button><button class="btn" id="inst" style="display:none" data-i18n="setup.install_luminaos">Install LuminaOS</button><button class="btn" id="guide" data-i18n="welcome.user_guide">User guide</button></div></div>
 </div>
 <div class="foot"><button class="btn ghost" id="skip" data-i18n="setup.skip">Skip</button><div class="dots" id="dots" aria-hidden="true"></div><button class="btn" id="prev" data-i18n="setup.back">Back</button><button class="btn primary" id="next" data-i18n="notepad.next">Next</button></div>
 <script src="/ui/js/lumina.js"></script><script src="/ui/js/window.js"></script>
@@ -103,10 +103,15 @@ LWin.init({ icon: false, onArgs: a => goStep(a[0] === 'shortcuts' ? 4 : 0) }).th
   $('#acc').innerHTML = ACC.map(a => `<div data-a="${a}" class="${s.accent === a ? 'on' : ''}" style="background:${a}"></div>`).join('');
   $('#acc').querySelectorAll('div').forEach(d => d.onclick = () => { L.setSettings({ accent: d.dataset.a }); $('#acc').querySelectorAll('div').forEach(x => x.classList.toggle('on', x === d)); });
   const w = await L.get('/api/wallpapers');
-  $('#walls').innerHTML = w.items.filter(x => !x.name.startsWith('user:')).slice(0, 8).map(x => `<img alt="" src="${x.url}" data-n="${x.name}" class="${s.wallpaper === x.name ? 'on' : ''}">`).join('');
+  $('#walls').innerHTML = w.items.filter(x => !x.name.startsWith('user:')).slice(0, 8).map(x => `<img src="${x.url}" data-n="${x.name}" alt="" class="${s.wallpaper === x.name ? 'on' : ''}">`).join('');
   $('#walls').querySelectorAll('img').forEach(im => im.onclick = () => { L.setSettings({ wallpaper: im.dataset.n }); $('#walls').querySelectorAll('img').forEach(x => x.classList.toggle('on', x === im)); });
   $('#next').onclick = () => goStep(i + 1); $('#prev').onclick = () => goStep(i - 1); $('#skip').onclick = finish; $('#fin').onclick = finish;
   $('#ess').onclick = () => L.app('store', ['--essentials']);
+  $('#guide').onclick = async () => {
+    const g = await L.get('/api/help/guide').catch(() => null);
+    if (g && g.ok) L.app('notepad', [g.path]);
+    else L.dialog({ title: tr('settings.help_unavailable', 'User guide unavailable'), text: (g && g.error) || tr('settings.help_unavailable_text', 'The user guide could not be found on this system.') });
+  };
   SYS = await L.get('/api/sys');
   if (SYS.live) { $('#inst').style.display = ''; $('#donep').textContent = tr('welcome.live_note', "You're running LuminaOS live from the ISO. Install it to keep your files and settings."); }
   $('#inst').onclick = async () => {

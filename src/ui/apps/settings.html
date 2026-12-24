@@ -86,6 +86,7 @@ const SECTIONS = [
   ['time', 'Time & language', 'language'], ['compat', 'Windows programs & Android', 'windows'], ['update', 'Update & drivers', 'update'],
   ['security', 'Security', 'shield'], ['privacy', 'Privacy', 'eye'], ['spaces', 'Spaces', 'layout'],
   ['lens', 'Lumina Lens', 'search'], ['dataSaver', 'Data Saver', 'leaf'], ['maintenance', 'Maintenance', 'gear'],
+  ['help', 'Help', 'info'],
 ];
 const SUB = { display: ['system', 'Display'], sound: ['system', 'Sound'], notifications: ['system', 'Notifications'], power: ['system', 'Power & battery'],
   performance: ['system', 'Performance'], storage: ['system', 'Storage'], about: ['system', 'About'], dock: ['personalisation', 'Dock & taskbar'], startup: ['apps', 'Startup'], walls: ['personalisation', 'Background'],
@@ -112,6 +113,7 @@ const INDEX = [ // searchable settings: [title key, English title, English keywo
   ['settings.idx.lens.title', 'Lumina Lens', 'search calculator convert units actions local privacy', 'lens'],
   ['settings.idx.data_saver.title', 'Data Saver', 'bandwidth metered low bandwidth offline downloads', 'dataSaver'],
   ['settings.idx.maintenance.title', 'Maintenance', 'backup restore recovery system', 'maintenance'],
+  ['settings.idx.help.title', 'Help & user guide', 'help manual guide documentation user guide shortcuts about', 'help'],
 ];
 let page = 'system', SYS = {}, timers = [], updMode = null;
 const S = () => L.settings;
@@ -121,7 +123,7 @@ const SECTION_KEYS = { system: 'system', bluetooth: 'bluetooth', network: 'netwo
   display: 'display', sound: 'sound', notifications: 'notifications', power: 'power', performance: 'performance', storage: 'storage',
   about: 'about', backup: 'backup', updates: 'updates',
   personalisation: 'settings.personalisation', apps: 'settings.apps', compat: 'settings.compat', update: 'settings.update',
-  dock: 'settings.dock', startup: 'settings.startup', walls: 'settings.walls' };
+  dock: 'settings.dock', startup: 'settings.startup', walls: 'settings.walls', help: 'settings.help' };
 const sectionLabel = (id, fallback) => SECTION_KEYS[id] ? tr(SECTION_KEYS[id], fallback) : fallback;
 const sw = (id, on) => `<label class="switch"><input type="checkbox" id="${id}" ${on ? 'checked' : ''}><span></span></label>`;
 const kbLayouts = a => (a && a.keyboard && Array.isArray(a.keyboard.layouts) && a.keyboard.layouts.length) ? a.keyboard.layouts : ['us', 'us,pk', 'pk'];
@@ -192,7 +194,7 @@ const PAGES = {
       ${link('monitor', tr('display', 'Display'), tr('settings.display_sub', 'Brightness, resolution, night light'), 'display')}${link('volume', tr('sound', 'Sound'), tr('settings.sound_sub', 'Volume, output devices'), 'sound')}
       ${link('bell', tr('notifications', 'Notifications'), tr('settings.notifications_sub', 'Alerts from apps, do not disturb'), 'notifications')}${link('power', tr('settings.power_battery', 'Power & battery'), tr('settings.power_sub', 'Power mode, screen and sleep, lock screen'), 'power')}
       ${link('leaf', tr('performance', 'Performance'), tr('settings.performance_sub', 'VM/low-power preset, animations, transparency and shadows'), 'performance')}
-      ${link('hdd', tr('storage', 'Storage'), L.esc(tr('settings.storage_sub', '{free} free of {total}', { free: L.bytes(d.disk.total - d.disk.used), total: L.bytes(d.disk.total) })), 'storage')}${link('info', tr('about', 'About'), tr('settings.about_sub', 'Device name, processor, memory, version'), 'about')}${link('shield', tr('security', 'Security Centre'), tr('settings.security_sub', 'View security status'), 'security')}${link('maintenance', tr('maintenance', 'Maintenance'), tr('settings.maintenance_sub', 'Backup, restore and system maintenance'), 'maintenance')}`;
+      ${link('hdd', tr('storage', 'Storage'), L.esc(tr('settings.storage_sub', '{free} free of {total}', { free: L.bytes(d.disk.total - d.disk.used), total: L.bytes(d.disk.total) })), 'storage')}${link('info', tr('about', 'About'), tr('settings.about_sub', 'Device name, processor, memory, version'), 'about')}${link('shield', tr('security', 'Security Centre'), tr('settings.security_sub', 'View security status'), 'security')}${link('maintenance', tr('maintenance', 'Maintenance'), tr('settings.maintenance_sub', 'Backup, restore and system maintenance'), 'maintenance')}${link('info', tr('settings.help', 'Help & user guide'), tr('settings.help_sub', 'Open the LuminaOS user guide and documentation'), 'help')}`;
     on('ren', 'click', rename);
   },
   async performance(pg) {
@@ -364,9 +366,13 @@ const PAGES = {
   async power(pg) {
     const s = S();
     const cap = await L.get('/api/power/capabilities').catch(() => ({ hibernate: false, reason: 'Hibernation needs a swap area at least as large as RAM.' }));
+    const st = await L.get('/api/stats').catch(() => null);
+    const bat = st && st.battery;
+    const batPct = bat && typeof bat.percent === 'number' ? Math.max(0, Math.min(100, Math.round(bat.percent))) : null;
+    const batCard = batPct == null ? '' : `<div class="card" style="padding:14px;margin-bottom:12px" id="bat-card"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div><b style="font-weight:600">${L.esc(tr('battery', 'Battery'))}</b><div class="muted" style="font-size:12px" id="bat-state"></div></div><span style="font-size:22px;font-weight:600;font-variant-numeric:tabular-nums" id="bat-pct">${batPct}%</span></div><div style="height:8px;border-radius:5px;background:rgba(128,128,128,.25);overflow:hidden;margin-top:10px"><i style="display:block;height:100%;border-radius:5px;width:${batPct}%;background:${bat.plugged ? '#30d158' : (batPct <= 15 ? '#ff453a' : 'var(--accent-solid, var(--accent))')}"></i></div></div>`;
     const preset = ['low-power', 'balanced', 'custom'].includes(s.performancePreset) ? s.performancePreset : 'custom';
     const opt = (v, t) => `<option value="${v}" ${preset === v ? 'selected' : ''}>${t}</option>`;
-    pg.innerHTML = head(tr('power', 'Power')) + row('lock', tr('settings.lock_screen', 'Lock screen'), 'Super + L', `<button class="btn" id="plock">${L.esc(tr('settings.lock', 'Lock'))}</button>`)
+    pg.innerHTML = head(tr('power', 'Power')) + batCard + row('lock', tr('settings.lock_screen', 'Lock screen'), 'Super + L', `<button class="btn" id="plock">${L.esc(tr('settings.lock', 'Lock'))}</button>`)
       + row('sleep', tr('settings.sleep', 'Sleep'), tr('settings.sleep_desc', 'Save power while away'), `<button class="btn" id="psleep">${L.esc(tr('settings.sleep', 'Sleep'))}</button>`)
       + row('hibernate', tr('settings.hibernate', 'Hibernate'), cap.hibernate ? tr('settings.hibernate_desc', 'Save your session to disk and power off') : L.esc(cap.reason || tr('settings.hibernate_unavailable', 'Hibernation is not available on this system.')), `<button class="btn" id="phib" ${cap.hibernate ? '' : 'disabled'}>${L.esc(tr('settings.hibernate', 'Hibernate'))}</button>`)
       + row('restart', tr('settings.restart', 'Restart'), tr('settings.restart_desc', 'Close all apps and restart'), `<button class="btn" id="preb">${L.esc(tr('settings.restart', 'Restart'))}</button>`)
@@ -376,6 +382,11 @@ const PAGES = {
       + `<div style="margin-top:6px"><button class="btn small primary" id="prof-apply">${L.esc(tr('settings.apply', 'Apply'))}</button></div>`
       + `<div class="h2">${L.esc(tr('settings.display_h', 'Display'))}</div>` + row('monitor', tr('settings.brightness', 'Brightness'), tr('settings.screen_brightness', 'Screen brightness'), slider('brt', s.brightness||100, 5, 100))
       + `<div class="h2">${L.esc(tr('sound', 'Sound'))}</div>` + row('volume', tr('settings.input_mic', 'Input mic'), tr('settings.default_input', 'Default input device'), `<select class="input" id="in-dev" style="width:200px" aria-label="${L.esc(tr('settings.input_mic', 'Input mic'))}"></select>`);
+    if (batPct != null) {
+      $('#bat-state').textContent = bat.plugged ? tr('battery.charging', 'Charging')
+        : bat.remainingSeconds != null ? tr('battery.left', '{t} left', { t: fmtLeft(bat.remainingSeconds) })
+        : tr('battery.on_battery', 'On battery');
+    }
     on('prof', 'change', e => L.setSettings({ performancePreset: e.target.value }));
     on('prof-apply', 'click', async () => {
       const r = await L.post('/api/power/profile', { profile: $('#prof').value });
@@ -452,7 +463,7 @@ const PAGES = {
       <dt>${L.esc(tr('settings.manufacturer', 'Manufacturer'))}</dt><dd>${L.esc(s.vendor || '-')}</dd></dl></div>
       <div class="h2">${L.esc(tr('settings.lumina_specs', 'LuminaOS specifications'))}</div><div class="card"><dl class="kv"><dt>${L.esc(tr('settings.edition', 'Edition'))}</dt><dd>${L.esc(s.os)}</dd><dt>${L.esc(tr('settings.version', 'Version'))}</dt><dd>${L.esc(s.version)} ${L.esc(s.codename || '')}</dd>
       <dt>${L.esc(tr('settings.kernel', 'Kernel'))}</dt><dd>Linux ${L.esc(s.kernel)}</dd><dt>${L.esc(tr('settings.desktop', 'Desktop'))}</dt><dd>Lumina Shell (WebKitGTK) on xfwm4</dd><dt>${L.esc(tr('settings.mode', 'Mode'))}</dt><dd>${L.esc(s.live ? tr('settings.live_session', 'Live session (not installed)') : tr('settings.installed', 'Installed'))}</dd></dl></div>
-      <div style="margin-top:12px;display:flex;gap:8px"><button class="btn" id="cp">${I('copy')} ${L.esc(tr('settings.copy', 'Copy'))}</button><button class="btn" id="ab">${L.esc(tr('settings.about_luminaos', 'About LuminaOS'))}</button></div>`;
+      <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="cp">${I('copy')} ${L.esc(tr('settings.copy', 'Copy'))}</button><button class="btn" id="ab">${L.esc(tr('settings.about_luminaos', 'About LuminaOS'))}</button><button class="btn" id="guide">${I('info')} ${L.esc(tr('settings.help_guide', 'User guide'))}</button></div>`;
     on('ren', 'click', rename);
     on('cp', 'click', async () => {
       const spec = [
@@ -466,6 +477,7 @@ const PAGES = {
       catch (e) { L.dialog({ title: tr('settings.could_not_copy', 'Could not copy'), text: tr('settings.clipboard_unavailable', 'The clipboard is not available in this window.') }); }
     });
     on('ab', 'click', () => L.app('about'));
+    on('guide', 'click', openGuide);
   },
   async bluetooth(pg) {
     const b = await L.get('/api/bt');
@@ -789,7 +801,7 @@ const PAGES = {
     on('c24', 'change', e => L.setSettings({ clock24: e.target.checked }));
     on('lang', 'change', e => {
       const newLang = e.target.value;
-      L.setSettings({ language: newLang }).then(() => {
+      L.setSettings({ language: newLang, toastPosition: newLang === 'ur' ? 'left' : 'right' }).then(() => {
         L.notify(tr('settings.language_changed', 'Language changed'), tr('settings.language_changed_text', 'Some apps may need to be reopened.'), 'language', tr('settings', 'Settings'));
       });
     });
@@ -1050,6 +1062,30 @@ const PAGES = {
       else if (m) { m.textContent = tr('settings.saved', 'Saved.'); m.style.color = ''; }
     }));
   },
+  async help(pg) {
+    const g = await L.get('/api/help/guide').catch(() => null);
+    const guides = (g && g.guides) || [];
+    const META = {
+      guide: ['info', tr('settings.help_guide', 'User guide'), tr('settings.help_guide_sub', 'The complete LuminaOS user guide')],
+      guide_ur: ['language', tr('settings.help_guide_ur', 'Urdu user guide'), tr('settings.help_guide_ur_sub', 'LuminaOS user guide in Urdu')],
+      ai_quick: ['sparkle', tr('settings.help_ai_quick', 'AI quick start'), tr('settings.help_ai_quick_sub', 'Get started with the AI Assistant')],
+      ai_readme: ['sparkle', tr('settings.help_ai_readme', 'AI Assistant manual'), tr('settings.help_ai_readme_sub', 'Full AI Assistant documentation')],
+    };
+    const openBtn = `<button class="btn small" data-guide="">${L.esc(tr('settings.open_guide', 'Open'))}</button>`;
+    const items = guides.map(x => {
+      const m = META[x.id] || ['filetext', x.title || x.id, x.path];
+      return row(m[0], L.esc(m[1]), L.esc(m[2]), `<button class="btn small" data-guide="${L.esc(x.path)}">${L.esc(tr('settings.open_guide', 'Open'))}</button>`);
+    }).join('');
+    pg.innerHTML = head(tr('settings.help', 'Help & user guide'))
+      + `<div class="muted" style="margin-bottom:12px">${L.esc(tr('settings.help_intro', 'Guides installed with LuminaOS. They open in Notepad.'))}</div>`
+      + (items || `<div class="card empty">${L.esc(tr('settings.help_unavailable_text', 'The user guide could not be found on this system.'))}</div>`)
+      + `<div class="h2">${L.esc(tr('settings.help', 'Help & user guide'))}</div>`
+      + row('keyboard', L.esc(tr('settings.help_shortcuts', 'Keyboard shortcuts')), L.esc(tr('settings.help_shortcuts_sub', 'See every shortcut in LuminaOS')), `<button class="btn small" id="hshort">${L.esc(tr('settings.open_guide', 'Open'))}</button>`)
+      + row('info', L.esc(tr('settings.help_about', 'About LuminaOS')), L.esc(tr('settings.help_about_sub', 'Version, device and edition information')), `<button class="btn small" id="habout">${L.esc(tr('settings.open_guide', 'Open'))}</button>`);
+    pg.querySelectorAll('[data-guide]').forEach(b => b.onclick = () => openGuidePath(b.dataset.guide));
+    on('hshort', 'click', () => L.shortcuts());
+    on('habout', 'click', () => L.app('about'));
+  },
   async maintenance(pg) {
     pg.innerHTML = head(tr('maintenance', 'Maintenance & Recovery')) + `<div class="muted" style="margin-bottom:16px">${L.esc(tr('settings.maint_intro', 'Personal backups, system snapshots and recovery tools.'))}</div>`
       + `<div class="quick"><div class="q" data-go="backup"><div class="ri" style="background:var(--accent-solid, var(--accent));color:#fff;display:grid;place-items:center">${I('backup')}</div><div><b style="font-weight:500">${L.esc(tr('settings.backup_restore', 'Backup & restore'))}</b><div class="muted" style="font-size:11.5px">${L.esc(tr('settings.backup_restore_desc', 'Create and restore personal backups'))}</div></div></div></div>`
@@ -1139,6 +1175,23 @@ async function rename() {
   const r = await L.post('/api/hostname', { name: n.replace(/[^A-Za-z0-9-]/g, '-') });
   if (r.ok) { SYS = await L.get('/api/sys'); render(); } else L.dialog({ title: tr('settings.couldnt_rename', "Couldn't rename"), text: r.msg });
 }
+function fmtLeft(sec) {
+  const s = Math.max(0, Math.round(Number(sec) || 0)), h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60);
+  return h ? tr('battery.h_m', '{h} h {m} min', { h, m }) : tr('battery.m', '{m} min', { m });
+}
+async function openGuidePath(path) {
+  if (!path) return openGuide();
+  try { await L.app('notepad', [path]); }
+  catch (e) { L.dialog({ title: tr('settings.help_open_failed', 'Could not open the guide'), text: tr('settings.help_open_failed_text', 'The guide could not be opened in Notepad.') }); }
+}
+async function openGuide() {
+  const g = await L.get('/api/help/guide').catch(() => null);
+  if (!g || !g.ok) {
+    L.dialog({ title: tr('settings.help_unavailable', 'User guide unavailable'), text: (g && g.error) || tr('settings.help_unavailable_text', 'The user guide could not be found on this system.') });
+    return;
+  }
+  openGuidePath(g.path);
+}
 function idxTitle(e) { return tr(e[0], e[1]); }
 function idxKeywords(e) { return tr(e[0].replace(/\.title$/, '.kw'), e[2]); }
 function search(q) {
@@ -1154,7 +1207,7 @@ const PAGE_ARG = { system: 'system', display: 'display', sound: 'sound', notific
   personalization: 'personalisation', wallpaper: 'walls', walls: 'walls', background: 'walls', dock: 'dock', apps: 'apps', startup: 'startup', accounts: 'accounts', users: 'users', time: 'time', compat: 'compat', android: 'compat', printers: 'printers', printer: 'printers',
   update: 'update', about: 'about', storage: 'storage', power: 'power', performance: 'performance',
   accessibility: 'accessibility', a11y: 'accessibility', security: 'security', maintenance: 'maintenance',
-  backup: 'backup', 'backup-restore': 'backup',
+  backup: 'backup', 'backup-restore': 'backup', help: 'help',
   privacy: 'privacy', spaces: 'spaces', lens: 'lens', dataSaver: 'dataSaver', 'data-saver': 'dataSaver', setup: 'accounts' };
 function resolvePage(args) {
   const a = args || [];

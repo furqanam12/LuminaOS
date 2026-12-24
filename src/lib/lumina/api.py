@@ -73,6 +73,7 @@ DEFAULTS = {
     "powerMotionCap": "full",    # full | subtle | off — power profile motion cap (never changes saved accessibility motion)
     "perfShadows": True,
     "language": "en",            # en | ur (Urdu renders right-to-left)
+    "toastPosition": "right",   # right | left — where notification banners appear (RTL Urdu uses left)
     # Privacy Centre controls (only controls the system can enforce)
     "privacyClipboard": True,    # record clipboard history (mode 0600)
     "privacyThumbnails": True,   # generate file & wallpaper previews
@@ -891,6 +892,8 @@ def set_settings(patch):
         patch = performance_patch(patch, current)
         if "language" in patch and patch["language"] not in ("en", "ur"):
             raise ValueError("Unsupported language")
+        if "toastPosition" in patch and patch["toastPosition"] not in ("right", "left"):
+            raise ValueError("Unsupported toast position")
         changed = {key: value for key, value in patch.items() if current.get(key) != value}
         if not changed:
             return current
@@ -1951,8 +1954,16 @@ def list_dir(path, hidden=False):
         pass
     return {"path": path, "items": res, "parent": os.path.dirname(path) if path != "/" else None, "usage": du}
 
+_RECENT_CACHE = {"t": 0.0, "items": None}
+_RECENT_TTL = 3.0
+
+
 def recent_files(limit=12):
     f = os.path.join(HOME, ".local/share/recently-used.xbel")
+    cache = globals().get("_RECENT_CACHE")
+    now = time.time()
+    if cache and cache.get("items") is not None and now - cache.get("t", 0) < globals().get("_RECENT_TTL", 3.0):
+        return cache["items"][:limit]
     items = []
     try:
         data = open(f, encoding="utf-8").read()
@@ -1972,9 +1983,16 @@ def recent_files(limit=12):
             continue
         seen.add(i["path"])
         out.append(i)
+    out = out[:50]
+    if cache is not None:
+        cache.update(t=now, items=out)
     return out[:limit]
 
 def add_recent(path):
+    try:
+        globals().get("_RECENT_CACHE", {}).update(t=0.0)
+    except Exception:
+        pass
     try:
         import gi
         gi.require_version("Gtk", "3.0")
@@ -1986,21 +2004,45 @@ def add_recent(path):
     except Exception:
         pass
 
-def search_files(q, limit=40):
-    q = q.lower()
-    out = []
+_HOME_INDEX = {"t": 0.0, "items": None}
+_HOME_INDEX_TTL = 10.0
+
+
+def _home_index():
+    """Bounded listing of the home folder for /api/fs/search.
+
+    Walking the home directory on every search keystroke took up to 1.5 s;
+    the listing is cached for a few seconds and each query filters it in
+    memory instead.
+    """
+    cache = globals().get("_HOME_INDEX")
+    now = time.time()
+    if cache and cache.get("items") is not None and now - cache.get("t", 0) < globals().get("_HOME_INDEX_TTL", 10.0):
+        return cache["items"]
+    items = []
     start = time.time()
     for root, dirs, files in os.walk(HOME):
         dirs[:] = [d for d in dirs if not d.startswith(".") and d not in ("node_modules", "__pycache__")]
-        for n in dirs + files:
-            if q in n.lower():
-                p = os.path.join(root, n)
-                out.append({"name": n, "path": p, "dir": os.path.isdir(p),
-                            "mime": mimetypes.guess_type(n)[0] or ""})
-                if len(out) >= limit:
-                    return out
+        for n in dirs:
+            items.append((n, os.path.join(root, n), True))
+        for n in files:
+            items.append((n, os.path.join(root, n), False))
         if time.time() - start > 1.5:
             break
+    if cache is not None:
+        cache.update(t=now, items=items)
+    return items
+
+
+def search_files(q, limit=40):
+    q = q.lower()
+    out = []
+    for n, p, isdir in _home_index():
+        if q in n.lower():
+            out.append({"name": n, "path": p, "dir": isdir,
+                        "mime": mimetypes.guess_type(n)[0] or ""})
+            if len(out) >= limit:
+                break
     return out
 
 def desktop_entry(path):
@@ -2101,6 +2143,32 @@ def open_path(path):
     add_recent(path)
     spawn(["xdg-open", path])
     return {"ok": True}
+
+HELP_DOC_DIRS = ("/usr/share/doc/lumina-os", os.path.join(ROOT, "docs"), os.path.join(os.path.dirname(ROOT), "doc", "lumina-os"))
+HELP_DOCS = (
+    ("guide", "USER-GUIDE.md", "LuminaOS User Guide"),
+    ("guide_ur", "USER-GUIDE-UR.md", "LuminaOS User Guide (Urdu)"),
+    ("ai_quick", "AI_QUICKSTART.md", "AI Quick Start"),
+    ("ai_readme", "AI_ASSISTANT_README.md", "AI Assistant Manual"),
+)
+
+
+def help_guide():
+    """Locate the installed user guides and pick the default for the UI language."""
+    lang = str(get_settings().get("language") or "en")
+    guides = []
+    for gid, name, title in HELP_DOCS:
+        for d in HELP_DOC_DIRS:
+            p = os.path.join(d, name)
+            if os.path.isfile(p):
+                guides.append({"id": gid, "path": p, "title": title, "language": "ur" if gid == "guide_ur" else "en"})
+                break
+    by_id = {g["id"]: g for g in guides}
+    pick = by_id.get("guide_ur") if lang == "ur" and "guide_ur" in by_id else by_id.get("guide")
+    if not pick:
+        return {"ok": False, "error": "The user guide is not installed on this system.", "language": lang, "guides": guides}
+    return {"ok": True, "path": pick["path"], "language": pick["language"], "guides": guides}
+
 
 def trash(paths):
     ok = True
@@ -2828,15 +2896,11 @@ def apply_saved_brightness():
 
 # ----------------------------------------------------------------- store
 STORE_JOBS = {}
-_STORE_CATALOG_CACHE = {"t": 0.0, "data": None}
+_STORE_CATALOG_CACHE = {"t": 0.0, "data": None, "refreshing": False}
 _STORE_CATALOG_TTL = 30.0
 
 
-def store_catalog():
-    now = time.time()
-    cache = globals().get("_STORE_CATALOG_CACHE")
-    if cache and cache.get("data") is not None and now - cache.get("t", 0) < globals().get("_STORE_CATALOG_TTL", 30.0):
-        return cache["data"]
+def _build_store_catalog():
     cat = read_json(os.path.join(ROOT, "data", "store.json"), {"apps": [], "categories": []})
     if not isinstance(cat, dict) or not isinstance(cat.get("apps"), list):
         cat = {"apps": [], "categories": []}
@@ -2849,7 +2913,8 @@ def store_catalog():
             if len(p) >= 4 and p[-1] == "installed":
                 installed.add(p[0])
     flat = set()
-    if shutil.which("flatpak"):
+    has_flat = any(isinstance(a, dict) and a.get("kind") == "flatpak" for a in cat["apps"])
+    if has_flat and shutil.which("flatpak"):
         flat = set(sh(["flatpak", "list", "--app", "--columns=application"]).split())
     for a in cat["apps"]:
         if not isinstance(a, dict):
@@ -2862,6 +2927,37 @@ def store_catalog():
             a["installed"] = bool(shutil.which("waydroid"))
         else:
             a["installed"] = False
+    return cat
+
+
+def _refresh_store_catalog():
+    cache = globals().get("_STORE_CATALOG_CACHE")
+    try:
+        cat = _build_store_catalog()
+        if cache is not None:
+            cache.update(t=time.time(), data=cat, refreshing=False)
+    except Exception:
+        if cache is not None:
+            cache["refreshing"] = False
+
+
+def store_catalog():
+    """Store catalogue with installed flags.
+
+    Building it spawns dpkg-query and flatpak list (~0.3 s on a cold cache).
+    Search calls this on every keystroke, so a stale catalogue is served
+    immediately while a background thread refreshes it: the first keystroke
+    after the TTL never waits for the package managers.
+    """
+    now = time.time()
+    cache = globals().get("_STORE_CATALOG_CACHE")
+    ttl = globals().get("_STORE_CATALOG_TTL", 30.0)
+    if cache and cache.get("data") is not None:
+        if now - cache.get("t", 0) >= ttl and not cache.get("refreshing"):
+            cache["refreshing"] = True
+            threading.Thread(target=_refresh_store_catalog, daemon=True).start()
+        return cache["data"]
+    cat = _build_store_catalog()
     if cache is not None:
         cache.update(t=now, data=cat)
     return cat
@@ -4630,6 +4726,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(400, {"ok": False, "error": "Only http and https links can be opened"})
             spawn(["xdg-open", url])
             return self._send(200, {"ok": True})
+        if p == "/api/help/guide":
+            return self._send(200, help_guide())
         if p == "/api/install/launch":
             if not (shutil.which("lumina-install") or os.path.exists("/usr/bin/lumina-install")):
                 return self._send(200, {"ok": False, "error": "The installer is not available in this session"})

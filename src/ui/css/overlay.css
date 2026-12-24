@@ -91,6 +91,14 @@ body { color: var(--fg); }
 .light .ccard { background: rgba(255,255,255,.62); border-color: rgba(0,0,0,.04); }
 .ccard .hd { display: flex; justify-content: space-between; font-size: calc(12.5px * var(--ui-scale, 1)); font-weight: 600; margin-bottom: 8px; }
 .ccard .hd span { color: var(--fg-3); font-weight: 500; font-size: calc(11.5px * var(--ui-scale, 1)); }
+/* Battery card: only rendered when the device reports a battery. */
+#cc-bat { cursor: pointer; }
+#cc-bat .batbar { height: 8px; border-radius: 5px; background: rgba(128,128,128,.25); overflow: hidden; margin: 2px 0 7px; }
+#cc-bat .batbar i { display: block; height: 100%; width: 100%; border-radius: 5px; background: var(--accent-solid, var(--accent)); transform-origin: left center; transform: scaleX(var(--v, 0)); transition: transform var(--m-standard) var(--ease-standard); }
+#cc-bat.chg .batbar i { background: #30d158; }
+#cc-bat.low .batbar i { background: #ff453a; }
+#cc-bat .batsub { font-size: calc(11.5px * var(--ui-scale, 1)); color: var(--fg-3); }
+[dir="rtl"] #cc-bat .batbar i { transform-origin: right center; }
 .ccb { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 8px; }
 .ccb .tile { flex-direction: column; justify-content: center; gap: 5px; padding: 9px 2px; min-height: calc(66px * var(--ui-scale, 1)); font-size: calc(10.5px * var(--ui-scale, 1)); text-align: center; }
 .ccb .tile b { font-weight: 500; }
@@ -259,7 +267,7 @@ body { color: var(--fg); }
 .pb i { width: 74px; height: 74px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.2);
   transition: background var(--t-fast), transform 160ms var(--spring-control); }
 .pb i svg { width: 28px; height: 28px; }
-.pb:hover i { background: var(--accent); transform: scale(1.06); }
+.pb:hover i { background: var(--accent-solid, var(--accent)); transform: scale(1.06); }
 .pb:nth-child(2) { animation-delay: 30ms } .pb:nth-child(3) { animation-delay: 60ms } .pb:nth-child(4) { animation-delay: 90ms } .pb:nth-child(5) { animation-delay: 120ms }
 #power .note { position: absolute; bottom: 18%; color: rgba(255,255,255,.7); font-size: 12.5px; }
 /* ---------- Task view */
@@ -271,7 +279,7 @@ body { color: var(--fg); }
 .op { padding: 9px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--card-a); }
 .op .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12.5px; margin-bottom: 6px; }
 .op .bar, .op-bar { height: 5px; border-radius: 3px; background: rgba(128,128,128,.22); overflow: hidden; margin: 5px 0 4px; }
-.op-bar i { display: block; height: 100%; width: 100%; background: var(--accent); border-radius: 3px; transform-origin: left center;
+.op-bar i { display: block; height: 100%; width: 100%; background: var(--accent-solid, var(--accent)); border-radius: 3px; transform-origin: left center;
   transform: scaleX(var(--p, 0)); transition: transform var(--m-standard) var(--ease-standard); }
 .op-bar.indet i { width: 35%; transform: none; animation: opSlide 1.2s ease-in-out infinite alternate; }
 @keyframes opSlide { from { transform: translateX(-100%); } to { transform: translateX(190%); } }
