@@ -709,6 +709,261 @@ def install_syntax_tests():
         setattr(SyntaxTests, "test_external_js_%03d" % index, check)
 
 
+class RoundTwoPerfTests(unittest.TestCase):
+    """LUMI-50: overlay open cost, search keystroke cost, dock hover, RTL toasts, battery chip, Help entry."""
+
+    def read(self, rel):
+        return (ROOT / rel).read_text(encoding="utf-8")
+
+    def test_overlay_open_work_is_scoped_and_cc_is_cached(self):
+        overlay = self.read("src/ui/overlay.html")
+        self.assertIn("function glassPos(root)", overlay)
+        self.assertIn("glassPos(e); requestAnimationFrame", overlay)
+        self.assertIn("glassPos(mode ? el(mode) : null);", overlay)
+        self.assertNotIn("glassPos(); requestAnimationFrame", overlay)
+        self.assertIn("const ccCache = { t: 0, audio: null, net: null, bt: null, spaces: null };", overlay)
+        self.assertIn("if (Date.now() - ccCache.t < 5000) return;", overlay)
+        self.assertIn("function paintNet(netv)", overlay)
+        self.assertIn("function paintBt(br)", overlay)
+        self.assertIn("function paintSpaces(st)", overlay)
+        self.assertIn("if (desks.dataset.sig !== dk)", overlay)
+
+    def test_search_runs_lens_and_files_together_with_stale_guard(self):
+        overlay = self.read("src/ui/overlay.html")
+        self.assertIn("let searchSeq = 0, searchAbort = null;", overlay)
+        self.assertIn("const seq = ++searchSeq;", overlay)
+        self.assertIn("const [lensR, filesR] = await Promise.allSettled([L.get('/api/lens/search', { q }, sig), L.get('/api/fs/search', { q }, sig)]);", overlay)
+        self.assertIn("if (searchAbort) { try { searchAbort.abort(); } catch (e) { } }", overlay)
+        self.assertIn("const ac = typeof AbortController !== 'undefined' ? new AbortController() : null;", overlay)
+        self.assertIn("$('sres1')), 120), ds2 = L.debounce(() => doSearch($('sq2').value, $('sres2')), 120);", overlay)
+        self.assertIn("if (seq !== searchSeq) return;", overlay)
+        self.assertIn("if (seq !== searchSeq || (mode === 'start' ? $('sq') : $('sq2')).value.trim() !== q) return;", overlay)
+        lens = self.read("src/lib/lumina/lens.py")
+        self.assertIn("def _file_index(home, excluded):", lens)
+        self.assertIn("_FILE_INDEX_TTL = 10.0", lens)
+        self.assertIn("items = _file_index(home, excluded)", lens)
+
+    def test_lens_file_index_is_cached_and_filters_in_memory(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("lens_mod_lumi50", ROOT / "src/lib/lumina/lens.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        with tempfile.TemporaryDirectory() as td:
+            home = Path(td)
+            (home / "Documents").mkdir()
+            (home / "Documents" / "report-final.pdf").write_text("x")
+            (home / "Desktop").mkdir()
+            (home / "Desktop" / "notes.txt").write_text("x")
+            excluded = mod._excluded_paths({}, str(home))
+            mod._FILE_INDEX.update(key=None, t=0.0, items=None)
+            res, scanned = mod._scan_files("report", str(home), excluded)
+            self.assertEqual([r["title"] for r in res], ["report-final.pdf"])
+            self.assertEqual(res[0]["subtitle"], "Documents")
+            self.assertEqual(scanned, 2)
+            (home / "Documents" / "report-new.pdf").write_text("x")
+            res2, _ = mod._scan_files("report", str(home), excluded)
+            self.assertEqual([r["title"] for r in res2], ["report-final.pdf"])
+            mod._FILE_INDEX["t"] = 0.0
+            res3, _ = mod._scan_files("report", str(home), excluded)
+            self.assertEqual(sorted(r["title"] for r in res3), ["report-final.pdf", "report-new.pdf"])
+            (home / "Documents" / "secret").mkdir()
+            (home / "Documents" / "secret" / "report-secret.pdf").write_text("x")
+            excluded2 = mod._excluded_paths({"lensExcludedDirs": [str(home / "Documents" / "secret")]}, str(home))
+            mod._FILE_INDEX.update(key=None, t=0.0, items=None)
+            res4, _ = mod._scan_files("report", str(home), excluded2)
+            self.assertNotIn("report-secret.pdf", [r["title"] for r in res4])
+
+    def test_dock_hover_is_instant_on_software_gpu_and_settings_rebuild_is_guarded(self):
+        dock = self.read("src/ui/dock.html")
+        self.assertIn("html.software-gpu .it.sys .ic { transition: width 120ms var(--ease-out), height 120ms var(--ease-out); }", dock)
+        self.assertIn("html.software-gpu .tip { transform: translateX(-50%); transition: opacity 0s linear 0ms; }", dock)
+        self.assertIn("html.software-gpu .it:hover .tip { transform: translateX(-50%); transition-delay: 320ms; }", dock)
+        self.assertIn("html.software-gpu #bell { transition: none; }", dock)
+        self.assertIn("let dockSig = '';", dock)
+        self.assertIn("if (sig === dockSig) return;", dock)
+        desktop = self.read("src/ui/desktop.html")
+        self.assertIn("let calKey = '';", desktop)
+        self.assertIn("if (ck !== calKey) { calKey = ck; glassPos(); renderCal(); }", desktop)
+        topbar = self.read("src/ui/topbar.html")
+        self.assertIn("const sig = [s.performancePreset, s.language].join('|');", topbar)
+        self.assertIn("if (sig !== settingsSig) { settingsSig = sig; refreshTimers(); }", topbar)
+
+    def test_battery_chip_in_topbar_cc_and_settings(self):
+        topbar = self.read("src/ui/topbar.html")
+        self.assertIn('id="bat"', topbar)
+        self.assertIn("function paintBattery(b)", topbar)
+        self.assertIn("async function refreshBattery()", topbar)
+        self.assertIn("L.icon(b.plugged ? 'battery-charging' : pct <= 15 ? 'battery-low' : 'battery')", topbar)
+        self.assertIn("$('bat').onclick = () => L.app('settings', ['power']);", topbar)
+        self.assertIn("refresh(); refreshBattery();", topbar)
+        overlay = self.read("src/ui/overlay.html")
+        self.assertIn('id="cc-bat"', overlay)
+        self.assertIn("function paintCcBattery(b)", overlay)
+        self.assertIn("withTimeout(L.get('/api/stats'), 1500).then(st => paintCcBattery(st && st.battery))", overlay)
+        self.assertIn("$('cc-bat').onclick = () => { close(); L.app('settings', ['power']); };", overlay)
+        settings = self.read("src/ui/apps/settings.html")
+        self.assertIn('id="bat-card"', settings)
+        self.assertIn("const bat = st && st.battery;", settings)
+        self.assertIn("tr('battery.charging', 'Charging')", settings)
+        css = self.read("src/ui/css/overlay.css")
+        self.assertIn("#cc-bat .batbar i", css)
+        self.assertIn('[dir="rtl"] #cc-bat .batbar i { transform-origin: right center; }', css)
+        js = self.read("src/ui/js/lumina.js")
+        self.assertIn("'battery-charging':", js)
+        self.assertIn("'battery-low':", js)
+
+    def test_toasts_rtl_position_in_page_and_shell(self):
+        toasts = self.read("src/ui/toasts.html")
+        self.assertIn('[dir="rtl"] #stack { right: auto; left: 10px; }', toasts)
+        self.assertIn('[dir="rtl"] .toast.out { transform: translateX(-110%) scale(.98); }', toasts)
+        self.assertIn('[dir="rtl"] .toast .x { right: auto; left: 8px; }', toasts)
+        self.assertIn("const sgn = L.isRTL() ? -1 : 1;", toasts)
+        shell = self.read("src/bin/lumina-shell")
+        self.assertIn('pos = st.get("toastPosition")', shell)
+        self.assertIn('pos = "left" if (st.get("language") or "en") == "ur" else "right"', shell)
+        self.assertIn('self.toasts.move(x if pos == "left" else x + W - 400, y + TB)', shell)
+        self.assertIn('if "toastPosition" in data and data.get("toastPosition") != getattr(self, "_toast_pos", None):', shell)
+        self.assertIn("GLib.idle_add(self._place_toasts)", shell)
+        self.assertIn('self._toast_pos = settings.get("toastPosition") if isinstance(settings, dict) else None', shell)
+        settings = self.read("src/ui/apps/settings.html")
+        self.assertIn("L.setSettings({ language: newLang, toastPosition: newLang === 'ur' ? 'left' : 'right' })", settings)
+
+    def test_all_apps_cache_desktop_slide_skip_and_abortable_get(self):
+        overlay = self.read("src/ui/overlay.html")
+        self.assertIn("else pinnedApps.forEach(a => box.appendChild(gi(a)));\n  if (mode === 'start' && !$('p-all').classList.contains('off-r')) renderAllApps();", overlay)
+        self.assertNotIn("else pinnedApps.forEach(a => box.appendChild(gi(a)));\n  allListDirty = true;", overlay)
+        self.assertIn("apps.forEach(a => byId[a.id] = a); allListDirty = true; }", overlay)
+        self.assertIn("L.on('i18n', () => {\n  allListDirty = true;", overlay)
+        desktop = self.read("src/ui/desktop.html")
+        self.assertIn("if (!L.settings || !L.settings.widgets) return;", desktop)
+        js = self.read("src/ui/js/lumina.js")
+        self.assertIn("async get(path, params, opts) {", js)
+        self.assertIn("const outer = o.signal;", js)
+        self.assertIn("outer.addEventListener('abort', () => { try { ctl.abort(); } catch (_) {} }, { once: true });", js)
+        self.assertIn("let r = await this._fetch(u, { headers: h, signal: sig });", js)
+        self.assertIn('id="helpbtn"', overlay)
+        self.assertIn("$('helpbtn').onclick = () => { close(); openGuide(); };", overlay)
+
+    def test_help_entry_in_settings_welcome_and_command_palette(self):
+        settings = self.read("src/ui/apps/settings.html")
+        self.assertIn("['help', 'Help', 'info'],", settings)
+        self.assertIn("help: 'settings.help'", settings)
+        self.assertIn("['settings.idx.help.title', 'Help & user guide', 'help manual guide documentation user guide shortcuts about', 'help'],", settings)
+        self.assertIn("async help(pg) {", settings)
+        self.assertIn("async function openGuide() {", settings)
+        self.assertIn("async function openGuidePath(path) {", settings)
+        self.assertIn("help: 'help',", settings)
+        self.assertIn("on('guide', 'click', openGuide);", settings)
+        self.assertIn("tr('settings.help', 'Help & user guide'), tr('settings.help_sub', 'Open the LuminaOS user guide and documentation'), 'help')", settings)
+        welcome = self.read("src/ui/apps/welcome.html")
+        self.assertIn('id="guide" data-i18n="welcome.user_guide"', welcome)
+        self.assertIn("$('#guide').onclick = async () => {", welcome)
+        overlay = self.read("src/ui/overlay.html")
+        self.assertIn("tr('cmd.open_guide', 'Open user guide')", overlay)
+        self.assertIn("async function openGuide() {", overlay)
+        api = self.read("src/lib/lumina/api.py")
+        self.assertIn("def help_guide():", api)
+        self.assertIn('if p == "/api/help/guide":', api)
+        self.assertIn("HELP_DOC_DIRS", api)
+        self.assertIn("HELP_DOCS", api)
+
+    def test_help_guide_picks_language_and_reports_missing(self):
+        src = API.read_text(encoding="utf-8")
+        tree = ast.parse(src)
+        fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "help_guide")
+        with tempfile.TemporaryDirectory() as td:
+            doc = Path(td)
+            (doc / "USER-GUIDE.md").write_text("# guide")
+            (doc / "USER-GUIDE-UR.md").write_text("# urdu")
+            (doc / "AI_QUICKSTART.md").write_text("# ai")
+            ns = {"os": os, "HELP_DOC_DIRS": (str(doc),), "HELP_DOCS": (
+                ("guide", "USER-GUIDE.md", "LuminaOS User Guide"),
+                ("guide_ur", "USER-GUIDE-UR.md", "LuminaOS User Guide (Urdu)"),
+                ("ai_quick", "AI_QUICKSTART.md", "AI Quick Start"),
+                ("ai_readme", "AI_ASSISTANT_README.md", "AI Assistant Manual"),
+            ), "get_settings": lambda: {"language": "en"}}
+            exec(compile(ast.Module(body=[fn], type_ignores=[]), str(API), "exec"), ns)
+            en = ns["help_guide"]()
+            self.assertTrue(en["ok"])
+            self.assertEqual(en["path"], str(doc / "USER-GUIDE.md"))
+            self.assertEqual([g["id"] for g in en["guides"]], ["guide", "guide_ur", "ai_quick"])
+            ns["get_settings"] = lambda: {"language": "ur"}
+            ur = ns["help_guide"]()
+            self.assertEqual(ur["path"], str(doc / "USER-GUIDE-UR.md"))
+            self.assertEqual(ur["language"], "ur")
+            ns["HELP_DOC_DIRS"] = (str(doc / "missing"),)
+            miss = ns["help_guide"]()
+            self.assertFalse(miss["ok"])
+            self.assertIn("not installed", miss["error"])
+
+    def test_store_catalog_serves_stale_while_refreshing_and_skips_unused_package_managers(self):
+        src = API.read_text(encoding="utf-8")
+        tree = ast.parse(src)
+        names = {"_build_store_catalog", "_refresh_store_catalog", "store_catalog"}
+        fns = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in names]
+        self.assertEqual({f.name for f in fns}, names)
+        calls = []
+        pending = []
+
+        class FakeThread:
+            def __init__(self, target=None, daemon=None):
+                self.target = target
+
+            def start(self):
+                calls.append("thread")
+                pending.append(self.target)
+
+        ns = {
+            "os": os, "time": time, "threading": types.SimpleNamespace(Thread=FakeThread),
+            "shutil": types.SimpleNamespace(which=lambda n: None),
+            "sh": lambda cmd, *a, **k: calls.append(cmd) or "",
+            "read_json": lambda p, d: {"apps": [{"id": "a", "kind": "apt", "pkg": "pkg-a"}, {"id": "b", "kind": "flatpak", "pkg": "org.b"}], "categories": []},
+            "ROOT": "/nonexistent", "_STORE_CATALOG_CACHE": {"t": 0.0, "data": None, "refreshing": False}, "_STORE_CATALOG_TTL": 30.0,
+        }
+        exec(compile(ast.Module(body=fns, type_ignores=[]), str(API), "exec"), ns)
+        first = ns["store_catalog"]()
+        self.assertEqual([a["installed"] for a in first["apps"]], [False, False])
+        self.assertTrue(any(isinstance(c, list) and c[0] == "dpkg-query" for c in calls))
+        self.assertFalse(any(isinstance(c, list) and c[0] == "flatpak" for c in calls))
+        calls.clear()
+        ns["store_catalog"]()
+        self.assertEqual(calls, [])
+        ns["_STORE_CATALOG_CACHE"]["t"] = time.time() - 100
+        stale = ns["store_catalog"]()
+        self.assertIs(stale, first)
+        self.assertEqual(calls, ["thread"])
+        self.assertEqual(len(pending), 1)
+        self.assertTrue(ns["_STORE_CATALOG_CACHE"]["refreshing"])
+        pending[0]()
+        self.assertFalse(ns["_STORE_CATALOG_CACHE"]["refreshing"])
+        self.assertGreater(ns["_STORE_CATALOG_CACHE"]["t"], time.time() - 5)
+        self.assertIsNot(ns["_STORE_CATALOG_CACHE"]["data"], first)
+
+    def test_home_index_and_recent_cache_avoid_repeated_walks(self):
+        src = API.read_text(encoding="utf-8")
+        tree = ast.parse(src)
+        names = {"_home_index", "search_files"}
+        fns = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name in names]
+        self.assertEqual({f.name for f in fns}, names)
+        with tempfile.TemporaryDirectory() as td:
+            home = Path(td)
+            (home / "Documents").mkdir()
+            (home / "Documents" / "budget.xlsx").write_text("x")
+            (home / ".hidden").mkdir()
+            (home / ".hidden" / "budget-secret.txt").write_text("x")
+            ns = {"os": os, "time": time, "mimetypes": __import__("mimetypes"), "HOME": str(home),
+                  "_HOME_INDEX": {"t": 0.0, "items": None}, "_HOME_INDEX_TTL": 10.0}
+            exec(compile(ast.Module(body=fns, type_ignores=[]), str(API), "exec"), ns)
+            res = ns["search_files"]("budget")
+            self.assertEqual([r["name"] for r in res], ["budget.xlsx"])
+            self.assertFalse(res[0]["dir"])
+            (home / "Documents" / "budget-2027.xlsx").write_text("x")
+            self.assertEqual([r["name"] for r in ns["search_files"]("budget")], ["budget.xlsx"])
+            ns["_HOME_INDEX"]["t"] = 0.0
+            self.assertEqual(sorted(r["name"] for r in ns["search_files"]("budget")), ["budget-2027.xlsx", "budget.xlsx"])
+            self.assertEqual(ns["search_files"]("secret"), [])
+
+
 class Result(unittest.TextTestResult):
     def getDescription(self, test):
         method = getattr(type(test), test._testMethodName)

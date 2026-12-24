@@ -69,8 +69,13 @@
      through Xorg, so skip the lift transform and animate only the tooltip's
      opacity.  Hardware GPUs keep the full spring hover. */
   html.software-gpu .it:hover .ic, html.software-gpu .it:active .ic { transform: none; }
-  html.software-gpu .tip { transform: translateX(-50%); transition: opacity 120ms var(--ease-standard) 0ms; }
-  html.software-gpu .it:hover .tip { transform: translateX(-50%); }
+  /* Instant hover feedback on software rendering: a fade repaints the
+     transparent dock strip on every frame, so the highlight and tooltip
+     switch in one repaint (the tooltip still waits its 320 ms hover delay). */
+  html.software-gpu .it.sys .ic { transition: width 120ms var(--ease-out), height 120ms var(--ease-out); }
+  html.software-gpu .tip { transform: translateX(-50%); transition: opacity 0s linear 0ms; }
+  html.software-gpu .it:hover .tip { transform: translateX(-50%); transition-delay: 320ms; }
+  html.software-gpu #bell { transition: none; }
   /* The dock is a separate always-on-top window, so its tooltips used to be
      painted over the Start menu / Launchpad footer.  Hide them while an
      overlay owns the screen. */
@@ -408,7 +413,16 @@ function applySize() {
 L.on('windows', ws => { windows = ws || []; build(); });
 L.on('apps-changed', () => setTimeout(loadApps, 500));
 L.on('launching', d => { /* app started from elsewhere */ });
-L.on('settings', s => { applySize(); if (!magnifyEnabled()) resetMagnify(); build(); });
+let dockSig = '';
+L.on('settings', s => {
+  // Brightness/volume drags post settings every ~120 ms; rebuilding the dock
+  // and re-measuring every icon for a change that does not affect it was
+  // wasted work on the hot path.
+  const sig = [s.pinned, s.dockSize, s.uiScale, s.theme, s.language, s.dockMagnify, s.motionLevel, s.reduceMotion, s.transparency].join('|');
+  if (sig === dockSig) return;
+  dockSig = sig;
+  applySize(); if (!magnifyEnabled()) resetMagnify(); build();
+});
 L.on('i18n', () => build());
 L.on('notification', d => { if (!d.silent) { $('bell').classList.remove('ring'); void $('bell').offsetWidth; $('bell').classList.add('ring'); } loadNotifs(); });
 L.on('notifications-changed', loadNotifs);

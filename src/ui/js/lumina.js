@@ -219,21 +219,30 @@
       const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
       const timer = ctl ? setTimeout(() => { try { ctl.abort(); } catch (_) {} }, ms || 20000) : null;
       const o = Object.assign({}, opts || {});
-      if (ctl) o.signal = ctl.signal;
+      const outer = o.signal;
+      if (ctl) {
+        o.signal = ctl.signal;
+        // Let callers cancel a request too (e.g. a newer search keystroke).
+        if (outer) {
+          if (outer.aborted) { try { ctl.abort(); } catch (_) {} }
+          else outer.addEventListener('abort', () => { try { ctl.abort(); } catch (_) {} }, { once: true });
+        }
+      }
       const done = () => { if (timer) clearTimeout(timer); };
       return fetch(url, o).then(r => { done(); return r; }, e => { done(); throw e; });
     },
-    async get(path, params) {
+    async get(path, params, opts) {
       const u = new URL(path, location.origin);
       if (params) Object.entries(params).forEach(([k, v]) => v != null && u.searchParams.set(k, v));
       const h = {};
       let tok = null;
       try { tok = localStorage.getItem('lumina-token'); } catch (_) {}
       if (tok) h['X-Lumina-Token'] = tok;
-      let r = await this._fetch(u, { headers: h });
+      const sig = opts && opts.signal;
+      let r = await this._fetch(u, { headers: h, signal: sig });
       if (r.status === 401) {
         // Data endpoints need the per-boot token; fetch it once and retry.
-        try { const j = await r.json(); if (j.error === 'authentication required') { const t = await this.get('/api/auth/token'); if (t.token) { localStorage.setItem('lumina-token', t.token); r = await this._fetch(u, { headers: { 'X-Lumina-Token': t.token } }); } } } catch (_) {}
+        try { const j = await r.json(); if (j.error === 'authentication required') { const t = await this.get('/api/auth/token'); if (t.token) { localStorage.setItem('lumina-token', t.token); r = await this._fetch(u, { headers: { 'X-Lumina-Token': t.token }, signal: sig }); } } } catch (_) {}
       }
       const ct = r.headers.get('content-type') || '';
       return ct.includes('json') ? r.json() : r.text();

@@ -867,6 +867,7 @@ class Shell:
         self._last_audio = None
         self._last_bri = settings.get("brightness") if isinstance(settings, dict) else None
         self._lang = settings.get("language") if isinstance(settings, dict) else None
+        self._toast_pos = settings.get("toastPosition") if isinstance(settings, dict) else None
         self._dock_h = 340
         self._chrome_visible = True
         self.layout()
@@ -980,10 +981,13 @@ class Shell:
         # RTL (Urdu): the notification panel and the toast stack sit on the
         # left edge, so the toast window moves there too.
         try:
-            rtl = (api.get_settings().get("language") or "en") == "ur"
+            st = api.get_settings()
+            pos = st.get("toastPosition")
+            if pos not in ("left", "right"):
+                pos = "left" if (st.get("language") or "en") == "ur" else "right"
         except Exception:
-            rtl = False
-        self.toasts.move(x if rtl else x + W - 400, y + TB)
+            pos = "right"
+        self.toasts.move(x if pos == "left" else x + W - 400, y + TB)
         self.toasts.set_size_request(400, H - TB - DOCK_STRUT)
         self.toasts.resize(400, H - TB - DOCK_STRUT)
 
@@ -998,8 +1002,14 @@ class Shell:
         elif event == "settings":
             if not isinstance(data, dict):
                 return
+            moved = False
             if "language" in data and data.get("language") != getattr(self, "_lang", None):
                 self._lang = data.get("language")
+                moved = True
+            if "toastPosition" in data and data.get("toastPosition") != getattr(self, "_toast_pos", None):
+                self._toast_pos = data.get("toastPosition")
+                moved = True
+            if moved:
                 try:
                     GLib.idle_add(self._place_toasts)
                 except Exception:
@@ -1818,7 +1828,7 @@ class Shell:
             # that never arrives.
             api.HUB.emit("snip", {"error": err})
             try:
-                api.notify("Screenshot failed", err, "lumina-snip", "Snip")
+                api.notify(api._t("notif.backend.screenshot_failed.title", "Screenshot failed"), err, "lumina-snip", "Snip")
             except Exception:
                 pass
         threading.Thread(target=run, daemon=True).start()

@@ -22,6 +22,7 @@
     <div class="pane off-r" id="p-search"><div class="sres has" id="sres1" style="border:0;padding:0"></div></div>
   </div>
   <div class="foot"><div class="user" id="userbtn" role="button" tabindex="0"><div class="avatar" id="av1">L</div><span id="uname">Live User</span></div><div style="flex:1"></div>
+    <button class="icon-btn" id="helpbtn" title="Help" aria-label="Help" data-i18n-title="help" data-i18n-aria="help"></button>
     <button class="icon-btn" id="pwrbtn" title="Power" aria-label="Power" data-i18n-title="power" data-i18n-aria="power"></button></div>
 </div>
 
@@ -37,6 +38,8 @@
     <div class="fat-slider"><div class="fill" id="volf"></div><span id="voli"></span><input type="range" id="vol" min="0" max="100" aria-label="Volume" data-i18n-aria="volume"></div></div>
   <div class="ccard"><div class="hd"><b data-i18n="display">Display</b><span><label style="cursor:pointer" id="nl" data-i18n="overlay.night_light">Night light</label></span></div>
     <div class="fat-slider"><div class="fill" id="brf"></div><span id="bri"></span><input type="range" id="br" min="30" max="100" aria-label="Brightness" data-i18n-aria="brightness"></div></div>
+  <div class="ccard bat" id="cc-bat" style="display:none" role="button" tabindex="0" aria-label="Battery" data-i18n-aria="battery"><div class="hd"><b data-i18n="battery">Battery</b><span id="bat-pct"></span></div>
+    <div class="batbar"><i id="bat-fill"></i></div><div class="batsub" id="bat-sub"></div></div>
   <div class="ccb stg">
     <div class="tile" id="t-task"></div><div class="tile" id="b-snip"></div><div class="tile" id="b-set"></div><div class="tile" id="b-lock"></div><div class="tile" id="b-pow"></div>
   </div>
@@ -90,7 +93,7 @@ const spLabel = (s) => tr(s[0], s[3]);
 // ---------- static icons
 $('s-ic').innerHTML = I('search'); $('s2-ic').innerHTML = I('search'); $('c-ic').innerHTML = I('bolt'); $('lp-ic').innerHTML = I('search');
 $('chev1').innerHTML = I('chevr'); $('chev2').innerHTML = I('chevr'); $('chev3').innerHTML = I('chevl');
-$('pwrbtn').innerHTML = I('power');
+$('pwrbtn').innerHTML = I('power'); $('helpbtn').innerHTML = I('info');
 $('cprev').innerHTML = I('chevu'); $('cnext').innerHTML = I('chevd'); $('fic').innerHTML = I('focus');
 $('act-tab').innerHTML = I('activity');
 $('voli').innerHTML = I('volume'); $('bri').innerHTML = I('sun');
@@ -103,8 +106,11 @@ document.querySelectorAll('.pb').forEach(b => b.querySelector('i').innerHTML = I
 
 // ---------- mode management
 function el(m) { return { start: $('start'), cc: $('cc'), notifications: $('nc'), search: $('search'), command: $('command'), launchpad: $('launchpad'), taskview: $('taskview'), power: $('power') }[m]; }
-function glassPos() {
-  document.querySelectorAll('.glass').forEach(g => {
+function glassPos(root) {
+  /* Only the popup that is actually open needs its frosted backdrop aligned:
+     walking every hidden .glass element on each open was pure layout work. */
+  const list = root ? ((root.classList && root.classList.contains('glass')) ? [root] : []).concat([...root.querySelectorAll('.glass')]) : [...document.querySelectorAll('.glass')];
+  list.forEach(g => {
     let x = 0, y = 0, n = g; while (n) { x += n.offsetLeft; y += n.offsetTop; n = n.offsetParent; }
     g.style.setProperty('--gx', x + 'px'); g.style.setProperty('--gy', y + 'px');
   });
@@ -163,7 +169,7 @@ function open(m, arg) {
   L.native('overlay', { show: true, full: m === 'power', rect });
   const e = el(m);
   prepare(m, arg);
-  if (e) { if (e.classList.contains('layer')) e.classList.add('vis'); glassPos(); requestAnimationFrame(() => requestAnimationFrame(() => e.classList.add('show'))); }
+  if (e) { if (e.classList.contains('layer')) e.classList.add('vis'); glassPos(e); requestAnimationFrame(() => requestAnimationFrame(() => e.classList.add('show'))); }
   inputRegion();
   syncActPoll();
   L.ui('overlay-state', { mode: m });
@@ -337,7 +343,6 @@ async function renderStart() {
   const pinnedApps = (L.settings.startPinned || []).map(id => byId[id]).filter(Boolean).slice(0, 18);
   if (!pinnedApps.length) box.innerHTML = `<div class="empty" style="grid-column:1/-1">${L.esc(tr('start.pin_hint', 'Pin apps to see them here.'))}</div>`;
   else pinnedApps.forEach(a => box.appendChild(gi(a)));
-  allListDirty = true;
   if (mode === 'start' && !$('p-all').classList.contains('off-r')) renderAllApps();
   const rec = await L.get('/api/fs/recent', { limit: 6 }).catch(() => []);
   const rb = $('recent');
@@ -359,6 +364,7 @@ $('userbtn').onclick = (e) => L.menu(e.clientX, e.clientY - 120, [
   { label: tr('lock', 'Lock'), icon: 'lock', action: () => realLock() },
   { label: tr('sign_out', 'Sign out'), icon: 'logout', action: () => powerAction('logout') }]);
 $('pwrbtn').onclick = () => open('power');
+$('helpbtn').onclick = () => { close(); openGuide(); };
 
 // ---------- search (shared by Start and Spotlight)
 let sel = 0, results = [];
@@ -380,9 +386,14 @@ async function lensAction(x) {
     close(); L.app('store');
   }
 }
+let searchSeq = 0, searchAbort = null;
 async function doSearch(q, box) {
   q = q.trim(); results = []; sel = 0;
   if (!q) { box.innerHTML = ''; box.classList.remove('has'); return; }
+  const seq = ++searchSeq;
+  if (searchAbort) { try { searchAbort.abort(); } catch (e) { } }
+  const ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  searchAbort = ac;
   const ql = q.toLowerCase();
   const score = (a) => { const n = a.name.toLowerCase(); if (n.startsWith(ql)) return 3; if (n.split(/\s+/).some(w => w.startsWith(ql))) return 2;
     if (n.includes(ql) || (a.generic || '').toLowerCase().includes(ql) || (a.keywords || []).some(k => k.toLowerCase().startsWith(ql))) return 1; return 0; };
@@ -390,8 +401,12 @@ async function doSearch(q, box) {
   ap.forEach(a => results.push({ g: tr('search.g_apps', 'Apps'), name: L.appName(a), img: L.appIcon(a), sub: a.generic || a.comment, act: () => launch(a.id) }));
   SETTINGS_PAGES.filter(s => (spLabel(s) + ' ' + s[3]).toLowerCase().includes(ql)).slice(0, 4).forEach(s => results.push({ g: tr('settings', 'Settings'), name: spLabel(s), gl: s[2], sub: tr('settings', 'Settings'), act: () => { close(); L.app('settings', [s[1]]); } }));
   render(box, q);
-  // Lumina Lens: local deterministic calculator, conversions and system actions
-  const lens = await L.get('/api/lens/search', { q }).catch(() => null);
+  // Lumina Lens and the home-folder file search run together; a slower
+  // earlier keystroke can no longer overwrite the newer results.
+  const sig = ac ? { signal: ac.signal } : null;
+  const [lensR, filesR] = await Promise.allSettled([L.get('/api/lens/search', { q }, sig), L.get('/api/fs/search', { q }, sig)]);
+  if (seq !== searchSeq) return;
+  const lens = lensR.status === 'fulfilled' ? lensR.value : null;
   if (lens && Array.isArray(lens.results)) {
     const seen = new Set(results.map(r => (r.name || '').toLowerCase()));
     lens.results.forEach(x => {
@@ -407,8 +422,8 @@ async function doSearch(q, box) {
       }
     });
   }
-  const files = await L.get('/api/fs/search', { q }).catch(() => []);
-  if ((mode === 'start' ? $('sq') : $('sq2')).value.trim() !== q) return;
+  const files = filesR.status === 'fulfilled' ? filesR.value : [];
+  if (seq !== searchSeq || (mode === 'start' ? $('sq') : $('sq2')).value.trim() !== q) return;
   (files.items || files).slice(0, 6).forEach(f => results.push({ g: tr('files', 'Files'), name: f.name, img: f.dir ? 'img/apps/files.svg' : fileThumb(f), sub: (f.path || '').replace(HOMEDIR || '', '~'),
     act: () => { close(); L.post('/api/fs/open', { path: f.path }); } }));
   // Online web search is a separate, optional action (never required for local results)
@@ -433,7 +448,7 @@ function keyNav(e, box) {
     box.querySelectorAll('.ai').forEach((x, j) => { x.classList.toggle('sel', j === sel); if (j === sel) x.scrollIntoView({ block: 'nearest' }); }); }
   if (e.key === 'Enter' && results[sel]) results[sel].act(box.querySelectorAll('.ai')[sel]);
 }
-const ds1 = L.debounce(() => doSearch($('sq').value, $('sres1')), 90), ds2 = L.debounce(() => doSearch($('sq2').value, $('sres2')), 90);
+const ds1 = L.debounce(() => doSearch($('sq').value, $('sres1')), 120), ds2 = L.debounce(() => doSearch($('sq2').value, $('sres2')), 120);
 $('sq').oninput = () => { if ($('sq').value.trim()) { showPane('p-search'); ds1(); } else showPane('p-home'); };
 $('sq').onkeydown = (e) => keyNav(e, $('sres1'));
 $('sq2').oninput = ds2; $('sq2').onkeydown = (e) => keyNav(e, $('sres2'));
@@ -450,6 +465,7 @@ function commandItems() {
     { g: A, name: tr('taskview', 'Task view'), gl: 'taskview', sub: 'Super + Tab', act: () => open('taskview') },
     { g: A, name: tr('cmd.snip', 'Snip a region'), gl: 'scissors', sub: 'Print', act: () => { close(); L.post('/api/snip', { mode: 'region', delay: .4 }); } },
     { g: A, name: tr('cmd.open_terminal', 'Open Terminal'), gl: 'terminal', sub: 'Ctrl + Alt + T', act: () => { close(); L.post('/api/terminal', { mode: 'standard' }); } },
+    { g: A, name: tr('cmd.open_guide', 'Open user guide'), gl: 'info', sub: tr('settings.help', 'Help & user guide'), act: () => { close(); openGuide(); } },
     { g: A, name: tr('cmd.restart', 'Restart LuminaOS'), gl: 'restart', act: () => powerAction('reboot') },
     { g: A, name: tr('cmd.hibernate', 'Hibernate'), gl: 'hibernate', act: () => powerAction('hibernate') },
     { g: A, name: tr('shutdown', 'Shut down'), gl: 'power', act: () => powerAction('shutdown') },
@@ -499,31 +515,68 @@ function ccSettings() {
   $('t-focus').classList.toggle('on', !!s.focus); $('t-focus-s').textContent = s.focus ? tr('overlay.on', 'On') : tr('overlay.off', 'Off');
   if (!brHeld && document.activeElement !== $('br')) setSlider('br', 'brf', s.brightness || 100, 30);
   $('nl').style.color = s.nightLight ? 'var(--accent)' : '';
-  $('desks').innerHTML = Array.from({ length: Math.max(1, Math.min(ws.count, 6)) }, (_, i) => `<i class="dchip${i === ws.active ? ' on' : ''}" data-n="${i}" tabindex="0" role="button" aria-label="${L.esc(tr('cc.desktop_n', 'Desktop {n}', { n: i + 1 }))}">${i + 1}</i>`).join('');
+  const dk = Array.from({ length: Math.max(1, Math.min(ws.count, 6)) }, (_, i) => `<i class="dchip${i === ws.active ? ' on' : ''}" data-n="${i}" tabindex="0" role="button" aria-label="${L.esc(tr('cc.desktop_n', 'Desktop {n}', { n: i + 1 }))}">${i + 1}</i>`).join('');
+  const desks = $('desks');
+  if (desks.dataset.sig !== dk) { desks.dataset.sig = dk; desks.innerHTML = dk; }
 }
 function withTimeout(p, ms) {
   return Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
 }
 /* Each tile fills in as its own request settles (1.5s cap): a slow or missing
-   Bluetooth daemon can no longer hold up the Network or Sound tiles. */
+   Bluetooth daemon can no longer hold up the Network or Sound tiles.  The
+   last values are kept for a few seconds so reopening the Control Centre
+   paints instantly instead of re-fetching everything. */
+const ccCache = { t: 0, audio: null, net: null, bt: null, spaces: null };
+function paintNet(netv) {
+  net = netv; const p = net.primary;
+  $('t-net').classList.toggle('on', !!p && net.enabled);
+  $('t-net').querySelector('.tc').innerHTML = I(p && p.type === 'wifi' ? 'wifi' : p ? 'ethernet' : 'globe');
+  $('t-net-s').textContent = !net.available ? tr('overlay.not_available', 'Not available') : !net.enabled ? tr('overlay.off', 'Off') : p ? (p.type === 'wifi' ? p.connection : tr('cc.ethernet', 'Ethernet')) : tr('cc.disconnected', 'Disconnected');
+}
+function paintBt(br) {
+  $('t-bt').classList.toggle('na', !br.available); $('t-bt-s').textContent = br.available ? tr('overlay.on', 'On') : tr('overlay.not_available', 'Not available');
+}
+function fmtLeft(sec) {
+  const s = Math.max(0, Math.round(Number(sec) || 0)), h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60);
+  return h ? tr('battery.h_m', '{h} h {m} min', { h, m }) : tr('battery.m', '{m} min', { m });
+}
+function paintCcBattery(b) {
+  const card = $('cc-bat'); if (!card) return;
+  if (!b || typeof b.percent !== 'number') { card.style.display = 'none'; return; }
+  const pct = Math.max(0, Math.min(100, Math.round(b.percent)));
+  card.style.display = '';
+  card.classList.toggle('chg', !!b.plugged);
+  card.classList.toggle('low', !b.plugged && pct <= 15);
+  $('bat-pct').textContent = pct + '%';
+  $('bat-fill').style.setProperty('--v', (pct / 100).toFixed(3));
+  $('bat-sub').textContent = b.plugged ? tr('battery.charging', 'Charging')
+    : b.remainingSeconds != null ? tr('battery.left', '{t} left', { t: fmtLeft(b.remainingSeconds) })
+    : tr('battery.on_battery', 'On battery');
+  const label = tr('battery.open_settings', 'Open Power & battery settings');
+  card.title = label; card.setAttribute('aria-label', label);
+}
 function renderCC() {
   ccSettings();
-  renderSpacesQuick();
+  if (ccCache.audio) setAudio(ccCache.audio);
+  if (ccCache.net) paintNet(ccCache.net);
+  if (ccCache.bt) paintBt(ccCache.bt);
+  if (ccCache.spaces) paintSpaces(ccCache.spaces);
+  if (Date.now() - ccCache.t < 5000) return;
+  ccCache.t = Date.now();
   withTimeout(L.get('/api/audio'), 1500).then(a => {
     if (!a) throw new Error('empty');
-    audio = a; setAudio(audio);
-  }).catch(() => { $('volv').textContent = tr('cc.unavailable', 'Unavailable'); $('voli').innerHTML = I('volumex'); });
+    ccCache.audio = a; setAudio(a);
+  }).catch(() => { ccCache.t = 0; $('volv').textContent = tr('cc.unavailable', 'Unavailable'); $('voli').innerHTML = I('volumex'); });
   withTimeout(L.get('/api/net'), 1500).then(netv => {
     if (!netv) throw new Error('empty');
-    net = netv; const p = net.primary;
-    $('t-net').classList.toggle('on', !!p && net.enabled);
-    $('t-net').querySelector('.tc').innerHTML = I(p && p.type === 'wifi' ? 'wifi' : p ? 'ethernet' : 'globe');
-    $('t-net-s').textContent = !net.available ? tr('overlay.not_available', 'Not available') : !net.enabled ? tr('overlay.off', 'Off') : p ? (p.type === 'wifi' ? p.connection : tr('cc.ethernet', 'Ethernet')) : tr('cc.disconnected', 'Disconnected');
-  }).catch(() => { $('t-net').classList.remove('on'); $('t-net-s').textContent = tr('cc.unavailable', 'Unavailable'); });
+    ccCache.net = netv; paintNet(netv);
+  }).catch(() => { ccCache.t = 0; $('t-net').classList.remove('on'); $('t-net-s').textContent = tr('cc.unavailable', 'Unavailable'); });
   withTimeout(L.get('/api/bt'), 1500).then(br => {
     if (!br) throw new Error('empty');
-    $('t-bt').classList.toggle('na', !br.available); $('t-bt-s').textContent = br.available ? tr('overlay.on', 'On') : tr('overlay.not_available', 'Not available');
-  }).catch(() => { $('t-bt').classList.add('na'); $('t-bt-s').textContent = tr('cc.unavailable', 'Unavailable'); });
+    ccCache.bt = br; paintBt(br);
+  }).catch(() => { ccCache.t = 0; $('t-bt').classList.add('na'); $('t-bt-s').textContent = tr('cc.unavailable', 'Unavailable'); });
+  withTimeout(L.get('/api/stats'), 1500).then(st => paintCcBattery(st && st.battery)).catch(() => { });
+  renderSpacesQuick();
 }
 function setSlider(id, fill, v, min) { $(id).value = v; $(fill).style.setProperty('--v', ((v - (min || 0)) / (100 - (min || 0))).toFixed(3)); }
 function setAudio(a) {
@@ -549,15 +602,21 @@ $('b-set').onclick = () => { close(); L.app('settings'); };
 $('b-lock').onclick = () => realLock();
 $('b-pow').onclick = () => open('power');
 $('t-task').onclick = () => open('taskview');
+$('cc-bat').onclick = () => { close(); L.app('settings', ['power']); };
+$('cc-bat').onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); close(); L.app('settings', ['power']); } };
 $('desks').onclick = (e) => { const n = e.target.dataset.n; if (n != null) { L.post('/api/workspace', { n: +n }); ws.active = +n; ccSettings(); } };
-async function renderSpacesQuick() {
+function paintSpaces(st) {
   const box = $('spaces-quick'); if (!box) return;
-  const st = await L.get('/api/spaces').catch(() => ({}));
   box.innerHTML = (st.spaces || []).slice(0, 7).map(s => `<i data-space="${L.esc(s.id)}" class="dchip${st.active === s.id ? ' on' : ''}" title="${L.esc(s.name)}" tabindex="0" role="button" aria-label="${L.esc(s.name || s.id)}">${L.esc((s.name || s.id).slice(0, 2))}</i>`).join('');
   box.querySelectorAll('[data-space]').forEach(el => el.onclick = async () => {
     const r = await L.post('/api/spaces/activate', { id: el.dataset.space });
     if (r.ok) { await L.setSettings(r.settingsPatch || {}); L.notify(tr('overlay.space', 'Space'), el.dataset.space, 'layout', 'LuminaOS'); renderSpacesQuick(); }
   });
+}
+async function renderSpacesQuick() {
+  const st = await L.get('/api/spaces').catch(() => null);
+  if (!st) return;
+  ccCache.spaces = st; paintSpaces(st);
 }
 // renderSpacesQuick() runs when the Control Centre opens (renderCC).
 
@@ -848,9 +907,10 @@ L.on('sys', s => { sys = s; if (mode === 'start') renderUser(); });
 L.on('geom', () => {
   const g = L.geom || {}, k = [g.x, g.y, g.w, g.h].join(',');
   if (k === lastGeomKey) return;
-  lastGeomKey = k; glassPos();
+  lastGeomKey = k; glassPos(mode ? el(mode) : null);
 });
 L.on('i18n', () => {
+  allListDirty = true;
   paintStatic(); renderSpacesQuick();
   if (mode === 'start') renderStart();
   else if (mode === 'cc') renderCC();
@@ -859,14 +919,23 @@ L.on('i18n', () => {
   else if (mode === 'launchpad') renderLaunchpad($('lpq').value);
   else if (mode === 'taskview') renderTaskview();
 });
-addEventListener('resize', () => { glassPos(); if (mode && POPUPS.includes(mode)) inputRegion(); });
-async function loadApps() { const list = await L.get('/api/apps').catch(() => []); apps = Array.isArray(list) ? list : []; byId = {}; apps.forEach(a => byId[a.id] = a); }
+addEventListener('resize', () => { glassPos(mode ? el(mode) : null); if (mode && POPUPS.includes(mode)) inputRegion(); });
+async function loadApps() { const list = await L.get('/api/apps').catch(() => []); apps = Array.isArray(list) ? list : []; byId = {}; apps.forEach(a => byId[a.id] = a); allListDirty = true; }
 /* Re-render whichever surface is open once the app list arrives: opening
    Launchpad / Start in the first second after login used to show an empty
    grid because `apps` was still empty. */
 function afterApps() {
   if (mode === 'start') renderStart();
   else if (mode === 'launchpad') renderLaunchpad($('lpq').value || '');
+}
+/* Open the installed user guide (or the Urdu edition) in Notepad. */
+async function openGuide() {
+  const g = await L.get('/api/help/guide').catch(() => null);
+  if (!g || !g.ok) {
+    L.notify(tr('settings.help_unavailable', 'User guide unavailable'), (g && g.error) || tr('settings.help_unavailable_text', 'The user guide could not be found on this system.'), 'lumina-settings', 'LuminaOS');
+    return;
+  }
+  L.app('notepad', [g.path]);
 }
 // Real session lock: a separate trusted process (light-locker/LightDM greeter)
 // that survives a lumina-shell crash.  The HTML lock layer was removed; locking

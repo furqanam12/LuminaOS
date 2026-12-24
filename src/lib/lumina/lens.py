@@ -147,12 +147,25 @@ def _is_excluded(path, excluded):
     return False
 
 
-def _scan_files(q, home, excluded, max_results=12, content_indexing=False):
-    """Bounded, permission-respecting filename search (no background indexing)."""
-    out = []
-    qq = q.lower()
+_FILE_INDEX = {"key": None, "t": 0.0, "items": None}
+_FILE_INDEX_TTL = 10.0
+
+
+def _file_index(home, excluded):
+    """Bounded listing of the user folders, cached for a few seconds.
+
+    Walking Desktop/Documents/Downloads/... on every search keystroke was the
+    slowest part of /api/lens/search; the walk runs once per TTL and each
+    query filters the cached names in memory instead.
+    """
+    key = (os.path.abspath(home), tuple(sorted(excluded)))
+    cache = globals().get("_FILE_INDEX")
+    now = time.time()
+    if cache and cache.get("items") is not None and cache.get("key") == key and now - cache.get("t", 0) < globals().get("_FILE_INDEX_TTL", 10.0):
+        return cache["items"]
     roots = [os.path.join(home, d) for d in ("Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos")
              if os.path.isdir(os.path.join(home, d))]
+    items = []
     scanned = 0
     for root in roots:
         if _is_excluded(root, excluded):
@@ -161,14 +174,28 @@ def _scan_files(q, home, excluded, max_results=12, content_indexing=False):
             dn[:] = [d for d in dn if not _is_excluded(os.path.join(dp, d), excluded)]
             for name in fn:
                 scanned += 1
-                if scanned > MAX_FILE_SCAN or len(out) >= max_results:
-                    return out, scanned
-                if qq in name.lower():
-                    out.append({"kind": "file", "title": name, "subtitle": os.path.relpath(dp, home),
-                                "action": "open", "payload": {"path": os.path.join(dp, name)}})
+                if scanned > MAX_FILE_SCAN:
+                    break
+                items.append((name, name.lower(), os.path.relpath(dp, home), os.path.join(dp, name)))
             if scanned > MAX_FILE_SCAN:
                 break
-    return out, scanned
+    if cache is not None:
+        cache.update(key=key, t=now, items=items)
+    return items
+
+
+def _scan_files(q, home, excluded, max_results=12, content_indexing=False):
+    """Bounded, permission-respecting filename search (no background indexing)."""
+    out = []
+    qq = q.lower()
+    items = _file_index(home, excluded)
+    for name, low, rel, path in items:
+        if len(out) >= max_results:
+            break
+        if qq in low:
+            out.append({"kind": "file", "title": name, "subtitle": rel,
+                        "action": "open", "payload": {"path": path}})
+    return out, min(len(items), MAX_FILE_SCAN)
 
 
 def _recent_files(q, home, recent_fn=None):
