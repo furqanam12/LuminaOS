@@ -207,6 +207,7 @@ class Stage6UIContracts(unittest.TestCase):
         for needle in ("/api/spaces", "/api/lens/status", "/api/lens/search", "/api/data-saver",
                        "/api/accessibility/status", "/api/accessibility/keyboard",
                        "/api/accessibility/onboard", "/api/accessibility/sticky",
+                       "/api/accessibility/keys",
                        "/api/accessibility/magnifier", "/api/accessibility/cursor-size",
                        "Spaces", "Lumina Lens", "Data Saver", "Noto Nastaliq Urdu"):
             self.assertIn(needle, SETTINGS)

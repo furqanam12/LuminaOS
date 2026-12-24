@@ -869,21 +869,40 @@ def apply_window_shadows():
                 "-n", "-t", "bool", "-s", prop_value], timeout=2)
 
 def apply_native_theme(s, patch):
-    """Keep GTK / xfwm4 (native apps) in sync with the Lumina theme."""
-    if "theme" in patch:
+    """Keep GTK / xfwm4 (native apps) in sync with the Lumina theme and a11y."""
+    if "theme" in patch or "highContrast" in patch:
         dark = s["theme"] == "dark"
+        hc = bool(s.get("highContrast"))
+        # High contrast maps to the GNOME HighContrast GTK theme when it is
+        # installed (gnome-themes-extra); otherwise Adwaita-dark is the
+        # closest high-contrast base available on the image.
+        if hc:
+            gtk_theme = "HighContrast" if os.path.isdir("/usr/share/themes/HighContrast") else "Adwaita-dark"
+        else:
+            gtk_theme = "Adwaita-dark" if dark else "Adwaita"
         cmds = [
-            ["xfconf-query", "-c", "xsettings", "-p", "/Net/ThemeName", "-n", "-t", "string", "-s",
-             "Adwaita-dark" if dark else "Adwaita"],
+            ["xfconf-query", "-c", "xsettings", "-p", "/Net/ThemeName", "-n", "-t", "string", "-s", gtk_theme],
             ["xfconf-query", "-c", "xsettings", "-p", "/Net/IconThemeName", "-n", "-t", "string", "-s",
-             "Papirus-Dark" if dark else "Papirus-Light"],
+             "Papirus-Dark" if (dark or hc) else "Papirus-Light"],
             ["xfconf-query", "-c", "xfwm4", "-p", "/general/theme", "-n", "-t", "string", "-s",
-             "Lumina-Dark" if dark else "Lumina-Light"],
+             "Lumina-Dark" if (dark or hc) else "Lumina-Light"],
         ]
         for c in cmds:
             threading.Thread(target=sh, args=(c,), daemon=True).start()
         sh(["gsettings", "set", "org.gnome.desktop.interface", "color-scheme",
-            "prefer-dark" if dark else "prefer-light"])
+            "prefer-dark" if (dark or hc) else "prefer-light"])
+    if "theme" in patch or "highContrast" in patch or "uiScale" in patch:
+        # Interface scale also reaches native GTK apps (text-scaling-factor).
+        try:
+            scale = max(80, min(150, int(s.get("uiScale", 100)))) / 100.0
+        except (TypeError, ValueError):
+            scale = 1.0
+        sh(["gsettings", "set", "org.gnome.desktop.interface", "text-scaling-factor",
+            ("%.2f" % scale).rstrip("0").rstrip(".")], timeout=3)
+    if "theme" in patch or "motionLevel" in patch or "reduceMotion" in patch:
+        moving = (s.get("motionLevel") or ("off" if s.get("reduceMotion") else "full")) == "full"
+        sh(["gsettings", "set", "org.gnome.desktop.interface", "enable-animations",
+            "true" if moving else "false"], timeout=3)
     if "perfShadows" in patch:
         apply_window_shadows()
     if "brightness" in patch or "nightLight" in patch:
@@ -905,16 +924,95 @@ def apply_blank(s):
     sh(["xset", "s", str(secs), str(secs)])
     sh(["xset", "dpms", str(secs), str(secs), str(secs)] if secs else ["xset", "-dpms"])
 
+def _a11y_bus_call(method, key=None, value=None):
+    """Talk to org.a11y.Status on the session bus (no GLib schema required)."""
+    if not shutil.which("dbus-send"):
+        return ""
+    addr = os.environ.get("DBUS_SESSION_BUS_ADDRESS") or ("unix:path=/run/user/%d/bus" % os.getuid())
+    cmd = ["env", "DBUS_SESSION_BUS_ADDRESS=" + addr, "dbus-send", "--session", "--print-reply",
+           "--dest=org.a11y.Bus", "/org/a11y/bus", "org.freedesktop.DBus.Properties." + method,
+           "string:org.a11y.Status"]
+    if method == "Set":
+        cmd += ["string:" + key, "variant:boolean:" + ("true" if value else "false")]
+    elif key:
+        cmd += ["string:" + key]
+    return sh(cmd, timeout=3)
+
+def _a11y_bus_set(key, value):
+    return _a11y_bus_call("Set", key, value)
+
+def _a11y_bus_get(key):
+    out = _a11y_bus_call("Get", key)
+    if "boolean true" in out:
+        return True
+    if "boolean false" in out:
+        return False
+    return None
+
 def apply_screen_reader(s):
-    """Start/stop Orca when the Accessibility screen-reader switch changes."""
+    """Start/stop Orca and keep the AT-SPI bridge in sync with the switch."""
+    on = bool(s.get("screenReader"))
+    # Enable the bridge before Orca starts: without toolkit-accessibility and
+    # org.a11y.Status the GTK/WebKit accessibility trees stay empty and Orca
+    # has nothing to read.  Both are turned back off with the switch.
+    if shutil.which("gsettings"):
+        sh(["gsettings", "set", "org.gnome.desktop.interface", "toolkit-accessibility",
+            "true" if on else "false"], timeout=3)
+        sh(["gsettings", "set", "org.gnome.desktop.a11y.applications", "screen-reader-enabled",
+            "true" if on else "false"], timeout=3)
+    _a11y_bus_set("IsEnabled", on)
+    _a11y_bus_set("ScreenReaderEnabled", on)
     if not shutil.which("orca"):
         return
     uid = str(os.getuid())
-    if s.get("screenReader"):
+    if on:
         if not sh(["pgrep", "-u", uid, "-x", "orca"]):
             spawn(["orca", "--replace"])
     else:
         sh(["pkill", "-u", uid, "-x", "orca"])
+
+_XKBSET_FEATURES = {
+    "sticky": ("sticky", ["-twokey"], "sticky"),
+    "slow": ("slowkeys", [], "slowkeys"),
+    "mouse": ("mousekeys", [], "mousekeys"),
+    "bounce": ("bouncekeys", [], "bouncekeys"),
+}
+
+def _xkbset_state():
+    """Parse `xkbset q` into live AccessX feature flags."""
+    state = {"sticky": False, "slow": False, "mouse": False, "bounce": False}
+    if not shutil.which("xkbset"):
+        return state
+    try:
+        out = sh(["xkbset", "q"], 3).lower()
+    except Exception:
+        return state
+    for key, label in (("sticky", "sticky-keys"), ("slow", "slow-keys"),
+                       ("mouse", "mouse-keys"), ("bounce", "bounce-keys")):
+        if label in out:
+            tail = out.split(label, 1)[1][:40]
+            state[key] = "on" in tail and "off" not in tail.split("on", 1)[0]
+    return state
+
+def apply_xkbset_feature(feature, enable, delay=None):
+    """Enable/disable one AccessX feature through xkbset; returns (ok, message)."""
+    if not shutil.which("xkbset"):
+        return False, "xkbset is not installed (install the xkbset package)"
+    if feature not in _XKBSET_FEATURES:
+        return False, "Unknown accessibility feature"
+    cmd_name, extra, off_name = _XKBSET_FEATURES[feature]
+    if enable:
+        cmd = ["xkbset", cmd_name] + list(extra)
+        if feature in ("slow", "bounce"):
+            try:
+                ms = max(50, min(2000, int(delay if delay is not None else 300)))
+            except (TypeError, ValueError):
+                ms = 300
+            cmd.append(str(ms))
+    else:
+        cmd = ["xkbset", "-" + off_name]
+    rc, out = sh_rc(cmd, 10)
+    return rc == 0, out
 
 # ----------------------------------------------------------------- btrfs snapshots
 SNAPSHOT_DIR = "/.snapshots"
@@ -2826,19 +2924,19 @@ def accessibility_status():
     onboard = shutil.which("onboard")
     xkbset = shutil.which("xkbset")
     xmag = shutil.which("xmag")
-    sticky = False
-    if xkbset:
-        try:
-            out = sh(["xkbset", "q"], 3).lower()
-            sticky = "sticky-keys" in out and "off" not in out.split("sticky-keys", 1)[1][:30]
-        except Exception:
-            sticky = False
+    xkb = _xkbset_state()
     keyboard = sh(["setxkbmap", "-query"], 3)
     layout = ""
     for line in keyboard.splitlines():
         if line.lower().startswith("layout:"):
             layout = line.split(":", 1)[1].strip()
     s = get_settings()
+    toolkit = None
+    if shutil.which("gsettings"):
+        toolkit = sh(["gsettings", "get", "org.gnome.desktop.interface", "toolkit-accessibility"], 3).strip() == "true"
+    bus_enabled = _a11y_bus_get("IsEnabled")
+    atspi_available = bool(shutil.which("at-spi-bus-launcher") or os.path.exists("/usr/libexec/at-spi-bus-launcher"))
+    xkb_note = "" if xkbset else "xkbset is not installed (install the xkbset package)"
     return {
         "ok": True,
         "screenReader": bool(s.get("screenReader")),
@@ -2848,8 +2946,18 @@ def accessibility_status():
         "transparency": bool(s.get("transparency", True)),
         "uiScale": s.get("uiScale", 100),
         "onboard": {"available": bool(onboard), "running": _running("onboard")},
-        "stickyKeys": {"available": bool(xkbset), "enabled": sticky,
-                       "note": "" if xkbset else "xkbset is not installed (install x11-xkb-utils)"},
+        "orca": {"available": bool(shutil.which("orca")), "running": _running("orca")},
+        "atspi": {"available": atspi_available, "toolkitAccessibility": bool(toolkit),
+                  "busEnabled": bus_enabled,
+                  "note": "AT-SPI bridge is enabled with the screen-reader switch."},
+        "stickyKeys": {"available": bool(xkbset), "enabled": xkb["sticky"], "note": xkb_note,
+                       "shortcut": "Press Shift five times to toggle"},
+        "slowKeys": {"available": bool(xkbset), "enabled": xkb["slow"], "note": xkb_note,
+                     "shortcut": "Hold a key to accept it (300 ms default)"},
+        "mouseKeys": {"available": bool(xkbset), "enabled": xkb["mouse"], "note": xkb_note,
+                      "shortcut": "Use the numeric keypad to move the pointer"},
+        "bounceKeys": {"available": bool(xkbset), "enabled": xkb["bounce"], "note": xkb_note,
+                       "shortcut": "Ignore repeated key presses within 300 ms"},
         "magnifier": {"available": bool(xmag), "running": _running("xmag"),
                       "note": "xmag provides a standalone magnifier window; full-screen magnification is not yet implemented."},
         "keyboard": {"layout": layout, "toggle": "Alt+Shift when us,pk is active"},
@@ -4772,10 +4880,25 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, {"ok": True, "enabled": False, "message": "On-screen keyboard closed."})
         if p == "/api/accessibility/sticky":
             enable = bool(b.get("enable", True))
-            if not shutil.which("xkbset"):
-                return self._send(400, {"ok": False, "error": "xkbset is not installed (install x11-xkb-utils)"})
-            rc, out = sh_rc(["xkbset", "sticky", "-twokey", "-latch-off"] if enable else ["xkbset", "="], 10)
-            return self._send(200 if rc == 0 else 400, {"ok": rc == 0, "enabled": enable, "msg": out})
+            ok, out = apply_xkbset_feature("sticky", enable)
+            if ok and enable:
+                notify("Sticky Keys enabled", "Modifier keys stay pressed until the next key is pressed.", "access", "Accessibility")
+            return self._send(200 if ok else 400, {"ok": ok, "enabled": enable, "msg": out,
+                                                    "error": "" if ok else out})
+        if p == "/api/accessibility/keys":
+            feature = str(b.get("feature") or "").strip().lower()
+            enable = bool(b.get("enable", True))
+            ok, out = apply_xkbset_feature(feature, enable, b.get("delay"))
+            if ok and enable:
+                labels = {"sticky": ("Sticky Keys enabled", "Modifier keys stay pressed until the next key is pressed."),
+                          "slow": ("Slow Keys enabled", "Keys are accepted only after they are held down."),
+                          "mouse": ("Mouse Keys enabled", "Use the numeric keypad to move the pointer."),
+                          "bounce": ("Bounce Keys enabled", "Repeated key presses within 300 ms are ignored.")}
+                title, body = labels.get(feature, ("Accessibility feature enabled", ""))
+                notify(title, body, "access", "Accessibility")
+            return self._send(200 if ok else 400, {"ok": ok, "feature": feature, "enabled": enable,
+                                                    "state": _xkbset_state(), "msg": out,
+                                                    "error": "" if ok else out})
         if p == "/api/accessibility/magnifier":
             enable = bool(b.get("enable", True))
             if not shutil.which("xmag"):

@@ -90,16 +90,19 @@ class SystemdUnitTests(unittest.TestCase):
             cp.read(f, encoding="utf-8")
             self.assertTrue(cp.sections(), "no sections in " + str(f))
 
-    @unittest.skipUnless(shutil.which("systemd-analyze") and os.path.isdir("/run/systemd/system"),
-                         "systemd-analyze not available on this host")
+    @unittest.skipUnless(shutil.which("systemd-analyze") and os.path.isdir("/run/systemd/system")
+                         and os.path.isfile("/usr/libexec/lumina/lumina-autologin"),
+                         "systemd-analyze / installed LuminaOS units not available on this host")
     def test_systemd_analyze_verify(self):
         files = [str(UNITS / "lumina-autologin.service"),
                  str(UNITS / "lumina-swap-setup.service"),
                  str(UNITS / "ssh.service"),
-                 str(UNITS / "systemd-user-sessions.service"),
-                 str(UNITS / "lightdm.service.d/10-lumina-boot.conf")]
+                 str(UNITS / "systemd-user-sessions.service")]
         r = subprocess.run(["systemd-analyze", "verify"] + files, capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        if os.path.isfile("/etc/systemd/system/lightdm.service.d/10-lumina-boot.conf"):
+            r = subprocess.run(["systemd-analyze", "verify", "lightdm.service"], capture_output=True, text=True, timeout=60)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
 
 if __name__ == "__main__":

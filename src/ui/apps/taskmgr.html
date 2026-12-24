@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html class="dark"><head><meta charset="utf-8"><title data-i18n="taskmgr">Task Manager</title>
+<html class="dark" lang="en" dir="ltr"><head><meta charset="utf-8"><title data-i18n="taskmgr">Task Manager</title>
 <link rel="stylesheet" href="/ui/css/lumina.css"><link rel="stylesheet" href="/ui/css/window.css">
 <style>
 .tsearch { position: absolute; left: 50%; transform: translateX(-50%); width: min(420px, 40%); height: 26px; border-radius: 6px; }
@@ -75,7 +75,7 @@ const R = {
     const cmp = (a, b) => sortD * (sortK === 'name' ? nameOf(a).localeCompare(nameOf(b)) : (a[sortK] - b[sortK]));
     const apps = list.filter(p => p.app).sort(cmp), bg = list.filter(p => !p.app).sort(cmp);
     const maxMem = Math.max(...procs.map(p => p.mem), 1);
-    const tr = p => `<tr data-pid="${p.pid}" class="${sel === p.pid ? 'sel' : ''}"><td><img src="${iconOf(p)}" onerror="Lumina.imgFail(this,'/ui/img/app-generic.svg')">${L.esc(nameOf(p))}</td>
+    const tr = p => `<tr data-pid="${p.pid}" class="${sel === p.pid ? 'sel' : ''}"><td><img alt="" src="${iconOf(p)}" onerror="Lumina.imgFail(this,'/ui/img/app-generic.svg')">${L.esc(nameOf(p))}</td>
       <td class="muted">${p.nice >= 19 ? 'Efficiency mode' : p.status === 'stopped' ? 'Suspended' : ''}</td><td class="num heat" style="${heat(p.cpu, 25)}">${p.cpu.toFixed(1)}%</td>
       <td class="num heat" style="${heat(p.mem, maxMem)}">${L.bytes(p.mem)}</td><td class="num">${L.bytes(p.io).replace(/ B$/, ' B')}</td></tr>`;
     const th = (k, t, sub) => `<th class="${['cpu', 'mem', 'io'].includes(k) ? 'num' : ''} ${sortK === k ? 'sorted' : ''}" data-k="${k}">${sub != null ? `<b>${sub}</b>` : ''}${t}${sortK === k ? (sortD > 0 ? ' ↑' : ' ↓') : ''}</th>`;
@@ -155,7 +155,7 @@ const R = {
   async start() {
     const l = await L.get('/api/startup');
     $('#main').innerHTML = header('Startup apps') + `<div class="scroll page-in"><table class="list"><thead><tr><th>Name</th><th>Description</th><th>Status</th><th style="width:110px"></th></tr></thead><tbody>${l.map((x, i) =>
-      `<tr><td><img src="/api/icon?name=${encodeURIComponent(x.icon || 'application-x-executable')}">${L.esc(x.name)}</td><td class="muted">${L.esc(x.comment || '')}</td><td>${x.enabled ? 'Enabled' : 'Disabled'}</td><td><button class="btn small" data-i="${i}">${x.enabled ? 'Disable' : 'Enable'}</button></td></tr>`).join('')}</tbody></table></div>`;
+      `<tr><td><img alt="" src="/api/icon?name=${encodeURIComponent(x.icon || 'application-x-executable')}">${L.esc(x.name)}</td><td class="muted">${L.esc(x.comment || '')}</td><td>${x.enabled ? 'Enabled' : 'Disabled'}</td><td><button class="btn small" data-i="${i}">${x.enabled ? 'Disable' : 'Enable'}</button></td></tr>`).join('')}</tbody></table></div>`;
     document.querySelectorAll('[data-i]').forEach(b => b.onclick = async () => { const x = l[+b.dataset.i]; await L.post('/api/startup', { id: x.id, enabled: !x.enabled }); R.start(); });
   },
   async users() {

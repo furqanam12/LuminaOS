@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html class="dark"><head><meta charset="utf-8"><title data-i18n="store">Lumina Store</title>
+<html class="dark" lang="en" dir="ltr"><head><meta charset="utf-8"><title data-i18n="store">Lumina Store</title>
 <link rel="stylesheet" href="/ui/css/lumina.css"><link rel="stylesheet" href="/ui/css/window.css">
 <style>
 .titlebar .tt { min-width: 90px; }
@@ -14,10 +14,10 @@
 .rail .r svg { width: 19px; height: 19px; transition: transform var(--t) var(--spring); }
 .rail .r:hover { background: var(--hover); } .rail .r:active svg { transform: scale(.85); }
 .rail .r.on { background: var(--sel); color: var(--fg); }
-.rail .r.on::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 3px; border-radius: 3px; background: var(--accent); animation: navBar 200ms var(--ease-enter); }
+.rail .r.on::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 3px; border-radius: 3px; background: var(--accent-solid, var(--accent)); animation: navBar 200ms var(--ease-enter); }
 .rail .r.on svg { color: var(--accent); }
 .rail .sp { flex: 1; }
-.rail .badge { position: absolute; top: 3px; right: 12px; min-width: 16px; height: 16px; border-radius: 8px; background: var(--accent); color: #fff; font-size: 10px; display: grid; place-items: center; padding: 0 4px; }
+.rail .badge { position: absolute; top: 3px; right: 12px; min-width: 16px; height: 16px; border-radius: 8px; background: var(--accent-solid, var(--accent)); color: #fff; font-size: 10px; display: grid; place-items: center; padding: 0 4px; }
 .pane { flex: 1; min-width: 0; overflow-y: auto; border-top-left-radius: 10px; background: var(--card); border-left: 1px solid var(--line); border-top: 1px solid var(--line); padding: 22px 30px 30px; }
 .page { animation: pageIn 220ms var(--ease-enter) backwards; }
 @keyframes pageIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
@@ -39,7 +39,7 @@ h3 a { margin-left: auto; font-size: 12px; font-weight: 500; color: var(--accent
 .cats { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 18px; }
 .chip { height: 32px; padding: 0 14px; border-radius: 16px; display: flex; align-items: center; gap: 7px; background: var(--card-a); border: 1px solid var(--line); font-size: 12.5px;
   transition: transform var(--m-swift) var(--spring-control), background var(--m-feedback) var(--ease-standard); }
-.chip svg { width: 15px; height: 15px; color: var(--accent); } .chip:hover { background: var(--card-h); transform: translateY(-2px); } .chip:active { transform: scale(.96); } .chip.on { background: var(--accent); color: #fff; border-color: transparent; } .chip.on svg { color: #fff; }
+.chip svg { width: 15px; height: 15px; color: var(--accent); } .chip:hover { background: var(--card-h); transform: translateY(-2px); } .chip:active { transform: scale(.96); } .chip.on { background: var(--accent-solid, var(--accent)); color: #fff; border-color: transparent; } .chip.on svg { color: #fff; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; }
 .ac { display: flex; gap: 12px; padding: 12px; border-radius: 10px; background: var(--card-a); border: 1px solid var(--line); align-items: center; position: relative;
   transition: transform var(--m-feedback) var(--spring-control), background var(--m-feedback) var(--ease-std); animation: cardIn 260ms var(--ease-enter) backwards; }
@@ -68,7 +68,7 @@ h3 a { margin-left: auto; font-size: 12px; font-weight: 500; color: var(--accent
 .det h1 { margin: 0 0 4px; font-size: 26px; } .det p { color: var(--fg-2); margin: 0 0 14px; line-height: 1.5; max-width: 520px; }
 .det .acts { display: flex; gap: 8px; align-items: center; }
 .det .prog { width: 260px; height: 4px; border-radius: 2px; background: var(--fg-4); overflow: hidden; margin-top: 12px; display: none; }
-.det .prog i { display: block; height: 100%; background: var(--accent); width: 100%; transform-origin: left center; transform: scaleX(var(--p, 0)); transition: transform 300ms var(--ease-out); }
+.det .prog i { display: block; height: 100%; background: var(--accent-solid, var(--accent)); width: 100%; transform-origin: left center; transform: scaleX(var(--p, 0)); transition: transform 300ms var(--ease-out); }
 .det .last { font-size: 11px; color: var(--fg-3); margin-top: 6px; max-width: 520px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 14px; }
 .facts .card { padding: 12px 14px; } .facts small { color: var(--fg-3); font-size: 11px; display: block; } .facts b { font-weight: 600; }
@@ -115,7 +115,7 @@ function btnFor(a) {
   return a.installed ? `<button class="btn" data-open="${a.id}">Open</button>` : `<button class="btn primary" data-get="${a.id}">Get</button>`;
 }
 function card(a, k) {
-  return `<div class="ac" data-id="${a.id}" style="animation-delay:${Math.min(k, 8) * 14}ms"><img src="${ico(a)}"><div class="t"><b>${L.esc(a.name)}</b><small>${L.esc(a.desc)}</small>
+  return `<div class="ac" data-id="${a.id}" style="animation-delay:${Math.min(k, 8) * 14}ms"><img alt="" src="${ico(a)}"><div class="t"><b>${L.esc(a.name)}</b><small>${L.esc(a.desc)}</small>
     <div class="tag">${a.installed ? `<span class="ok">${L.icon('check')}</span>Installed` : (a.kind === 'flatpak' ? 'Flathub' : a.kind === 'android' ? 'Experimental' : 'Debian')}</div></div><div class="ib">${btnFor(a)}</div></div>`;
 }
 function bindCards(root) {
@@ -202,7 +202,7 @@ let heroT = null, heroI = 0;
 function drawHome() {
   const pane = $('#pane');
   const hero = HERO.map(h => ({ ...h, a: byId(h.id) })).filter(h => h.a);
-  pane.innerHTML = `<div class="page"><div class="hero" id="hero">${hero.map((h, k) => `<div class="slide ${k === heroI % hero.length ? 'on' : ''}" style="background:${h.g}" data-id="${h.id}"><img src="${ico(h.a)}"><div class="tx"><small>${h.k}</small><h1>${h.t}</h1><p>${h.d}</p><button class="btn">${h.a.installed ? 'Open' : 'Get ' + L.esc(h.a.name)}</button></div></div>`).join('')}
+  pane.innerHTML = `<div class="page"><div class="hero" id="hero">${hero.map((h, k) => `<div class="slide ${k === heroI % hero.length ? 'on' : ''}" style="background:${h.g}" data-id="${h.id}"><img alt="" src="${ico(h.a)}"><div class="tx"><small>${h.k}</small><h1>${h.t}</h1><p>${h.d}</p><button class="btn">${h.a.installed ? 'Open' : 'Get ' + L.esc(h.a.name)}</button></div></div>`).join('')}
     <div class="hdots">${hero.map((_, k) => `<i data-k="${k}" class="${k === heroI % hero.length ? 'on' : ''}"></i>`).join('')}</div></div>
     <div class="cats">${CAT.categories.map(c => `<div class="chip" data-c="${c.id}">${L.icon(c.icon)}${c.name}</div>`).join('')}</div>
     <h3>Essentials for your new PC <a id="seeEss">Pick several ›</a></h3><div class="grid" id="g1">${CAT.apps.filter(a => a.essential).map(card).join('')}</div>
@@ -232,7 +232,7 @@ function detail(id) {
   page = 'detail'; drawRail();
   const a = cur, c = CAT.categories.find(x => x.id === a.category), v = a.verification || {};
   $('#pane').innerHTML = `<div class="page"><button class="btn ghost small" id="back" style="margin-bottom:10px">${L.icon('left')} Back</button>
-    <div class="det"><img src="${ico(a)}"><div style="flex:1;min-width:0"><h1>${L.esc(a.name)}</h1><p>${L.esc(a.desc)}</p><div class="acts" id="dacts"></div><div class="prog" id="dprog"><i></i></div><div class="last" id="dlast"></div></div></div>
+    <div class="det"><img alt="" src="${ico(a)}"><div style="flex:1;min-width:0"><h1>${L.esc(a.name)}</h1><p>${L.esc(a.desc)}</p><div class="acts" id="dacts"></div><div class="prog" id="dprog"><i></i></div><div class="last" id="dlast"></div></div></div>
     <div class="facts">${[
       ['Category', c ? c.name : null], ['Publisher', v.publisher], ['Source', v.source],
       ['Package type', v.packageType], ['Architecture', v.architecture], ['Package ID', a.pkg],
@@ -262,7 +262,7 @@ function drawDetailActs() {
 function drawEssentials() {
   const list = CAT.apps.filter(a => !a.installed && a.kind !== 'android');
   $('#pane').innerHTML = `<div class="page"><h2>Essentials pack</h2><p style="color:var(--fg-2);margin:-6px 0 16px">Pick the apps you want and install them all in one go.</p>
-    <div class="ess">${list.map(a => `<label><input type="checkbox" value="${a.id}" ${a.essential ? 'checked' : ''}><img src="${ico(a)}"><span>${L.esc(a.name)}</span></label>`).join('') || '<div class="empty">Everything is already installed.</div>'}</div>
+    <div class="ess">${list.map(a => `<label><input type="checkbox" value="${a.id}" ${a.essential ? 'checked' : ''}><img alt="" src="${ico(a)}"><span>${L.esc(a.name)}</span></label>`).join('') || '<div class="empty">Everything is already installed.</div>'}</div>
     <div style="display:flex;gap:8px;margin-top:18px;align-items:center"><button class="btn primary" id="essGo">${L.icon('download')} Install selected</button><span id="essN" style="color:var(--fg-3)"></span></div></div>`;
   const upd = () => { const n = $('#pane').querySelectorAll('input:checked').length; $('#essN').textContent = n + ' selected'; $('#essGo').disabled = !n; };
   $('#pane').querySelectorAll('input').forEach(i => i.onchange = upd); upd();
@@ -284,7 +284,7 @@ function drawLibrary() {
 async function filePage(f) {
   page = 'file'; drawRail();
   const n = f.split('/').pop();
-  $('#pane').innerHTML = `<div class="page filepg"><img src="/ui/img/apps/store.svg"><h2 style="margin-top:14px">Install ${L.esc(n)}?</h2><p style="color:var(--fg-2)">${L.esc(f)}</p>
+  $('#pane').innerHTML = `<div class="page filepg"><img alt="" src="/ui/img/apps/store.svg"><h2 style="margin-top:14px">Install ${L.esc(n)}?</h2><p style="color:var(--fg-2)">${L.esc(f)}</p>
     <p style="color:var(--fg-3);font-size:12px;max-width:440px;margin:0 auto 16px">Lumina Universal App Installer supports .exe, .msi, .deb, .AppImage, .flatpak, .snap, and .rpm.</p>
     <button class="btn primary" id="fgo">${L.icon('download')} Install</button> <button class="btn" id="fno">Cancel</button><div id="fst" style="margin-top:14px;color:var(--fg-3)"></div></div>`;
   $('#fno').onclick = () => go('home');
@@ -318,7 +318,7 @@ function handleArgs(a) {
 const tr = (k, en) => { const v = L.t(k); return v && v !== k ? v : en; };
 function localize() { if (document.getElementById('tt')) LWin.setTitle(tr('store', 'Lumina Store')); }
 L.on('i18n', localize);
-LWin.init({ icon: '/ui/img/apps/store.svg', titlebar: `<div id="tbslot"><div class="tbsearch"><svg class="qi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input class="input" id="q" placeholder="Search apps and games"></div><button class="btn small" id="installAll">Install all</button></div>`, onArgs: handleArgs }).then(async () => {
+LWin.init({ icon: '/ui/img/apps/store.svg', titlebar: `<div id="tbslot"><div class="tbsearch"><svg class="qi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input class="input" id="q" placeholder="Search apps and games" aria-label="Search apps and games"></div><button class="btn small" id="installAll">Install all</button></div>`, onArgs: handleArgs }).then(async () => {
   localize();
   try { [CAT] = await Promise.all([L.get('/api/store')]); }
   catch (e) { document.getElementById('pane').innerHTML = '<div class="empty">Store catalogue unavailable while offline. Installed applications still work.</div>'; return; }

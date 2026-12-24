@@ -15,7 +15,7 @@ import time
 import types
 import unittest
 import zipfile
-from unittest.mock import mock_open, patch
+from unittest.mock import Mock, mock_open, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 API = ROOT / "src/lib/lumina/api.py"
@@ -283,7 +283,8 @@ class SourceTests(unittest.TestCase):
     def test_this_pc_icon_art_and_drive_tiles(self):
         """This PC keeps the monitor art; each drive tile gets the disk art."""
         files = self.read("src/ui/apps/files.html")
-        self.assertIn('<img src="/ui/img/apps/disks.svg"><b>This PC</b>', files)
+        self.assertIn('<img alt="" src="/ui/img/apps/disks.svg">', files)
+        self.assertIn("This PC", files)
         self.assertIn('/ui/img/apps/drive.svg', files)
         disks = self.read("src/ui/img/apps/disks.svg")
         self.assertIn('id="ped"', disks)
@@ -364,6 +365,27 @@ class SourceTests(unittest.TestCase):
         self.assertIn("orca --replace", session)
         for pkg in ("orca", "at-spi2-core", "speech-dispatcher", "espeak-ng"):
             self.assertIn(pkg, self.read("packages.list"))
+
+    def test_orca_atspi_bridge_and_accessx_keys(self):
+        api = API.read_text(encoding="utf-8")
+        for marker in ("def _a11y_bus_set", "def _a11y_bus_get", "org.a11y.Status",
+                       "toolkit-accessibility", "screen-reader-enabled", "ScreenReaderEnabled",
+                       "def apply_xkbset_feature", "def _xkbset_state", "_XKBSET_FEATURES",
+                       '"slowKeys"', '"mouseKeys"', '"bounceKeys"', '"atspi"', '"orca"',
+                       "text-scaling-factor", "enable-animations", "HighContrast",
+                       '"/api/accessibility/keys"'):
+            self.assertIn(marker, api, marker)
+        session = self.read("src/bin/lumina-session")
+        for marker in ("export NO_AT_BRIDGE=0", "atk-bridge", "toolkit-accessibility",
+                       "org.a11y.Status", "ScreenReaderEnabled"):
+            self.assertIn(marker, session, marker)
+        settings = self.read("src/ui/apps/settings.html")
+        for marker in ("Sticky keys", "Slow keys", "Mouse keys", "Bounce keys",
+                       "/api/accessibility/keys", "AT-SPI bridge"):
+            self.assertIn(marker, settings, marker)
+        packages = self.read("packages.list")
+        for pkg in ("xkbset", "x11-apps", "gnome-themes-extra"):
+            self.assertIn(pkg, packages, pkg)
 
     def test_luks_btrfs_installer_and_snapshots(self):
         conf = self.read("system/etc/calamares/modules/partition.conf")
@@ -898,6 +920,120 @@ class BackendFixTests(unittest.TestCase):
         self.assertEqual(job2["state"], "failed")
         self.assertIn("pkexec missing", job2.get("error", ""))
 
+
+
+class AccessibilityBackendTests(unittest.TestCase):
+    """Behavioural tests for the Orca/AT-SPI bridge, GTK mirroring and AccessX keys."""
+
+    NAMES = {"apply_native_theme", "apply_screen_reader", "_a11y_bus_call", "_a11y_bus_set",
+             "_a11y_bus_get", "_xkbset_state", "apply_xkbset_feature"}
+
+    def setUp(self):
+        selected = [n for n in TREE.body if
+                    (isinstance(n, ast.FunctionDef) and n.name in self.NAMES) or
+                    (isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "_XKBSET_FEATURES" for t in n.targets))]
+        self.sh = Mock(return_value="")
+        self.spawn = Mock()
+        self.sh_rc = Mock(return_value=(0, ""))
+        self.notify = Mock()
+        class SyncThread:
+            def __init__(self, target=None, args=(), kwargs=None, daemon=None):
+                self.target, self.args, self.kwargs = target, args, kwargs or {}
+            def start(self):
+                if self.target:
+                    self.target(*self.args, **self.kwargs)
+        self.ns = {
+            "os": types.SimpleNamespace(environ=os.environ, path=os.path, getuid=lambda: 1000),
+            "shutil": shutil, "threading": types.SimpleNamespace(Thread=SyncThread), "json": json, "time": time,
+            "sh": self.sh, "spawn": self.spawn, "sh_rc": self.sh_rc, "notify": self.notify,
+            "apply_window_shadows": Mock(), "apply_brightness": Mock(), "apply_blank": Mock(),
+            "get_settings": lambda: {},
+        }
+        exec(compile(ast.Module(body=selected, type_ignores=[]), str(API), "exec"), self.ns)
+
+    def calls(self):
+        return [c.args[0] for c in self.sh.call_args_list]
+
+    def test_high_contrast_scale_and_motion_reach_native_gtk(self):
+        with patch.object(shutil, "which", return_value="mock"), patch.object(os.path, "isdir", return_value=True):
+            self.ns["apply_native_theme"](
+                {"theme": "dark", "highContrast": True, "uiScale": 125, "motionLevel": "off"},
+                {"theme": "dark", "highContrast": True, "uiScale": 125, "motionLevel": "off"})
+        calls = self.calls()
+        self.assertIn(["xfconf-query", "-c", "xsettings", "-p", "/Net/ThemeName", "-n", "-t", "string", "-s", "HighContrast"], calls)
+        self.assertIn(["gsettings", "set", "org.gnome.desktop.interface", "color-scheme", "prefer-dark"], calls)
+        self.assertIn(["gsettings", "set", "org.gnome.desktop.interface", "text-scaling-factor", "1.25"], calls)
+        self.assertIn(["gsettings", "set", "org.gnome.desktop.interface", "enable-animations", "false"], calls)
+
+    def test_light_theme_without_high_contrast_restores_adwaita(self):
+        with patch.object(shutil, "which", return_value="mock"), patch.object(os.path, "isdir", return_value=False):
+            self.ns["apply_native_theme"]({"theme": "light", "highContrast": False, "uiScale": 100, "motionLevel": "full"},
+                                          {"theme": "light"})
+        calls = self.calls()
+        self.assertIn(["xfconf-query", "-c", "xsettings", "-p", "/Net/ThemeName", "-n", "-t", "string", "-s", "Adwaita"], calls)
+        self.assertIn(["xfconf-query", "-c", "xsettings", "-p", "/Net/IconThemeName", "-n", "-t", "string", "-s", "Papirus-Light"], calls)
+        self.assertIn(["gsettings", "set", "org.gnome.desktop.interface", "text-scaling-factor", "1"], calls)
+        self.assertIn(["gsettings", "set", "org.gnome.desktop.interface", "enable-animations", "true"], calls)
+
+    def test_shadow_only_patch_does_not_touch_gtk_settings(self):
+        with patch.object(shutil, "which", return_value="mock"):
+            self.ns["apply_native_theme"]({"theme": "dark", "perfShadows": False}, {"perfShadows": False})
+        self.ns["apply_window_shadows"].assert_called_once()
+        self.assertEqual(self.sh.call_count, 0)
+
+    def test_screen_reader_enables_atspi_bridge_before_orca(self):
+        with patch.object(shutil, "which", return_value="mock"):
+            self.ns["apply_screen_reader"]({"screenReader": True})
+        calls = self.calls()
+        self.assertIn(["gsettings", "set", "org.gnome.desktop.interface", "toolkit-accessibility", "true"], calls)
+        self.assertIn(["gsettings", "set", "org.gnome.desktop.a11y.applications", "screen-reader-enabled", "true"], calls)
+        bus = [c for c in calls if "dbus-send" in c]
+        self.assertTrue(any("string:IsEnabled" in c and "variant:boolean:true" in c for c in bus), bus)
+        self.assertTrue(any("string:ScreenReaderEnabled" in c and "variant:boolean:true" in c for c in bus), bus)
+        self.spawn.assert_called_once_with(["orca", "--replace"])
+
+    def test_screen_reader_disable_turns_bridge_off_and_stops_orca(self):
+        self.sh.side_effect = lambda cmd, **k: "123" if cmd[:1] == ["pgrep"] else ""
+        with patch.object(shutil, "which", return_value="mock"):
+            self.ns["apply_screen_reader"]({"screenReader": False})
+        calls = self.calls()
+        self.assertIn(["gsettings", "set", "org.gnome.desktop.interface", "toolkit-accessibility", "false"], calls)
+        self.assertIn(["gsettings", "set", "org.gnome.desktop.a11y.applications", "screen-reader-enabled", "false"], calls)
+        bus = [c for c in calls if "dbus-send" in c]
+        self.assertTrue(any("string:IsEnabled" in c and "variant:boolean:false" in c for c in bus), bus)
+        self.assertTrue(any(c[:1] == ["pkill"] for c in calls), calls)
+        self.spawn.assert_not_called()
+
+    def test_xkbset_feature_commands(self):
+        with patch.object(shutil, "which", return_value="mock"):
+            self.assertEqual(self.ns["apply_xkbset_feature"]("sticky", True), (True, ""))
+            self.assertEqual(self.sh_rc.call_args.args[0], ["xkbset", "sticky", "-twokey"])
+            self.ns["apply_xkbset_feature"]("slow", True, 450)
+            self.assertEqual(self.sh_rc.call_args.args[0], ["xkbset", "slowkeys", "450"])
+            self.ns["apply_xkbset_feature"]("bounce", True)
+            self.assertEqual(self.sh_rc.call_args.args[0], ["xkbset", "bouncekeys", "300"])
+            self.ns["apply_xkbset_feature"]("mouse", True)
+            self.assertEqual(self.sh_rc.call_args.args[0], ["xkbset", "mousekeys"])
+            self.ns["apply_xkbset_feature"]("slow", False)
+            self.assertEqual(self.sh_rc.call_args.args[0], ["xkbset", "-slowkeys"])
+            ok, msg = self.ns["apply_xkbset_feature"]("nope", True)
+            self.assertFalse(ok)
+            self.assertIn("Unknown", msg)
+
+    def test_xkbset_state_parses_query_output(self):
+        self.sh.return_value = "Sticky-Keys = On\nSlow-Keys = Off\nMouse-Keys = On\nBounce-Keys = Off"
+        with patch.object(shutil, "which", return_value="mock"):
+            state = self.ns["_xkbset_state"]()
+        self.assertEqual(state, {"sticky": True, "slow": False, "mouse": True, "bounce": False})
+
+    def test_a11y_bus_get_parses_boolean_reply(self):
+        with patch.object(shutil, "which", return_value="mock"):
+            self.sh.return_value = "method return\n   variant       boolean true"
+            self.assertIs(self.ns["_a11y_bus_get"]("IsEnabled"), True)
+            self.sh.return_value = "method return\n   variant       boolean false"
+            self.assertIs(self.ns["_a11y_bus_get"]("IsEnabled"), False)
+            self.sh.return_value = ""
+            self.assertIsNone(self.ns["_a11y_bus_get"]("IsEnabled"))
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

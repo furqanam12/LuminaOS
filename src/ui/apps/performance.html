@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html class="dark"><head><meta charset="utf-8"><title>Performance</title>
+<html class="dark" lang="en" dir="ltr"><head><meta charset="utf-8"><title>Performance</title>
 <link rel="stylesheet" href="/ui/css/lumina.css"><link rel="stylesheet" href="/ui/css/window.css">
 <style>
 .wrap { display: flex; flex-direction: column; height: 100%; background: var(--bg-win); }
@@ -13,7 +13,7 @@
 .stat .k { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--fg-3); }
 .stat .v { font-size: 26px; font-weight: 300; margin-top: 4px; font-variant-numeric: tabular-nums; }
 .stat .b { margin-top: 10px; height: 5px; border-radius: 5px; background: var(--line-2); overflow: hidden; }
-.stat .b i { display: block; height: 100%; width: 100%; border-radius: 5px; background: var(--accent); transform-origin: left center; transform: scaleX(var(--p, 0)); transition: transform 420ms var(--ease-standard); }
+.stat .b i { display: block; height: 100%; width: 100%; border-radius: 5px; background: var(--accent-solid, var(--accent)); transform-origin: left center; transform: scaleX(var(--p, 0)); transition: transform 420ms var(--ease-standard); }
 .stat.cpu .b i { background: linear-gradient(90deg, var(--accent), #ff9f6b); }
 .stat.mem .b i { background: linear-gradient(90deg, #5ac8fa, #7d7aff); }
 .stat.disk .b i { background: linear-gradient(90deg, #34c759, #a3e635); }

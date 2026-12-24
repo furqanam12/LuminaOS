@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html class="dark"><head><meta charset="utf-8"><title data-i18n="photos">Photos</title>
+<html class="dark" lang="en" dir="ltr"><head><meta charset="utf-8"><title data-i18n="photos">Photos</title>
 <link rel="stylesheet" href="/ui/css/lumina.css"><link rel="stylesheet" href="/ui/css/window.css">
 <style>
 .col { flex: 1; display: flex; flex-direction: column; min-width: 0; position: relative; }
@@ -26,11 +26,11 @@
 .strip img.on { opacity: 1; outline: 2px solid var(--accent); transform: scale(1.06); }
 </style></head>
 <body><div class="col" id="col">
-  <div class="bar"><button class="icon-btn" id="back" style="display:none"></button><div class="ttl" id="ttl" data-i18n="photos.gallery">Gallery</div>
+  <div class="bar"><button class="icon-btn" id="back" style="display:none" aria-label="Back to gallery" title="Back to gallery"></button><div class="ttl" id="ttl" data-i18n="photos.gallery">Gallery</div>
     <span id="vtools" style="display:none;gap:2px"><button class="icon-btn" id="zo" title="Zoom out" data-i18n-title="photos.zoom_out_title"></button><span id="zl" class="muted" style="font-size:12px;width:44px;text-align:center;display:inline-block" data-i18n="photos.fit">Fit</span><button class="icon-btn" id="zi" title="Zoom in" data-i18n-title="photos.zoom_in_title"></button>
     <button class="icon-btn" id="rot" title="Rotate (Ctrl+R)" data-i18n-title="photos.rotate_ctrl_r_title"></button><button class="icon-btn" id="wall" title="Set as wallpaper" data-i18n-title="photos.set_as_wallpaper_title"></button><button class="icon-btn" id="del" title="Delete" data-i18n-title="photos.delete_title"></button><button class="icon-btn" id="info" title="Open folder" data-i18n-title="photos.open_folder_title"></button><button class="icon-btn" id="play" title="Slideshow" data-i18n-title="photos.slideshow_title"></button></span></div>
   <div class="gal" id="gal"></div>
-  <div class="view" id="view"><img id="img"><button class="nav-a" id="pv" style="left:14px"></button><button class="nav-a" id="nx" style="right:14px"></button></div>
+  <div class="view" id="view"><img alt="" id="img"><button class="nav-a" id="pv" style="left:14px" aria-label="Previous photo" title="Previous photo"></button><button class="nav-a" id="nx" style="right:14px" aria-label="Next photo" title="Next photo"></button></div>
   <div class="strip" id="strip"></div>
 </div>
 <script src="/ui/js/lumina.js"></script><script src="/ui/js/window.js"></script>
@@ -47,8 +47,8 @@ async function gallery() {
       const sh = r.items.find(i => i.dir && i.name === 'Screenshots'); if (sh) { const r2 = await L.get('/api/fs/list', { path: sh.path }); mine = mine.concat(r2.items.filter(i => isImg(i.name)).map(i => i.path)); } }
     const w = await L.get('/api/wallpapers');
     const walls = w.items.filter(x => !x.name.startsWith('user:')).map(x => x.url);
-    $('#gal').innerHTML = `<h2>${L.esc(tr('photos.pictures', 'Pictures'))}</h2>${mine.length ? `<div class="grid">${mine.map((p, i) => `<div data-g="m" data-i="${i}" style="animation-delay:${Math.min(i, 10) * 12}ms"><img loading="lazy" src="/api/fs/thumb?path=${encodeURIComponent(p)}"></div>`).join('')}</div>` : `<div class="card empty">${L.esc(tr('photos.empty', 'Pictures and screenshots you save show up here.'))}</div>`}
-      <h2 style="margin-top:22px">${L.esc(tr('photos.wallpapers', 'LuminaOS wallpapers'))}</h2><div class="grid">${walls.map((p, i) => `<div data-g="w" data-i="${i}" style="animation-delay:${Math.min(i, 10) * 14}ms"><img loading="lazy" src="${p}"></div>`).join('')}</div>`;
+    $('#gal').innerHTML = `<h2>${L.esc(tr('photos.pictures', 'Pictures'))}</h2>${mine.length ? `<div class="grid">${mine.map((p, i) => `<div data-g="m" data-i="${i}" style="animation-delay:${Math.min(i, 10) * 12}ms"><img alt="" loading="lazy" src="/api/fs/thumb?path=${encodeURIComponent(p)}"></div>`).join('')}</div>` : `<div class="card empty">${L.esc(tr('photos.empty', 'Pictures and screenshots you save show up here.'))}</div>`}
+      <h2 style="margin-top:22px">${L.esc(tr('photos.wallpapers', 'LuminaOS wallpapers'))}</h2><div class="grid">${walls.map((p, i) => `<div data-g="w" data-i="${i}" style="animation-delay:${Math.min(i, 10) * 14}ms"><img alt="" loading="lazy" src="${p}"></div>`).join('')}</div>`;
     $('#gal').querySelectorAll('[data-g]').forEach(d => d.onclick = () => open(d.dataset.g === 'm' ? mine : walls, +d.dataset.i));
   } catch (e) {
     $('#gal').innerHTML = L.ui.error(tr('photos.load_failed', 'Could not load your photos.') + ' ' + ((e && e.message) || tr('photos.load_hint', 'Check that Pictures is accessible and try again.')));
@@ -62,14 +62,14 @@ async function openPath(p) {
 }
 function open(l, i) {
   list = l; idx = i; $('#col').classList.add('viewing'); $('#back').style.display = ''; $('#vtools').style.display = 'flex';
-  $('#strip').innerHTML = list.map((p, k) => `<img data-k="${k}" loading="lazy" src="${p.startsWith('/ui/') ? p : '/api/fs/thumb?path=' + encodeURIComponent(p)}">`).join('');
+  $('#strip').innerHTML = list.map((p, k) => `<img data-k="${k}" loading="lazy" alt="Photo ${k + 1}" src="${p.startsWith('/ui/') ? p : '/api/fs/thumb?path=' + encodeURIComponent(p)}">`).join('');
   $('#strip').querySelectorAll('img').forEach(im => im.onclick = () => { idx = +im.dataset.k; load(); });
   load();
 }
 function load() {
   const p = list[idx], im = $('#img'); zoom = 0; rot = 0; pan = [0, 0];
   im.classList.remove('enter'); im.onload = () => { fit(); void im.offsetWidth; im.classList.add('enter'); };
-  im.src = src(p); const n = decodeURIComponent(p.split('/').pop());
+  im.src = src(p); const n = decodeURIComponent(p.split('/').pop()); im.alt = n;
   $('#ttl').textContent = n + '  ·  ' + tr('photos.of_n', '{i} of {n}', { i: idx + 1, n: list.length }); LWin.setTitle(tr('photos.title_n', '{name} - Photos', { name: n }));
   $('#strip').querySelectorAll('img').forEach(x => x.classList.toggle('on', +x.dataset.k === idx));
   const on = $('#strip .on'); on && on.scrollIntoView({ inline: 'center', behavior: (L.motion && L.motion.on()) ? 'smooth' : 'auto' });

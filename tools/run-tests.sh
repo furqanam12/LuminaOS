@@ -127,5 +127,8 @@ run_suite node tools/test-performance.js
 echo "==> Built-in app page tests (LUMI-21 audit fixes)"
 run_suite "$PY" tools/test-apps.py
 
+echo "==> Accessibility audit (labels, roles, alt text, keyboard layer)"
+run_suite "$PY" tools/a11y-audit.py
+
 echo "==> All local tests passed"
 echo "==> Total: $TOTAL checks passed across $SUITES suites"

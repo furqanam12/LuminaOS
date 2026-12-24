@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html class="dark"><head><meta charset="utf-8"><title data-i18n="maintenance">Maintenance &amp; Recovery</title>
+<html class="dark" lang="en" dir="ltr"><head><meta charset="utf-8"><title data-i18n="maintenance">Maintenance &amp; Recovery</title>
 <link rel="stylesheet" href="/ui/css/lumina.css"><link rel="stylesheet" href="/ui/css/window.css">
 <style>
   .wrap { display: flex; flex-direction: column; height: 100%; background: var(--bg-win); }
@@ -23,7 +23,7 @@
   .prog.on { display: block; animation: slideUp 200ms var(--ease-enter) backwards; }
   .prog .top { display: flex; justify-content: space-between; gap: 10px; align-items: center; font-size: 12.5px; margin-bottom: 7px; }
   .bar { height: 7px; border-radius: 4px; background: rgba(128,128,128,.22); overflow: hidden; }
-  .bar i { display: block; height: 100%; width: 100%; background: var(--accent); border-radius: 4px; transform-origin: left center; transform: scaleX(var(--p, 0)); transition: transform 250ms var(--ease-standard); }
+  .bar i { display: block; height: 100%; width: 100%; background: var(--accent-solid, var(--accent)); border-radius: 4px; transform-origin: left center; transform: scaleX(var(--p, 0)); transition: transform 250ms var(--ease-standard); }
   .bar.indet i { width: 35%; transform: none; animation: slide 1.2s ease-in-out infinite alternate; }
   @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(190%); } }
   .prog .meta { font-size: 11.5px; color: var(--fg-2); margin-top: 6px; display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
@@ -47,7 +47,7 @@
       <div class="destrow">
         <label for="dest" class="muted" style="font-size:12px" data-i18n="maintenance.save_to">Save to</label>
         <input class="input" id="dest" type="text" spellcheck="false" aria-label="Backup destination path" data-i18n-aria="maintenance.backup_destination_path_aria">
-        <button class="btn primary" id="mkb" type="button"></button>
+        <button class="btn primary" id="mkb" type="button" aria-label="Create backup"></button>
         <button class="btn" id="rst" type="button" data-i18n="maintenance.restore_from_file">Restore from file…</button>
       </div>
       <div class="prog" id="prog" aria-live="polite">
@@ -76,9 +76,9 @@
     <div class="h2" id="h-rescue"></div>
     <div class="card" style="padding:12px 14px">
       <div class="rowbtns">
-        <button class="btn" id="open-rescue" type="button"></button>
-        <button class="btn" id="diag" type="button"></button>
-        <button class="btn" id="open-sec" type="button"></button>
+        <button class="btn" id="open-rescue" type="button" aria-label="Open Lumina Rescue"></button>
+        <button class="btn" id="diag" type="button" aria-label="Export diagnostics"></button>
+        <button class="btn" id="open-sec" type="button" aria-label="Security Centre"></button>
       </div>
     </div>
   </div>

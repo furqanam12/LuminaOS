@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html class="dark"><head><meta charset="utf-8"><title data-i18n="files.file_explorer">File Explorer</title>
+<html class="dark" lang="en" dir="ltr"><head><meta charset="utf-8"><title data-i18n="files.file_explorer">File Explorer</title>
 <link rel="stylesheet" href="/ui/css/lumina.css"><link rel="stylesheet" href="/ui/css/window.css">
 <style>
 .tabs { display: flex; align-items: flex-end; gap: 2px; align-self: stretch; padding-top: 6px; min-width: 0; }
@@ -145,7 +145,7 @@ async function loadSplit() {
 }
 function renderSplit() {
   const ct = $('#ct2');
-  ct.innerHTML = splitItems.length ? `<div class="grid">${splitItems.map((it, i) => `<div class="it" data-i="${i}"><img src="${iconFor(it)}"><span>${L.esc(it.name)}</span></div>`).join('')}</div>` : '<div class="empty">This folder is empty.</div>';
+  ct.innerHTML = splitItems.length ? `<div class="grid">${splitItems.map((it, i) => `<div class="it" data-i="${i}"><img alt="" src="${iconFor(it)}"><span>${L.esc(it.name)}</span></div>`).join('')}</div>` : '<div class="empty">This folder is empty.</div>';
   ct.querySelectorAll('[data-i]').forEach(el => {
     const it = splitItems[+el.dataset.i];
     el.ondblclick = () => { if (it.dir) { splitPath = it.path; loadSplit(); } else L.post('/api/fs/open', { path: it.path }); };
@@ -201,7 +201,7 @@ function renderSide() {
   const p = T().path;
   const fav = PLACES.filter(x => x.icon !== 'trash');
   let h = `<div class="nav ${p === 'home:' ? 'on' : ''}" data-p="home:">${L.icon('home')}<span>Home</span></div>
-    <div class="h">Favourites</div>` + fav.map(f => `<div class="nav ${p === f.path ? 'on' : ''}" data-p="${L.esc(f.path)}"><img src="${folderIcon(f.icon)}"><span>${f.name === 'Home' ? 'My files' : L.esc(f.name)}</span></div>`).join('')
+    <div class="h">Favourites</div>` + fav.map(f => `<div class="nav ${p === f.path ? 'on' : ''}" data-p="${L.esc(f.path)}"><img alt="" src="${folderIcon(f.icon)}"><span>${f.name === 'Home' ? 'My files' : L.esc(f.name)}</span></div>`).join('')
     + `<div class="h">Drives</div>` + DRIVES.map(d => {
       const pct = d.size ? Math.round((d.used / (d.used + d.free || d.size)) * 100) : 0;
       return `<div class="nav ${p === d.mount ? 'on' : ''}" data-p="${L.esc(d.mount || '')}" data-dev="${L.esc(d.dev)}">${L.icon(d.removable ? 'usb' : 'drive')}<span>${L.esc(d.mount === '/' ? 'This computer' : d.name)}</span></div>
@@ -247,12 +247,12 @@ function editSplitAddress() {
 }
 function renderToolbar() {
   const real = T().path.startsWith('/'), inTrash = T().path === TRASH, n = selected.size;
-  const b = (id, ic, label, dis, tip) => `<button class="btn ghost" id="${id}" ${dis ? 'disabled' : ''} title="${tip || label || ''}">${L.icon(ic)}${label ? `<span>${label}</span>` : ''}</button>`;
+  const b = (id, ic, label, dis, tip) => `<button class="btn ghost" id="${id}" ${dis ? 'disabled' : ''} title="${tip || label || ''}" aria-label="${tip || label || id}">${L.icon(ic)}${label ? `<span>${label}</span>` : ''}</button>`;
   $('#tbar').innerHTML = b('tundo', 'undo', '', !undoStack.length, 'Undo (Ctrl+Z)') + b('tredo', 'redo', '', !redoStack.length, 'Redo (Ctrl+Shift+Z)') + '<div class="tsep"></div>'
     + b('tnew', 'plus', 'New', !real || inTrash) + '<div class="tsep"></div>'
     + b('tcut', 'cut', '', !n, 'Cut (Ctrl+X)') + b('tcopy', 'copy', '', !n, 'Copy (Ctrl+C)') + b('tpaste', 'paste', '', !clip || !real, 'Paste (Ctrl+V)')
     + b('tren', 'rename', '', n !== 1, 'Rename (F2)') + b('tdel', 'trash', '', !n, inTrash ? 'Delete permanently' : 'Move to Trash (Del)') + b('tsplit', 'layout', '', !real, 'Toggle split view') + '<div class="tsep"></div>'
-    + b('tsort', 'sort', 'Sort') + b('tview', view === 'grid' ? 'grid' : 'list', 'View') + b('tmore', 'more', '')
+    + b('tsort', 'sort', 'Sort') + b('tview', view === 'grid' ? 'grid' : 'list', 'View') + b('tmore', 'more', '', false, 'More actions')
     + (inTrash ? b('tempty', 'trash', 'Empty Trash') : '') + '<div style="flex:1"></div>' + b('tdet', 'info', 'Details');
   const on = (id, f) => { const e = document.getElementById(id); if (e) e.onclick = f; };
   on('tnew', e => { const r = e.currentTarget.getBoundingClientRect(); L.menu(r.left, r.bottom + 4, [
@@ -309,14 +309,14 @@ async function renderHome() {
   ct.innerHTML = `<div class="page-in"><div class="greet">${g}, ${L.esc(name.split(' ')[0])}</div>
     <div class="muted" style="margin-bottom:18px">${new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</div>
     <div class="h2" style="display:flex;align-items:center;gap:8px">${L.icon('star')} Quick access</div>
-    <div class="qa">${qa.map((q, i) => `<div class="tile" data-p="${L.esc(q.path)}" style="animation-delay:${Math.min(i, 8) * 20}ms"><img src="${folderIcon(q.icon)}"><b>${q.name === 'Home' ? 'My files' : L.esc(q.name)}</b><small>${q.name === 'Home' ? 'Your own folder' : L.esc(q.name) + ' folder'}</small></div>`).join('')}
-      <div class="tile" data-p="computer:" style="animation-delay:${Math.min(qa.length, 8) * 20}ms"><img src="/ui/img/apps/disks.svg"><b>This PC</b><small>Drives and devices</small></div></div>
+    <div class="qa">${qa.map((q, i) => `<div class="tile" data-p="${L.esc(q.path)}" style="animation-delay:${Math.min(i, 8) * 20}ms"><img alt="" src="${folderIcon(q.icon)}"><b>${q.name === 'Home' ? 'My files' : L.esc(q.name)}</b><small>${q.name === 'Home' ? 'Your own folder' : L.esc(q.name) + ' folder'}</small></div>`).join('')}
+      <div class="tile" data-p="computer:" style="animation-delay:${Math.min(qa.length, 8) * 20}ms"><img alt="" src="/ui/img/apps/disks.svg"><b>This PC</b><small>Drives and devices</small></div></div>
     <div class="h2" style="display:flex;align-items:center;gap:8px">${L.icon('clock')} Recent</div><div class="card recent" id="rec"><div class="empty">${L.icon('clock')} Files you open will show up here.</div></div></div>`;
   ct.querySelectorAll('.tile').forEach(t => t.onclick = () => go(t.dataset.p));
   items = [];
   const rec = await L.get('/api/fs/recent', { limit: 8 });
   if (rec.length) {
-    $('#rec').innerHTML = rec.map(r => `<div class="r" data-p="${L.esc(r.path)}"><img src="${fileIcon(r)}"><span>${L.esc(r.name)}</span><span class="muted">${L.esc(r.path.replace(HOME, '~').replace(/\/[^/]+$/, ''))}</span><span class="muted" style="width:110px;text-align:right">${new Date(r.modified).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span></div>`).join('');
+    $('#rec').innerHTML = rec.map(r => `<div class="r" data-p="${L.esc(r.path)}"><img alt="" src="${fileIcon(r)}"><span>${L.esc(r.name)}</span><span class="muted">${L.esc(r.path.replace(HOME, '~').replace(/\/[^/]+$/, ''))}</span><span class="muted" style="width:110px;text-align:right">${new Date(r.modified).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span></div>`).join('');
     $('#rec').querySelectorAll('.r').forEach(r => r.ondblclick = () => L.post('/api/fs/open', { path: r.dataset.p }));
   }
   $('#sb').textContent = (qa.length + 1) + ' items in Quick access';
@@ -325,7 +325,7 @@ function renderComputer() {
   const ct = $('#ct');
   ct.innerHTML = `<div class="page-in"><div class="h2">Devices and drives</div><div class="qa" style="grid-template-columns:repeat(auto-fill,minmax(260px,1fr))">${DRIVES.map((d, i) => {
     const tot = d.used + d.free || d.size, pct = tot ? Math.round(d.used / tot * 100) : 0;
-    return `<div class="tile" data-i="${i}" style="display:flex;gap:12px;align-items:center;animation-delay:${Math.min(i, 8) * 20}ms"><img src="/ui/img/apps/drive.svg" style="margin:0"><div style="flex:1"><b>${L.esc(d.mount === '/' ? 'This computer' : d.name)}</b>
+    return `<div class="tile" data-i="${i}" style="display:flex;gap:12px;align-items:center;animation-delay:${Math.min(i, 8) * 20}ms"><img alt="" src="/ui/img/apps/drive.svg" style="margin:0"><div style="flex:1"><b>${L.esc(d.mount === '/' ? 'This computer' : d.name)}</b>
       ${d.mount ? `<div class="progress" style="margin:6px 0"><i style="display:block;height:100%;width:${pct}%;background:var(--accent)"></i></div><small>${L.bytes(d.free)} free of ${L.bytes(tot)} · ${d.fs}</small>` : `<small>${L.bytes(d.size)} · ${d.fs} · Click to mount</small>`}</div></div>`;
   }).join('') || '<div class="empty">No drives found</div>'}</div></div>`;
   ct.querySelectorAll('.tile').forEach(t => t.onclick = async () => {
@@ -347,10 +347,10 @@ function renderItems() {
   if (!list.length) { ct.innerHTML = `<div class="empty" style="padding-top:80px">${T().path === TRASH ? 'Trash is empty' : q ? 'No items match your search.' : 'This folder is empty.'}</div>`; status(); return; }
   if (view === 'grid') {
     ct.innerHTML = `<div class="grid">${shown.map((it, i) => `<div class="it" data-i="${i}" style="animation-delay:${Math.min(i, 8) * 14}ms" draggable="true">
-      <img src="${isImg(it) ? '/api/fs/thumb?path=' + encodeURIComponent(it.path) : iconFor(it)}" class="${isImg(it) ? 'th' : ''}" loading="lazy"><span>${L.esc(it.name)}</span></div>`).join('')}</div>${more}`;
+      <img alt="" src="${isImg(it) ? '/api/fs/thumb?path=' + encodeURIComponent(it.path) : iconFor(it)}" class="${isImg(it) ? 'th' : ''}" loading="lazy"><span>${L.esc(it.name)}</span></div>`).join('')}</div>${more}`;
   } else {
     ct.innerHTML = `<table class="list"><thead><tr><th style="width:45%">Name</th><th>Date modified</th><th>Type</th><th style="text-align:right">Size</th></tr></thead><tbody>${shown.map((it, i) =>
-      `<tr class="it-row" data-i="${i}" draggable="true"><td><img src="${iconFor(it)}">${L.esc(it.name)}</td><td class="muted">${it.mtime ? new Date(it.mtime * 1000).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' }) : ''}</td>
+      `<tr class="it-row" data-i="${i}" draggable="true"><td><img alt="" src="${iconFor(it)}">${L.esc(it.name)}</td><td class="muted">${it.mtime ? new Date(it.mtime * 1000).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' }) : ''}</td>
       <td class="muted">${it.dir ? 'File folder' : L.esc((it.mime || '').split('/').pop())}</td><td class="muted" style="text-align:right">${it.dir ? '' : L.bytes(it.size)}</td></tr>`).join('')}</tbody></table>${more}`;
   }
   const lm = $('#loadmore');
@@ -392,7 +392,7 @@ function renderDet() {
   const s = selItems();
   if (s.length !== 1) { d.innerHTML = `<div class="empty">${s.length ? s.length + ' items selected' : 'Select a file to see its details.'}</div>`; return; }
   const it = s[0];
-  d.innerHTML = `<img src="${isImg(it) ? '/api/fs/thumb?path=' + encodeURIComponent(it.path) : iconFor(it)}"><div style="font-weight:600;margin-bottom:12px;word-break:break-all">${L.esc(it.name)}</div>
+  d.innerHTML = `<img alt="" src="${isImg(it) ? '/api/fs/thumb?path=' + encodeURIComponent(it.path) : iconFor(it)}"><div style="font-weight:600;margin-bottom:12px;word-break:break-all">${L.esc(it.name)}</div>
     <dl><dt>Type</dt><dd>${it.dir ? 'File folder' : L.esc(it.mime)}</dd>${it.dir ? '' : `<dt>Size</dt><dd>${L.bytes(it.size)}</dd>`}
     <dt>Modified</dt><dd>${it.mtime ? new Date(it.mtime * 1000).toLocaleString('en-GB') : '-'}</dd><dt>Location</dt><dd>${L.esc(it.path.replace(/\/[^/]+$/, '').replace(HOME, '~'))}</dd></dl>`;
 }

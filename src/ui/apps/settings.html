@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html class="dark"><head><meta charset="utf-8"><title data-i18n="settings">Settings</title>
+<html class="dark" lang="en" dir="ltr"><head><meta charset="utf-8"><title data-i18n="settings">Settings</title>
 <link rel="stylesheet" href="/ui/css/lumina.css"><link rel="stylesheet" href="/ui/css/window.css">
 <style>
 .side { width: 290px; padding: 4px 14px 14px; }
@@ -420,7 +420,7 @@ const PAGES = {
   },
   async about(pg) {
     const s = SYS;
-    pg.innerHTML = head() + `<div class="hero"><img src="/ui/img/apps/logo.svg" style="width:64px;height:64px"><div><h2>${L.esc(s.hostname)}</h2><div class="muted">${L.esc(s.product || 'Virtual machine')}</div><a class="lnk" id="ren">Rename this PC</a></div></div>
+    pg.innerHTML = head() + `<div class="hero"><img alt="" src="/ui/img/apps/logo.svg" style="width:64px;height:64px"><div><h2>${L.esc(s.hostname)}</h2><div class="muted">${L.esc(s.product || 'Virtual machine')}</div><a class="lnk" id="ren">Rename this PC</a></div></div>
       <div class="h2">Device specifications</div><div class="card"><dl class="kv"><dt>Device name</dt><dd>${L.esc(s.hostname)}</dd><dt>Processor</dt><dd>${L.esc(s.cpu)} (${s.cores} cores)</dd>
       <dt>Installed RAM</dt><dd>${L.bytes(s.mem)}</dd><dt>Graphics</dt><dd>${L.esc(s.gpu || 'Unknown')}</dd><dt>Storage</dt><dd>${L.bytes(s.disk)}</dd><dt>System type</dt><dd>64-bit operating system, ${s.arch}</dd>
       <dt>Manufacturer</dt><dd>${L.esc(s.vendor || '-')}</dd></dl></div>
@@ -527,7 +527,7 @@ const PAGES = {
   },
   async walls(pg) {
     const w = await L.get('/api/wallpapers');
-    pg.innerHTML = head() + `<div class="walls">${w.items.map((x, i) => `<div class="wall ${S().wallpaper === x.name ? 'on' : ''}" data-n="${L.esc(x.name)}" style="animation-delay:${Math.min(i, 8) * 14}ms"><img src="${x.url}" loading="lazy"></div>`).join('')}</div>
+    pg.innerHTML = head() + `<div class="walls">${w.items.map((x, i) => `<div class="wall ${S().wallpaper === x.name ? 'on' : ''}" data-n="${L.esc(x.name)}" style="animation-delay:${Math.min(i, 8) * 14}ms"><img alt="" src="${x.url}" loading="lazy"></div>`).join('')}</div>
       <div style="margin-top:14px;display:flex;gap:8px"><button class="btn" id="browse">${I('folder')} Browse photos</button></div>
       <div class="h2">Photo credits</div><div class="credit">${(w.credits || []).map(c => `<div><b>${L.esc((c.title || c.file).replace(/^File:/, "").replace(/\.jpe?g$/i, ""))}</b> by ${L.esc(c.artist || c.author)} · ${L.esc(c.license)} · <a href="${L.esc(c.source || c.url)}" target="_blank">Wikimedia Commons</a></div>`).join('')}</div>`;
     pg.querySelectorAll('.wall').forEach(t => t.onclick = async () => {
@@ -554,7 +554,7 @@ const PAGES = {
     on('wd', 'change', e => L.setSettings({ widgets: e.target.checked }));
     const apps = await L.get('/api/apps');
     const draw = () => { $('#pins').innerHTML = (S().pinned || []).map(id => { const a = apps.find(x => x.id === id) || { id, name: id };
-      return `<div class="row" style="border:0;margin:0;background:transparent"><img src="${L.appIcon(a)}"><div class="rt"><b>${L.esc(a.name)}</b></div><button class="icon-btn" data-un="${L.esc(id)}" title="Unpin">${I('x')}</button></div>`; }).join('');
+      return `<div class="row" style="border:0;margin:0;background:transparent"><img alt="" src="${L.appIcon(a)}"><div class="rt"><b>${L.esc(a.name)}</b></div><button class="icon-btn" data-un="${L.esc(id)}" title="Unpin">${I('x')}</button></div>`; }).join('');
       $('#pins').querySelectorAll('[data-un]').forEach(b => b.onclick = () => { L.setSettings({ pinned: S().pinned.filter(x => x !== b.dataset.un) }); draw(); }); };
     draw();
   },
@@ -644,7 +644,7 @@ const PAGES = {
       <div class="h2" style="display:flex;align-items:center">Installed apps <span style="flex:1"></span><div class="search" style="width:240px;height:30px"><span>${I('search')}</span><input id="af" placeholder="Search apps"></div></div><div id="al" class="applist"></div>`;
     on('open-store', 'click', () => L.app('store'));
     const apps = await L.get('/api/apps');
-    const draw = q => { $('#al').innerHTML = apps.filter(a => !q || a.name.toLowerCase().includes(q)).map(a => row('', `<span style="display:flex;align-items:center;gap:12px"><img src="${L.appIcon(a)}">${L.esc(a.name)}</span>`,
+    const draw = q => { $('#al').innerHTML = apps.filter(a => !q || a.name.toLowerCase().includes(q)).map(a => row('', `<span style="display:flex;align-items:center;gap:12px"><img alt="" src="${L.appIcon(a)}">${L.esc(a.name)}</span>`,
       L.esc(a.comment || a.generic || a.id), `<span class="pill">${a.world === 'windows' ? 'Windows' : a.world === 'android' ? 'Android' : a.lumina ? 'LuminaOS' : 'Linux'}</span><button class="icon-btn" data-m="${L.esc(a.id)}">${I('more')}</button>`)).join(''); 
       $('#al').querySelectorAll('[data-m]').forEach(b => b.onclick = e => { const id = b.dataset.m; L.menu(e.clientX, e.clientY, [{ label: 'Open', icon: 'external', action: () => L.launch(id) },
         { label: 'Pin to dock', icon: 'pin', action: () => L.setSettings({ pinned: [...new Set([...(S().pinned || []), id])] }) },
