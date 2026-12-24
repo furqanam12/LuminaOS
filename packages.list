@@ -186,7 +186,8 @@ binfmt-support
 
 # Session lock (trusted LightDM greeter locker), Urdu/Arabic fonts, accessibility,
 # brightness control and screenshot OCR used by Settings / AI / Snip.
-fonts-noto-nastaliq-urdu
+# Debian 13 ships NotoNastaliqUrdu-Regular/Bold inside fonts-noto-core
+# (fonts-noto-nastaliq-urdu is an Ubuntu-only package name).
 fonts-noto-core
 onboard
 brightnessctl
