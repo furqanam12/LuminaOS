@@ -251,9 +251,14 @@ class PerformanceTests(unittest.TestCase):
             self.assertEqual({c[c.index("-p") + 1] for c in commands}, {
                 "/general/show_frame_shadow", "/general/show_popup_shadow", "/general/show_dock_shadow",
             })
+            expected = {
+                "/general/show_frame_shadow": str(enabled).lower(),
+                "/general/show_popup_shadow": str(enabled).lower(),
+                "/general/show_dock_shadow": "false",
+            }
             for command in commands:
                 self.assertEqual(command[:4], ["xfconf-query", "-c", "xfwm4", "-p"])
-                self.assertEqual(command[-5:], ["-n", "-t", "bool", "-s", str(enabled).lower()])
+                self.assertEqual(command[-5:], ["-n", "-t", "bool", "-s", expected[command[4]]])
                 self.assertNotIn("use_compositing", " ".join(command))
         self.api["sh"].reset_mock()
         with patch.object(shutil, "which", return_value=None):
@@ -265,10 +270,18 @@ class PerformanceTests(unittest.TestCase):
         node = next(n for n in TREE.body if isinstance(n, ast.FunctionDef) and n.name == "apply_native_theme")
         original = self.api["apply_native_theme"]
         exec(compile(ast.Module(body=[node], type_ignores=[]), str(API), "exec"), self.api)
-        with patch.object(shutil, "which", return_value="mock-xfconf-query"):
-            self.settings({"perfShadows": False})
-        self.assertEqual(self.api["sh"].call_count, 3)
-        self.assertTrue(all("shadow" in c.args[0][4] for c in self.api["sh"].call_args_list))
+        for enabled in (False, True):
+            self.api["sh"].reset_mock()
+            with patch.object(shutil, "which", return_value="mock-xfconf-query"):
+                self.settings({"perfShadows": enabled})
+            self.assertEqual(self.api["sh"].call_count, 3)
+            self.assertTrue(all("shadow" in c.args[0][4] for c in self.api["sh"].call_args_list))
+            values = {c.args[0][4]: c.args[0][-1] for c in self.api["sh"].call_args_list}
+            self.assertEqual(values, {
+                "/general/show_frame_shadow": str(enabled).lower(),
+                "/general/show_popup_shadow": str(enabled).lower(),
+                "/general/show_dock_shadow": "false",
+            })
         self.api["apply_native_theme"] = original
 
     def test_shell_startup_explicitly_applies_saved_shadows(self):

@@ -576,16 +576,24 @@ _shadow_lock = threading.Lock()
 
 
 def apply_window_shadows():
-    """Restore saved shadow settings without disabling the compositor."""
+    """Restore saved shadow settings without disabling the compositor.
+
+    show_dock_shadow is always false: the dock and topbar are DOCK-type
+    windows, and xfwm4's dock shadow paints a screen-wide horizontal band at
+    the dock window's top edge (and under the topbar).  The dock draws its
+    own glass shadow in CSS.
+    """
     if not shutil.which("xfconf-query"):
         return
     with _shadow_lock:
         value = "true" if get_settings().get("perfShadows", True) else "false"
         if os.environ.get("LUMINA_SAFE_MODE") == "1":
             value = "false"
-        for prop in ("show_frame_shadow", "show_popup_shadow", "show_dock_shadow"):
+        for prop, prop_value in (("show_frame_shadow", value),
+                                 ("show_popup_shadow", value),
+                                 ("show_dock_shadow", "false")):
             sh(["xfconf-query", "-c", "xfwm4", "-p", "/general/" + prop,
-                "-n", "-t", "bool", "-s", value], timeout=2)
+                "-n", "-t", "bool", "-s", prop_value], timeout=2)
 
 def apply_native_theme(s, patch):
     """Keep GTK / xfwm4 (native apps) in sync with the Lumina theme."""
