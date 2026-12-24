@@ -2776,12 +2776,16 @@ def pointer_status():
                 return d["props"][prop]
         return None
 
+    try:
+        ptr_val = int(s.get("pointer", 0) or 0)
+    except (TypeError, ValueError):
+        ptr_val = 0
     return {
         "ok": True,
         "available": bool(devs),
         "touchpad": bool(touchpads),
         "devices": [{"id": d["id"], "name": d["name"], "touchpad": d["touchpad"]} for d in devs],
-        "pointer": int(s.get("pointer", 0) or 0),
+        "pointer": ptr_val,
         "tapToClick": bool(s.get("touchpadTap", True)),
         "naturalScroll": bool(s.get("touchpadNaturalScroll", False)),
         "disableWhileTyping": bool(s.get("touchpadDwt", True)),
