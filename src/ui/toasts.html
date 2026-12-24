@@ -42,6 +42,16 @@ function iconUrl(n) {
   return '/ui/img/apps/logo.svg';
 }
 function hit() { setTimeout(() => L.hit('.toast'), 30); }
+/* The shell maps the toast window only while a banner is on screen: a mapped
+   transparent 400x974 window is blended on every repaint of the widgets under
+   it. */
+let lastCount = -1;
+function syncCount() {
+  const n = [...stack.children].filter(x => !x.classList.contains('out')).length;
+  if (n === lastCount) return;
+  lastCount = n;
+  L.native('toasts', { count: n });
+}
 function shiftUp(el, delta) {
   if (!delta) return;
   el.animate([{ transform: `translateY(${delta}px)` }, { transform: 'none' }],
@@ -81,7 +91,7 @@ function show(n) {
       if (removed) return; removed = true;
       t.remove();
       sibs.forEach(x => shiftUp(x, before.get(x) - x.getBoundingClientRect().top));
-      hit(); trim();
+      hit(); trim(); syncCount();
     };
     t.addEventListener('transitionend', finish, { once: true });
     setTimeout(finish, 220);
@@ -142,6 +152,7 @@ function show(n) {
   const old = [...stack.children];
   const before = new Map(old.map(x => [x, x.getBoundingClientRect().top]));
   stack.prepend(t);
+  syncCount();
   old.forEach(x => shiftUp(x, before.get(x) - x.getBoundingClientRect().top));
   while (stack.children.length > 5) {
     const oldest = [...stack.children].filter(x => x !== t && !x.classList.contains('out')).pop();
@@ -151,7 +162,7 @@ function show(n) {
   arm(); hit(); trim();
 }
 L.on('notification', d => { if (!d.silent) show(d.n); });
-L.on('ui', m => { if (m.cmd === 'overlay-state' && m.mode === 'notifications') { stack.innerHTML = ''; hit(); } });
+L.on('ui', m => { if (m.cmd === 'overlay-state' && m.mode === 'notifications') { stack.innerHTML = ''; hit(); syncCount(); } });
 L.on('reshape', () => { L._lastHit = null; hit(); });
 L.init();
 </script></body></html>

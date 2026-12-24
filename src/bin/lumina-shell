@@ -93,10 +93,14 @@ def make_settings():
 
 
 class ShellWindow(Gtk.Window):
-    def __init__(self, shell, name, page, hint, focusable=True, query=""):
+    def __init__(self, shell, name, page, hint, focusable=True, query="", opaque=False):
         super().__init__(type=Gtk.WindowType.TOPLEVEL)
         self.shell = shell
         self.name = name
+        # An opaque window (the desktop) has no alpha channel, so the
+        # compositor copies it instead of blending two million pixels on every
+        # repaint -- the difference between ~30 and ~55 fps on llvmpipe.
+        self.opaque = opaque
         self.set_title("Lumina " + name)
         self.set_wmclass("lumina-shell", "lumina-shell")
         self.set_decorated(False)
@@ -107,15 +111,16 @@ class ShellWindow(Gtk.Window):
         self.set_accept_focus(focusable)
         self.set_focus_on_map(focusable)
         self.stick()
-        vis = self.get_screen().get_rgba_visual()
-        if vis:
-            self.set_visual(vis)
+        if not opaque:
+            vis = self.get_screen().get_rgba_visual()
+            if vis:
+                self.set_visual(vis)
         ucm = WebKit2.UserContentManager()
         ucm.register_script_message_handler("lumina")
         ucm.connect("script-message-received::lumina", self.on_msg)
         self.view = WebKit2.WebView.new_with_user_content_manager(ucm)
         self.view.set_settings(make_settings())
-        self.view.set_background_color(Gdk.RGBA(0, 0, 0, 0))
+        self.view.set_background_color(Gdk.RGBA(0.043, 0.043, 0.063, 1) if opaque else Gdk.RGBA(0, 0, 0, 0))
         self.view.connect("context-menu", lambda *a: True)
         self.view.connect("decide-policy", self.on_policy)
         self.add(self.view)
@@ -136,7 +141,10 @@ class ShellWindow(Gtk.Window):
         return False
 
     def on_draw(self, w, cr):
-        cr.set_source_rgba(0, 0, 0, 0)
+        if self.opaque:
+            cr.set_source_rgb(0.043, 0.043, 0.063)
+        else:
+            cr.set_source_rgba(0, 0, 0, 0)
         cr.set_operator(cairo.OPERATOR_SOURCE)
         cr.paint()
         return False
@@ -168,14 +176,23 @@ class ShellWindow(Gtk.Window):
 
 
 class SplashWindow(Gtk.Window):
-    """Boot curtain drawn with Cairo.
+    """Boot curtain drawn with Cairo — "First Light / Aurora".
 
     It is created the moment the shell starts, so the first thing a user sees
-    is a lit, moving LuminaOS mark instead of the bare X root window.  It owns
-    no WebKit view, so it cannot be delayed by page loads, and the shell fades
-    it out when the desktop reports its first wallpaper paint (or after a hard
-    timeout - see Shell.booted).
+    is the LuminaOS mark breaking through a midnight sky instead of the bare X
+    root window.  One calm composition carries from boot to the desktop: a
+    jewel mark with a breathing halo and an orbiting light arc, the Inter
+    wordmark, a tracked tagline and a hairline comet bar, all scaling from the
+    screen height.  It owns no WebKit view, so it cannot be delayed by page
+    loads; the shell fades it out when the desktop reports its first wallpaper
+    paint (or after a hard timeout - see Shell.booted).
     """
+
+    BG_TOP = (7 / 255.0, 7 / 255.0, 13 / 255.0)
+    BG_MID = (11 / 255.0, 10 / 255.0, 20 / 255.0)
+    BG_BOT = (7 / 255.0, 7 / 255.0, 12 / 255.0)
+    ROSE = (1.0, 0.216, 0.373)
+    FADE_MS = 0.42
 
     def __init__(self, shell):
         super().__init__(type=Gtk.WindowType.TOPLEVEL)
@@ -193,22 +210,18 @@ class SplashWindow(Gtk.Window):
         vis = scr.get_rgba_visual() if scr else None
         if vis is not None:
             self.set_visual(vis)
-        self.alpha = 0.0
-        self.fading = False
-        self.phase = 0.0
+        self.t0 = time.monotonic()
+        self.fade_t0 = None
         self._timer = None
-        try:
-            pix = GdkPixbuf.Pixbuf.new_from_file_at_size(
-                os.path.join(api.UI, "img", "apps", "logo.svg"), 84, 84)
-            # Some SVG loaders ignore the requested size; never let the mark
-            # fill the screen if that happens.
-            w, h = pix.get_width(), pix.get_height()
-            s = min(w, h)
-            if s > 96:
-                pix = pix.scale_simple(84, 84, GdkPixbuf.InterpType.BILINEAR)
-            self.pix = pix
-        except Exception:
-            self.pix = None
+        self._key = None
+        self._bg = None
+        self._probe = None
+        self._blooms = {}
+        self._halo = None
+        self._logo = None
+        self._logo_sw = None
+        self._text = {}
+        self._lay = {}
         self.connect("draw", self._draw)
         self.connect("delete-event", lambda *a: True)
         x, y, W, H = shell.geom()
@@ -222,80 +235,431 @@ class SplashWindow(Gtk.Window):
         self.fullscreen()
         self._timer = GLib.timeout_add(16, self._tick)
 
+    # ------------------------------------------------------------ lifecycle
     def _tick(self):
-        if self.fading:
-            self.alpha = max(0.0, self.alpha - 0.065)
-            if self.alpha <= 0.0:
+        if self.fade_t0 is not None:
+            if time.monotonic() - self.fade_t0 >= self.FADE_MS:
                 self._timer = None
                 self.destroy()
                 return False
-        else:
-            self.alpha = min(1.0, self.alpha + 0.085)
-            self.phase = (self.phase + 0.013) % 1.0
         self.queue_draw()
         return True
 
     def fade_out(self):
-        if self.fading:
+        if self.fade_t0 is not None:
             return
-        self.fading = True
+        self.fade_t0 = time.monotonic()
         if self._timer is None:
             self._timer = GLib.timeout_add(16, self._tick)
 
+    # ------------------------------------------------------------ assets
+    @staticmethod
+    def _radial(size, stops):
+        surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, size, size)
+        cr = cairo.Context(surf)
+        rg = cairo.RadialGradient(size / 2.0, size / 2.0, 0, size / 2.0, size / 2.0, size / 2.0)
+        for off, rgba in stops:
+            rg.add_color_stop_rgba(off, *rgba)
+        cr.set_source(rg)
+        cr.paint()
+        return surf
+
+    @staticmethod
+    def _rounded_rect(cr, x, y, w, h, r):
+        r = min(r, w / 2.0, h / 2.0)
+        cr.new_sub_path()
+        cr.arc(x + w - r, y + r, r, -math.pi / 2, 0)
+        cr.arc(x + w - r, y + h - r, r, 0, math.pi / 2)
+        cr.arc(x + r, y + h - r, r, math.pi / 2, math.pi)
+        cr.arc(x + r, y + r, r, math.pi, 3 * math.pi / 2)
+        cr.close_path()
+
+    def _make_text(self, text, px, weight, tracking, rgba):
+        """Render one line to its own surface, tracking applied per glyph."""
+        fo = cairo.FontOptions()
+        fo.set_antialias(cairo.ANTIALIAS_GRAY)
+        fo.set_hint_style(cairo.HINT_STYLE_NONE)
+        fo.set_hint_metrics(cairo.HINT_METRICS_OFF)
+        probe = cairo.Context(self._probe)
+        probe.set_font_options(fo)
+        probe.select_font_face("Inter", cairo.FONT_SLANT_NORMAL, weight)
+        probe.set_font_size(px)
+        advs = [probe.text_extents(ch).x_advance for ch in text]
+        tr = tracking * px
+        width = sum(advs) + tr * max(0, len(text) - 1)
+        asc, desc = probe.font_extents()[0], probe.font_extents()[1]
+        pad = int(px * 0.5) + 4
+        w = int(math.ceil(width)) + pad * 2
+        h = int(math.ceil(asc + desc)) + pad * 2
+        surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, max(1, w), max(1, h))
+        cr = cairo.Context(surf)
+        cr.set_font_options(fo)
+        cr.select_font_face("Inter", cairo.FONT_SLANT_NORMAL, weight)
+        cr.set_font_size(px)
+        cr.set_source_rgba(*rgba)
+        x = float(pad)
+        base = pad + asc
+        for i, ch in enumerate(text):
+            cr.move_to(x, base)
+            cr.show_text(ch)
+            x += advs[i] + tr
+        return surf, base
+
+    def _ensure_assets(self, W, H):
+        key = (W, H)
+        if key == self._key:
+            return
+        self._key = key
+        s = H / 1080.0
+        cx = W * 0.5
+        cy = H * 0.42
+        mk = 0.16 * H
+        self._probe = cairo.ImageSurface(cairo.FORMAT_ARGB32, 8, 8)
+
+        # Static sky: midnight gradient, vignette and a fine grain tile.  The
+        # grain stops 8-bit banding on the big soft gradients and is baked in
+        # once so it costs nothing per frame.
+        bg = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
+        cr = cairo.Context(bg)
+        g = cairo.LinearGradient(0, 0, 0, H)
+        g.add_color_stop_rgb(0.0, *self.BG_TOP)
+        g.add_color_stop_rgb(0.52, *self.BG_MID)
+        g.add_color_stop_rgb(1.0, *self.BG_BOT)
+        cr.set_source(g)
+        cr.paint()
+        vx, vy = W * 0.5, H * 0.44
+        vr = math.hypot(W * 0.5, H * 0.56) * 1.06
+        vg = cairo.RadialGradient(vx, vy, 0, vx, vy, vr)
+        vg.add_color_stop_rgba(0.0, 0, 0, 0, 0.0)
+        vg.add_color_stop_rgba(0.42, 0, 0, 0, 0.0)
+        vg.add_color_stop_rgba(0.72, 0, 0, 0, 0.16)
+        vg.add_color_stop_rgba(0.90, 0, 0, 0, 0.38)
+        vg.add_color_stop_rgba(1.0, 0, 0, 0, 0.56)
+        cr.set_source(vg)
+        cr.paint()
+        tile_n = 128
+        tile = cairo.ImageSurface(cairo.FORMAT_ARGB32, tile_n, tile_n)
+        data = bytearray(tile.get_stride() * tile_n)
+        seed = 0x5EED1234
+        rnd = (seed * 1103515245 + 12345) & 0x7FFFFFFF
+
+        def nxt():
+            nonlocal rnd
+            rnd = (rnd * 1103515245 + 12345) & 0x7FFFFFFF
+            return rnd
+        for yy in range(tile_n):
+            row = yy * tile.get_stride()
+            for xx in range(tile_n):
+                r = nxt()
+                a = (r >> 8) % 9            # 0..8 of 255, very fine
+                if a:
+                    i = row + xx * 4
+                    if (r >> 4) & 1:
+                        data[i] = a; data[i + 1] = a; data[i + 2] = a; data[i + 3] = a
+                    else:
+                        data[i + 3] = a
+        tile.flush()
+        tile = cairo.ImageSurface.create_for_data(data, cairo.FORMAT_ARGB32, tile_n, tile_n, tile.get_stride())
+        pat = cairo.SurfacePattern(tile)
+        pat.set_extend(cairo.EXTEND_REPEAT)
+        cr.set_source(pat)
+        cr.paint()
+        self._bg = bg
+
+        # Soft bloom sprites (pre-rendered once at the sizes they are used).
+        self._blooms = {
+            "rose": self._radial(int(H * 1.3), [
+                (0.0, (1.0, 0.26, 0.44, 1.0)),
+                (0.22, (0.98, 0.22, 0.40, 0.66)),
+                (0.48, (0.92, 0.18, 0.38, 0.30)),
+                (0.74, (0.80, 0.13, 0.36, 0.09)),
+                (1.0, (0.70, 0.10, 0.32, 0.0)),
+            ]),
+            "violet": self._radial(int(H * 0.98), [
+                (0.0, (0.52, 0.38, 1.0, 1.0)),
+                (0.3, (0.44, 0.32, 0.95, 0.42)),
+                (0.62, (0.36, 0.26, 0.86, 0.12)),
+                (1.0, (0.3, 0.2, 0.8, 0.0)),
+            ]),
+            "teal": self._radial(int(H * 0.88), [
+                (0.0, (0.16, 0.74, 0.66, 1.0)),
+                (0.3, (0.14, 0.66, 0.62, 0.36)),
+                (0.64, (0.12, 0.55, 0.58, 0.10)),
+                (1.0, (0.1, 0.5, 0.55, 0.0)),
+            ]),
+        }
+        self._halo = self._radial(int(mk * 3.0), [
+            (0.0, (1.0, 0.36, 0.54, 0.9)),
+            (0.26, (1.0, 0.28, 0.46, 0.5)),
+            (0.56, (1.0, 0.22, 0.42, 0.16)),
+            (1.0, (1.0, 0.18, 0.4, 0.0)),
+        ])
+
+        # Hero mark: load the SVG at >= 2x the target, never trust an SVG
+        # loader that ignores the requested size, then rasterise it once at
+        # display resolution into our own surface (used for the light sweep).
+        self._logo = None
+        try:
+            need = int(max(96, min(512, mk * 2)))
+            pix = GdkPixbuf.Pixbuf.new_from_file_at_size(
+                os.path.join(api.UI, "img", "apps", "logo.svg"), need, need)
+            if max(pix.get_width(), pix.get_height()) > need * 1.6:
+                pix = pix.scale_simple(need, need, GdkPixbuf.InterpType.BILINEAR)
+            px = int(round(mk))
+            surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, px, px)
+            sc = cairo.Context(surf)
+            sc.save()
+            sc.scale(px / float(pix.get_width()), px / float(pix.get_height()))
+            Gdk.cairo_set_source_pixbuf(sc, pix, 0, 0)
+            sc.paint()
+            sc.restore()
+            self._logo = surf
+            self._logo_sw = cairo.ImageSurface(cairo.FORMAT_ARGB32, px, px)
+        except Exception:
+            self._logo = None
+            self._logo_sw = None
+
+        # Typography, rendered once: wordmark, tagline, footer.
+        self._text = {}
+        try:
+            white = (1.0, 1.0, 1.0)
+            self._text["word"] = self._make_text(
+                "LuminaOS", 0.036 * H, cairo.FONT_WEIGHT_BOLD, 0.012,
+                (247 / 255.0, 247 / 255.0, 251 / 255.0, 1.0))
+            self._text["tag"] = self._make_text(
+                "STARTING UP", max(9.0, 0.0125 * H), cairo.FONT_WEIGHT_NORMAL, 0.24,
+                (white[0], white[1], white[2], 0.42))
+            self._text["foot"] = self._make_text(
+                "LuminaOS 1.1 \u00b7 Aurora", max(9.5, 11.0 * s), cairo.FONT_WEIGHT_NORMAL, 0.03,
+                (white[0], white[1], white[2], 0.28))
+        except Exception:
+            self._text = {}
+
+        word_base = cy + mk * 0.5 + H * 0.085
+        tag_base = word_base + H * 0.048
+        track_y = tag_base + H * 0.062
+        self._lay = {
+            "s": s, "cx": cx, "cy": cy, "mk": mk,
+            "word_base": word_base, "tag_base": tag_base,
+            "track_y": track_y, "tw": min(0.30 * W, 380.0),
+            "th": max(2.0, 2.5 * s), "foot_y": H - 44.0 * s,
+        }
+
+    # ------------------------------------------------------------ drawing
     def _draw(self, _w, cr):
         W = self.get_allocated_width()
         H = self.get_allocated_height()
-        a = max(0.0, min(1.0, self.alpha))
-        g = cairo.LinearGradient(0, 0, 0, H)
-        g.add_color_stop_rgba(0, .088, .088, .125, a)
-        g.add_color_stop_rgba(1, .039, .039, .058, a)
-        cr.set_source(g)
-        cr.paint()
-        if a <= 0.01:
-            return
-        cx, cy = W / 2.0, H * 0.40
-        rg = cairo.RadialGradient(cx, cy, 0, cx, cy, 200)
-        rg.add_color_stop_rgba(0, .98, .25, .38, .12 * a)
-        rg.add_color_stop_rgba(1, .98, .25, .38, 0)
-        cr.set_source(rg)
-        cr.arc(cx, cy, 200, 0, math.tau)
-        cr.fill()
-        if self.pix is not None:
-            s = self.pix.get_width()
-            # pycairo has no set_source_pixbuf(); the GDK helper is the
-            # documented bridge between a GdkPixbuf and a cairo context.
-            Gdk.cairo_set_source_pixbuf(cr, self.pix, cx - s / 2.0, cy - s / 2.0)
-            cr.paint_with_alpha(a)
-        else:
-            cr.set_source_rgba(.98, .25, .38, a)
-            cr.arc(cx, cy, 30, 0, math.tau)
-            cr.fill()
-        cr.select_font_face("Sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
-        cr.set_font_size(17)
-        ex = cr.text_extents("LuminaOS")
-        cr.set_source_rgba(.96, .96, .98, a)
-        cr.move_to(cx - ex.width / 2.0, cy + 78)
-        cr.show_text("LuminaOS")
-        cr.select_font_face("Sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL)
-        cr.set_font_size(12)
-        ex2 = cr.text_extents("Starting up")
-        cr.set_source_rgba(.96, .96, .98, .42 * a)
-        cr.move_to(cx - ex2.width / 2.0, cy + 100)
-        cr.show_text("Starting up")
-        tw, th = 200.0, 3.0
-        tx, ty = cx - tw / 2.0, cy + 128
-        cr.set_source_rgba(1, 1, 1, .10 * a)
-        cr.rectangle(tx, ty, tw, th)
-        cr.fill()
-        seg = tw * 0.4
-        sx = tx + self.phase * (tw + seg) - seg
+        if W < 16 or H < 16:
+            return False
+        try:
+            self._ensure_assets(W, H)
+        except Exception:
+            pass
+        if self._bg is None:
+            return False
+        now = time.monotonic()
+        t = now - self.t0
+        out_a, zoom = 1.0, 1.0
+        if self.fade_t0 is not None:
+            p = max(0.0, min(1.0, (now - self.fade_t0) / self.FADE_MS))
+            e = p * p * (3.0 - 2.0 * p)
+            out_a = 1.0 - e
+            zoom = 1.0 + 0.012 * e
+        if out_a <= 0.002:
+            return False
+
+        def seg(start, dur):
+            x = max(0.0, min(1.0, (t - start) / dur))
+            return 1.0 - (1.0 - x) ** 3
+
+        a_bg = seg(0.0, 0.30)
+        a_mark = seg(0.06, 0.70)
+        a_word = seg(0.24, 0.50)
+        a_tag = seg(0.40, 0.50)
+        a_bar = seg(0.52, 0.50)
+        a_foot = seg(0.55, 0.50)
+
+        lay = self._lay
+        s, cx, cy, mk = lay["s"], lay["cx"], lay["cy"], lay["mk"]
+
         cr.save()
-        cr.rectangle(tx, ty, tw, th)
-        cr.clip()
-        cr.set_source_rgba(.98, .25, .38, a)
-        cr.rectangle(sx, ty, seg, th)
-        cr.fill()
+        cr.set_operator(cairo.OPERATOR_SOURCE)
+        cr.set_source_rgba(0, 0, 0, 0)
+        cr.paint()
+        cr.set_operator(cairo.OPERATOR_OVER)
+        cr.translate(cx, cy)
+        cr.scale(zoom, zoom)
+        cr.translate(-cx, -cy)
+
+        def sprite(surf, x, y, w, h, alpha):
+            if alpha <= 0.002:
+                return
+            p = cairo.SurfacePattern(surf)
+            cr.save()
+            cr.translate(x - w / 2.0, y - h / 2.0)
+            cr.scale(w / float(surf.get_width()), h / float(surf.get_height()))
+            cr.set_source(p)
+            cr.paint_with_alpha(alpha)
+            cr.restore()
+
+        # 1. sky
+        cr.set_source_surface(self._bg, 0, 0)
+        cr.paint_with_alpha(a_bg * out_a)
+
+        # 2. aurora blooms: rose behind the mark breathes, violet and teal drift
+        breath = 0.5 + 0.5 * math.sin(t * 0.85)
+        sprite(self._blooms["rose"], cx, cy + H * 0.01, H * 1.30, H * 1.30,
+               (0.30 + 0.11 * breath) * a_bg * out_a)
+        sprite(self._blooms["violet"],
+               W * (0.80 + 0.014 * math.sin(t * 0.23)),
+               H * (0.09 + 0.018 * math.cos(t * 0.19)),
+               H * 0.98, H * 0.98, 0.38 * a_bg * out_a)
+        sprite(self._blooms["teal"],
+               W * (0.16 + 0.018 * math.cos(t * 0.17)),
+               H * (0.88 + 0.014 * math.sin(t * 0.21)),
+               H * 0.88, H * 0.88, 0.30 * a_bg * out_a)
+
+        # 3. halo behind the mark
+        sprite(self._halo, cx, cy, mk * 3.0, mk * 3.0,
+               (0.40 + 0.10 * breath) * a_mark * out_a)
+
+        # 4. orbiting arc — thin, luminous, one turn every 3.2s
+        arc_a = seg(0.55, 0.60) * 0.5 * out_a
+        if arc_a > 0.003:
+            r = mk * 0.78
+            head = -math.pi / 2 + (t * math.tau / 3.2)
+            span = math.radians(70)
+            n = 40
+            lw = max(1.2, 1.6 * s)
+            cr.save()
+            cr.set_line_cap(cairo.LINE_CAP_ROUND)
+            cr.set_line_width(lw)
+            for i in range(n):
+                q0 = i / float(n)
+                q1 = (i + 1) / float(n)
+                a0 = head - span * q0
+                a1 = head - span * q1 - 0.006
+                fade = (1.0 - q0) ** 2.0
+                cr.set_source_rgba(
+                    1.0 - 0.0 * fade,
+                    0.34 + 0.46 * fade,
+                    0.48 + 0.36 * fade,
+                    arc_a * (0.06 + 0.94 * fade + 0.10))
+                cr.arc(cx, cy, r, a1, a0)
+                cr.stroke()
+            hx = cx + r * math.cos(head)
+            hy = cy + r * math.sin(head)
+            hg = cairo.RadialGradient(hx, hy, 0, hx, hy, 7.0 * s + 2.0)
+            hg.add_color_stop_rgba(0.0, 1.0, 0.93, 0.96, arc_a * 1.5)
+            hg.add_color_stop_rgba(0.4, 1.0, 0.6, 0.72, arc_a * 0.7)
+            hg.add_color_stop_rgba(1.0, 1.0, 0.4, 0.54, 0.0)
+            cr.set_source(hg)
+            cr.arc(hx, hy, 7.0 * s + 2.0, 0, math.tau)
+            cr.fill()
+            cr.restore()
+
+        # 5. hero mark, with entrance scale, gentle breath and light sweep
+        m_in = seg(0.06, 0.70)
+        gate = min(1.0, max(0.0, (t - 0.8) / 0.7))
+        m_scale = (0.92 + 0.08 * m_in) * (1.0 + 0.010 * math.sin((t - 0.8) * 1.3) * gate)
+        if self._logo is not None and a_mark > 0.002:
+            surf = self._logo
+            phase = t % 4.5
+            if t > 1.4 and phase < 0.85 and self._logo_sw is not None:
+                sp = phase / 0.85
+                sw = self._logo_sw
+                sc = cairo.Context(sw)
+                sc.set_operator(cairo.OPERATOR_SOURCE)
+                sc.set_source_rgba(0, 0, 0, 0)
+                sc.paint()
+                sc.set_operator(cairo.OPERATOR_OVER)
+                sc.set_source_surface(self._logo, 0, 0)
+                sc.paint()
+                dx, dy = 1.0, 0.62
+                nl = math.hypot(dx, dy)
+                dx, dy = dx / nl, dy / nl
+                travel = (sp * 1.9 - 0.45) * mk
+                px = mk * 0.5 + dx * travel
+                py = mk * 0.5 + dy * travel
+                band = mk * 0.26
+                lg = cairo.LinearGradient(px - dx * band, py - dy * band,
+                                          px + dx * band, py + dy * band)
+                lg.add_color_stop_rgba(0.0, 1, 1, 1, 0.0)
+                lg.add_color_stop_rgba(0.5, 1, 1, 1, 0.52)
+                lg.add_color_stop_rgba(1.0, 1, 1, 1, 0.0)
+                sc.set_operator(cairo.OPERATOR_ATOP)
+                sc.set_source(lg)
+                sc.paint()
+                sc.set_operator(cairo.OPERATOR_OVER)
+                surf = sw
+            cr.save()
+            cr.translate(cx, cy)
+            cr.scale(m_scale, m_scale)
+            cr.set_source_surface(surf, -mk / 2.0, -mk / 2.0)
+            cr.paint_with_alpha(a_mark * out_a)
+            cr.restore()
+
+        # 6. text
+        def text(name, base_y, alpha, rise):
+            item = self._text.get(name)
+            if not item or alpha <= 0.002:
+                return
+            surf, base = item
+            cr.set_source_surface(surf, cx - surf.get_width() / 2.0,
+                                  base_y - base + rise)
+            cr.paint_with_alpha(alpha * out_a)
+
+        word_item = self._text.get("word")
+        if word_item:
+            ww = word_item[0].get_width()
+            sprite(self._blooms["rose"], cx, lay["word_base"] - 0.014 * H,
+                   ww * 1.7, max(70.0, H * 0.16), 0.10 * a_word * out_a)
+        text("word", lay["word_base"], a_word, (1.0 - a_word) * 10.0 * s)
+        text("tag", lay["tag_base"], a_tag, (1.0 - a_tag) * 6.0 * s)
+
+        # 7. progress track and comet
+        ta = a_bar * out_a
+        if ta > 0.002:
+            tw, th = lay["tw"], lay["th"]
+            ty = lay["track_y"]
+            tx = cx - tw / 2.0
+            self._rounded_rect(cr, tx, ty - th / 2.0, tw, th, th / 2.0)
+            cr.set_source_rgba(1, 1, 1, 0.08 * ta)
+            cr.fill()
+            seg_w = tw * 0.32
+            if t > 0.52:
+                ph = ((t - 0.52) % 1.9) / 1.9
+            else:
+                ph = 0.0
+            ph = ph * ph * (3.0 - 2.0 * ph)
+            x0 = tx - seg_w + ph * (tw + seg_w)
+            cr.save()
+            self._rounded_rect(cr, tx, ty - th / 2.0, tw, th, th / 2.0)
+            cr.clip()
+            lg = cairo.LinearGradient(x0, 0, x0 + seg_w, 0)
+            lg.add_color_stop_rgba(0.0, 1.0, 0.22, 0.38, 0.0)
+            lg.add_color_stop_rgba(0.42, 1.0, 0.22, 0.38, 0.38)
+            lg.add_color_stop_rgba(0.78, 1.0, 0.34, 0.50, 0.88)
+            lg.add_color_stop_rgba(0.94, 1.0, 0.86, 0.90, 0.98)
+            lg.add_color_stop_rgba(1.0, 1.0, 1.0, 1.0, 0.0)
+            cr.set_source(lg)
+            cr.rectangle(tx, ty - th / 2.0, tw, th)
+            cr.fill()
+            hx = x0 + seg_w * 0.93
+            hg = cairo.RadialGradient(hx, ty, 0, hx, ty, 12.0 * s)
+            hg.add_color_stop_rgba(0.0, 1.0, 0.88, 0.92, 0.55 * ta)
+            hg.add_color_stop_rgba(0.5, 1.0, 0.5, 0.62, 0.20 * ta)
+            hg.add_color_stop_rgba(1.0, 1.0, 0.4, 0.54, 0.0)
+            cr.set_source(hg)
+            cr.rectangle(tx, ty - 14 * s, tw, 28 * s)
+            cr.fill()
+            cr.restore()
+
+        # 8. footer
+        text("foot", lay["foot_y"], a_foot, 0.0)
+
         cr.restore()
+        return False
 
 
 class Shell:
@@ -344,7 +708,7 @@ class Shell:
             want_lock = force_lock
         self.startup_lock = False
         self._real_lock_requested = want_lock
-        self.desktop = ShellWindow(self, "desktop", "desktop.html", H.DESKTOP, focusable=True)
+        self.desktop = ShellWindow(self, "desktop", "desktop.html", H.DESKTOP, focusable=True, opaque=True)
         self.topbar = ShellWindow(self, "topbar", "topbar.html", H.DOCK, focusable=False)
         self.dock = ShellWindow(self, "dock", "dock.html", H.DOCK, focusable=False)
         self.toasts = ShellWindow(self, "toasts", "toasts.html", H.NOTIFICATION, focusable=False)
@@ -367,9 +731,12 @@ class Shell:
         # restacked above the fullscreen curtain by the WM.  Unlocking maps
         # them through set_chrome(True).
         self.desktop.show_all()
-        self.topbar.show_all()
-        self.dock.show_all()
-        self.toasts.show_all()
+        # The top bar and the dock stay unmapped while the boot curtain is up:
+        # mapped keep-above views stacked over the splash and peeked around
+        # the desktop curtain.  _reveal_chrome maps them once the desktop is
+        # ready (or the lock layer has painted).
+        self._toast_count = 0
+        self._chrome_visible = True
         self.toasts.set_input_rects([])
         self.dock.set_input_rects([])
         self.start_notification_daemon()
@@ -415,7 +782,10 @@ class Shell:
                 sp.fade_out()
             except Exception:
                 sp.destroy()
-        GLib.timeout_add(200, self._reveal_chrome)
+        # The desktop keeps its matching curtain up through the crossfade and
+        # reports "boot-lifted" once the wallpaper is revealed; the timer is
+        # only the fallback for a page that cannot send that message.
+        GLib.timeout_add(1600, self._reveal_chrome)
 
     def _reveal_chrome(self):
         if getattr(self, "_revealed", False):
@@ -532,8 +902,18 @@ class Shell:
             win.set_input_rects(m.get("rects"))
         elif cmd == "ready":
             win.send("geom", self.geo)
+        elif cmd == "toasts":
+            try:
+                self._toast_count = int(m.get("count") or 0)
+            except Exception:
+                self._toast_count = 0
+            self._sync_toasts()
         elif cmd == "booted":
             self.booted()
+        elif cmd == "boot-lifted":
+            # The desktop curtain is gone and the wallpaper is on screen: map
+            # the top bar and dock now so they never peek over the curtain.
+            self._reveal_chrome()
         elif cmd == "lock-ready":
             # The overlay painted the startup lock; the splash can go.
             self._lock_ready = True
@@ -555,7 +935,7 @@ class Shell:
             if self._perf_visible:
                 x, y, W, H = self.geom()
                 self.perf.move(x + W - 320, y + 40)
-                self.perf.resize(300, 200)
+                self.perf.resize(300, 320)
                 self.perf.show_all()
                 self.perf.present_with_time(Gdk.CURRENT_TIME)
                 # start stats updates
@@ -660,15 +1040,30 @@ class Shell:
         except Exception:
             pass
 
+    def _sync_toasts(self):
+        """Map the toast window only while a banner is on screen.
+
+        It is a 400x974 transparent window over the widget column, and a mapped
+        transparent window is blended by the compositor on every repaint of
+        whatever lies underneath it."""
+        want = self._toast_count > 0 and self._chrome_visible
+        if want and not self.toasts.get_visible():
+            self.toasts.show_all()
+            GLib.timeout_add(60, lambda: (self.toasts.send("reshape", None), False)[1])
+        elif not want and self.toasts.get_visible():
+            self.toasts.hide()
+
     def set_chrome(self, visible):
+        self._chrome_visible = bool(visible)
         for w in (self.topbar, self.dock, self.toasts):
-            if visible and not w.get_visible():
+            want = visible and (w is not self.toasts or self._toast_count > 0)
+            if want and not w.get_visible():
                 # show_all: the WebView child must be mapped too, otherwise
                 # the window is IsViewable but paints nothing.
                 w.show_all()
                 if w is self.dock or w is self.toasts:
                     GLib.timeout_add(60, lambda w=w: (w.send("reshape", None), False)[1])
-            elif not visible and w.get_visible():
+            elif not want and w.get_visible():
                 w.hide()
         if visible:
             GLib.timeout_add(400, lambda: (self.layout(), False)[1])

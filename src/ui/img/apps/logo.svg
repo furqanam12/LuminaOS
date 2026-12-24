@@ -1,1 +1,94 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff8fab"/><stop offset="1" stop-color="#e3245c"/></linearGradient><linearGradient id="lg2" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb3c4"/><stop offset="1" stop-color="#ff375f"/></linearGradient></defs><path d="M31 31H14C8 31 5 27 5 21.5 5 12 12 5 21.5 5 27 5 31 8 31 14z" fill="url(#lg)"/><path d="M33 31V14c0-6 4-9 9.5-9C52 5 59 12 59 21.5 59 27 56 31 50 31z" fill="url(#lg2)" opacity=".92"/><path d="M33 33h17c6 0 9 4 9 9.5C59 52 52 59 42.5 59 37 59 33 56 33 50z" fill="url(#lg)"/><path d="M31 33v17c0 6-4 9-9.5 9C12 59 5 52 5 42.5 5 37 8 33 14 33z" fill="url(#lg2)" opacity=".92"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <defs>
+    <linearGradient id="p1" x1=".06" y1=".06" x2=".92" y2=".92">
+      <stop offset="0" stop-color="#fff0f5"/>
+      <stop offset=".28" stop-color="#ffa8c0"/>
+      <stop offset=".58" stop-color="#ff4775"/>
+      <stop offset=".84" stop-color="#e51b53"/>
+      <stop offset="1" stop-color="#b30f40"/>
+    </linearGradient>
+    <linearGradient id="p2" x1="1" y1=".04" x2=".08" y2=".92">
+      <stop offset="0" stop-color="#ffdbe5"/>
+      <stop offset=".3" stop-color="#ff8aa8"/>
+      <stop offset=".6" stop-color="#f63168"/>
+      <stop offset=".86" stop-color="#d01650"/>
+      <stop offset="1" stop-color="#9f0c38"/>
+    </linearGradient>
+    <linearGradient id="p3" x1=".94" y1=".94" x2=".08" y2=".1">
+      <stop offset="0" stop-color="#ffa9c0"/>
+      <stop offset=".32" stop-color="#f65079"/>
+      <stop offset=".62" stop-color="#d71b51"/>
+      <stop offset=".88" stop-color="#ae0e3c"/>
+      <stop offset="1" stop-color="#86082c"/>
+    </linearGradient>
+    <linearGradient id="p4" x1=".06" y1=".94" x2=".92" y2=".1">
+      <stop offset="0" stop-color="#ffc1d1"/>
+      <stop offset=".3" stop-color="#ff7598"/>
+      <stop offset=".62" stop-color="#e4295e"/>
+      <stop offset=".88" stop-color="#bb1042"/>
+      <stop offset="1" stop-color="#910a32"/>
+    </linearGradient>
+    <radialGradient id="shade" gradientUnits="userSpaceOnUse" cx="32" cy="32" r="36">
+      <stop offset="0" stop-color="#5a0019" stop-opacity=".55"/>
+      <stop offset=".2" stop-color="#7a0322" stop-opacity=".34"/>
+      <stop offset=".45" stop-color="#9c0a30" stop-opacity=".14"/>
+      <stop offset=".72" stop-color="#9c0a30" stop-opacity=".02"/>
+      <stop offset="1" stop-color="#9c0a30" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="core" gradientUnits="userSpaceOnUse" cx="32" cy="32" r="14">
+      <stop offset="0" stop-color="#fffafc" stop-opacity=".92"/>
+      <stop offset=".2" stop-color="#ffe3ec" stop-opacity=".72"/>
+      <stop offset=".42" stop-color="#ff9dba" stop-opacity=".42"/>
+      <stop offset=".66" stop-color="#ff5a83" stop-opacity=".2"/>
+      <stop offset=".86" stop-color="#ff375f" stop-opacity=".05"/>
+      <stop offset="1" stop-color="#ff375f" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="h1" gradientUnits="userSpaceOnUse" cx="13" cy="11.5" r="13.5">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".52"/>
+      <stop offset=".35" stop-color="#ffffff" stop-opacity=".22"/>
+      <stop offset=".68" stop-color="#ffffff" stop-opacity=".05"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="h2" gradientUnits="userSpaceOnUse" cx="51" cy="11.5" r="13">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".32"/>
+      <stop offset=".4" stop-color="#ffffff" stop-opacity=".11"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="h3" gradientUnits="userSpaceOnUse" cx="51" cy="51" r="13">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".18"/>
+      <stop offset=".4" stop-color="#ffffff" stop-opacity=".06"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="h4" gradientUnits="userSpaceOnUse" cx="13" cy="51" r="14">
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".28"/>
+      <stop offset=".4" stop-color="#ffffff" stop-opacity=".1"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="c1"><path d="M31 31H14C8 31 5 27 5 21.5 5 12 12 5 21.5 5 27 5 31 8 31 14z"/></clipPath>
+    <clipPath id="c2"><path d="M33 31V14c0-6 4-9 9.5-9C52 5 59 12 59 21.5 59 27 56 31 50 31z"/></clipPath>
+    <clipPath id="c3"><path d="M33 33h17c6 0 9 4 9 9.5C59 52 52 59 42.5 59 37 59 33 56 33 50z"/></clipPath>
+    <clipPath id="c4"><path d="M31 33v17c0 6-4 9-9.5 9C12 59 5 52 5 42.5 5 37 8 33 14 33z"/></clipPath>
+  </defs>
+  <g>
+    <path d="M31 31H14C8 31 5 27 5 21.5 5 12 12 5 21.5 5 27 5 31 8 31 14z" fill="url(#p1)"/>
+    <path d="M33 31V14c0-6 4-9 9.5-9C52 5 59 12 59 21.5 59 27 56 31 50 31z" fill="url(#p2)"/>
+    <path d="M33 33h17c6 0 9 4 9 9.5C59 52 52 59 42.5 59 37 59 33 56 33 50z" fill="url(#p3)"/>
+    <path d="M31 33v17c0 6-4 9-9.5 9C12 59 5 52 5 42.5 5 37 8 33 14 33z" fill="url(#p4)"/>
+  </g>
+  <g fill="url(#shade)">
+    <path d="M31 31H14C8 31 5 27 5 21.5 5 12 12 5 21.5 5 27 5 31 8 31 14z"/>
+    <path d="M33 31V14c0-6 4-9 9.5-9C52 5 59 12 59 21.5 59 27 56 31 50 31z"/>
+    <path d="M33 33h17c6 0 9 4 9 9.5C59 52 52 59 42.5 59 37 59 33 56 33 50z"/>
+    <path d="M31 33v17c0 6-4 9-9.5 9C12 59 5 52 5 42.5 5 37 8 33 14 33z"/>
+  </g>
+  <g fill="url(#core)">
+    <path d="M31 31H14C8 31 5 27 5 21.5 5 12 12 5 21.5 5 27 5 31 8 31 14z"/>
+    <path d="M33 31V14c0-6 4-9 9.5-9C52 5 59 12 59 21.5 59 27 56 31 50 31z"/>
+    <path d="M33 33h17c6 0 9 4 9 9.5C59 52 52 59 42.5 59 37 59 33 56 33 50z"/>
+    <path d="M31 33v17c0 6-4 9-9.5 9C12 59 5 52 5 42.5 5 37 8 33 14 33z"/>
+  </g>
+  <g clip-path="url(#c1)"><rect width="64" height="64" fill="url(#h1)"/></g>
+  <g clip-path="url(#c2)"><rect width="64" height="64" fill="url(#h2)"/></g>
+  <g clip-path="url(#c3)"><rect width="64" height="64" fill="url(#h3)"/></g>
+  <g clip-path="url(#c4)"><rect width="64" height="64" fill="url(#h4)"/></g>
+</svg>

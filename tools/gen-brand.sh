@@ -1,44 +1,34 @@
 #!/bin/bash
-# Generates GRUB theme, Plymouth theme and Calamares artwork for LuminaOS
+# Generates GRUB theme, Plymouth theme and Calamares artwork for LuminaOS.
+# The "First Light / Aurora" artwork shared by Plymouth and GRUB is rendered
+# by tools/brand-render.py (Pillow + Inter), so the same code can run on the
+# Windows dev machine for previews.
 set -e
 HERE="$(cd "$(dirname "$0")/.." && pwd)"; B="$HERE/build/brand"; UI="$HERE/src/ui"
 mkdir -p "$B/grub/lumina" "$B/plymouth/lumina" "$B/calamares"
+rsvg-convert -w 512 -h 512 "$UI/img/apps/logo.svg" -o "$B/logo-512.png"
 rsvg-convert -w 256 -h 256 "$UI/img/apps/logo.svg" -o "$B/logo-256.png"
 rsvg-convert -w 128 -h 128 "$UI/img/apps/logo.svg" -o "$B/logo-128.png"
 rsvg-convert -w 96 -h 96 "$UI/img/apps/logo.svg" -o "$B/logo-96.png"
 INTER=/usr/share/fonts/opentype/inter
-# GRUB
-convert "$UI/img/wallpapers/aurora.jpg" -resize 1920x1080^ -gravity center -extent 1920x1080 -blur 0x18 -fill '#0b0b12' -colorize 55% \
-  "$B/logo-128.png" -gravity north -geometry +0+170 -composite \
-  -font "$INTER/Inter-Bold.otf" -pointsize 54 -fill white -gravity north -annotate +0+318 'LuminaOS' \
-  -font "$INTER/Inter-Regular.otf" -pointsize 22 -fill '#ffffffb0' -annotate +0+392 'Windows 11 layout  ·  macOS motion  ·  HarmonyOS softness' \
-  "$B/grub/lumina/background.png"
+
+# GRUB: aurora background with the hero lockup, glass menu and rose pill.
+python3 "$HERE/tools/brand-render.py" --logo "$B/logo-512.png" --inter "$INTER" --out "$B" --only grub
 grub-mkfont -s 22 -o "$B/grub/lumina/inter-22.pf2" "$INTER/Inter-Regular.otf"
 grub-mkfont -s 16 -o "$B/grub/lumina/inter-16.pf2" "$INTER/Inter-Regular.otf"
-# selection highlight (rounded pill), 9-slice
-python3 - "$B/grub/lumina" <<'PY'
-import sys
-from PIL import Image, ImageDraw
-d=sys.argv[1]
-im=Image.new("RGBA",(60,60),(0,0,0,0)); ImageDraw.Draw(im).rounded_rectangle([0,0,59,59],radius=8,fill=(255,55,95,235))
-parts={"nw":(0,0,8,8),"n":(8,0,52,8),"ne":(52,0,60,8),"w":(0,8,8,52),"c":(8,8,52,52),"e":(52,8,60,52),"sw":(0,52,8,60),"s":(8,52,52,60),"se":(52,52,60,60)}
-for k,b in parts.items(): im.crop(b).save(f"{d}/select_{k}.png")
-bg=Image.new("RGBA",(60,60),(0,0,0,0)); ImageDraw.Draw(bg).rounded_rectangle([0,0,59,59],radius=8,fill=(20,20,28,170),outline=(255,255,255,40))
-for k,b in parts.items(): bg.crop(b).save(f"{d}/menu_{k}.png")
-PY
 cat > "$B/grub/lumina/theme.txt" <<'T'
 title-text: ""
 desktop-image: "background.png"
-desktop-color: "#0b0b12"
+desktop-color: "#07070d"
 terminal-font: "Inter Regular 16"
 terminal-box: "menu_*.png"
 + boot_menu {
   left = 50%-300
   top = 50%+20
   width = 600
-  height = 200
+  height = 210
   item_font = "Inter Regular 22"
-  item_color = "#e6e6ee"
+  item_color = "#e9e9f2"
   selected_item_color = "#ffffff"
   item_height = 40
   item_padding = 14
@@ -51,7 +41,7 @@ terminal-box: "menu_*.png"
 }
 + label {
   left = 0
-  top = 100%-60
+  top = 100%-56
   width = 100%
   align = "center"
   id = "__timeout__"
@@ -60,10 +50,9 @@ terminal-box: "menu_*.png"
   color = "#ffffff90"
 }
 T
-# Plymouth (script theme: logo with breathing glow + progress dots)
-cp "$B/logo-128.png" "$B/plymouth/lumina/logo.png"
-convert -size 10x10 xc:none -fill '#ffffff' -draw 'circle 5,5 5,1' "$B/plymouth/lumina/dot.png"
-convert -size 10x10 xc:none -fill '#ff375f' -draw 'circle 5,5 5,1' "$B/plymouth/lumina/dot-on.png"
+
+# Plymouth: baked aurora screen + logo/glow/comet sprites (script theme).
+python3 "$HERE/tools/brand-render.py" --logo "$B/logo-512.png" --inter "$INTER" --out "$B" --only plymouth
 cat > "$B/plymouth/lumina/lumina.plymouth" <<'T'
 [Plymouth Theme]
 Name=LuminaOS
@@ -75,32 +64,61 @@ ImageDir=/usr/share/plymouth/themes/lumina
 ScriptFile=/usr/share/plymouth/themes/lumina/lumina.script
 T
 cat > "$B/plymouth/lumina/lumina.script" <<'T'
-Window.SetBackgroundTopColor(0.043, 0.043, 0.07);
-Window.SetBackgroundBottomColor(0.07, 0.05, 0.10);
-logo.image = Image("logo.png");
-logo.sprite = Sprite(logo.image);
-cx = Window.GetWidth() / 2; cy = Window.GetHeight() / 2;
-logo.sprite.SetPosition(cx - logo.image.GetWidth() / 2, cy - logo.image.GetHeight() / 2 - 40, 1);
-title.image = Image.Text("LuminaOS", 1, 1, 1, 1, "Sans Bold 22");
-title.sprite = Sprite(title.image);
-title.sprite.SetPosition(cx - title.image.GetWidth() / 2, cy + 50, 1);
-dot = Image("dot.png"); doton = Image("dot-on.png");
-for (i = 0; i < 5; i++) { d[i] = Sprite(dot); d[i].SetPosition(cx - 50 + i * 22, cy + 110, 1); d[i].SetOpacity(0.35); }
+# LuminaOS "First Light / Aurora" boot splash.
+# The midnight sky, wordmark, tagline, track and footer are baked into
+# bg.png at 1920x1080.  The mark, its pulsing halo and the comet are sprites
+# placed from the real screen height, so 1280x800, 1080p and 4K all line up.
+Window.SetBackgroundTopColor(0.027, 0.027, 0.051);
+Window.SetBackgroundBottomColor(0.027, 0.027, 0.047);
+
+W = Window.GetWidth();
+H = Window.GetHeight();
+s = H / 1080.0;
+cx = W / 2;
+cy = H * 0.42;
+mk = H * 0.16;
+
+bg.sprite = Sprite(Image("bg.png").Scale(W, H));
+bg.sprite.SetPosition(0, 0, -1000);
+
+glow.sprite = Sprite(Image("glow.png").Scale(Math.Int(mk * 3), Math.Int(mk * 3)));
+glow.sprite.SetPosition(cx - mk * 1.5, cy - mk * 1.5, 1);
+
+logo.sprite = Sprite(Image("logo.png").Scale(Math.Int(mk), Math.Int(mk)));
+logo.sprite.SetPosition(cx - mk / 2, cy - mk / 2, 2);
+
+cw = Math.Int(192 * s);
+ch = Math.Int(16 * s);
+comet_img = Image("comet.png").Scale(cw, ch);
+comet.sprite = Sprite(comet_img);
+tw = W * 380 / 1920;
+track_x = cx - tw / 2;
+track_y = H * 0.695;
+comet.sprite.SetPosition(track_x - cw, track_y - ch / 2, 2);
+
 t = 0;
 fun refresh() {
-  t++;
-  a = Math.Sin(t / 18) * 0.15 + 0.85;
-  logo.sprite.SetOpacity(a);
-  k = Math.Int(t / 9) % 5;
-  for (i = 0; i < 5; i++) { if (i == k) { d[i].SetImage(doton); d[i].SetOpacity(1); } else { d[i].SetImage(dot); d[i].SetOpacity(0.35); } }
+  t = t + 1;
+  glow.sprite.SetOpacity(0.56 + 0.22 * Math.Sin(t * 0.05));
+  logo.sprite.SetOpacity(0.97 + 0.03 * Math.Sin(t * 0.05));
+  p = (t % 95) / 95;
+  e = p * p * (3 - 2 * p);
+  comet.sprite.SetPosition(track_x - cw + e * (tw + cw), track_y - ch / 2, 2);
+  comet.sprite.SetOpacity(0.96);
 }
 Plymouth.SetRefreshFunction(refresh);
+
 msg.sprite = Sprite();
-fun message_cb(text) { msg.image = Image.Text(text, 1, 1, 1, 0.7, "Sans 11"); msg.sprite.SetImage(msg.image); msg.sprite.SetPosition(cx - msg.image.GetWidth() / 2, Window.GetHeight() - 60, 2); }
+fun message_cb(text) {
+  msg.image = Image.Text(text, 1, 1, 1, 0.55, "Inter 14");
+  msg.sprite.SetImage(msg.image);
+  msg.sprite.SetPosition(cx - msg.image.GetWidth() / 2, H * 0.735, 3);
+}
 Plymouth.SetMessageFunction(message_cb);
 fun password_cb(prompt, bullets) { message_cb(prompt + "  " + bullets); }
 Plymouth.SetDisplayPasswordFunction(password_cb);
 T
+
 # Calamares artwork
 convert "$UI/img/wallpapers/aurora.jpg" -resize 800x440^ -gravity center -extent 800x440 -fill '#0b0b12' -colorize 45% \
   "$B/logo-96.png" -gravity center -geometry +0-70 -composite \

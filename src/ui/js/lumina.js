@@ -258,8 +258,13 @@
 
     applyGeom() {
       const g = this.geom || { w: screen.width, h: screen.height };
+      const w = g.w + 'px', h = g.h + 'px';
+      // The shell re-sends the geometry every 1.2s to keep views alive; writing
+      // the same custom properties again would invalidate the whole page.
+      if (this._geomW === w && this._geomH === h) return;
+      this._geomW = w; this._geomH = h;
       const r = document.documentElement.style;
-      r.setProperty('--scr-w', g.w + 'px'); r.setProperty('--scr-h', g.h + 'px');
+      r.setProperty('--scr-w', w); r.setProperty('--scr-h', h);
     },
     motionLevel() {
       const s = this.settings || {};

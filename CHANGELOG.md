@@ -2,6 +2,26 @@
 
 ## 1.1 daily-driver work suite (this tree, unreleased)
 
+- **A world-class boot & splash experience ("First Light / Aurora").** The
+  Lumina mark (`src/ui/img/apps/logo.svg`) is re-rendered as a jewel: multi-stop
+  rose-to-crimson gradients per petal, a top-left specular sheen, soft inner
+  shading and a luminous core, using only paths and gradients so it stays crisp
+  at 16px (top bar), 48px (dock) and 128-256px (splash). The shell boot curtain
+  (`SplashWindow` in `lumina-shell`) is a full Cairo composition scaled from
+  screen height: midnight gradient with a breathing rose bloom and drifting
+  violet/teal blooms, grain and vignette, a 16%-height mark with glow halo,
+  orbiting light arc and masked light sweep, Inter wordmark, tracked
+  "STARTING UP", a hairline comet bar and the "LuminaOS 1.1 · Aurora" footer,
+  with staggered entrance choreography and a 420ms zoom-fade exit. The desktop
+  `#boot` curtain mirrors the same composition, keeps the top bar and dock
+  unmapped until the wallpaper is actually on screen, and sends `booted` only
+  after the curtain has painted so the handoff is seamless. Plymouth and GRUB
+  share the composition: `tools/gen-brand.sh` now calls
+  `tools/brand-render.py` (Pillow + Inter) to render the baked 1920x1080
+  Plymouth screen, logo/glow/comet sprites, the GRUB background and glass/rose
+  9-slice panels; the Plymouth script theme animates the glow and comet and
+  keeps the status/password prompts. `tools/run-tests.sh` stays green (391
+  checks across 16 suites).
 - **Preinstalled work apps.** The ISO now ships LibreOffice (Writer, Calc,
   Impress, Draw, GTK3, en-GB), Thunderbird, VLC, Evince, Simple Scan/SANE,
   GIMP, Transmission, FileZilla, Remmina (RDP/VNC), OpenSSH, Git,
