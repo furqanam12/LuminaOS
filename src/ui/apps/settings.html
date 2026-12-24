@@ -52,13 +52,13 @@
 .wall:hover { transform: scale(1.03); }
 .wall:active { transform: scale(.98); }
 .wall.on { border-color: var(--accent); }
-.wall.on::after { content: ""; position: absolute; right: 6px; top: 6px; width: 18px; height: 18px; border-radius: 50%; background: var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/12px no-repeat; }
+.wall.on::after { content: ""; position: absolute; right: 6px; top: 6px; width: 18px; height: 18px; border-radius: 50%; background: var(--accent-solid, var(--accent)) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/12px no-repeat; }
 .credit { font-size: 11px; color: var(--fg-3); margin-top: 8px; line-height: 1.6; }
 .credit a { color: var(--fg-2); }
 .kv { display: grid; grid-template-columns: 180px 1fr; gap: 10px 16px; font-size: 13px; padding: 16px; }
 .kv dt { color: var(--fg-3); } .kv dd { margin: 0; user-select: text; -webkit-user-select: text; }
 .bar { height: 8px; border-radius: 6px; background: var(--fg-4); overflow: hidden; display: flex; }
-.bar i { display: block; height: 100%; width: 100%; background: var(--accent); transform-origin: left center; transform: scaleX(var(--p, 0)); transition: transform 420ms var(--ease-out); }
+.bar i { display: block; height: 100%; width: 100%; background: var(--accent-solid, var(--accent)); transform-origin: left center; transform: scaleX(var(--p, 0)); transition: transform 420ms var(--ease-out); }
 .stat { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }
 .stat::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c, var(--fg-3)); }
 .applist .row { min-height: 52px; padding: 8px 16px; }
@@ -144,6 +144,18 @@ function head(title) {
 function wire(m) {
   m.querySelectorAll('[data-go]').forEach(e => { if (e.dataset.go) e.onclick = () => go(e.dataset.go); });
   m.querySelectorAll('input[type=range].slider').forEach(r => r.addEventListener('input', () => r.style.setProperty('--v', (r.value - r.min) / (r.max - r.min) * 100 + '%')));
+  // Give every control inside a settings row an accessible name from the row
+  // title (switches, sliders, selects and icon-only buttons have no <label>).
+  m.querySelectorAll('.row').forEach(row => {
+    const title = row.querySelector('.rt b');
+    if (!title) return;
+    const label = title.textContent.trim();
+    row.querySelectorAll('input,select,textarea,button').forEach(c => {
+      if (c.getAttribute('aria-label') || c.getAttribute('aria-labelledby')) return;
+      if (c.tagName === 'BUTTON' && (c.textContent || '').trim()) return;
+      c.setAttribute('aria-label', c.getAttribute('title') || label);
+    });
+  });
 }
 const on = (id, ev, f) => { const e = document.getElementById(id); if (e) e.addEventListener(ev, f); };
 
@@ -161,8 +173,8 @@ const PAGES = {
     const d = await L.get('/api/stats');
     pg.innerHTML = head('System') + `<div class="hero"><div class="prev" style="background-image:var(--wall)"><u></u><s></s><i></i></div>
       <div><h2>${L.esc(SYS.hostname)}</h2><div class="muted">${L.esc([SYS.vendor, SYS.product].filter(Boolean).join(' ') || SYS.os)}</div><a class="lnk" id="ren">Rename</a></div></div>
-      <div class="quick"><div class="q" data-go="update"><div class="ri" style="background:var(--accent);color:#fff;display:grid;place-items:center">${I('update')}</div><div><b style="font-weight:500">Update & drivers</b><div class="muted" style="font-size:11.5px">${localStorage.lastCheck ? 'Last checked ' + new Date(+localStorage.lastCheck).toLocaleDateString('en-GB') : 'Not checked yet'}</div></div></div>
-      <div class="q" data-go="personalisation"><div class="ri" style="background:var(--accent);color:#fff;display:grid;place-items:center">${I('palette')}</div><div><b style="font-weight:500">Personalisation</b><div class="muted" style="font-size:11.5px">${S().theme === 'light' ? 'Light' : 'Dark'} theme</div></div></div></div>
+      <div class="quick"><div class="q" data-go="update"><div class="ri" style="background:var(--accent-solid, var(--accent));color:#fff;display:grid;place-items:center">${I('update')}</div><div><b style="font-weight:500">Update & drivers</b><div class="muted" style="font-size:11.5px">${localStorage.lastCheck ? 'Last checked ' + new Date(+localStorage.lastCheck).toLocaleDateString('en-GB') : 'Not checked yet'}</div></div></div>
+      <div class="q" data-go="personalisation"><div class="ri" style="background:var(--accent-solid, var(--accent));color:#fff;display:grid;place-items:center">${I('palette')}</div><div><b style="font-weight:500">Personalisation</b><div class="muted" style="font-size:11.5px">${S().theme === 'light' ? 'Light' : 'Dark'} theme</div></div></div></div>
       ${link('monitor', 'Display', 'Brightness, resolution, night light', 'display')}${link('volume', 'Sound', 'Volume, output devices', 'sound')}
       ${link('bell', 'Notifications', 'Alerts from apps, do not disturb', 'notifications')}${link('power', 'Power & battery', 'Power mode, screen and sleep, lock screen', 'power')}
       ${link('leaf', 'Performance', 'VM/low-power preset, animations, transparency and shadows', 'performance')}
@@ -212,7 +224,7 @@ const PAGES = {
       + `<div class="h2">Brightness &amp; colour</div>`
       + row('sun', 'Brightness', 'Adjust the brightness of the built-in display', slider('br', s.brightness ?? 100, 5, 100))
       + row('moon', 'Night light', 'Use warmer colours to help block blue light', sw('nl', s.nightLight))
-      + row('contrast', 'Theme', 'Choose between light and dark', `<select class="input" id="thm"><option value="dark">Dark</option><option value="light" ${s.theme === 'light' ? 'selected' : ''}>Light</option></select>`)
+      + row('contrast', 'Theme', 'Choose between light and dark', `<select class="input" id="thm" aria-label="Theme"><option value="dark">Dark</option><option value="light" ${s.theme === 'light' ? 'selected' : ''}>Light</option></select>`)
       + `<div class="h2">Displays</div>`
       + (outs.length ? outs.map(o => `<div class="card" style="padding:16px;margin-bottom:12px">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><b style="font-weight:600">${L.esc(o.name)}${o.primary ? ' <span class="pill ok">primary</span>' : ''}</b><span class="muted">${L.esc(o.current)}</span></div>
@@ -262,7 +274,7 @@ const PAGES = {
     const a = await L.get('/api/audio');
     pg.innerHTML = head() + `<div class="h2">Output</div>${a.available ? row(a.muted ? 'volumex' : 'volume', 'Volume', 'Default output device', slider('vol', a.volume) + `<button class="icon-btn" id="mute" title="Mute">${I(a.muted ? 'volumex' : 'volume')}</button>`)
       : row('volumex', 'No output devices found', 'In VirtualBox, enable Audio in the VM settings (Intel HD Audio).')}
-      ${a.available ? row('volume', 'Output device', 'Speakers, headphones or monitor audio', `<select class="input" id="out-dev" style="width:220px"></select>`) : ''}
+      ${a.available ? row('volume', 'Output device', 'Speakers, headphones or monitor audio', `<select class="input" id="out-dev" style="width:220px" aria-label="Output device"></select>`) : ''}
       <div class="h2">Advanced</div>${row('sliders', 'System sounds', 'Play a sound for notifications', sw('snd', S().sounds !== false))}`;
     on('vol', 'input', L.debounce(e => L.post('/api/audio', { volume: +e.target.value }), 60));
     on('mute', 'click', async () => { await L.post('/api/audio', { muted: !a.muted }); render(); });
@@ -345,11 +357,11 @@ const PAGES = {
       + row('hibernate', 'Hibernate', cap.hibernate ? 'Save your session to disk and power off' : L.esc(cap.reason || 'Hibernation is not available on this system.'), `<button class="btn" id="phib" ${cap.hibernate ? '' : 'disabled'}>Hibernate</button>`)
       + row('restart', 'Restart', 'Close all apps and restart', '<button class="btn" id="preb">Restart</button>')
       + row('power', 'Shut down', 'Close all apps and turn off', '<button class="btn primary" id="poff">Shut down</button>')
-      + `<div class="h2">Screen</div>` + row('timer', 'Turn off screen after', 'When on AC', `<select class="input" id="blank">${[['0','Never'],['300','5 minutes'],['600','10 minutes'],['1800','30 minutes']].map(([v,t])=>`<option value="${v}" ${String(s.blank||0)===v?'selected':''}>${t}</option>`).join('')}</select>`)
-      + `<div class="h2">Profiles</div>${row('power', 'Current profile', 'Balanced, Power Saver or Custom', `<select class="input" id="prof" style="width:200px">${opt('balanced','Balanced')}${opt('low-power','Power Saver')}${opt('custom','Custom')}</select>`)}`
+      + `<div class="h2">Screen</div>` + row('timer', 'Turn off screen after', 'When on AC', `<select class="input" id="blank" aria-label="Turn off screen after">${[['0','Never'],['300','5 minutes'],['600','10 minutes'],['1800','30 minutes']].map(([v,t])=>`<option value="${v}" ${String(s.blank||0)===v?'selected':''}>${t}</option>`).join('')}</select>`)
+      + `<div class="h2">Profiles</div>${row('power', 'Current profile', 'Balanced, Power Saver or Custom', `<select class="input" id="prof" style="width:200px" aria-label="Current profile">${opt('balanced','Balanced')}${opt('low-power','Power Saver')}${opt('custom','Custom')}</select>`)}`
       + `<div style="margin-top:6px"><button class="btn small primary" id="prof-apply">Apply</button></div>`
       + `<div class="h2">Display</div>` + row('monitor', 'Brightness', 'Screen brightness', slider('brt', s.brightness||100, 5, 100))
-      + `<div class="h2">Sound</div>` + row('volume', 'Input mic', 'Default input device', `<select class="input" id="in-dev" style="width:200px"></select>`);
+      + `<div class="h2">Sound</div>` + row('volume', 'Input mic', 'Default input device', `<select class="input" id="in-dev" style="width:200px" aria-label="Input mic"></select>`);
     on('prof', 'change', e => L.setSettings({ performancePreset: e.target.value }));
     on('prof-apply', 'click', async () => {
       const r = await L.post('/api/power/profile', { profile: $('#prof').value });
@@ -485,7 +497,7 @@ const PAGES = {
     pg.innerHTML = head('Network & internet') + '<div class="card empty"><div class="spinner" style="margin:0 auto"></div></div>';
     const n = await L.get('/api/net');
     const p = n.primary;
-    pg.innerHTML = head('Network & internet') + `<div class="hero"><div class="ri" style="width:64px;height:64px;border-radius:18px;background:var(--accent);color:#fff;display:grid;place-items:center">${I(p && p.type === 'wifi' ? 'wifi' : 'ethernet').replace('class="ic"', 'class="ic" style="width:30px;height:30px"')}</div>
+    pg.innerHTML = head('Network & internet') + `<div class="hero"><div class="ri" style="width:64px;height:64px;border-radius:18px;background:var(--accent-solid, var(--accent));color:#fff;display:grid;place-items:center">${I(p && p.type === 'wifi' ? 'wifi' : 'ethernet').replace('class="ic"', 'class="ic" style="width:30px;height:30px"')}</div>
       <div><h2>${p ? L.esc(p.connection || p.device) : 'Not connected'}</h2><div class="muted">${p ? (p.type === 'wifi' ? 'Wi-Fi' : 'Ethernet') + ' · Connected, secured' + (n.ip ? ' · ' + n.ip : '') : n.available ? 'No network connection' : 'NetworkManager is not running'}</div></div></div>
       ${row('globe', 'Networking', 'Turn all network connections on or off', sw('neten', n.enabled))}
       ${row('send', 'Airplane mode', 'Stop all wireless communication', sw('air', !n.enabled))}
@@ -512,7 +524,7 @@ const PAGES = {
       <div><h2>Make it yours</h2><div class="muted">Wallpaper, colours and effects apply instantly across LuminaOS.</div></div></div>
       <div class="h2">Theme</div><div class="themes">${['dark', 'light'].map(t => `<div class="theme ${s.theme === t ? 'on' : ''}" data-t="${t}"><div class="tp" style="background-image:var(--wall)"><i style="background:${t === 'dark' ? 'rgba(24,24,30,.92)' : 'rgba(246,246,250,.94)'}"></i></div><span>${t === 'dark' ? 'Dark' : 'Light'}</span></div>`).join('')}</div>
       <div class="h2">Accent colour</div><div class="card" style="padding:16px"><div class="sw-row">${ACCENTS.map(a => `<div class="swatch ${s.accent === a ? 'on' : ''}" data-a="${a}" style="background:${a}"></div>`).join('')}
-        <label class="swatch" style="background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red);position:relative" title="Custom colour"><input type="color" id="cust" value="${s.accent}" style="opacity:0;position:absolute;inset:0;width:100%;height:100%"></label></div></div>
+        <label class="swatch" style="background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red);position:relative" title="Custom colour" aria-label="Custom accent colour"><input type="color" id="cust" value="${s.accent}" aria-label="Custom accent colour" style="opacity:0;position:absolute;inset:0;width:100%;height:100%"></label></div></div>
       <div class="h2">Background</div>${link('image', 'Background', 'Choose a picture for your desktop and lock screen', 'walls')}
       <div class="h2">Effects</div>${row('layout', 'Transparency effects', 'Frosted glass on the dock, menus and Control Centre', sw('tr', s.transparency !== false))}
       ${row('sparkle', 'Motion', 'Full, Subtle or Off for spring, genie and fade animations', motionSelect('an'))}
@@ -566,12 +578,12 @@ const PAGES = {
       ${row('contrast', 'High contrast', 'Use stronger text, borders and panel colours', sw('hc', s.highContrast))}
       ${row('sparkle', 'Motion', 'Full, Subtle or Off for animations and transitions', motionSelect('acc-motion'))}
       ${row('layout', 'Transparency effects', 'Use solid panels instead of blurred glass', sw('acc-tr', s.transparency !== false))}
-      ${row('volume', 'Screen reader (Orca)', 'Speak on-screen content and controls aloud', sw('sr', s.screenReader))}
+      ${row('volume', 'Screen reader (Orca)', 'Speak on-screen content and controls aloud (enables the AT-SPI bridge)', sw('sr', s.screenReader))}
       <div class="h2">Keyboard</div>
       ${row('access', 'Strong focus indicator', 'Show a thick outline around the focused control', sw('focus-ring', s.strongFocus))}
       ${row('keyboard', 'Command palette', 'Open the command palette with Ctrl + K', '<button class="btn small" id="cmdhelp">Show commands</button>')}
       <div class="h2">Input &amp; assistive tools</div>
-      <div id="acc-backends" class="muted" style="font-size:12px">Checking available tools…</div>
+      <div id="acc-backends" class="muted" style="font-size:12px" aria-live="polite">Checking available tools…</div>
       <div class="muted" style="line-height:1.7;margin-top:12px">Use Tab and Shift+Tab to move between controls, Enter or Space to activate them, and Esc to close menus and overlays. The File Explorer supports Ctrl+T for a new tab, F2 to rename, and Ctrl+L to edit the address.</div>`;
     on('scale', 'change', e => L.setSettings({ uiScale: +e.target.value }));
     on('hc', 'change', e => L.setSettings({ highContrast: e.target.checked }));
@@ -580,17 +592,36 @@ const PAGES = {
     on('sr', 'change', e => L.setSettings({ screenReader: e.target.checked }));
     on('focus-ring', 'change', e => L.setSettings({ strongFocus: e.target.checked }));
     on('cmdhelp', 'click', () => L.ui('command'));
-    L.get('/api/accessibility/status').then(a => {
+    L.get('/api/accessibility/status').then(raw => {
       const box = $('#acc-backends'); if (!box) return;
+      const a = Object.assign({ onboard: {}, stickyKeys: {}, slowKeys: {}, mouseKeys: {}, bounceKeys: {},
+        magnifier: {}, keyboard: { layout: '' }, atspi: {}, orca: {}, note: '' }, raw || {});
+      const xkbRow = (key, icon, title, sub, st) => (st && st.available)
+        ? row(icon, title, sub + (st.shortcut ? ' · ' + st.shortcut : ''), `<button class="btn small" id="acc-${key}" aria-pressed="${st.enabled ? 'true' : 'false'}">${st.enabled ? 'Disable' : 'Enable'}</button>`)
+        : `<div class="muted">${L.esc(title)}: ${L.esc((st && st.note) || 'not available')}</div>`;
+      const bridge = a.atspi || {};
+      const bridgeText = bridge.available
+        ? `AT-SPI bridge: ${(bridge.toolkitAccessibility || bridge.busEnabled) ? 'enabled' : 'ready (turns on with the screen reader)'}${a.orca && a.orca.running ? ' · Orca running' : ''}`
+        : 'AT-SPI bridge is not installed (at-spi2-core).';
       box.innerHTML = `<div style="display:grid;gap:8px;margin-top:8px">
         ${a.onboard.available ? row('keyboard', 'On-screen keyboard', 'Onboard virtual keyboard', `<button class="btn small" id="acc-onboard">${a.onboard.running ? 'Close' : 'Start'}</button>`) : ''}
-        ${a.stickyKeys.available ? row('keyboard', 'Sticky keys', 'Modifier keys latch for one action', `<button class="btn small" id="acc-sticky">${a.stickyKeys.enabled ? 'Disable' : 'Enable'}</button>`) : `<div class="muted">Sticky keys: ${L.esc(a.stickyKeys.note)}</div>`}
+        ${xkbRow('sticky', 'keyboard', 'Sticky keys', 'Modifier keys latch for one action', a.stickyKeys)}
+        ${xkbRow('slow', 'keyboard', 'Slow keys', 'Accept a key only after it is held down', a.slowKeys)}
+        ${xkbRow('mouse', 'mouse', 'Mouse keys', 'Move the pointer with the numeric keypad', a.mouseKeys)}
+        ${xkbRow('bounce', 'keyboard', 'Bounce keys', 'Ignore repeated key presses', a.bounceKeys)}
         ${a.magnifier.available ? row('zoomin', 'Screen magnifier (xmag)', a.magnifier.note, `<button class="btn small" id="acc-mag">${a.magnifier.running ? 'Close' : 'Start'}</button>`) : '<div class="muted">Screen magnifier: xmag is not installed.</div>'}
-        ${row('keyboard', 'Keyboard layout', 'Switch between English and Urdu (Alt+Shift)', `<select class="input" id="acc-kbd" style="width:150px"><option value="us" ${a.keyboard.layout === 'us' ? 'selected' : ''}>English (US)</option><option value="us,pk" ${a.keyboard.layout.includes('pk') ? 'selected' : ''}>English + Urdu</option><option value="pk" ${a.keyboard.layout === 'pk' ? 'selected' : ''}>Urdu (PK)</option></select>`)}
-        ${row('mouse', 'Pointer size', 'Cursor size in pixels', `<select class="input" id="acc-cur" style="width:100px">${[24,32,48,64].map(n => `<option value="${n}" ${String(a.cursorSize).includes(' ' + n) ? 'selected' : ''}>${n}px</option>`).join('')}</select>`)}
-      </div><div class="muted" style="margin-top:8px">${L.esc(a.note)}</div>`;
+        ${row('keyboard', 'Keyboard layout', 'Switch between English and Urdu (Alt+Shift)', `<select class="input" id="acc-kbd" style="width:150px" aria-label="Keyboard layout"><option value="us" ${a.keyboard.layout === 'us' ? 'selected' : ''}>English (US)</option><option value="us,pk" ${a.keyboard.layout.includes('pk') ? 'selected' : ''}>English + Urdu</option><option value="pk" ${a.keyboard.layout === 'pk' ? 'selected' : ''}>Urdu (PK)</option></select>`)}
+        ${row('mouse', 'Pointer size', 'Cursor size in pixels', `<select class="input" id="acc-cur" style="width:100px" aria-label="Pointer size">${[24,32,48,64].map(n => `<option value="${n}" ${String(a.cursorSize).includes(' ' + n) ? 'selected' : ''}>${n}px</option>`).join('')}</select>`)}
+      </div><div class="muted" style="margin-top:8px">${L.esc(bridgeText)}</div><div class="muted" style="margin-top:8px">${L.esc(a.note)}</div>`;
       const onb = $('#acc-onboard'); if (onb) onb.onclick = async () => { const r = await L.post('/api/accessibility/onboard', { enable: !a.onboard.running }); if (r.ok) PAGES.accessibility(pg); else L.dialog({ title: 'Unavailable', text: r.error }); };
-      const st = $('#acc-sticky'); if (st) st.onclick = async () => { const r = await L.post('/api/accessibility/sticky', { enable: !a.stickyKeys.enabled }); if (r.ok) PAGES.accessibility(pg); else L.dialog({ title: 'Unavailable', text: r.error }); };
+      ['sticky', 'slow', 'mouse', 'bounce'].forEach(f => {
+        const b = $('#acc-' + f);
+        if (b) b.onclick = async () => {
+          const cur = a[f + 'Keys'] || {};
+          const r = await L.post('/api/accessibility/keys', { feature: f, enable: !cur.enabled });
+          if (r.ok) PAGES.accessibility(pg); else L.dialog({ title: 'Unavailable', text: r.error || r.msg || 'This feature is not available.' });
+        };
+      });
       const mg = $('#acc-mag'); if (mg) mg.onclick = async () => { const r = await L.post('/api/accessibility/magnifier', { enable: !a.magnifier.running }); if (r.ok) PAGES.accessibility(pg); else L.dialog({ title: 'Unavailable', text: r.error }); };
       const kb = $('#acc-kbd'); if (kb) kb.onchange = async e => { const r = await L.post('/api/accessibility/keyboard', { layout: e.target.value }); if (!r.ok) L.dialog({ title: 'Keyboard layout', text: r.error }); };
       const cu = $('#acc-cur'); if (cu) cu.onchange = async e => { const r = await L.post('/api/accessibility/cursor-size', { size: +e.target.value }); if (!r.ok) L.dialog({ title: 'Pointer size', text: r.error }); };
@@ -645,7 +676,7 @@ const PAGES = {
     on('open-store', 'click', () => L.app('store'));
     const apps = await L.get('/api/apps');
     const draw = q => { $('#al').innerHTML = apps.filter(a => !q || a.name.toLowerCase().includes(q)).map(a => row('', `<span style="display:flex;align-items:center;gap:12px"><img alt="" src="${L.appIcon(a)}">${L.esc(a.name)}</span>`,
-      L.esc(a.comment || a.generic || a.id), `<span class="pill">${a.world === 'windows' ? 'Windows' : a.world === 'android' ? 'Android' : a.lumina ? 'LuminaOS' : 'Linux'}</span><button class="icon-btn" data-m="${L.esc(a.id)}">${I('more')}</button>`)).join(''); 
+      L.esc(a.comment || a.generic || a.id), `<span class="pill">${a.world === 'windows' ? 'Windows' : a.world === 'android' ? 'Android' : a.lumina ? 'LuminaOS' : 'Linux'}</span><button class="icon-btn" data-m="${L.esc(a.id)}" aria-label="More actions for ${L.esc(a.name)}" title="More actions">${I('more')}</button>`)).join(''); 
       $('#al').querySelectorAll('[data-m]').forEach(b => b.onclick = e => { const id = b.dataset.m; L.menu(e.clientX, e.clientY, [{ label: 'Open', icon: 'external', action: () => L.launch(id) },
         { label: 'Pin to dock', icon: 'pin', action: () => L.setSettings({ pinned: [...new Set([...(S().pinned || []), id])] }) },
         { label: 'Uninstall', icon: 'trash', danger: true, disabled: id.startsWith('lumina-'), action: () => L.app('store', ['--uninstall', id]) }]); }); };
@@ -713,10 +744,10 @@ const PAGES = {
     const tz = await L.get('/api/timezones');
     const s = S();
     pg.innerHTML = head('Time & language') + `<div class="hero"><div><div style="font-size:44px;font-weight:300;letter-spacing:-.02em" id="clk">${L.time(new Date(), true)}</div><div class="muted" id="dt">${new Date().toLocaleDateString('en-GB', { dateStyle: 'full' })}</div></div></div>
-      ${row('globe', 'Time zone', 'Currently ' + L.esc(tz.current), `<select class="input" id="tz" style="width:240px">${tz.zones.map(z => `<option ${z === tz.current ? 'selected' : ''}>${z}</option>`).join('')}</select>`)}
+      ${row('globe', 'Time zone', 'Currently ' + L.esc(tz.current), `<select class="input" id="tz" style="width:240px" aria-label="Time zone">${tz.zones.map(z => `<option ${z === tz.current ? 'selected' : ''}>${z}</option>`).join('')}</select>`)}
       ${row('clock', '24-hour clock', '', sw('c24', s.clock24 !== false))}
-      ${row('language', 'Language', s.language === 'ur' ? 'اردو (Urdu)' : 'English (United Kingdom)', `<select class="input" id="lang" style="width:240px"><option value="en" ${s.language === 'ur' ? '' : 'selected'}>English</option><option value="ur" ${s.language === 'ur' ? 'selected' : ''}>اردو (Urdu)</option></select>`)}
-      ${row('keyboard', 'Keyboard layout', 'Switch between English and Urdu with Alt+Shift', `<select class="input" id="kbl" style="width:240px"><option value="us">English (US)</option><option value="us,pk">English + Urdu (Alt+Shift)</option><option value="pk">Urdu (PK)</option></select>`)}
+      ${row('language', 'Language', s.language === 'ur' ? 'اردو (Urdu)' : 'English (United Kingdom)', `<select class="input" id="lang" style="width:240px" aria-label="Language"><option value="en" ${s.language === 'ur' ? '' : 'selected'}>English</option><option value="ur" ${s.language === 'ur' ? 'selected' : ''}>اردو (Urdu)</option></select>`)}
+      ${row('keyboard', 'Keyboard layout', 'Switch between English and Urdu with Alt+Shift', `<select class="input" id="kbl" style="width:240px" aria-label="Keyboard layout"><option value="us">English (US)</option><option value="us,pk">English + Urdu (Alt+Shift)</option><option value="pk">Urdu (PK)</option></select>`)}
       <div class="muted" style="padding:0 20px 10px;font-size:12px">Urdu uses right-to-left (RTL) layout, Noto Nastaliq Urdu font and isolated LTR technical paths. Some apps may need to be reopened for changes to apply.</div>`;
     L.get('/api/accessibility/status').then(a => { if ($('#kbl') && a.keyboard.layout) $('#kbl').value = a.keyboard.layout.includes('pk') ? 'us,pk' : 'us'; }).catch(() => {});
     on('kbl', 'change', async e => { const r = await L.post('/api/accessibility/keyboard', { layout: e.target.value }); if (!r.ok) L.dialog({ title: 'Keyboard layout', text: r.error }); });
@@ -750,7 +781,7 @@ const PAGES = {
     on('aset', 'click', async () => { const r = await L.post('/api/compat/setup', { what: 'android' }); if (!r || !r.ok) L.notify('Android setup', (r && r.error) || 'Could not start Android setup.', 'lumina-android', 'Settings'); });
   },
   async update(pg) {
-    pg.innerHTML = head('Update & drivers') + `<div class="hero"><div class="ri" style="width:64px;height:64px;border-radius:18px;background:var(--accent);color:#fff;display:grid;place-items:center" id="uic">${I('update').replace('class="ic"', 'class="ic" style="width:30px;height:30px"')}</div>
+    pg.innerHTML = head('Update & drivers') + `<div class="hero"><div class="ri" style="width:64px;height:64px;border-radius:18px;background:var(--accent-solid, var(--accent));color:#fff;display:grid;place-items:center" id="uic">${I('update').replace('class="ic"', 'class="ic" style="width:30px;height:30px"')}</div>
       <div style="flex:1"><h2 id="ut">${localStorage.upCount ? localStorage.upCount + ' updates available' : "You're up to date"}</h2><div class="muted" id="us">${localStorage.lastCheck ? 'Last checked: ' + new Date(+localStorage.lastCheck).toLocaleString('en-GB') : 'Not checked yet'}</div>
       <div class="progress" id="up" style="margin-top:10px;display:none;width:280px"><i style="display:block;height:100%;width:100%;background:var(--accent);transform-origin:left center;transform:scaleX(var(--p,0));transition:transform .4s var(--ease-out)"></i></div></div>
       <button class="btn primary" id="chk">Check for updates</button><button class="btn" id="ins" style="display:${localStorage.upCount ? '' : 'none'}">Install all</button></div>
@@ -982,7 +1013,7 @@ const PAGES = {
   },
   async maintenance(pg) {
     pg.innerHTML = head('Maintenance & Recovery') + `<div class="muted" style="margin-bottom:16px">Personal backups, system snapshots and recovery tools.</div>`
-      + `<div class="quick"><div class="q" data-go="backup"><div class="ri" style="background:var(--accent);color:#fff;display:grid;place-items:center">${I('backup')}</div><div><b style="font-weight:500">Backup & restore</b><div class="muted" style="font-size:11.5px">Create and restore personal backups</div></div></div></div>`
+      + `<div class="quick"><div class="q" data-go="backup"><div class="ri" style="background:var(--accent-solid, var(--accent));color:#fff;display:grid;place-items:center">${I('backup')}</div><div><b style="font-weight:500">Backup & restore</b><div class="muted" style="font-size:11.5px">Create and restore personal backups</div></div></div></div>`
       + `<div class="card" style="padding:16px;margin-bottom:12px"><div style="display:grid;gap:10px">
         ${row('backup', 'Create backup', 'Save your settings & preferences', '<button class="btn small primary" id="mkb">Create</button>')}
         ${row('restore', 'Restore backup', 'Restore from a personal backup file', '<button class="btn small" id="rst">Restore…</button>')}
