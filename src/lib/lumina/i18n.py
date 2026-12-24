@@ -59,3 +59,45 @@ def validate(base=None):
 
 def rtl(lang):
     return lang == "ur"
+
+
+_CACHE = {}
+
+
+def _load_cached(lang, base=None):
+    """Load a catalogue once per (base, lang) and reload when the file changes."""
+    base = base or catalog_dir()
+    if lang not in SUPPORTED:
+        lang = DEFAULT_LANG
+    path = os.path.join(base, lang + ".json")
+    try:
+        mtime = os.path.getmtime(path)
+    except OSError:
+        return {}
+    key = (path, mtime)
+    hit = _CACHE.get(key)
+    if hit is not None:
+        return hit
+    data = load(lang, base)
+    _CACHE[key] = data
+    return data
+
+
+def translate(lang, key, default=None, vars=None, base=None):
+    """Look up key in the catalogue for lang and fill {placeholders}.
+
+    Falls back to the English catalogue, then to default (or the key itself),
+    so backend strings never disappear when a translation is missing.
+    """
+    if lang not in SUPPORTED:
+        lang = DEFAULT_LANG
+    cat = _load_cached(lang, base)
+    s = cat.get(key)
+    if s is None and lang != DEFAULT_LANG:
+        s = _load_cached(DEFAULT_LANG, base).get(key)
+    if s is None:
+        s = default if default is not None else key
+    if vars:
+        for k, v in vars.items():
+            s = str(s).replace("{" + str(k) + "}", str(v))
+    return s

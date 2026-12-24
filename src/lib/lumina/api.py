@@ -529,7 +529,8 @@ def spawn(argv, cwd=None):
 def _power_failed(action, err):
     """Tell the user when a delayed power action could not even be started."""
     try:
-        notify("Could not %s" % action, str(err), "power", "LuminaOS")
+        label = _t("notif.backend.power." + action, action)
+        notify(_t("notif.backend.power.failed.title", "Could not {action}", action=label), str(err), "power", "LuminaOS")
     except Exception:
         pass
 
@@ -844,6 +845,38 @@ def get_settings():
         s["revision"] = _cur_rev()
     return _effective_motion(s)
 
+
+_lang_cache = {"key": None, "lang": "en"}
+
+
+def current_language():
+    """The language chosen in Settings (en | ur), safe to call from any thread.
+
+    Cached against the settings file's mtime/size so backend strings follow a
+    language switch immediately without re-reading settings.json per string.
+    """
+    try:
+        st = os.stat(SETTINGS_FILE)
+        key = (st.st_mtime_ns, st.st_size)
+    except OSError:
+        key = None
+    if key is not None and _lang_cache.get("key") == key:
+        return _lang_cache["lang"]
+    try:
+        lang = get_settings().get("language", "en")
+    except Exception:
+        lang = "en"
+    if lang not in _i18n.SUPPORTED:
+        lang = "en"
+    _lang_cache.update(key=key, lang=lang)
+    return lang
+
+
+def _t(key, default=None, **vars):
+    """Translate a backend string through the shared en/ur catalogue."""
+    return _i18n.translate(current_language(), key, default, vars or None)
+
+
 def set_settings(patch):
     with _settings_lock:
         cur = read_json(SETTINGS_FILE, {})
@@ -867,6 +900,8 @@ def set_settings(patch):
         before = dict(cur)
         cur.update(changed)
         write_json(SETTINGS_FILE, cur)
+        if "language" in changed:
+            globals().get("_lang_cache", {}).update(key=None)
         s = _effective_motion(dict(DEFAULTS, **cur))
         _rec = globals().get("_record_revision")
         if _rec is not None:
@@ -2005,20 +2040,23 @@ def open_path(path):
         if shutil.which("wine"):
             argv = ["wine", "start", "/unix", path] if low.endswith(".msi") else ["wine", path]
             spawn(argv, cwd=os.path.dirname(path))
-            notify("Starting Windows program", os.path.basename(path), "lumina-windows", "Windows programs")
+            notify(_t("notif.backend.win_start.title", "Starting Windows program"), os.path.basename(path),
+                   "lumina-windows", "Windows programs")
             return {"ok": True, "via": "wine"}
         spawn(["lumina-app", "compat", "--setup-wine", path])
-        notify("Windows programs aren't set up", "Opening Compatibility Wizard to set up Wine...",
+        notify(_t("notif.backend.win_missing.title", "Windows programs aren't set up"),
+               _t("notif.backend.win_missing.body", "Opening Compatibility Wizard to set up Wine..."),
                "lumina-windows", "Windows programs")
         return {"ok": False, "error": "wine missing"}
     if low.endswith(".appimage"):
         try:
             os.chmod(path, os.stat(path).st_mode | 0o111)
             spawn([path], cwd=os.path.dirname(path))
-            notify("Starting AppImage", os.path.basename(path), "lumina-store", "AppImage")
+            notify(_t("notif.backend.appimage_start.title", "Starting AppImage"), os.path.basename(path),
+                   "lumina-store", "AppImage")
             return {"ok": True, "via": "appimage"}
         except Exception as e:
-            notify("AppImage launch error", str(e), "lumina-store", "AppImage")
+            notify(_t("notif.backend.appimage_error.title", "AppImage launch error"), str(e), "lumina-store", "AppImage")
             return {"ok": False, "error": str(e)}
     if low.endswith(".apk"):
         if shutil.which("waydroid") and not os.path.exists("/run/live/medium"):
@@ -2026,19 +2064,22 @@ def open_path(path):
                   else ["waydroid", "app", "install", path])
             return {"ok": True, "via": "waydroid"}
         if shutil.which("waydroid"):
-            notify("Android apps are unavailable in the live session",
-                   "Install LuminaOS to disk, then open Android setup in Compatibility Wizard.",
+            notify(_t("notif.backend.android_live.title", "Android apps are unavailable in the live session"),
+                   _t("notif.backend.android_live.body", "Install LuminaOS to disk, then open Android setup in Compatibility Wizard."),
                    "lumina-android", "Android")
             return {"ok": False, "error": "waydroid requires an installed system"}
         spawn(["lumina-app", "compat", "--setup-android"])
-        notify("Android apps aren't set up", "Open Compatibility Wizard to set up Android support.",
+        notify(_t("notif.backend.android_missing.title", "Android apps aren't set up"),
+               _t("notif.backend.android_missing.body", "Open Compatibility Wizard to set up Android support."),
                "lumina-android", "Android")
         return {"ok": False, "error": "waydroid missing"}
     if low.endswith((".deb", ".flatpakref", ".flatpak", ".snap", ".rpm")):
         spawn(["lumina-app", "store", "--install-file", path])
         return {"ok": True, "via": "store"}
     if low.endswith((".dmg", ".pkg")):
-        notify("macOS package", os.path.basename(path) + " (Opening Compatibility Wizard)", "lumina-about", "macOS")
+        notify(_t("notif.backend.macos.title", "macOS package"),
+               _t("notif.backend.macos.body", "{name} (Opening Compatibility Wizard)", name=os.path.basename(path)),
+               "lumina-about", "macOS")
         spawn(["lumina-app", "compat", "--mac-file", path])
         return {"ok": True, "via": "compat-mac"}
     if os.path.isdir(path):
@@ -2619,6 +2660,153 @@ def store_catalog():
     return cat
 
 
+_STORE_COMPAT_KEYS = {
+    "Native Linux": "store.compat.native_linux",
+    "Verified on LuminaOS": "store.compat.verified",
+    "Flatpak": "store.compat.flatpak",
+    "Windows compatibility": "store.compat.windows",
+    "Experimental": "store.compat.experimental",
+    "Unsupported": "store.compat.unsupported",
+    "Unknown": "store.compat.unknown",
+    "Mostly functional": "store.compat.mostly",
+    "Partial": "store.compat.partial",
+}
+_STORE_PUBLISHER_KEYS = {
+    "Flathub community / upstream project": "store.publisher.flathub",
+    "Debian maintainers / upstream project": "store.publisher.debian",
+}
+_STORE_SOURCE_KEYS = {
+    "Debian 13 signed APT repository": "store.source.debian",
+    "Flathub (Flatpak)": "store.source.flathub",
+    "Waydroid community image": "store.source.waydroid",
+}
+_STORE_LIMIT_KEYS = {
+    "Experimental: requires a kernel with binder support, Weston and an installed Waydroid image; unavailable in the live session.": "store.limit.android",
+    "Requires Flatpak and the Flathub remote; sandbox permissions are managed by Flatpak.": "store.limit.flatpak",
+    "Waydroid cannot run in the live ISO session. Install LuminaOS to disk first.": "store.limit.android_live",
+}
+
+
+def localize_store_catalog(cat, lang=None):
+    """Return a copy of the Store catalogue with descriptions and verification
+    labels in the chosen language.  The cached English catalogue is untouched;
+    every app also keeps its English description in ``descEn`` so search still
+    matches English words while the UI is in Urdu."""
+    lang = lang or current_language()
+    if not isinstance(cat, dict):
+        return cat
+    out = dict(cat)
+    apps = []
+    for a in cat.get("apps") or []:
+        if not isinstance(a, dict):
+            apps.append(a)
+            continue
+        e = dict(a)
+        desc = e.get("desc", "")
+        e["descEn"] = desc
+        e["desc"] = _i18n.translate(lang, "store.app.%s.desc" % e.get("id", ""), desc)
+        v = e.get("verification")
+        if isinstance(v, dict):
+            v = dict(v)
+            comp = v.get("compatibility")
+            if comp in _STORE_COMPAT_KEYS:
+                v["compatibility"] = _i18n.translate(lang, _STORE_COMPAT_KEYS[comp], comp)
+            pub = v.get("publisher")
+            if pub in _STORE_PUBLISHER_KEYS:
+                v["publisher"] = _i18n.translate(lang, _STORE_PUBLISHER_KEYS[pub], pub)
+            src = v.get("source")
+            if src in _STORE_SOURCE_KEYS:
+                v["source"] = _i18n.translate(lang, _STORE_SOURCE_KEYS[src], src)
+            lim = v.get("knownLimitations")
+            if lim in _STORE_LIMIT_KEYS:
+                v["knownLimitations"] = _i18n.translate(lang, _STORE_LIMIT_KEYS[lim], lim)
+            e["verification"] = v
+        apps.append(e)
+    out["apps"] = apps
+    policy = out.get("verificationPolicy")
+    if isinstance(policy, str):
+        out["verificationPolicy"] = _i18n.translate(lang, "store.verification_policy", policy)
+    return out
+
+
+def localize_privacy_report(rep, lang=None):
+    """Translate the Privacy Centre report labels, notes and policy text."""
+    lang = lang or current_language()
+    if not isinstance(rep, dict):
+        return rep
+    out = dict(rep)
+    items = []
+    for it in rep.get("items") or []:
+        if not isinstance(it, dict):
+            items.append(it)
+            continue
+        e = dict(it)
+        key = e.get("key", "")
+        label = e.get("label", "")
+        desc = e.get("description", "")
+        note = e.get("note", "")
+        e["notStored"] = (note == "Not stored")
+        e["label"] = _i18n.translate(lang, "privacy.item.%s.label" % key, label)
+        e["description"] = _i18n.translate(lang, "privacy.item.%s.description" % key, desc)
+        if note:
+            e["note"] = _i18n.translate(lang, "privacy.note.%s" % key, note)
+        items.append(e)
+    out["items"] = items
+    controls = []
+    for c in rep.get("controls") or []:
+        if not isinstance(c, dict):
+            controls.append(c)
+            continue
+        e = dict(c)
+        key = e.get("key", "")
+        e["label"] = _i18n.translate(lang, "privacy.control.%s.label" % key, e.get("label", ""))
+        e["description"] = _i18n.translate(lang, "privacy.control.%s.description" % key, e.get("description", ""))
+        controls.append(e)
+    out["controls"] = controls
+    ne = []
+    for i, x in enumerate(rep.get("notEnforceable") or []):
+        if not isinstance(x, dict):
+            ne.append(x)
+            continue
+        e = dict(x)
+        for field in ("feature", "reason", "alternative"):
+            e[field] = _i18n.translate(lang, "privacy.not_enforceable.%d.%s" % (i, field), e.get(field, ""))
+        ne.append(e)
+    out["notEnforceable"] = ne
+    if isinstance(out.get("policy"), str):
+        out["policy"] = _i18n.translate(lang, "privacy.policy", out["policy"])
+    return out
+
+
+_PRIVACY_CLEAR_KEYS = {
+    "Recent documents list cleared.": "privacy.clear.recent_files",
+    "Clipboard history cleared.": "privacy.clear.clipboard",
+    "Notification history cleared.": "privacy.clear.notifications",
+    "Recovery drafts cleared.": "privacy.clear.drafts",
+    "Thumbnail and preview cache cleared.": "privacy.clear.thumbnails",
+    "Store history cleared.": "privacy.clear.store_history",
+    "Update history cleared (recovery journal kept).": "privacy.clear.update_history",
+    "Security audit log cleared.": "privacy.clear.audit_log",
+    "Shell logs and crash reports cleared.": "privacy.clear.crash_logs",
+}
+
+
+def localize_privacy_clear_result(r, lang=None):
+    """Translate the confirmation message returned by privacy.clear_trace."""
+    if not isinstance(r, dict) or not r.get("ok") or not r.get("message"):
+        return r
+    lang = lang or current_language()
+    msg = r["message"]
+    out = dict(r)
+    if msg in _PRIVACY_CLEAR_KEYS:
+        out["message"] = _i18n.translate(lang, _PRIVACY_CLEAR_KEYS[msg], msg)
+    else:
+        m = re.match(r"Removed (\d+) diagnostics export\(s\)\.$", msg)
+        if m:
+            out["message"] = _i18n.translate(lang, "privacy.clear.diagnostics_exports", msg, {"count": m.group(1)})
+    return out
+
+
 def _stream_command(argv, log_fp, job, total_timeout=1800, idle_timeout=600):
     """Run argv, streaming output into log_fp/job with idle and total timeouts.
 
@@ -2786,11 +2974,16 @@ def store_install(ids, remove=False, file=None, pkgs=None):
         verb = "removed" if remove else "installed"
         try:
             if rc == 0:
-                notify("%s %s" % (", ".join(names) or os.path.basename(file or "Package"), verb),
-                       "Find it in Start and Launchpad." if not remove else "", "lumina-store", "Lumina Store")
+                label = ", ".join(names) or os.path.basename(file or _t("notif.backend.store.package", "Package"))
+                title = (_t("notif.backend.store.removed.title", "{names} removed", names=label) if remove
+                         else _t("notif.backend.store.installed.title", "{names} installed", names=label))
+                notify(title, "" if remove else _t("notif.backend.store.installed.body", "Find it in Start and Launchpad."),
+                       "lumina-store", "Lumina Store")
             else:
-                notify("Couldn't finish: %s" % ", ".join(names or [os.path.basename(file or "")]),
-                       job.get("last", "Check your internet connection and try again."), "lumina-store", "Lumina Store")
+                label = ", ".join(names or [os.path.basename(file or "")])
+                notify(_t("notif.backend.store.failed.title", "Couldn't finish: {names}", names=label),
+                       job.get("last", _t("notif.backend.store.failed.body", "Check your internet connection and try again.")),
+                       "lumina-store", "Lumina Store")
         except Exception:
             pass
     threading.Thread(target=run, daemon=True).start()
@@ -2886,8 +3079,9 @@ def updates_install():
             pass
         HUB.emit("job", job)
         try:
-            notify("Updates installed" if rc == 0 else "Update failed", "" if rc == 0 else last,
-                   "lumina-settings", "Update & drivers")
+            notify(_t("notif.backend.updates.installed.title", "Updates installed") if rc == 0
+                   else _t("notif.backend.updates.failed.title", "Update failed"),
+                   "" if rc == 0 else last, "lumina-settings", "Update & drivers")
         except Exception:
             pass
     threading.Thread(target=run, daemon=True).start()
@@ -3014,13 +3208,30 @@ def security_status():
     determined and what the user can do next (Master Plan section 22).
     No arbitrary "security percentage" is produced.
     """
+    lang = current_language()
+
+    def T(key, default=None, **vars):
+        return _i18n.translate(lang, key, default, vars or None)
+
+    _status_en = {
+        "ok": "OK", "issue": "Issue", "current": "Current", "pending": "Pending",
+        "attention": "Requires attention", "enabled": "Enabled", "disabled": "Disabled",
+        "unsupported": "Unsupported", "unknown": "Unknown", "available": "Available",
+        "not_configured": "Not configured", "live": "Live session", "trusted": "Trusted",
+        "review": "Requires review", "recent": "Recent", "outdated": "Outdated",
+        "not_enabled": "Not enabled",
+    }
+
+    def S(name):
+        return T("security.status." + name, _status_en.get(name, name))
+
     checks = []
 
     def add(name, ok, detail="", level="ok", status=None, meaning="", why="", how="", action="", admin=False):
         level = "ok" if ok else level
         checks.append({
             "name": name, "ok": bool(ok), "detail": detail, "level": level,
-            "status": status or ("OK" if ok else ("Attention" if level == "warn" else "Issue")),
+            "status": status or (S("ok") if ok else (S("attention") if level == "warn" else S("issue"))),
             "meaning": meaning, "why": why, "how": how or detail,
             "action": action, "admin": bool(admin),
         })
@@ -3030,82 +3241,92 @@ def security_status():
         mode = os.stat(TOKEN_FILE).st_mode & 0o777
     except Exception:
         mode = None
-    add("API token", bool(tok),
-        "Per-session token is present" if tok else "Token has not been created yet",
-        status="Current" if tok else "Pending",
-        meaning="A random per-session token authenticates every data request and state-changing action.",
-        why="Stops other local processes and other logged-in users from controlling your desktop session.",
-        how="Read from ~/.cache/lumina/api-token (mode 0600), rotated each session.",
-        action="Restart the desktop session if the token is missing.")
+    add(T("security.check.api_token.name", "API token"), bool(tok),
+        T("security.check.api_token.detail.ok", "Per-session token is present") if tok
+        else T("security.check.api_token.detail.missing", "Token has not been created yet"),
+        status=S("current") if tok else S("pending"),
+        meaning=T("security.check.api_token.meaning", "A random per-session token authenticates every data request and state-changing action."),
+        why=T("security.check.api_token.why", "Stops other local processes and other logged-in users from controlling your desktop session."),
+        how=T("security.check.api_token.how", "Read from ~/.cache/lumina/api-token (mode 0600), rotated each session."),
+        action=T("security.check.api_token.action", "Restart the desktop session if the token is missing."))
     if os.name == "posix" and mode is not None:
         world_safe = (mode & 0o077) == 0
-        add("Token file permissions", world_safe,
-            "Mode %03o - only your account can read it" % mode if world_safe
-            else "Mode %03o - other accounts can read the token" % mode,
-            status="Current" if world_safe else "Requires attention",
-            meaning="Only your user account may read the session token file.",
-            why="A world-readable token would let another local user take over your session.",
-            how="stat() on ~/.cache/lumina/api-token.",
-            action="Run: chmod 600 ~/.cache/lumina/api-token")
+        add(T("security.check.token_perms.name", "Token file permissions"), world_safe,
+            T("security.check.token_perms.detail.ok", "Mode {mode} - only your account can read it", mode="%03o" % mode)
+            if world_safe else
+            T("security.check.token_perms.detail.bad", "Mode {mode} - other accounts can read the token", mode="%03o" % mode),
+            status=S("current") if world_safe else S("attention"),
+            meaning=T("security.check.token_perms.meaning", "Only your user account may read the session token file."),
+            why=T("security.check.token_perms.why", "A world-readable token would let another local user take over your session."),
+            how=T("security.check.token_perms.how", "stat() on ~/.cache/lumina/api-token."),
+            action=T("security.check.token_perms.action", "Run: chmod 600 ~/.cache/lumina/api-token"))
     gate_ok = False
     if tok:
         try:
             gate_ok = (not token_ok({})) and token_ok({"X-Lumina-Token": tok})
         except Exception:
             gate_ok = False
-    add("Mutation token gate", gate_ok,
-        "POST requests without the token are refused" if gate_ok else "Token gate did not verify",
-        status="Enabled" if gate_ok else "Requires attention",
-        meaning="Every state-changing API request must carry the session token.",
-        why="Prevents unauthorised local or cross-site changes to settings, files and packages.",
-        how="Verified in-process: token_ok({}) must be false and token_ok(valid) must be true.",
-        action="Restart the desktop session; if it persists, report a bug.")
+    add(T("security.check.token_gate.name", "Mutation token gate"), gate_ok,
+        T("security.check.token_gate.detail.ok", "POST requests without the token are refused") if gate_ok
+        else T("security.check.token_gate.detail.fail", "Token gate did not verify"),
+        status=S("enabled") if gate_ok else S("attention"),
+        meaning=T("security.check.token_gate.meaning", "Every state-changing API request must carry the session token."),
+        why=T("security.check.token_gate.why", "Prevents unauthorised local or cross-site changes to settings, files and packages."),
+        how=T("security.check.token_gate.how", "Verified in-process: token_ok({}) must be false and token_ok(valid) must be true."),
+        action=T("security.check.token_gate.action", "Restart the desktop session; if it persists, report a bug."))
     try:
         if not os.path.exists(AUDIT_FILE):
             open(AUDIT_FILE, "a").close()
         audit_ok = os.access(AUDIT_FILE, os.W_OK)
-        add("Audit log", audit_ok, "Recording to ~/.cache/lumina/audit.log",
-            status="Current" if audit_ok else "Requires attention",
-            meaning="API access events are recorded locally (no passwords or request bodies).",
-            why="Helps you understand and investigate suspicious activity.",
-            how="Checks ~/.cache/lumina/audit.log is writable.",
-            action="Check free space and permissions on ~/.cache/lumina.")
+        add(T("security.check.audit_log.name", "Audit log"), audit_ok,
+            T("security.check.audit_log.detail.ok", "Recording to ~/.cache/lumina/audit.log"),
+            status=S("current") if audit_ok else S("attention"),
+            meaning=T("security.check.audit_log.meaning", "API access events are recorded locally (no passwords or request bodies)."),
+            why=T("security.check.audit_log.why", "Helps you understand and investigate suspicious activity."),
+            how=T("security.check.audit_log.how", "Checks ~/.cache/lumina/audit.log is writable."),
+            action=T("security.check.audit_log.action", "Check free space and permissions on ~/.cache/lumina."))
     except Exception as e:
-        add("Audit log", False, "Not writable: %s" % e, status="Requires attention",
-            meaning="API access events are recorded locally.", why="Supports investigation of suspicious activity.",
-            how="Attempted to open ~/.cache/lumina/audit.log for writing.",
-            action="Check free space and permissions on ~/.cache/lumina.")
+        add(T("security.check.audit_log.name", "Audit log"), False,
+            T("security.check.audit_log.detail.fail", "Not writable: {error}", error=e), status=S("attention"),
+            meaning=T("security.check.audit_log.meaning.fail", "API access events are recorded locally."),
+            why=T("security.check.audit_log.why.fail", "Supports investigation of suspicious activity."),
+            how=T("security.check.audit_log.how.fail", "Attempted to open ~/.cache/lumina/audit.log for writing."),
+            action=T("security.check.audit_log.action", "Check free space and permissions on ~/.cache/lumina."))
 
     # ---- system security updates
     timer = sh(["systemctl", "is-enabled", "lumina-auto-updates.timer"], 5).strip()
     timer_ok = timer == "enabled"
-    add("System security updates", timer_ok,
-        "lumina-auto-updates.timer is enabled (daily)" if timer_ok
-        else "Automatic security updates are not enabled (timer: %s)" % (timer or "not available"),
-        level="warn", status="Enabled" if timer_ok else "Disabled",
-        meaning="Security updates are installed automatically once a day.",
-        why="Unpatched packages are the most common way a system is compromised.",
-        how="systemctl is-enabled lumina-auto-updates.timer.",
-        action="Enable 'Automatic daily security updates' in Maintenance & Recovery or Settings > Backup.",
+    add(T("security.check.updates.name", "System security updates"), timer_ok,
+        T("security.check.updates.detail.ok", "lumina-auto-updates.timer is enabled (daily)") if timer_ok
+        else T("security.check.updates.detail.off", "Automatic security updates are not enabled (timer: {timer})",
+               timer=timer or T("security.check.updates.timer_missing", "not available")),
+        level="warn", status=S("enabled") if timer_ok else S("disabled"),
+        meaning=T("security.check.updates.meaning", "Security updates are installed automatically once a day."),
+        why=T("security.check.updates.why", "Unpatched packages are the most common way a system is compromised."),
+        how=T("security.check.updates.how", "systemctl is-enabled lumina-auto-updates.timer."),
+        action=T("security.check.updates.action", "Enable 'Automatic daily security updates' in Maintenance & Recovery or Settings > Backup."),
         admin=True)
 
     # ---- firewall
     if shutil.which("ufw"):
         fw_ok = ufw_enabled()
-        add("Firewall (UFW)", fw_ok, "UFW is active" if fw_ok else "UFW is installed but inactive",
-            level="warn", status="Enabled" if fw_ok else "Disabled",
-            meaning="A host firewall filters incoming network connections.",
-            why="Reduces exposure of local services on shared or untrusted networks.",
-            how="Read /etc/ufw/ufw.conf (ENABLED=yes).",
-            action="Turn on the firewall in Settings > Security (requires administrator authentication).",
+        add(T("security.check.firewall.name", "Firewall (UFW)"), fw_ok,
+            T("security.check.firewall.detail.ok", "UFW is active") if fw_ok
+            else T("security.check.firewall.detail.inactive", "UFW is installed but inactive"),
+            level="warn", status=S("enabled") if fw_ok else S("disabled"),
+            meaning=T("security.check.firewall.meaning", "A host firewall filters incoming network connections."),
+            why=T("security.check.firewall.why", "Reduces exposure of local services on shared or untrusted networks."),
+            how=T("security.check.firewall.how", "Read /etc/ufw/ufw.conf (ENABLED=yes)."),
+            action=T("security.check.firewall.action", "Turn on the firewall in Settings > Security (requires administrator authentication)."),
             admin=True)
     else:
-        add("Firewall (UFW)", False, "ufw is not installed on this system",
-            level="warn", status="Unsupported",
-            meaning="A host firewall filters incoming network connections.",
-            why="Reduces exposure on shared or untrusted networks.",
-            how="Checked whether the ufw command is available.",
-            action="Install ufw from the Store or with: sudo apt install ufw", admin=True)
+        add(T("security.check.firewall.name", "Firewall (UFW)"), False,
+            T("security.check.firewall.detail.missing", "ufw is not installed on this system"),
+            level="warn", status=S("unsupported"),
+            meaning=T("security.check.firewall.meaning", "A host firewall filters incoming network connections."),
+            why=T("security.check.firewall.why.short", "Reduces exposure on shared or untrusted networks."),
+            how=T("security.check.firewall.how.missing", "Checked whether the ufw command is available."),
+            action=T("security.check.firewall.action.missing", "Install ufw from the Store or with: sudo apt install ufw"), admin=True)
 
     # ---- disk encryption
     encrypted = False
@@ -3126,38 +3347,40 @@ def security_status():
                 encrypted = crypt_path(json.loads(raw).get("blockdevices", []))
     except Exception:
         encrypted = False
-    add("Disk encryption", encrypted,
-        "Root filesystem sits on an encrypted (LUKS) device" if encrypted
-        else "Root filesystem is not on a LUKS/crypt device",
-        level="warn", status="Enabled" if encrypted else "Not enabled",
-        meaning="The root filesystem is encrypted at rest with LUKS.",
-        why="Protects your files if the computer or disk is lost or stolen.",
-        how="findmnt source for / and lsblk crypt parent check.",
-        action="Choose encryption in the installer when reinstalling; it cannot be added to an existing root without reinstalling.",
+    add(T("security.check.encryption.name", "Disk encryption"), encrypted,
+        T("security.check.encryption.detail.ok", "Root filesystem sits on an encrypted (LUKS) device") if encrypted
+        else T("security.check.encryption.detail.off", "Root filesystem is not on a LUKS/crypt device"),
+        level="warn", status=S("enabled") if encrypted else S("not_enabled"),
+        meaning=T("security.check.encryption.meaning", "The root filesystem is encrypted at rest with LUKS."),
+        why=T("security.check.encryption.why", "Protects your files if the computer or disk is lost or stolen."),
+        how=T("security.check.encryption.how", "findmnt source for / and lsblk crypt parent check."),
+        action=T("security.check.encryption.action", "Choose encryption in the installer when reinstalling; it cannot be added to an existing root without reinstalling."),
         admin=True)
 
     # ---- session lock (trusted external locker)
     locker = shutil.which("light-locker-command") or shutil.which("dm-tool")
     lock_ok = bool(locker) and bool(shutil.which("light-locker") or shutil.which("dm-tool"))
-    add("Session lock", lock_ok,
-        ("Trusted locker available (%s via LightDM greeter); survives a shell crash" % os.path.basename(locker))
-        if lock_ok else "No trusted session locker found (light-locker is not installed)",
-        level="warn", status="Available" if lock_ok else "Requires attention",
-        meaning="Locking uses light-locker and the LightDM greeter (PAM) — a separate process from the desktop shell.",
-        why="The old in-shell lock overlay died with lumina-shell and was not a security boundary.",
-        how="Checked for light-locker-command / dm-tool and light-locker.",
-        action="Install light-locker (sudo apt install light-locker) or rebuild from this source tree.",
+    add(T("security.check.lock.name", "Session lock"), lock_ok,
+        T("security.check.lock.detail.ok", "Trusted locker available ({locker} via LightDM greeter); survives a shell crash",
+          locker=os.path.basename(locker)) if lock_ok
+        else T("security.check.lock.detail.missing", "No trusted session locker found (light-locker is not installed)"),
+        level="warn", status=S("available") if lock_ok else S("attention"),
+        meaning=T("security.check.lock.meaning", "Locking uses light-locker and the LightDM greeter (PAM) — a separate process from the desktop shell."),
+        why=T("security.check.lock.why", "The old in-shell lock overlay died with lumina-shell and was not a security boundary."),
+        how=T("security.check.lock.how", "Checked for light-locker-command / dm-tool and light-locker."),
+        action=T("security.check.lock.action", "Install light-locker (sudo apt install light-locker) or rebuild from this source tree."),
         admin=True)
 
     # ---- Secure Boot
     efi = os.path.isdir("/sys/firmware/efi")
     if not efi:
-        add("Secure Boot", True, "Legacy BIOS boot: UEFI Secure Boot is not applicable on this system",
-            status="Unsupported",
-            meaning="Secure Boot verifies the bootloader signature under UEFI.",
-            why="Helps prevent tampered boot code on UEFI systems.",
-            how="Checked for /sys/firmware/efi.",
-            action="No action needed on BIOS systems.")
+        add(T("security.check.secure_boot.name", "Secure Boot"), True,
+            T("security.check.secure_boot.detail.bios", "Legacy BIOS boot: UEFI Secure Boot is not applicable on this system"),
+            status=S("unsupported"),
+            meaning=T("security.check.secure_boot.meaning", "Secure Boot verifies the bootloader signature under UEFI."),
+            why=T("security.check.secure_boot.why", "Helps prevent tampered boot code on UEFI systems."),
+            how=T("security.check.secure_boot.how", "Checked for /sys/firmware/efi."),
+            action=T("security.check.secure_boot.action.bios", "No action needed on BIOS systems."))
     else:
         sb = None
         try:
@@ -3177,19 +3400,27 @@ def security_status():
             elif "secureboot disabled" in out:
                 sb = False
         if sb is True:
-            add("Secure Boot", True, "UEFI Secure Boot is enabled", status="Enabled",
-                meaning="The firmware verifies bootloader signatures.", why="Helps prevent boot-level tampering.",
-                how="Read SecureBoot EFI variable / mokutil --sb-state.", action="None.")
+            add(T("security.check.secure_boot.name", "Secure Boot"), True,
+                T("security.check.secure_boot.detail.enabled", "UEFI Secure Boot is enabled"), status=S("enabled"),
+                meaning=T("security.check.secure_boot.meaning.enabled", "The firmware verifies bootloader signatures."),
+                why=T("security.check.secure_boot.why.enabled", "Helps prevent boot-level tampering."),
+                how=T("security.check.secure_boot.how.enabled", "Read SecureBoot EFI variable / mokutil --sb-state."),
+                action=T("security.check.secure_boot.action.none", "None."))
         elif sb is False:
-            add("Secure Boot", False, "UEFI Secure Boot is disabled", level="warn", status="Disabled",
-                meaning="The firmware verifies bootloader signatures.", why="Helps prevent boot-level tampering.",
-                how="Read SecureBoot EFI variable / mokutil --sb-state.",
-                action="Enable Secure Boot in firmware if you rely on it; note LuminaOS does not yet claim tested Secure Boot support.",
+            add(T("security.check.secure_boot.name", "Secure Boot"), False,
+                T("security.check.secure_boot.detail.disabled", "UEFI Secure Boot is disabled"), level="warn", status=S("disabled"),
+                meaning=T("security.check.secure_boot.meaning.enabled", "The firmware verifies bootloader signatures."),
+                why=T("security.check.secure_boot.why.enabled", "Helps prevent boot-level tampering."),
+                how=T("security.check.secure_boot.how.enabled", "Read SecureBoot EFI variable / mokutil --sb-state."),
+                action=T("security.check.secure_boot.action.disabled", "Enable Secure Boot in firmware if you rely on it; note LuminaOS does not yet claim tested Secure Boot support."),
                 admin=True)
         else:
-            add("Secure Boot", False, "Could not determine Secure Boot state", level="warn", status="Unknown",
-                meaning="The firmware verifies bootloader signatures.", why="Helps prevent boot-level tampering.",
-                how="EFI variable and mokutil were both unavailable.", action="Check firmware settings.")
+            add(T("security.check.secure_boot.name", "Secure Boot"), False,
+                T("security.check.secure_boot.detail.unknown", "Could not determine Secure Boot state"), level="warn", status=S("unknown"),
+                meaning=T("security.check.secure_boot.meaning.enabled", "The firmware verifies bootloader signatures."),
+                why=T("security.check.secure_boot.why.enabled", "Helps prevent boot-level tampering."),
+                how=T("security.check.secure_boot.how.unknown", "EFI variable and mokutil were both unavailable."),
+                action=T("security.check.secure_boot.action.unknown", "Check firmware settings."))
 
     # ---- software sources
     insecure_hits = []
@@ -3219,25 +3450,29 @@ def security_status():
     except Exception:
         pass
     if insecure_hits:
-        add("Software sources", False, "Sources or APT options weaken signature checks: " + "; ".join(insecure_hits[:2]),
-            level="issue", status="Requires review",
-            meaning="Software sources should be authenticated with signed repository metadata.",
-            why="Unsigned or trusted=yes repositories can deliver tampered packages.",
-            how="Scanned /etc/apt/sources.list*, sources.list.d and apt.conf.d for trusted=yes / allow-insecure.",
-            action="Remove trusted=yes / allow-insecure entries and use signed-by keyrings.", admin=True)
+        add(T("security.check.sources.name", "Software sources"), False,
+            T("security.check.sources.detail.insecure", "Sources or APT options weaken signature checks: {hits}",
+              hits="; ".join(insecure_hits[:2])),
+            level="issue", status=S("review"),
+            meaning=T("security.check.sources.meaning", "Software sources should be authenticated with signed repository metadata."),
+            why=T("security.check.sources.why", "Unsigned or trusted=yes repositories can deliver tampered packages."),
+            how=T("security.check.sources.how", "Scanned /etc/apt/sources.list*, sources.list.d and apt.conf.d for trusted=yes / allow-insecure."),
+            action=T("security.check.sources.action.insecure", "Remove trusted=yes / allow-insecure entries and use signed-by keyrings."), admin=True)
     elif sources_seen:
-        add("Software sources", True, "%d repository entries configured with signature checks" % sources_seen,
-            status="Trusted",
-            meaning="Software sources are authenticated with signed repository metadata.",
-            why="Signed metadata protects package integrity.",
-            how="Scanned APT source files for insecure options (none found).",
-            action="None.")
+        add(T("security.check.sources.name", "Software sources"), True,
+            T("security.check.sources.detail.ok", "{count} repository entries configured with signature checks", count=sources_seen),
+            status=S("trusted"),
+            meaning=T("security.check.sources.meaning.ok", "Software sources are authenticated with signed repository metadata."),
+            why=T("security.check.sources.why.ok", "Signed metadata protects package integrity."),
+            how=T("security.check.sources.how.ok", "Scanned APT source files for insecure options (none found)."),
+            action=T("security.check.sources.action.none", "None."))
     else:
-        add("Software sources", False, "No APT software sources were found", level="warn", status="Unknown",
-            meaning="Software sources should be authenticated with signed repository metadata.",
-            why="Signed metadata protects package integrity.",
-            how="Scanned /etc/apt/sources.list*.",
-            action="Add a signed Debian repository or local signed LuminaOS repository.", admin=True)
+        add(T("security.check.sources.name", "Software sources"), False,
+            T("security.check.sources.detail.none", "No APT software sources were found"), level="warn", status=S("unknown"),
+            meaning=T("security.check.sources.meaning", "Software sources should be authenticated with signed repository metadata."),
+            why=T("security.check.sources.why.ok", "Signed metadata protects package integrity."),
+            how=T("security.check.sources.how.none", "Scanned /etc/apt/sources.list*."),
+            action=T("security.check.sources.action.none_found", "Add a signed Debian repository or local signed LuminaOS repository."), admin=True)
 
     # ---- backups (personal backup registry)
     last_backup = None
@@ -3256,20 +3491,22 @@ def security_status():
     except Exception:
         last_backup = None
     if not last_backup:
-        add("Backups", False, "No personal backup has been created yet", level="warn", status="Not configured",
-            meaning="A personal backup saves your selected folders to a verified archive.",
-            why="Hardware failure or accidental deletion is unrecoverable without a backup.",
-            how="Checked the backup registry and ~/lumina-backup*.tar.gz.",
-            action="Create a personal backup in Maintenance & Recovery (optionally include Documents and Pictures).")
+        add(T("security.check.backups.name", "Backups"), False,
+            T("security.check.backups.detail.none", "No personal backup has been created yet"), level="warn", status=S("not_configured"),
+            meaning=T("security.check.backups.meaning", "A personal backup saves your selected folders to a verified archive."),
+            why=T("security.check.backups.why", "Hardware failure or accidental deletion is unrecoverable without a backup."),
+            how=T("security.check.backups.how.none", "Checked the backup registry and ~/lumina-backup*.tar.gz."),
+            action=T("security.check.backups.action.none", "Create a personal backup in Maintenance & Recovery (optionally include Documents and Pictures)."))
     else:
         age_days = max(0, int((time.time() - float(last_backup)) // 86400))
         recent = age_days <= 14
-        add("Backups", recent, "Last personal backup: %d day(s) ago" % age_days,
-            level="warn", status="Recent" if recent else "Outdated",
-            meaning="A personal backup saves your selected folders to a verified archive.",
-            why="Hardware failure or accidental deletion is unrecoverable without a backup.",
-            how="Read the last backup timestamp from ~/.config/lumina/backups.json or backup file times.",
-            action="Create a fresh backup in Maintenance & Recovery.")
+        add(T("security.check.backups.name", "Backups"), recent,
+            T("security.check.backups.detail.recent", "Last personal backup: {days} day(s) ago", days=age_days),
+            level="warn", status=S("recent") if recent else S("outdated"),
+            meaning=T("security.check.backups.meaning", "A personal backup saves your selected folders to a verified archive."),
+            why=T("security.check.backups.why", "Hardware failure or accidental deletion is unrecoverable without a backup."),
+            how=T("security.check.backups.how.ok", "Read the last backup timestamp from ~/.config/lumina/backups.json or backup file times."),
+            action=T("security.check.backups.action.ok", "Create a fresh backup in Maintenance & Recovery."))
 
     # ---- recovery
     rec_script = "/etc/grub.d/45_lumina_recovery"
@@ -3279,25 +3516,26 @@ def security_status():
         snap_supported = bool(snapshots_info().get("supported"))
     except Exception:
         snap_supported = False
-    add("Recovery", rec_ok,
-        ("GRUB safe-graphics recovery entry is installed" + ("; btrfs snapshots supported" if snap_supported else ""))
-        if rec_ok else "GRUB recovery entry is not installed in this environment",
-        level="warn", status="Available" if rec_ok else "Not configured",
-        meaning="Recovery tools let you repair the desktop, roll back the OS, and restore personal backups.",
-        why="A system you can recover is a system you can trust with daily work.",
-        how="Checked /etc/grub.d/45_lumina_recovery and snapshot support.",
-        action="Use Lumina Rescue (Maintenance & Recovery) for interface, session and data recovery; rebuild the ISO to install the GRUB recovery menu.")
+    add(T("security.check.recovery.name", "Recovery"), rec_ok,
+        (T("security.check.recovery.detail.ok_snap", "GRUB safe-graphics recovery entry is installed; btrfs snapshots supported")
+         if snap_supported else T("security.check.recovery.detail.ok", "GRUB safe-graphics recovery entry is installed"))
+        if rec_ok else T("security.check.recovery.detail.missing", "GRUB recovery entry is not installed in this environment"),
+        level="warn", status=S("available") if rec_ok else S("not_configured"),
+        meaning=T("security.check.recovery.meaning", "Recovery tools let you repair the desktop, roll back the OS, and restore personal backups."),
+        why=T("security.check.recovery.why", "A system you can recover is a system you can trust with daily work."),
+        how=T("security.check.recovery.how", "Checked /etc/grub.d/45_lumina_recovery and snapshot support."),
+        action=T("security.check.recovery.action", "Use Lumina Rescue (Maintenance & Recovery) for interface, session and data recovery; rebuild the ISO to install the GRUB recovery menu."))
 
     # ---- installed vs live
     live = is_live_session()
-    add("Installed system", not live,
-        "Running from the installed disk" if not live
-        else "Live ISO session: changes are not saved and demo sign-in is allowed",
-        level="warn", status="Current" if not live else "Live session",
-        meaning="An installed system keeps your files, accounts and security settings between reboots.",
-        why="Live sessions intentionally use temporary credentials and must never be treated as secure storage.",
-        how="Checked for /run/live/medium.",
-        action="Install LuminaOS to disk for daily use.")
+    add(T("security.check.installed.name", "Installed system"), not live,
+        T("security.check.installed.detail.ok", "Running from the installed disk") if not live
+        else T("security.check.installed.detail.live", "Live ISO session: changes are not saved and demo sign-in is allowed"),
+        level="warn", status=S("current") if not live else S("live"),
+        meaning=T("security.check.installed.meaning", "An installed system keeps your files, accounts and security settings between reboots."),
+        why=T("security.check.installed.why", "Live sessions intentionally use temporary credentials and must never be treated as secure storage."),
+        how=T("security.check.installed.how", "Checked for /run/live/medium."),
+        action=T("security.check.installed.action", "Install LuminaOS to disk for daily use."))
 
     # ---- privilege helper policy
     polkit_action = "/usr/share/polkit-1/actions/org.luminaos.pkg.policy"
@@ -3315,32 +3553,31 @@ def security_status():
         except OSError:
             pass
     if live:
-        add("Privilege helper policy", True,
-            "Live session uses a temporary passwordless helper (removed on installation); polkit action present: %s" % polkit_ok,
-            status="Live session",
-            meaning="Package operations in the live demo run without a password; installed systems ask for authentication.",
-            why="Temporary demo convenience must not become a permanent privilege escalation.",
-            how="Checked live session marker and sudoers/polkit files.",
-            action="None in the live session.")
+        add(T("security.check.polkit.name", "Privilege helper policy"), True,
+            T("security.check.polkit.detail.live", "Live session uses a temporary passwordless helper (removed on installation); polkit action present: {polkit}", polkit=polkit_ok),
+            status=S("live"),
+            meaning=T("security.check.polkit.meaning", "Package operations in the live demo run without a password; installed systems ask for authentication."),
+            why=T("security.check.polkit.why", "Temporary demo convenience must not become a permanent privilege escalation."),
+            how=T("security.check.polkit.how", "Checked live session marker and sudoers/polkit files."),
+            action=T("security.check.polkit.action.live", "None in the live session."))
     else:
         ok = polkit_ok and not nopasswd
-        detail = ("polkit action requires administrator authentication; no passwordless package rule present"
+        detail = (T("security.check.polkit.detail.ok", "polkit action requires administrator authentication; no passwordless package rule present")
                   if ok else
-                  ("Passwordless package rule present: " + ", ".join(nopasswd)) if nopasswd
-                  else "polkit action org.luminaos.pkg with auth_admin was not found")
-        add("Privilege helper policy", ok, detail, level="issue" if not ok else "ok",
-            status="Current" if ok else "Requires attention",
-            meaning="Installing or removing software requires administrator authentication through polkit (auth_admin).",
-            why="A passwordless root package helper would let any local process install software silently.",
-            how="Checked the polkit action defaults and /etc/sudoers.d for NOPASSWD lumina-pkg rules.",
-            action="Remove passwordless sudoers rules and keep org.luminaos.pkg.policy with auth_admin.",
+                  (T("security.check.polkit.detail.nopasswd", "Passwordless package rule present: {files}", files=", ".join(nopasswd)) if nopasswd
+                   else T("security.check.polkit.detail.missing", "polkit action org.luminaos.pkg with auth_admin was not found")))
+        add(T("security.check.polkit.name", "Privilege helper policy"), ok, detail, level="issue" if not ok else "ok",
+            status=S("current") if ok else S("attention"),
+            meaning=T("security.check.polkit.meaning.installed", "Installing or removing software requires administrator authentication through polkit (auth_admin)."),
+            why=T("security.check.polkit.why.installed", "A passwordless root package helper would let any local process install software silently."),
+            how=T("security.check.polkit.how.installed", "Checked the polkit action defaults and /etc/sudoers.d for NOPASSWD lumina-pkg rules."),
+            action=T("security.check.polkit.action.installed", "Remove passwordless sudoers rules and keep org.luminaos.pkg.policy with auth_admin."),
             admin=True)
 
     return {"ok": all(c["ok"] for c in checks), "checks": checks, "live": live,
             "time": time.time(), "version": "1.1",
             "passed": sum(1 for c in checks if c["ok"]), "total": len(checks),
-            "note": "Verified list of conditions — no arbitrary security percentage is produced."}
-
+            "note": T("security.note", "Verified list of conditions — no arbitrary security percentage is produced.")}
 
 def diagnostics_export():
     """Write a local diagnostics bundle the user can attach to a bug report."""
@@ -4080,7 +4317,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, dict(OPS.summary(), ok=True))
         # ---------------------------------------------------------------- Privacy Centre
         if p == "/api/privacy/report":
-            return self._send(200, _privacy.build_report(HOME, CACHE, CONF_DIR, get_settings()))
+            return self._send(200, localize_privacy_report(
+                _privacy.build_report(HOME, CACHE, CONF_DIR, get_settings())))
         if p == "/api/live-policy":
             return self._send(200, {"ok": True, "live": is_live_session(), **_live_policy.describe()})
         if p == "/api/rescue/overview":
@@ -4089,7 +4327,7 @@ class Handler(BaseHTTPRequestHandler):
                 HOME, CONF_DIR, CACHE, hooks={
                     "backups": _backup.list_backups(HOME, get_settings().get("backupDir"))["items"],
                     "drafts": read_json(DRAFTS_FILE, []),
-                    "privacy": _privacy.build_report(HOME, CACHE, CONF_DIR, get_settings()),
+                    "privacy": localize_privacy_report(_privacy.build_report(HOME, CACHE, CONF_DIR, get_settings())),
                     "snapshots": snapshots_info(),
                     "recoveryNeeded": need,
                 }))
@@ -4587,22 +4825,42 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/api/compat/setup":
             what = b.get("what")
             sudo_cmd = priv_prefix("/usr/libexec/lumina/lumina-pkg")
+            _setup_labels = {
+                "Wine configuration": "compat.setup.winecfg",
+                "Winetricks": "compat.setup.winetricks",
+                "Wine installation": "compat.setup.wine_install",
+                "Flatpak setup": "compat.setup.flatpak_setup",
+                "AppImage setup": "compat.setup.appimage_setup",
+                "Snap setup": "compat.setup.snap_setup",
+                "Kali repository setup": "compat.setup.kali_setup",
+                "Kali tools installation": "compat.setup.kali_top10",
+                "Terminal repair": "compat.setup.terminal_fix",
+                "Printer setup": "compat.setup.printer_setup",
+                "Bluetooth setup": "compat.setup.bt_setup",
+            }
 
             def _start(argv, label):
+                if label in _setup_labels:
+                    label = _t(_setup_labels[label], label)
                 try:
                     proc = spawn(argv)
                 except Exception as e:
-                    return {"ok": False, "error": "Could not start %s: %s" % (label, e)}
+                    return {"ok": False, "error": _t("compat.setup.start_failed", "Could not start {label}: {error}",
+                                                      label=label, error=e)}
 
                 def _watch():
                     rc = proc.wait()
                     if rc != 0:
-                        notify("%s did not finish" % label,
-                               "The command exited with code %d. Administrator permission may have been cancelled." % rc,
+                        notify(_t("notif.backend.setup.failed.title", "{label} did not finish", label=label),
+                               _t("notif.backend.setup.failed.body",
+                                  "The command exited with code {code}. Administrator permission may have been cancelled.",
+                                  code=rc),
                                "lumina-about", "LuminaOS")
                 threading.Thread(target=_watch, daemon=True).start()
                 return {"ok": True, "started": True,
-                        "message": "%s started. Enter your administrator password if prompted; you will be notified when it finishes." % label}
+                        "message": _t("compat.setup.started",
+                                      "{label} started. Enter your administrator password if prompted; you will be notified when it finishes.",
+                                      label=label)}
 
             if what == "wine":
                 def _wine_boot():
@@ -4614,14 +4872,17 @@ class Handler(BaseHTTPRequestHandler):
                         rc = 1
                     if rc == 0:
                         time.sleep(2)
-                        notify("Windows programs ready", "Double-click any .exe or .msi file to run it.",
+                        notify(_t("notif.backend.wine.ready.title", "Windows programs ready"),
+                               _t("notif.backend.wine.ready.body", "Double-click any .exe or .msi file to run it."),
                                "lumina-windows", "Windows programs")
                     else:
-                        notify("Wine setup did not finish", "Wine prefix initialisation failed. Check that Wine is installed.",
+                        notify(_t("notif.backend.wine.failed.title", "Wine setup did not finish"),
+                               _t("notif.backend.wine.failed.body", "Wine prefix initialisation failed. Check that Wine is installed."),
                                "lumina-windows", "Windows programs")
                 threading.Thread(target=_wine_boot, daemon=True).start()
                 return self._send(200, {"ok": True, "started": True,
-                                        "message": "Wine prefix initialisation started. You will be notified when it is ready."})
+                                        "message": _t("compat.setup.wine_started",
+                                                      "Wine prefix initialisation started. You will be notified when it is ready.")})
             if what == "winecfg":
                 return self._send(200, _start(["winecfg"], "Wine configuration"))
             if what == "winetricks":
@@ -4656,15 +4917,18 @@ class Handler(BaseHTTPRequestHandler):
                         except Exception:
                             pass
                     if rc == 0:
-                        notify("Android support ready", "Open Android apps from the Start menu.",
+                        notify(_t("notif.backend.android.ready.title", "Android support ready"),
+                               _t("notif.backend.android.ready.body", "Open Android apps from the Start menu."),
                                "lumina-about", "Android")
                     else:
                         lines = tail_text(log).strip().splitlines()
-                        notify("Android setup", lines[-1] if lines else "Android setup did not finish.",
+                        notify(_t("notif.backend.android.setup.title", "Android setup"),
+                               lines[-1] if lines else _t("notif.backend.android.setup.body", "Android setup did not finish."),
                                "lumina-about", "Android")
                 threading.Thread(target=_android_setup, daemon=True).start()
                 return self._send(200, {"ok": True, "started": True,
-                                        "message": "Android setup started. Enter your administrator password if prompted; you will be notified when it finishes."})
+                                        "message": _t("compat.setup.android_started",
+                                                      "Android setup started. Enter your administrator password if prompted; you will be notified when it finishes.")})
             if what == "printer-setup":
                 return self._send(200, _start(sudo_cmd + ["printer-setup"], "Printer setup"))
             if what == "bt-setup":
@@ -4962,7 +5226,9 @@ class Handler(BaseHTTPRequestHandler):
             enable = bool(b.get("enable", True))
             ok, out = apply_xkbset_feature("sticky", enable)
             if ok and enable:
-                notify("Sticky Keys enabled", "Modifier keys stay pressed until the next key is pressed.", "access", "Accessibility")
+                notify(_t("notif.backend.sticky.title", "Sticky Keys enabled"),
+                       _t("notif.backend.sticky.body", "Modifier keys stay pressed until the next key is pressed."),
+                       "access", "Accessibility")
             return self._send(200 if ok else 400, {"ok": ok, "enabled": enable, "msg": out,
                                                     "error": "" if ok else out})
         if p == "/api/accessibility/keys":
@@ -4970,12 +5236,18 @@ class Handler(BaseHTTPRequestHandler):
             enable = bool(b.get("enable", True))
             ok, out = apply_xkbset_feature(feature, enable, b.get("delay"))
             if ok and enable:
-                labels = {"sticky": ("Sticky Keys enabled", "Modifier keys stay pressed until the next key is pressed."),
-                          "slow": ("Slow Keys enabled", "Keys are accepted only after they are held down."),
-                          "mouse": ("Mouse Keys enabled", "Use the numeric keypad to move the pointer."),
-                          "bounce": ("Bounce Keys enabled", "Repeated key presses within 300 ms are ignored.")}
-                title, body = labels.get(feature, ("Accessibility feature enabled", ""))
-                notify(title, body, "access", "Accessibility")
+                labels = {
+                    "sticky": ("notif.backend.sticky.title", "Sticky Keys enabled",
+                               "notif.backend.sticky.body", "Modifier keys stay pressed until the next key is pressed."),
+                    "slow": ("notif.backend.slow.title", "Slow Keys enabled",
+                             "notif.backend.slow.body", "Keys are accepted only after they are held down."),
+                    "mouse": ("notif.backend.mouse.title", "Mouse Keys enabled",
+                              "notif.backend.mouse.body", "Use the numeric keypad to move the pointer."),
+                    "bounce": ("notif.backend.bounce.title", "Bounce Keys enabled",
+                               "notif.backend.bounce.body", "Repeated key presses within 300 ms are ignored."),
+                }
+                tk, te, bk, be = labels.get(feature, ("notif.backend.a11y.title", "Accessibility feature enabled", "", ""))
+                notify(_t(tk, te), _t(bk, be) if bk else "", "access", "Accessibility")
             return self._send(200 if ok else 400, {"ok": ok, "feature": feature, "enabled": enable,
                                                     "state": _xkbset_state(), "msg": out,
                                                     "error": "" if ok else out})
@@ -5016,6 +5288,7 @@ class Handler(BaseHTTPRequestHandler):
                 HUB.emit("notifications-changed", None)
             r = _privacy.clear_trace(key, HOME, CACHE, CONF_DIR,
                                      callbacks={"clipboard": _clear_clip, "notifications": _clear_notifs})
+            r = localize_privacy_clear_result(r)
             return self._send(200 if r.get("ok") else 400, r)
         return self._send(404, {"error": "unknown endpoint " + p})
 
