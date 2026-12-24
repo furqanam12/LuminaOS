@@ -43,7 +43,7 @@
     <div class="lvl" id="l2"><div class="hd"><span><span class="num">2</span><h2 data-i18n="rescue.session_recovery">Session recovery</h2></span><span class="pill" id="l2s" data-i18n="overlay.checking">Checking…</span></div>
       <div class="desc" data-i18n="rescue.start_a_minimal_session_on_the_next_boot_dis">Start a minimal session on the next boot, disable optional startup applications (moved, not deleted) and repair damaged settings.</div>
       <div class="warn" id="l2warn"></div>
-      <div class="rowbtns"><button class="btn primary" id="l2go" data-i18n="rescue.start_session_recovery">Start session recovery</button></div>
+      <div class="rowbtns"><button class="btn primary" id="l2go" data-i18n="rescue.start_session_recovery">Start session recovery</button><button class="btn" id="l2clear" style="display:none"></button></div>
       <div class="status" id="l2out"></div></div>
 
     <div class="lvl" id="l3"><div class="hd"><span><span class="num">3</span><h2 data-i18n="rescue.operating_system_recovery">Operating system recovery</h2></span><span class="pill" id="l3s" data-i18n="overlay.checking">Checking…</span></div>
@@ -94,8 +94,15 @@ async function load() {
     if (lv && $('#l' + i + 'warn')) $('#l' + i + 'warn').textContent = lv.warning;
   }
   $('#l1s').textContent = tr('rescue.ready', 'Ready'); $('#l1s').className = 'pill ok';
-  $('#l2s').textContent = ov.session.settingsValid ? tr('rescue.ready', 'Ready') : tr('rescue.settings_damaged', 'Settings damaged');
-  $('#l2s').className = 'pill ' + (ov.session.settingsValid ? 'ok' : 'warn');
+  const minimal = !!(ov.session && ov.session.minimalSessionMarker);
+  $('#l2s').textContent = minimal ? tr('rescue.minimal_active', 'Minimal session active')
+    : (ov.session.settingsValid ? tr('rescue.ready', 'Ready') : tr('rescue.settings_damaged', 'Settings damaged'));
+  $('#l2s').className = 'pill ' + (minimal || !ov.session.settingsValid ? 'warn' : 'ok');
+  const lc = $('#l2clear');
+  if (lc) {
+    lc.style.display = minimal ? '' : 'none';
+    lc.textContent = tr('rescue.leave_minimal_session', 'Leave minimal session');
+  }
   $('#l3s').textContent = ov.os.grubRecoveryEntry ? tr('rescue.grub_installed', 'GRUB recovery installed') : tr('rescue.grub_missing', 'GRUB entry missing');
   $('#l3s').className = 'pill ' + (ov.os.grubRecoveryEntry ? 'ok' : 'warn');
   $('#l4s').textContent = tr('rescue.backups_n', '{n} backup(s)', { n: (ov.data.backups || []).length }); $('#l4s').className = 'pill ok';
@@ -103,7 +110,7 @@ async function load() {
 
   const backups = ov.data.backups || [];
   $('#l4list').innerHTML = backups.length ? backups.map(b =>
-    `<div class="item"><span><b>${esc(b.name)}</b><div class="muted" style="font-size:11.5px">${L.bytes ? L.bytes(b.size) : b.size + ' B'} · ${new Date(b.mtime * 1000).toLocaleString()}</div></span><button class="btn small" data-rb="${esc(b.path)}">${esc(tr('rescue.restore_ellipsis', 'Restore…'))}</button></div>`
+    `<div class="item"><span><b>${esc(b.name)}</b><div class="muted" style="font-size:11.5px">${L.bytes ? L.bytes(b.size) : b.size + ' B'} · ${new Date(b.mtime * 1000).toLocaleString(L.locale())}</div></span><button class="btn small" data-rb="${esc(b.path)}">${esc(tr('rescue.restore_ellipsis', 'Restore…'))}</button></div>`
   ).join('') : `<div class="item"><span class="muted">${esc(tr('rescue.no_backups', 'No personal backups yet. Create one in Maintenance &amp; Recovery before repairing or reinstalling.'))}</span></div>`;
   document.querySelectorAll('[data-rb]').forEach(b => b.onclick = () => restoreBackup(b.dataset.rb));
   setStatus('#l4out', tr('rescue.data_status', 'Notepad drafts: {d} · Diagnostics exports: {e}', { d: ov.data.draftCount, e: (ov.data.diagnostics || {}).count || 0 }));
@@ -130,6 +137,15 @@ $('#l2go').onclick = async () => {
   setStatus('#l2out', tr('rescue.recovering', 'Recovering session…'));
   const r = await L.post('/api/rescue/session', {});
   setStatus('#l2out', r.ok ? ((r.note || r.message || tr('rescue.session_done', 'Session recovery complete.')) + (r.autostartDisabled && r.autostartDisabled.length ? tr('rescue.disabled_list', ' Disabled: {list}', { list: r.autostartDisabled.join(', ') }) : '')) : (r.error || r.note || tr('rescue.recovery_failed', 'Recovery failed.')), !r.ok);
+  load();
+};
+$('#l2clear').onclick = async () => {
+  if (!await confirm(tr('rescue.leave_title', 'Leave the minimal session?'),
+    tr('rescue.leave_text', 'The normal desktop will start on the next sign-in. Startup apps moved by session recovery are restored and compositing is turned back on. Nothing is deleted.'),
+    tr('rescue.leave_minimal_session', 'Leave minimal session'))) return;
+  setStatus('#l2out', tr('rescue.leaving_minimal', 'Leaving the minimal session…'));
+  const r = await L.post('/api/rescue/session', { action: 'clear' });
+  setStatus('#l2out', r.ok ? (r.note || tr('rescue.left_minimal', 'Minimal session cleared. Sign out and back in to apply it.')) : (r.error || r.note || tr('rescue.leave_failed', 'Could not leave the minimal session.')), !r.ok);
   load();
 };
 $('#l3fix').onclick = async () => {

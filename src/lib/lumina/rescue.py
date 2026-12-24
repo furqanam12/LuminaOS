@@ -12,6 +12,7 @@ import glob
 import json
 import os
 import shutil
+import subprocess
 import time
 
 LEVELS = {
@@ -152,9 +153,62 @@ def session_recovery(home, conf, cache):
     except OSError:
         pass
     report["note"] = report["note"] or (
-        "Minimal session will start on the next boot. Re-enable startup apps from "
-        "~/.config/autostart.lumina-disabled and remove ~/.cache/lumina-minimal-session when ready."
+        "Minimal session will start on the next boot. Use \"Leave minimal session\" in Rescue "
+        "to return to the normal desktop (it removes ~/.cache/lumina-minimal-session and restores "
+        "startup apps from ~/.config/autostart.lumina-disabled)."
     )
+    return report
+
+
+def clear_minimal_session(home, conf, cache):
+    """Leave the minimal session: remove the marker, restore autostart and compositing.
+
+    Session recovery used to be a one-way trap: the marker in ~/.cache was
+    never removed and safe mode turned xfwm4 compositing off with nothing to
+    turn it back on.  This is the way back (reversible, never deletes files).
+    """
+    report = {"ok": True, "minimalSession": False, "autostartRestored": [],
+              "compositingRestored": False, "note": ""}
+    marker = os.path.join(cache, "lumina-minimal-session")
+    try:
+        if os.path.exists(marker):
+            os.remove(marker)
+    except OSError as e:
+        report["ok"] = False
+        report["note"] = "Could not remove the minimal-session marker: %s" % e
+    # Move disabled autostart entries back; never overwrite a newer entry.
+    src_dir = os.path.join(conf, "autostart.lumina-disabled")
+    dst_dir = os.path.join(conf, "autostart")
+    try:
+        if os.path.isdir(src_dir):
+            os.makedirs(dst_dir, exist_ok=True)
+            for name in sorted(os.listdir(src_dir)):
+                if not name.lower().endswith(".desktop"):
+                    continue
+                s = os.path.join(src_dir, name)
+                d = os.path.join(dst_dir, name)
+                if os.path.isfile(s) and not os.path.islink(s) and not os.path.exists(d):
+                    shutil.move(s, d)
+                    report["autostartRestored"].append(name)
+    except Exception as e:
+        report["ok"] = False
+        report["note"] = report["note"] or "Could not restore autostart entries: %s" % e
+    # Safe mode turns xfwm4 compositing off; turn it back on for the next start.
+    try:
+        if shutil.which("xfconf-query"):
+            r = subprocess.run(["xfconf-query", "-c", "xfwm4", "-p", "/general/use_compositing",
+                                "-n", "-t", "bool", "-s", "true"],
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
+            report["compositingRestored"] = (r.returncode == 0)
+    except Exception:
+        pass
+    if not report["note"]:
+        report["note"] = (
+            "Minimal session cleared. The next sign-in starts the normal desktop"
+            + (" and restored %d startup app(s)." % len(report["autostartRestored"])
+               if report["autostartRestored"] else ".")
+            + " Sign out and back in to apply it now."
+        )
     return report
 
 
