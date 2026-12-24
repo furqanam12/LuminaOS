@@ -384,6 +384,85 @@ class ShellHotPathTests(unittest.TestCase):
         js = self.read("src/ui/js/lumina.js")
         self.assertIn("const bs = Number((document.body && document.body.dataset && document.body.dataset.blurScale) || 1);", js)
 
+    def test_lazy_toast_queue_and_dock_height_logic(self):
+        shell_file = ROOT / "src/bin/lumina-shell"
+        tree = ast.parse(shell_file.read_text(encoding="utf-8"), filename=str(shell_file))
+        cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "Shell")
+        names = {"_on_hub_event", "_toast_event", "_flush_toast_pending", "_set_dock_height"}
+        methods = [n for n in cls.body if isinstance(n, ast.FunctionDef) and n.name in names]
+        self.assertEqual({m.name for m in methods}, names)
+        ns = {"GLib": types.SimpleNamespace(idle_add=lambda fn, *a: fn(*a)), "time": time}
+        exec(compile(ast.Module(body=methods, type_ignores=[]), str(shell_file), "exec"), ns)
+
+        class Dock:
+            def __init__(self):
+                self.calls = []
+
+            def move(self, *a):
+                self.calls.append(("move", a))
+
+            def set_size_request(self, *a):
+                self.calls.append(("size", a))
+
+            def resize(self, *a):
+                self.calls.append(("resize", a))
+
+            def send(self, ev, data):
+                self.calls.append(("send", ev, data))
+
+        class Dummy:
+            pass
+
+        d = Dummy()
+        for name in names:
+            setattr(d, name, types.MethodType(ns[name], d))
+        d.toasts = None
+        d._chrome_made = True
+        d._toast_ready = False
+        d._toast_pending = []
+        d._last_audio = None
+        d._last_bri = 50
+        created = []
+
+        def ensure():
+            created.append(1)
+            d.toasts = types.SimpleNamespace(send=lambda ev, data: sent.append((ev, data)))
+
+        sent = []
+        d._ensure_toasts = ensure
+        d._toast_event("notification", {"n": {"id": 1}, "silent": False})
+        self.assertEqual(created, [1])
+        self.assertEqual(len(d._toast_pending), 1)
+        d._toast_event("audio", {"volume": 60, "muted": False})
+        self.assertEqual(d._last_audio, {"volume": 60, "muted": False})
+        self.assertEqual(d._toast_pending[-1], ("audio", {"volume": 60, "muted": False}))
+        d._flush_toast_pending()
+        self.assertEqual([e for e, _ in sent], ["notification", "audio"])
+        self.assertEqual(d._toast_pending, [])
+        calls = []
+        d._toast_event = lambda *a: calls.append(a)
+        d._on_hub_event("settings", {"brightness": 50})
+        d._on_hub_event("settings", {"theme": "light", "brightness": 50})
+        d._on_hub_event("audio", {"volume": 60, "muted": False})
+        self.assertEqual(calls, [])
+        d._on_hub_event("settings", {"brightness": 70})
+        d._on_hub_event("notification", {"n": {"id": 2}, "silent": True})
+        self.assertEqual(calls, [("settings", {"brightness": 70})])
+        d.dock = Dock()
+        d._dock_h = 340
+        d.geo = {"dockH": 340}
+        d.geom = lambda: (0, 0, 1024, 768)
+        d._set_dock_height(148)
+        self.assertEqual(d._dock_h, 148)
+        self.assertEqual(d.geo["dockH"], 148)
+        self.assertIn(("move", (0, 620)), d.dock.calls)
+        self.assertIn(("size", (1024, 148)), d.dock.calls)
+        self.assertIn(("send", "geom", d.geo), d.dock.calls)
+        d._set_dock_height(148)
+        self.assertEqual(len(d.dock.calls), 4)
+        d._set_dock_height(999)
+        self.assertEqual(d._dock_h, 340)
+
     def test_taskview_toasts_and_perf_overlay_avoid_repeated_work(self):
         task = self.read("src/ui/taskview.html")
         self.assertIn("tvToken = Date.now();", task)
