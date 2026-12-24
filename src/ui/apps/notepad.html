@@ -55,7 +55,7 @@ function renderTabs() {
   document.querySelectorAll('.tab').forEach(t => t.onmousedown = e => { if (e.target.closest('.tx')) return; syncIn(); cur = +t.dataset.i; show(); });
   document.querySelectorAll('.tx').forEach(x => x.onclick = e => { e.stopPropagation(); closeDoc(+x.dataset.x); });
   $('#nt').onclick = () => newDoc();
-  LWin.setTitle(base(D().path) + (D().text !== D().saved ? ' •' : '') + ' - Notepad');
+  LWin.setTitle(base(D().path) + (D().text !== D().saved ? ' •' : '') + ' - ' + tr('notepad', 'Notepad'));
 }
 function newDoc(path, text) { syncIn(); docs.push({ path: path || null, text: text || '', saved: text || '' }); cur = docs.length - 1; show(); }
 // Autosave recovery drafts (Master Plan section 51 stage 3, Assessment 11.4)
@@ -78,7 +78,7 @@ async function checkDrafts() {
   const items = (r && r.items) || [];
   if (!items.length) return;
   const ok = await L.dialog({ title: 'Recover unsaved drafts?', text: items.length + ' unsaved draft(s) from an earlier session were found. Recovering opens them as new tabs; saved files on disk are unchanged.', buttons: ['Recover', 'Discard'] });
-  if (ok === true) items.forEach(it => newDoc(null, it.text));
+  if (ok === true) items.forEach(it => newDoc(it.path || null, it.text));
   else await L.post('/api/drafts', { action: 'clear' });
 }
 async function openPath(p) {
@@ -123,7 +123,7 @@ function find(dir) {
 function replace(all) {
   const q = $('#fq').value, r = $('#fr').value; if (!q) return;
   if (all) { ed.value = ed.value.split(q).join(r); } else if (ed.value.slice(ed.selectionStart, ed.selectionEnd).toLowerCase() === q.toLowerCase()) ed.setRangeText(r, ed.selectionStart, ed.selectionEnd, 'end');
-  syncIn(); renderTabs(); find(1);
+  syncIn(); renderTabs(); find(1); scheduleDraft();
 }
 function renderMd() {
   const esc = L.esc; let h = esc(ed.value);
@@ -154,6 +154,9 @@ function insertDate() { ed.setRangeText(new Date().toLocaleString('en-GB'), ed.s
 function openFind() { $('#fb').classList.add('on'); const s = ed.value.slice(ed.selectionStart, ed.selectionEnd); if (s && !s.includes('\n')) $('#fq').value = s; $('#fq').focus(); $('#fq').select(); }
 async function openDlg() { const p = await L.dialog({ title: 'Open', text: 'File path', input: 'text', value: '~/Documents/', buttons: ['Open', 'Cancel'] }); if (p) openPath(p); }
 
+const tr = (k, en) => { const v = L.t(k); return v && v !== k ? v : en; };
+function localize() { if (docs.length) renderTabs(); else if (document.getElementById('tt')) LWin.setTitle(tr('notepad', 'Notepad')); }
+L.on('i18n', localize);
 LWin.init({ icon: false, titlebar: '<div class="tabs" id="tabs"></div>', ctrlW: false, onArgs: a => { a.forEach(openPath); if (!a.length) newDoc(); } }).then(() => {
   docs = [{ path: null, text: '', saved: '' }]; show();
   $('#mdb').innerHTML = L.icon('eye'); $('#mdb').onclick = togglePreview; $('#fx').innerHTML = L.icon('x');

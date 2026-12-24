@@ -509,10 +509,10 @@ class BackupTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory(prefix="lumina-bk-")
         self.addCleanup(self.tmp.cleanup)
         self.home = os.path.join(self.tmp.name, "home")
-        for d in (".config/app", ".config/lumina", ".local/share/lumina", "Documents", "Pictures", "Desktop",
+        for d in (".config/xfce4", ".config/lumina", ".local/share/lumina", "Documents", "Pictures", "Desktop",
                   ".ssh", ".cache/lumina", ".local/share/Trash/files"):
             os.makedirs(os.path.join(self.home, d), exist_ok=True)
-        self.write(".config/app/settings.ini", "theme=dark\n")
+        self.write(".config/xfce4/settings.ini", "theme=dark\n")
         self.write(".config/lumina/settings.json", '{"theme":"dark"}')
         self.write(".config/lumina/nous.key", "sk-must-not-be-backed-up-123456")
         self.write(".local/share/lumina/notes.json", '{"x":1}')
@@ -520,6 +520,11 @@ class BackupTests(unittest.TestCase):
         self.write(".local/share/Trash/files/deleted.txt", "trash")
         self.write("Documents/assignment.txt", "my assignment")
         self.write(".ssh/authorized_keys", "ssh-ed25519 AAAA test")
+        # Browser profiles live under ~/.config but must never be archived.
+        self.write(".config/chromium/Default/Cookies", "cookie-db")
+        self.write(".config/google-chrome/Default/Login Data", "login-db")
+        self.write(".config/mozilla/firefox/profiles.ini", "[Profile0]")
+        self.write(".config/app/other.ini", "unrelated-app")
         self.outdir = os.path.join(self.tmp.name, "out")
         os.makedirs(self.outdir)
 
@@ -545,18 +550,30 @@ class BackupTests(unittest.TestCase):
         self.assertTrue(os.path.isfile(dest))
         names = self.members(dest)
         self.assertIn("lumina-backup-manifest.json", names)
-        self.assertIn(".config/app/settings.ini", names)
+        self.assertIn(".config/xfce4/settings.ini", names)
         self.assertIn(".local/share/lumina/notes.json", names)
         self.assertNotIn(".config/lumina/nous.key", names)
         self.assertNotIn(".cache/lumina/api-token", names)
         self.assertFalse(any("Trash" in n for n in names))
         self.assertNotIn("Documents/assignment.txt", names)
+        # Narrowed settings scope: browser profiles and unrelated ~/.config
+        # folders are never archived.
+        self.assertFalse(any("chromium" in n or "google-chrome" in n or "mozilla" in n for n in names), names)
+        self.assertNotIn(".config/app/other.ini", names)
         # No leftover .part files
         self.assertEqual([f for f in os.listdir(self.outdir) if ".part" in f], [])
         # Registry records lastBackup for Security Centre
         reg = self.bk.read_registry(self.home)
         self.assertTrue(reg.get("lastBackup"))
         self.assertEqual(reg.get("lastDest"), dest)
+
+    def test_backup_archive_and_sidecar_are_0600(self):
+        dest = os.path.join(self.outdir, "private.tar.gz")
+        res = self.bk.create_backup(dest, scopes=["settings"], home=self.home)
+        self.assertTrue(res["ok"], res)
+        if os.name == "posix":
+            self.assertEqual(os.stat(dest).st_mode & 0o777, 0o600)
+            self.assertEqual(os.stat(dest + ".manifest.json").st_mode & 0o777, 0o600)
 
     def test_backup_documents_scope_included_when_selected(self):
         dest = os.path.join(self.outdir, "docs.tar.gz")
@@ -565,10 +582,10 @@ class BackupTests(unittest.TestCase):
         names = self.members(dest)
         self.assertIn("Documents/assignment.txt", names)
         self.assertNotIn(".ssh/authorized_keys", names)
-        self.assertNotIn(".config/app/settings.ini", names)
+        self.assertNotIn(".config/xfce4/settings.ini", names)
 
     def test_backup_refuses_destination_inside_source(self):
-        res = self.bk.create_backup(os.path.join(self.home, ".config", "self.tar.gz"),
+        res = self.bk.create_backup(os.path.join(self.home, ".config", "xfce4", "self.tar.gz"),
                                     scopes=["settings"], home=self.home)
         self.assertFalse(res["ok"])
         self.assertIn("outside", res["error"])
@@ -594,14 +611,14 @@ class BackupTests(unittest.TestCase):
         dest = os.path.join(self.outdir, "b.tar.gz")
         self.assertTrue(self.bk.create_backup(dest, scopes=["settings", "documents"], home=self.home)["ok"])
         # Mutate current state
-        self.write(".config/app/settings.ini", "theme=light\n")
+        self.write(".config/xfce4/settings.ini", "theme=light\n")
         self.write("Documents/assignment.txt", "changed")
         self.write("Documents/new-file.txt", "created after backup")
         v = self.bk.verify_backup(dest, home=self.home)
         self.assertTrue(v["ok"], v)
         res = self.bk.restore_backup(dest, home=self.home)
         self.assertTrue(res["ok"], res)
-        self.assertEqual(self.read(".config/app/settings.ini"), "theme=dark\n")
+        self.assertEqual(self.read(".config/xfce4/settings.ini"), "theme=dark\n")
         self.assertEqual(self.read("Documents/assignment.txt"), "my assignment")
         # Files created after backup are kept
         self.assertEqual(self.read("Documents/new-file.txt"), "created after backup")
@@ -648,26 +665,26 @@ class BackupTests(unittest.TestCase):
 
     def test_restore_rolls_back_on_apply_failure(self):
         dest = os.path.join(self.outdir, "rb.tar.gz")
-        self.write(".config/app/a.ini", "A-backup")
-        self.write(".config/app/b.ini", "B-backup")
+        self.write(".config/xfce4/a.ini", "A-backup")
+        self.write(".config/xfce4/b.ini", "B-backup")
         self.assertTrue(self.bk.create_backup(dest, scopes=["settings"], home=self.home)["ok"])
         # Existing state before restore
-        self.write(".config/app/a.ini", "A-current")
-        self.write(".config/app/b.ini", "B-current")
+        self.write(".config/xfce4/a.ini", "A-current")
+        self.write(".config/xfce4/b.ini", "B-current")
         # Sabotage: replace b.ini with a directory so applying the file fails
-        bpath = os.path.join(self.home, ".config/app/b.ini")
+        bpath = os.path.join(self.home, ".config/xfce4/b.ini")
         os.unlink(bpath)
         os.makedirs(os.path.join(bpath, "sub"))
         res = self.bk.restore_backup(dest, home=self.home)
         self.assertFalse(res["ok"])
         self.assertIn("rollback", res["preserved"].lower())
         # a.ini was rolled back to its pre-restore content
-        self.assertEqual(self.read(".config/app/a.ini"), "A-current")
+        self.assertEqual(self.read(".config/xfce4/a.ini"), "A-current")
 
     def test_restore_cancel_during_staging_changes_nothing(self):
         dest = os.path.join(self.outdir, "c.tar.gz")
         self.assertTrue(self.bk.create_backup(dest, scopes=["settings"], home=self.home)["ok"])
-        self.write(".config/app/settings.ini", "theme=current\n")
+        self.write(".config/xfce4/settings.ini", "theme=current\n")
         ev = threading.Event()
         calls = {"n": 0}
 
@@ -680,7 +697,7 @@ class BackupTests(unittest.TestCase):
         self.assertFalse(res["ok"])
         self.assertTrue(res["cancelled"])
         self.assertIn("No existing files were touched", res["preserved"])
-        self.assertEqual(self.read(".config/app/settings.ini"), "theme=current\n")
+        self.assertEqual(self.read(".config/xfce4/settings.ini"), "theme=current\n")
 
     def test_apply_phase_disables_cancel(self):
         dest = os.path.join(self.outdir, "phase.tar.gz")

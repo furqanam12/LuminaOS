@@ -55,7 +55,7 @@ const STD = [['%', 'f', 'pct'], ['CE', 'f', 'ce'], ['C', 'f', 'c'], ['⌫', 'f',
 const SCI = [['2ⁿᵈ', 'f', 'second'], ['π', 'f', 'pi'], ['e', 'f', 'e'], ['C', 'f', 'c'], ['⌫', 'f', 'bs'], ['x²', 'f', 'sq'], ['¹/ₓ', 'f', 'inv'], ['|x|', 'f', 'abs'], ['sin', 'f', 'sin'], ['cos', 'f', 'cos'],
   ['²√x', 'f', 'sqrt'], ['(', 'f', '('], [')', 'f', ')'], ['n!', 'f', 'fact'], ['÷', 'f', '/'], ['xʸ', 'f', '^'], ['7', 'n'], ['8', 'n'], ['9', 'n'], ['×', 'f', '*'],
   ['10ˣ', 'f', 'p10'], ['4', 'n'], ['5', 'n'], ['6', 'n'], ['−', 'f', '-'], ['log', 'f', 'log'], ['1', 'n'], ['2', 'n'], ['3', 'n'], ['+', 'f', '+'], ['ln', 'f', 'ln'], ['+/−', 'n', 'neg'], ['0', 'n'], ['.', 'n', '.'], ['=', 'eq', '=']];
-let sci = localStorage.calcSci === '1', expr = [], entry = '0', fresh = true, memory = 0, history = JSON.parse(localStorage.calcHist || '[]'), justEval = false;
+let sci = localStorage.calcSci === '1', expr = [], entry = '0', fresh = true, memory = Number(localStorage.calcMem) || 0, history = JSON.parse(localStorage.calcHist || '[]'), justEval = false;
 const fmt = n => { if (!isFinite(n)) return 'Cannot divide by zero'; const a = Math.abs(n); if (a !== 0 && (a >= 1e16 || a < 1e-12)) return n.toExponential(10).replace(/\.?0+e/, 'e');
   const s = String(+n.toPrecision(15)); const [i, d] = s.split('.'); return i.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (d ? '.' + d : ''); };
 const num = () => parseFloat(entry.replace(/,/g, ''));
@@ -131,14 +131,19 @@ function drawHist() {
   $('#hl').innerHTML = history.length ? history.map((h, i) => `<div class="hi" data-i="${i}"><small>${L.esc(h.e)}</small><b>${L.esc(h.r)}</b></div>`).join('') : '<div class="empty">There\'s no history yet</div>';
   $('#hl').querySelectorAll('.hi').forEach(h => h.onclick = () => { entry = history[+h.dataset.i].r; fresh = true; expr = []; justEval = false; draw(true); });
 }
+const tr = (k, en) => { const v = L.t(k); return v && v !== k ? v : en; };
+function localize() { if (document.getElementById('tt')) LWin.setTitle(tr('calculator', 'Calculator')); }
+L.on('i18n', localize);
 LWin.init({ icon: '/ui/img/apps/calculator.svg' }).then(() => {
+  localize();
   $('#mode').innerHTML = L.icon('menu'); $('#hb').innerHTML = L.icon('clock'); $('#hc').innerHTML = L.icon('trash');
   $('#mode').onclick = e => L.menu(e.clientX, e.clientY, [{ label: 'Standard', icon: 'calc', action: () => { sci = false; localStorage.calcSci = 0; drawKeys(); L.native('size', { w: 340, h: 520 }); } },
     { label: 'Scientific', icon: 'activity', action: () => { sci = true; localStorage.calcSci = 1; drawKeys(); L.native('size', { w: 460, h: 580 }); } }]);
   $('#hb').onclick = () => $('#hist').classList.toggle('on');
   $('#hc').onclick = () => { history = []; localStorage.calcHist = '[]'; drawHist(); };
   document.querySelectorAll('[data-mem]').forEach(b => b.onclick = () => { const m = b.dataset.mem;
-    if (m === 'mc') memory = 0; if (m === 'mr') { entry = fmt(memory); fresh = true; draw(true); } if (m === 'm+') memory += num(); if (m === 'm-') memory -= num(); if (m === 'ms') memory = num(); });
+    if (m === 'mc') memory = 0; if (m === 'mr') { entry = fmt(memory); fresh = true; draw(true); } if (m === 'm+') memory += num(); if (m === 'm-') memory -= num(); if (m === 'ms') memory = num();
+    localStorage.calcMem = String(memory); });
   drawKeys(); drawHist(); draw();
   document.addEventListener('keydown', e => {
     if (e.ctrlKey && e.key === 'h') { $('#hist').classList.toggle('on'); return; }

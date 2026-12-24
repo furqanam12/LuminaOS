@@ -113,8 +113,14 @@ const INDEX = [ // searchable settings
   ['Data Saver', 'bandwidth metered low bandwidth offline downloads', 'dataSaver'],
   ['Maintenance', 'backup restore recovery system', 'maintenance'],
 ];
-let page = 'system', SYS = {}, timers = [];
+let page = 'system', SYS = {}, timers = [], updMode = null;
 const S = () => L.settings;
+const tr = (k, en) => { const v = L.t(k); return v && v !== k ? v : en; };
+const SECTION_KEYS = { system: 'system', bluetooth: 'bluetooth', network: 'network', accessibility: 'accessibility', accounts: 'accounts', time: 'time_language',
+  security: 'security', privacy: 'privacy', spaces: 'spaces', lens: 'lens', dataSaver: 'data_saver', maintenance: 'maintenance',
+  display: 'display', sound: 'sound', notifications: 'notifications', power: 'power', performance: 'performance', storage: 'storage',
+  about: 'about', backup: 'backup', updates: 'updates' };
+const sectionLabel = (id, fallback) => SECTION_KEYS[id] ? tr(SECTION_KEYS[id], fallback) : fallback;
 const sw = (id, on) => `<label class="switch"><input type="checkbox" id="${id}" ${on ? 'checked' : ''}><span></span></label>`;
 const motionLevel = s => (s && (s.motionLevel === 'full' || s.motionLevel === 'subtle' || s.motionLevel === 'off')) ? s.motionLevel : ((s && s.reduceMotion) ? 'off' : 'full');
 const motionSelect = id => `<select class="input" id="${id}" aria-label="Motion">${['full', 'subtle', 'off'].map(v => `<option value="${v}" ${motionLevel(S()) === v ? 'selected' : ''}>${v === 'full' ? 'Full' : v === 'subtle' ? 'Subtle' : 'Off'}</option>`).join('')}</select>`;
@@ -125,7 +131,7 @@ const slider = (id, v, min = 0, max = 100) => `<input type="range" class="slider
 
 function renderNav() {
   const top = SUB[page] ? SUB[page][0] : page;
-  $('#nav').innerHTML = SECTIONS.map(([id, t, ic]) => `<div class="nav ${id === top ? 'on' : ''}" data-p="${id}"><div class="ni">${I(ic)}</div><span>${t}</span></div>`).join('');
+  $('#nav').innerHTML = SECTIONS.map(([id, t, ic]) => `<div class="nav ${id === top ? 'on' : ''}" data-p="${id}"><div class="ni">${I(ic)}</div><span>${L.esc(sectionLabel(id, t))}</span></div>`).join('');
   $('#nav').querySelectorAll('.nav').forEach(n => n.onclick = () => go(n.dataset.p));
 }
 function go(p) { page = p; timers.forEach(clearInterval); timers = []; renderNav(); render(); }
@@ -133,10 +139,10 @@ function head(title) {
   const s = SUB[page];
   if (!s) return `<div class="crumbs">${title}</div>`;
   const parent = SECTIONS.find(x => x[0] === s[0]);
-  return `<div class="crumbs"><a data-go="${s[0]}">${parent[1]}</a>${I('chevr')}<span>${s[1]}</span></div>`;
+  return `<div class="crumbs"><a data-go="${s[0]}">${L.esc(sectionLabel(parent[0], parent[1]))}</a>${I('chevr')}<span>${L.esc(sectionLabel(s[0], s[1]))}</span></div>`;
 }
 function wire(m) {
-  m.querySelectorAll('[data-go]').forEach(e => e.onclick = () => go(e.dataset.go));
+  m.querySelectorAll('[data-go]').forEach(e => { if (e.dataset.go) e.onclick = () => go(e.dataset.go); });
   m.querySelectorAll('input[type=range].slider').forEach(r => r.addEventListener('input', () => r.style.setProperty('--v', (r.value - r.min) / (r.max - r.min) * 100 + '%')));
 }
 const on = (id, ev, f) => { const e = document.getElementById(id); if (e) e.addEventListener(ev, f); };
@@ -144,10 +150,11 @@ const on = (id, ev, f) => { const e = document.getElementById(id); if (e) e.addE
 async function render() {
   const m = $('#main'); m.scrollTop = 0;
   const fn = PAGES[page] || PAGES.system;
-  m.innerHTML = '<div class="page-in" id="pg"></div>';
+  m.innerHTML = '<div class="page-in" id="pg"><div class="card empty"><div class="spinner" style="margin:0 auto"></div></div></div>';
   const pg = $('#pg');
-  await fn(pg);
-  wire(pg);
+  try { await fn(pg); }
+  catch (e) { if (pg.isConnected) pg.innerHTML = head(page.charAt(0).toUpperCase() + page.slice(1)) + `<div class="card empty">Could not load this page. ${L.esc((e && e.message) || 'Try again.')}</div>`; }
+  if (pg.isConnected) wire(pg);
 }
 const PAGES = {
   async system(pg) {
@@ -203,7 +210,7 @@ const PAGES = {
     const outs = d.outputs || [];
     pg.innerHTML = head('Display')
       + `<div class="h2">Brightness &amp; colour</div>`
-      + row('sun', 'Brightness', 'Adjust the brightness of the built-in display', slider('br', s.brightness ?? 100, 20, 100))
+      + row('sun', 'Brightness', 'Adjust the brightness of the built-in display', slider('br', s.brightness ?? 100, 5, 100))
       + row('moon', 'Night light', 'Use warmer colours to help block blue light', sw('nl', s.nightLight))
       + row('contrast', 'Theme', 'Choose between light and dark', `<select class="input" id="thm"><option value="dark">Dark</option><option value="light" ${s.theme === 'light' ? 'selected' : ''}>Light</option></select>`)
       + `<div class="h2">Displays</div>`
@@ -341,7 +348,7 @@ const PAGES = {
       + `<div class="h2">Screen</div>` + row('timer', 'Turn off screen after', 'When on AC', `<select class="input" id="blank">${[['0','Never'],['300','5 minutes'],['600','10 minutes'],['1800','30 minutes']].map(([v,t])=>`<option value="${v}" ${String(s.blank||0)===v?'selected':''}>${t}</option>`).join('')}</select>`)
       + `<div class="h2">Profiles</div>${row('power', 'Current profile', 'Balanced, Power Saver or Custom', `<select class="input" id="prof" style="width:200px">${opt('balanced','Balanced')}${opt('low-power','Power Saver')}${opt('custom','Custom')}</select>`)}`
       + `<div style="margin-top:6px"><button class="btn small primary" id="prof-apply">Apply</button></div>`
-      + `<div class="h2">Display</div>` + row('monitor', 'Brightness', 'Screen brightness', slider('brt', s.brightness||100, 0, 100))
+      + `<div class="h2">Display</div>` + row('monitor', 'Brightness', 'Screen brightness', slider('brt', s.brightness||100, 5, 100))
       + `<div class="h2">Sound</div>` + row('volume', 'Input mic', 'Default input device', `<select class="input" id="in-dev" style="width:200px"></select>`);
     on('prof', 'change', e => L.setSettings({ performancePreset: e.target.value }));
     on('prof-apply', 'click', async () => {
@@ -350,19 +357,31 @@ const PAGES = {
       else L.notify('Profile not applied', r.error || 'Unknown error', 'lumina-power', 'Settings');
     });
     /* These four buttons used to render with no handler at all. */
-    on('plock', 'click', () => L.post('/api/power', { action: 'lock' }));
-    on('psleep', 'click', () => L.post('/api/power', { action: 'suspend' }));
-    on('phib', 'click', () => L.post('/api/power', { action: 'hibernate' }));
+    const power = async (action, label) => {
+      const r = await L.post('/api/power', { action });
+      if (!r || !r.ok) L.dialog({ title: label + ' unavailable', text: (r && r.error) || 'This action is not available in the current session.' });
+    };
+    on('plock', 'click', () => power('lock', 'Lock'));
+    on('psleep', 'click', () => power('suspend', 'Sleep'));
+    on('phib', 'click', () => power('hibernate', 'Hibernate'));
     on('preb', 'click', async () => {
       if (await L.dialog({ title: 'Restart this PC?', text: 'All apps will be closed.', buttons: ['Restart', 'Cancel'] }))
-        L.post('/api/power', { action: 'reboot' });
+        power('reboot', 'Restart');
     });
     on('poff', 'click', async () => {
       if (await L.dialog({ title: 'Shut down this PC?', text: 'All apps will be closed.', buttons: ['Shut down', 'Cancel'] }))
-        L.post('/api/power', { action: 'shutdown' });
+        power('shutdown', 'Shut down');
     });
     on('blank', 'change', e => L.setSettings({ blank: +e.target.value }));
-    on('brt', 'input', e => L.post('/api/display/brightness', { level: +e.target.value }));
+    on('brt', 'change', async e => {
+      const want = +e.target.value;
+      const r = await L.post('/api/display/brightness', { level: want });
+      if (!r || !r.ok) {
+        e.target.value = S().brightness ?? 100;
+        e.target.style.setProperty('--v', ((+e.target.value - e.target.min) / (e.target.max - e.target.min) * 100) + '%');
+        L.notify('Brightness not changed', (r && r.error) || 'This display does not support brightness control.', 'lumina-settings', 'Settings');
+      }
+    });
     const inp = async () => {
       const d = await L.get('/api/audio/input');
       const sel = $('#in-dev');
@@ -409,7 +428,17 @@ const PAGES = {
       <dt>Kernel</dt><dd>Linux ${L.esc(s.kernel)}</dd><dt>Desktop</dt><dd>Lumina Shell (WebKitGTK) on xfwm4</dd><dt>Mode</dt><dd>${s.live ? 'Live session (not installed)' : 'Installed'}</dd></dl></div>
       <div style="margin-top:12px;display:flex;gap:8px"><button class="btn" id="cp">${I('copy')} Copy</button><button class="btn" id="ab">About LuminaOS</button></div>`;
     on('ren', 'click', rename);
-    on('cp', 'click', () => { navigator.clipboard.writeText(pg.innerText); });
+    on('cp', 'click', async () => {
+      const spec = [
+        `Device name: ${s.hostname}`, `Processor: ${s.cpu} (${s.cores} cores)`, `Installed RAM: ${L.bytes(s.mem)}`,
+        `Graphics: ${s.gpu || 'Unknown'}`, `Storage: ${L.bytes(s.disk)}`, `System type: 64-bit operating system, ${s.arch}`,
+        `Manufacturer: ${s.vendor || '-'}`, `Edition: ${s.os}`, `Version: ${s.version} ${s.codename || ''}`.trim(),
+        `Kernel: Linux ${s.kernel}`, 'Desktop: Lumina Shell (WebKitGTK) on xfwm4',
+        `Mode: ${s.live ? 'Live session (not installed)' : 'Installed'}`
+      ].join('\n');
+      try { await navigator.clipboard.writeText(spec); L.notify('Copied', 'Device specifications copied to the clipboard.', 'lumina-settings', 'Settings'); }
+      catch (e) { L.dialog({ title: 'Could not copy', text: 'The clipboard is not available in this window.' }); }
+    });
     on('ab', 'click', () => L.app('about'));
   },
   async bluetooth(pg) {
@@ -465,7 +494,10 @@ const PAGES = {
       <div class="h2">More</div>${row('sliders', 'Advanced network settings', 'IP, DNS and proxy', '<button class="btn small" id="adv">Open</button>')}`;
     const toggle = async en => { await L.post('/api/net', { enabled: en }); setTimeout(render, 1200); };
     on('neten', 'change', e => toggle(e.target.checked)); on('air', 'change', e => toggle(!e.target.checked));
-    on('adv', 'click', () => L.post('/api/network/editor', {}));
+    on('adv', 'click', async () => {
+      const r = await L.post('/api/network/editor', {});
+      if (!r || !r.ok) L.dialog({ title: "Couldn't open network settings", text: (r && r.error) || 'The network connection editor is not installed.' });
+    });
     pg.querySelectorAll('[data-ssid]').forEach(b => b.onclick = async () => {
       let pw = '';
       if (b.dataset.sec === '1') { pw = await L.dialog({ title: 'Connect to ' + b.dataset.ssid, text: 'Enter the network security key', input: 'password', buttons: ['Connect', 'Cancel'] }); if (pw == null) return; }
@@ -608,9 +640,9 @@ const PAGES = {
     });
   },
   async apps(pg) {
-    pg.innerHTML = head('Apps') + `${link('rocket', 'Startup', 'Apps that start automatically when you sign in', 'startup')}${link('bag', 'Lumina Store', 'Get more apps', '')}
+    pg.innerHTML = head('Apps') + `${link('rocket', 'Startup', 'Apps that start automatically when you sign in', 'startup')}${row('bag', 'Lumina Store', 'Get more apps', I('chevr').replace('class="ic"', 'class="chev"'), { click: 1, id: 'open-store' })}
       <div class="h2" style="display:flex;align-items:center">Installed apps <span style="flex:1"></span><div class="search" style="width:240px;height:30px"><span>${I('search')}</span><input id="af" placeholder="Search apps"></div></div><div id="al" class="applist"></div>`;
-    pg.querySelector('[data-go=""]').onclick = () => L.app('store');
+    on('open-store', 'click', () => L.app('store'));
     const apps = await L.get('/api/apps');
     const draw = q => { $('#al').innerHTML = apps.filter(a => !q || a.name.toLowerCase().includes(q)).map(a => row('', `<span style="display:flex;align-items:center;gap:12px"><img src="${L.appIcon(a)}">${L.esc(a.name)}</span>`,
       L.esc(a.comment || a.generic || a.id), `<span class="pill">${a.world === 'windows' ? 'Windows' : a.world === 'android' ? 'Android' : a.lumina ? 'LuminaOS' : 'Linux'}</span><button class="icon-btn" data-m="${L.esc(a.id)}">${I('more')}</button>`)).join(''); 
@@ -622,12 +654,19 @@ const PAGES = {
   async startup(pg) {
     const l = await L.get('/api/startup');
     pg.innerHTML = head() + '<div class="muted" style="margin-bottom:14px">Apps can be configured to start when you sign in. Turning them off makes sign-in faster.</div>'
-      + (l.map((x, i) => row('', L.esc(x.name), L.esc(x.comment || x.id), sw('st' + i, x.enabled))).join('') || '<div class="card empty">No startup apps</div>');
-    l.forEach((x, i) => on('st' + i, 'change', e => L.post('/api/startup', { id: x.id, enabled: e.target.checked })));
+      + (l.map((x, i) => row('', L.esc(x.name), L.esc(x.comment || x.id), sw('st' + i, x.enabled))).join('') || '<div class="card empty">No startup apps</div>')
+      + '<div class="muted" id="stmsg" style="margin-top:10px;font-size:12.5px"></div>';
+    l.forEach((x, i) => on('st' + i, 'change', async e => {
+      const want = e.target.checked;
+      const r = await L.post('/api/startup', { id: x.id, enabled: want });
+      const m = $('#stmsg');
+      if (!r || !r.ok) { e.target.checked = !want; if (m) { m.textContent = (r && (r.error || r.msg)) || 'Could not change this startup app.'; m.style.color = '#ff6b6b'; } }
+      else if (m) { m.textContent = x.name + (want ? ' will start when you sign in.' : ' will not start when you sign in.'); m.style.color = ''; }
+    }));
   },
   async accounts(pg) {
     pg.innerHTML = head('Accounts') + `<div class="hero"><div class="av" style="width:80px;height:80px;font-size:32px">${L.esc((SYS.fullname || 'U')[0].toUpperCase())}</div><div><h2>${L.esc(SYS.fullname)}</h2><div class="muted">${L.esc(SYS.user)} · Local account · Administrator</div></div></div>
-      <div class="h2">Account settings</div>${row('user', 'Your info', 'Name and picture', '')}
+      <div class="h2">Account settings</div>${row('user', 'Your info', 'Name and picture', '<button class="btn small" id="uinfo">View</button>')}
       ${row('lock', 'Password', SYS.live ? 'The live session password is "live"' : 'Change the password you use to sign in', '<button class="btn small" id="pwb">Change</button>')}
       ${row('lock', 'Lock after sign-in', SYS.live ? 'The live session opens directly to the desktop' : 'Ask the trusted session locker (light-locker) to lock again after sign-in', sw('los', S().lockOnStartup === true))}
       ${row('lock', 'Lock automatically', 'Show the lock screen when waking from sleep', sw('al', S().autolock !== false))}
@@ -635,6 +674,7 @@ const PAGES = {
     on('los', 'change', e => L.setSettings({ lockOnStartup: e.target.checked }));
     on('al', 'change', e => L.setSettings({ autolock: e.target.checked }));
     on('setup', 'click', () => L.app('setup'));
+    on('uinfo', 'click', () => L.dialog({ title: 'Your info', text: 'Name: ' + (SYS.fullname || '') + ' · Username: ' + (SYS.user || '') + ' · Account type: Administrator (sudo) · Device: ' + (SYS.hostname || ''), buttons: ['OK'] }));
     on('pwb', 'click', async () => {
       const old = await L.dialog({ title: 'Change password', text: 'Current password', input: 'password', buttons: ['Next', 'Cancel'] }); if (old == null) return;
       const nw = await L.dialog({ title: 'Change password', text: 'New password', input: 'password', buttons: ['Next', 'Cancel'] }); if (!nw) return;
@@ -733,13 +773,13 @@ const PAGES = {
       if (j.kind !== 'update') return;
       const bar = $('#up'); if (!bar) return; bar.style.display = j.state === 'running' ? '' : 'none'; bar.firstElementChild.style.setProperty('--p', ((j.progress || 5) / 100).toFixed(3));
       if (j.state === 'done' && j.updates) { localStorage.lastCheck = Date.now(); localStorage.upCount = j.updates.length || ''; $('#ut').textContent = j.updates.length ? j.updates.length + ' updates available' : "You're up to date"; $('#us').textContent = j.updates.slice(0, 6).join(', ') + (j.updates.length > 6 ? '…' : ''); $('#ins').style.display = j.updates.length ? '' : 'none'; }
-      else if (j.state === 'done') { localStorage.upCount = ''; $('#ut').textContent = 'Updates installed'; $('#ins').style.display = 'none'; }
-      else if (j.state === 'failed') { $('#ut').textContent = "Couldn't check for updates"; $('#us').textContent = 'Check your internet connection and try again.'; }
-      else $('#ut').textContent = j.updates === undefined && j.progress ? 'Installing updates…' : 'Checking for updates…';
+      else if (j.state === 'done') { updMode = null; localStorage.upCount = ''; $('#ut').textContent = 'Updates installed'; $('#ins').style.display = 'none'; }
+      else if (j.state === 'failed') { updMode = null; $('#ut').textContent = "Couldn't check for updates"; $('#us').textContent = 'Check your internet connection and try again.'; }
+      else $('#ut').textContent = (updMode === 'install' || (j.updates === undefined && j.progress > 0)) ? 'Installing updates…' : 'Checking for updates…';
     };
     if (!PAGES._jobHooked) { L.on('job', j => upd(j)); PAGES._jobHooked = true; }
-    on('chk', 'click', async () => { const j = await L.post('/api/update/check'); upd(j); });
-    on('ins', 'click', async () => { const j = await L.post('/api/update/install'); upd(j); });
+    on('chk', 'click', async () => { updMode = 'check'; const j = await L.post('/api/update/check'); upd(j); });
+    on('ins', 'click', async () => { updMode = 'install'; const j = await L.post('/api/update/install'); upd(j); });
   },
   async backup(pg) {
     pg.innerHTML = head('Backup & restore')
@@ -805,7 +845,8 @@ const PAGES = {
     on('reset-s', 'click', async () => {
       if (await L.dialog({ title: 'Restore default settings?', text: 'All settings return to defaults. Your previous configuration is saved as a revision so you can undo this.', buttons: ['Restore defaults', 'Cancel'] }) !== true) return;
       const r = await L.post('/api/settings/reset', {});
-      msg(r.ok ? 'Default settings restored (revision ' + ((r.settings || {}).revision || '?') + ').' : (r.error || 'Could not reset.'), !r.ok);
+      const rev = r && r.settings && r.settings.revision;
+      msg(r.ok ? (rev ? 'Default settings restored (revision ' + rev + ').' : 'Default settings restored. Your previous configuration was saved as a revision.') : (r.error || 'Could not reset.'), !r.ok);
     });
     on('clb', 'click', async () => { if (await L.dialog({ title: 'Clear clipboard?', text: 'Delete all clipboard history entries?', buttons: ['Clear', 'Cancel'] }) === true) { await L.post('/api/clipboard/clear', { all: true }); L.notify('Cleared', 'Clipboard history is empty.', 'clipboard', 'Settings'); } });
   },
@@ -869,7 +910,7 @@ const PAGES = {
         </div>`).join('')}</div>`
       + `<div style="display:flex;gap:8px;margin-top:12px"><input class="input" id="sp-new" placeholder="New Space name" style="width:220px"><button class="btn small" id="sp-create">Create Space</button></div>`
       + `<div class="muted" id="sp-msg" style="margin-top:10px;font-size:12.5px"></div>`;
-    const msg = t => { const m = $('#sp-msg'); if (m) m.textContent = t || ''; };
+    const msg = (t, err) => { const m = $('#sp-msg'); if (m) { m.textContent = t || ''; m.style.color = err ? '#ff6b6b' : ''; } };
     pg.querySelectorAll('[data-act]').forEach(b => b.onclick = async () => {
       const r = await L.post('/api/spaces/activate', { id: b.dataset.act });
       if (r.ok) { await L.setSettings(r.settingsPatch || {}); msg('Activated ' + b.dataset.act + '.'); PAGES.spaces(pg); }
@@ -912,9 +953,11 @@ const PAGES = {
     const run = async () => {
       const q = $('#lens-q').value.trim(); if (!q) return;
       const r = await L.get('/api/lens/search', { q });
-      $('#lens-res').innerHTML = (r.results || []).length ? (r.results || []).map(x =>
-        `<div class="row"><span><b>${L.esc(x.title)}</b><small>${L.esc(x.subtitle || x.kind)}</small></span><span class="pill">${L.esc(x.kind)}</span></div>`).join('')
+      const res = r.results || [];
+      $('#lens-res').innerHTML = res.length ? res.map((x, i) =>
+        `<div class="row click" data-lens="${i}" style="cursor:pointer"><span><b>${L.esc(x.title)}</b><small>${L.esc(x.subtitle || x.kind)}</small></span><span class="pill">${L.esc(x.kind)}</span></div>`).join('')
         : '<div class="muted" style="padding:8px">No local results.</div>';
+      $('#lens-res').querySelectorAll('[data-lens]').forEach(el => el.onclick = () => lensAction(res[+el.dataset.lens]));
     };
     on('lens-go', 'click', run);
     on('lens-q', 'keydown', e => { if (e.key === 'Enter') run(); });
@@ -927,8 +970,15 @@ const PAGES = {
       + `<div class="muted" style="font-size:12px;margin-top:6px">${(r.interfaces || []).map(i => L.esc(i.device) + ' (' + (i.metered ? 'metered' : 'unmetered') + ')').join(', ') || (r.meteredKnown === false ? 'NetworkManager (nmcli) is not available; metered state is unknown' : 'No NetworkManager interfaces reported')}</div></div>`
       + (r.controls || []).map(c => row('leaf', c.label, c.description, sw(c.key, s[c.key] !== undefined ? s[c.key] : c.default))).join('')
       + `<div class="h2">Data usage</div><div class="card" style="padding:12px 16px"><div class="muted" style="font-size:12px">${r.traffic && r.traffic.ok ? Object.entries(r.traffic.interfaces).map(([k, v]) => `${L.esc(k)}: ↓${L.bytes(v.rxBytes)} ↑${L.bytes(v.txBytes)}`).join('<br>') : L.esc((r.traffic && r.traffic.note) || 'Counters unavailable')}</div></div>`
+      + `<div class="muted" id="dsmsg" style="margin-top:10px;font-size:12.5px"></div>`
       + `<div class="muted" style="margin-top:10px;font-size:12px">Security updates are always shown; Data Saver never turns off update security.</div>`;
-    (r.controls || []).forEach(c => on(c.key, 'change', e => L.post('/api/data-saver', { [c.key]: e.target.checked })));
+    (r.controls || []).forEach(c => on(c.key, 'change', async e => {
+      const want = e.target.checked;
+      const res = await L.post('/api/data-saver', { [c.key]: want });
+      const m = $('#dsmsg');
+      if (!res || !res.ok) { e.target.checked = !want; if (m) { m.textContent = (res && res.error) || 'Could not save that Data Saver setting.'; m.style.color = '#ff6b6b'; } }
+      else if (m) { m.textContent = 'Saved.'; m.style.color = ''; }
+    }));
   },
   async maintenance(pg) {
     pg.innerHTML = head('Maintenance & Recovery') + `<div class="muted" style="margin-bottom:16px">Personal backups, system snapshots and recovery tools.</div>`
@@ -943,8 +993,8 @@ const PAGES = {
     const msg = (t, err) => { const el = $('#mtmsg'); if (el) { el.textContent = t || ''; el.style.color = err ? '#ff6b6b' : ''; } };
     const au = await L.get('/api/update/auto/get').catch(() => ({}));
     if ($('#mau')) $('#mau').checked = !!au.enabled;
-    const rowEl = $('#mau') ? $('#mau').closest('div[style*="display:flex"]') || $('#mau').parentElement : null;
-    if (rowEl) { const d = rowEl.querySelector('.muted'); if (d) d.textContent = au.enabled ? 'Enabled (lumina-auto-updates.timer)' : 'Disabled (lumina-auto-updates.timer)'; }
+    const rowEl = $('#mau') ? $('#mau').closest('.row') : null;
+    if (rowEl) { const d = rowEl.querySelector('.rt small'); if (d) d.textContent = au.enabled ? 'Enabled (lumina-auto-updates.timer)' : 'Disabled (lumina-auto-updates.timer)'; }
     on('mkb', 'click', async () => {
       msg('Creating backup…');
       const r = await L.runOp('/api/backup/create', { dest: '~/lumina-backup-' + new Date().toISOString().slice(0, 10) + '.tar.gz', scopes: ['settings'] });
@@ -981,6 +1031,38 @@ function syncPerformance() {
   $('#perf-shadow').checked = s.perfShadows !== false;
   const eff = $('#perf-eff'); if (eff) eff.textContent = s.effectiveMotionLevel || s.motionLevel || 'full';
 }
+async function lensAction(x) {
+  const p = (x && x.payload) || {};
+  if (x.action === 'copy') {
+    const text = String(p.text == null ? '' : p.text);
+    try { await navigator.clipboard.writeText(text); L.notify('Copied', text, 'lumina-settings', 'Settings'); }
+    catch (e) { L.dialog({ title: 'Could not copy', text: 'The clipboard is not available in this window.' }); }
+  } else if (x.action === 'launch') {
+    const r = await L.post('/api/launch', { id: p.id, args: [] });
+    if (!r || !r.ok) L.dialog({ title: "Couldn't open " + (x.title || p.id), text: 'The application could not be launched.' });
+  } else if (x.action === 'app') {
+    if (p.id === 'terminal') {
+      const r = await L.post('/api/terminal', { mode: 'standard' });
+      if (!r || !r.ok) L.dialog({ title: "Couldn't open Terminal", text: (r && r.error) || 'No terminal emulator was found.' });
+    } else {
+      const r = await L.post('/api/app/open', { id: p.id, args: [] });
+      if (!r || !r.ok) L.dialog({ title: "Couldn't open " + (x.title || p.id), text: (r && r.error) || 'The app could not be opened.' });
+    }
+  } else if (x.action === 'store') {
+    L.app('store', p.id ? [p.id] : []);
+  } else if (x.action === 'settings') {
+    L.app('settings', p.page ? [p.page] : []);
+    if (p.patch) setTimeout(() => L.setSettings(p.patch), 400);
+  } else if (x.action === 'recent') {
+    L.app('files', ['search:' + (p.ext || '')]);
+  } else if (x.action === 'files' || x.action === 'open') {
+    L.post('/api/fs/open', { path: p.path });
+  } else if (x.action === 'space') {
+    const r = await L.post('/api/spaces/activate', { id: p.id });
+    if (r && r.ok) { await L.setSettings(r.settingsPatch || {}); L.notify('Space activated', p.id, 'layout', 'Settings'); }
+    else L.dialog({ title: "Couldn't activate Space", text: (r && r.error) || 'Try again.' });
+  }
+}
 async function rename() {
   const n = await L.dialog({ title: 'Rename your PC', text: 'You can use letters, numbers and hyphens.', input: 'text', value: SYS.hostname, buttons: ['Rename', 'Cancel'] });
   if (!n || n === SYS.hostname) return;
@@ -997,6 +1079,7 @@ const PAGE_ARG = { system: 'system', display: 'display', sound: 'sound', notific
   personalization: 'personalisation', wallpaper: 'walls', walls: 'walls', background: 'walls', dock: 'dock', apps: 'apps', startup: 'startup', accounts: 'accounts', users: 'users', time: 'time', compat: 'compat', android: 'compat', printers: 'printers', printer: 'printers',
   update: 'update', about: 'about', storage: 'storage', power: 'power', performance: 'performance',
   accessibility: 'accessibility', a11y: 'accessibility', security: 'security', maintenance: 'maintenance',
+  backup: 'backup', 'backup-restore': 'backup',
   privacy: 'privacy', spaces: 'spaces', lens: 'lens', dataSaver: 'dataSaver', 'data-saver': 'dataSaver', setup: 'accounts' };
 function resolvePage(args) {
   const a = args || [];
@@ -1004,6 +1087,8 @@ function resolvePage(args) {
   if (first === 'page') return PAGE_ARG[String(a[1] || '').replace(/^--/, '')] || '';
   return PAGE_ARG[first] || '';
 }
+const localizeSettings = () => { if (document.getElementById('tt')) LWin.setTitle(tr('settings', 'Settings')); renderNav(); };
+L.on('i18n', localizeSettings);
 LWin.init({ icon: '/ui/img/apps/settings.svg', onArgs: a => { const p = resolvePage(a); if (p) go(p); } }).then(async () => {
   SYS = await L.get('/api/sys');
   $('#av').textContent = (SYS.fullname || 'U')[0].toUpperCase(); $('#uname').textContent = SYS.fullname; $('#fic').innerHTML = I('search');
@@ -1012,6 +1097,7 @@ LWin.init({ icon: '/ui/img/apps/settings.svg', onArgs: a => { const p = resolveP
     if (page === 'performance') syncPerformance();
     if (['personalisation', 'walls'].includes(page)) { document.querySelectorAll('.prev,.tp').forEach(p => p.style.backgroundImage = 'var(--wall)'); }
   });
+  localizeSettings();
   go(resolvePage(LWin.args) || 'system');
 });
 </script></body></html>

@@ -186,7 +186,7 @@ function renderTabs() {
   el.querySelectorAll('.tab').forEach(t => t.onmousedown = e => { if (e.button === 1) return closeTab(+t.dataset.i); if (!e.target.closest('.tx')) { cur = +t.dataset.i; renderTabs(); load(); } });
   el.querySelectorAll('.tx').forEach(x => x.onclick = e => { e.stopPropagation(); closeTab(+x.dataset.x); });
   document.getElementById('nt').onclick = () => newTab();
-  LWin.setTitle(nameOf(T().path) + ' - File Explorer');
+  LWin.setTitle(nameOf(T().path) + ' - ' + tr('files', 'File Explorer'));
 }
 function go(p, noHist) {
   const t = T(); if (p === t.path) return load();
@@ -309,7 +309,7 @@ async function renderHome() {
   ct.innerHTML = `<div class="page-in"><div class="greet">${g}, ${L.esc(name.split(' ')[0])}</div>
     <div class="muted" style="margin-bottom:18px">${new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</div>
     <div class="h2" style="display:flex;align-items:center;gap:8px">${L.icon('star')} Quick access</div>
-    <div class="qa">${qa.map((q, i) => `<div class="tile" data-p="${L.esc(q.path)}" style="animation-delay:${Math.min(i, 8) * 20}ms"><img src="${folderIcon(q.icon)}"><b>${q.name === 'Home' ? 'My files' : L.esc(q.name)}</b><small>${q.name === 'Home' ? 'Your own folder' : 'My files'}</small></div>`).join('')}
+    <div class="qa">${qa.map((q, i) => `<div class="tile" data-p="${L.esc(q.path)}" style="animation-delay:${Math.min(i, 8) * 20}ms"><img src="${folderIcon(q.icon)}"><b>${q.name === 'Home' ? 'My files' : L.esc(q.name)}</b><small>${q.name === 'Home' ? 'Your own folder' : L.esc(q.name) + ' folder'}</small></div>`).join('')}
       <div class="tile" data-p="computer:" style="animation-delay:${Math.min(qa.length, 8) * 20}ms"><img src="/ui/img/apps/disks.svg"><b>This PC</b><small>Drives and devices</small></div></div>
     <div class="h2" style="display:flex;align-items:center;gap:8px">${L.icon('clock')} Recent</div><div class="card recent" id="rec"><div class="empty">${L.icon('clock')} Files you open will show up here.</div></div></div>`;
   ct.querySelectorAll('.tile').forEach(t => t.onclick = () => go(t.dataset.p));
@@ -509,6 +509,9 @@ function rubber(e) {
   addEventListener('mousemove', mv); addEventListener('mouseup', upf);
 }
 
+const tr = (k, en) => { const v = L.t(k); return v && v !== k ? v : en; };
+function localize() { if (tabs.length) renderTabs(); else if (document.getElementById('tt')) LWin.setTitle(tr('files', 'File Explorer')); }
+L.on('i18n', localize);
 LWin.init({
   titlebar: '<div class="tabs" id="tabs"></div>', icon: '/ui/img/apps/files.svg',
   onArgs: a => { newTab(argPath(a)); },
@@ -543,7 +546,7 @@ LWin.init({
     else if (e.key === 'Enter') { const s = selItems(); if (s.length === 1) openItem(s[0]); }
     else if (['ArrowRight', 'ArrowLeft', 'ArrowDown', 'ArrowUp'].includes(e.key) && list.length) {
       e.preventDefault(); const per = view === 'grid' ? Math.max(1, Math.floor(($('#ct .grid') || ct).clientWidth / 106)) : 1;
-      const d = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: per, ArrowUp: -per }[e.key]; if (view === 'list' && Math.abs(d) === 1 && e.key.length > 8) return;
+      const d = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: per, ArrowUp: -per }[e.key]; if (view === 'list' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) return;
       pick(Math.max(0, Math.min(list.length - 1, (lastIdx < 0 ? -d : lastIdx) + d)), e);
       const el = document.querySelector(`#ct [data-i="${lastIdx}"]`); el && el.scrollIntoView({ block: 'nearest' });
     }

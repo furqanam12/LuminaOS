@@ -117,7 +117,7 @@ async function refresh() {
   busy = true;
   try {
     const s = await L.get('/api/stats');
-    const cpu = Number(s.cpu), mem = s.mem ? Number(s.mem.percent) : NaN;
+    const cpu = s.cpu == null ? NaN : Number(s.cpu), mem = s.mem && s.mem.percent != null ? Number(s.mem.percent) : NaN;
     const disk = s.disk && s.disk.total ? s.disk.used / s.disk.total * 100 : NaN;
     setStat('cpu', cpu, Number.isFinite(cpu) ? Math.round(cpu) + '%' : '–');
     setStat('mem', mem, Number.isFinite(mem) ? Math.round(mem) + '%' : '–');
@@ -150,5 +150,12 @@ $('#p-shadow').onchange = e => save({ perfShadows: e.target.checked });
 $('#p-task').onclick = () => L.app('taskmgr', ['perf']);
 $('#p-done').onclick = () => LWin.close();
 L.on('settings', render);
-LWin.init({ icon: '/ui/img/apps/performance.svg', title: 'Performance' }).then(s => { render(s || L.settings || {}); refresh(); setInterval(refresh, 2000); });
+const tr = (k, en) => { const v = L.t(k); return v && v !== k ? v : en; };
+function localize() {
+  const t = tr('performance', 'Performance');
+  if (document.getElementById('tt')) LWin.setTitle(t);
+  const h = document.querySelector('.hero h1'); if (h) h.textContent = t;
+}
+L.on('i18n', localize);
+LWin.init({ icon: '/ui/img/apps/performance.svg', title: 'Performance' }).then(s => { localize(); render(s || L.settings || {}); refresh(); setInterval(refresh, 2000); });
 </script></body></html>

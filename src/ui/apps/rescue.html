@@ -75,10 +75,18 @@ function showOut(id, text) { const e = $(id); if (!e) return; e.textContent = te
 async function confirm(title, text, btn) {
   return await L.dialog({ title, text, buttons: [btn, 'Cancel'] }) === true;
 }
+function failPills(text) {
+  for (const id of ['#l1s', '#l2s', '#l3s', '#l4s']) { const e = $(id); if (e) { e.textContent = text; e.className = 'pill warn'; } }
+}
 async function load() {
   try { ov = await L.get('/api/rescue/overview'); }
-  catch (e) { setStatus('#l1out', 'Could not load rescue status.', true); return; }
-  if (!ov || !ov.ok) return;
+  catch (e) { setStatus('#l1out', 'Could not load rescue status.', true); failPills('Status unavailable'); return; }
+  if (!ov || !ov.ok) {
+    setStatus('#l1out', (ov && ov.error) || 'Could not load rescue status.', true);
+    failPills('Status unavailable');
+    const note = $('#snapnote'); if (note) note.textContent = 'Rescue status could not be loaded. The recovery actions below are still available.';
+    return;
+  }
   $('#snapnote').innerHTML = '<b>Important:</b> ' + esc(ov.snapshotVsBackup);
   for (let i = 1; i <= 5; i++) {
     const lv = (ov.levels || []).find(x => x.id === i);
@@ -120,7 +128,7 @@ $('#l2go').onclick = async () => {
   if (!await confirm('Start session recovery?', 'Optional startup applications will be moved to autostart.lumina-disabled, damaged settings repaired, and the next boot started in a minimal session.', 'Start recovery')) return;
   setStatus('#l2out', 'Recovering session…');
   const r = await L.post('/api/rescue/session', {});
-  setStatus('#l2out', r.ok ? ((r.message || 'Session recovery complete.') + (r.autostartDisabled && r.autostartDisabled.length ? ' Disabled: ' + r.autostartDisabled.join(', ') : '')) : (r.error || 'Recovery failed.'), !r.ok);
+  setStatus('#l2out', r.ok ? ((r.note || r.message || 'Session recovery complete.') + (r.autostartDisabled && r.autostartDisabled.length ? ' Disabled: ' + r.autostartDisabled.join(', ') : '')) : (r.error || r.note || 'Recovery failed.'), !r.ok);
   load();
 };
 $('#l3fix').onclick = async () => {
@@ -132,7 +140,7 @@ $('#l3fix').onclick = async () => {
 };
 $('#l3kern').onclick = async () => {
   const r = await L.post('/api/rescue/os', { action: 'kernels' });
-  const ks = (r.kernels && r.kernels.kernels) || [];
+  const ks = Array.isArray(r.kernels) ? r.kernels : ((r.kernels && r.kernels.kernels) || []);
   showOut('#l3out', ks.length ? ks.map(k => k.version + (k.current ? '  (running)' : '')).join('\n') : (r.error || 'No kernels found in /boot.'));
 };
 $('#l3snap').onclick = async () => {
@@ -154,6 +162,13 @@ $('#l5go').onclick = async () => {
   setStatus('#l5out', r.ok ? 'Installer launched.' : (r.error || 'Could not launch installer.'), !r.ok);
 };
 
-LWin.init({ icon: '/ui/img/apps/rescue.svg', title: 'Lumina Rescue' }).then(load);
+const tr = (k, en) => { const v = L.t(k); return v && v !== k ? v : en; };
+function localize() {
+  const t = tr('rescue', 'Lumina Rescue');
+  if (document.getElementById('tt')) LWin.setTitle(t);
+  const h = document.querySelector('.hero h1'); if (h) h.textContent = t;
+}
+L.on('i18n', localize);
+LWin.init({ icon: '/ui/img/apps/rescue.svg', title: 'Lumina Rescue' }).then(() => { localize(); load(); });
 </script>
 </body></html>

@@ -237,15 +237,14 @@ async function setup(what, label) {
 }
 
 // Tab filtering
+function showTab(cat) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === cat));
+  document.querySelectorAll('.tab-sec').forEach(sec => {
+    sec.style.display = (cat === 'all' || sec.dataset.cat === cat) ? 'block' : 'none';
+  });
+}
 document.querySelectorAll('.tab').forEach(tab => {
-  tab.onclick = () => {
-    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-    tab.classList.add('active');
-    const cat = tab.dataset.tab;
-    document.querySelectorAll('.tab-sec').forEach(sec => {
-      sec.style.display = (cat === 'all' || sec.dataset.cat === cat) ? 'block' : 'none';
-    });
-  };
+  tab.onclick = () => showTab(tab.dataset.tab);
 });
 
 // Event Handlers
@@ -255,8 +254,11 @@ $('#winetricks').onclick = () => setup('winetricks', 'Winetricks Helper');
 $('#winefull').onclick = () => setup('wine-install', 'Wine 32-bit/64-bit multiarch install');
 
 $('#kaliterm').onclick = async () => {
-  try { await L.post('/api/terminal/kali', {}); success('Kali Linux Terminal launched.'); }
-  catch(e) { error(e); }
+  try {
+    const r = await L.post('/api/terminal/kali', {});
+    if (!r || !r.ok) return error((r && r.error) || 'Could not open the Kali terminal.');
+    success('Kali Linux Terminal launched.');
+  } catch(e) { error(e); }
 };
 $('#kalisetup').onclick = () => setup('kali-setup', 'Kali Linux Repositories');
 $('#kalitools').onclick = () => setup('kali-top10', 'Top 10 Kali Security Tools');
@@ -284,10 +286,46 @@ $('#export-report').onclick = async () => {
 };
 $('#androidopen').onclick = () => L.launch('lumina-android.desktop');
 $('#termquick').onclick = async () => {
-  try { await L.post('/api/terminal', { mode: 'standard' }); success('Terminal opened.'); }
-  catch(e) { error(e); }
+  try {
+    const r = await L.post('/api/terminal', { mode: 'standard' });
+    if (!r || !r.ok) return error((r && r.error) || 'Could not open a terminal.');
+    success('Terminal opened.');
+  } catch(e) { error(e); }
 };
 $('#done').onclick = () => LWin.close();
 
-LWin.init({ icon: '/ui/img/apps/windows.svg', title: 'Compatibility wizard' }).then(refresh);
+function inspectMac(file) {
+  const name = file ? file.split('/').pop() : 'macOS package';
+  const box = $('#macapps');
+  const old = document.getElementById('mac-file-note'); if (old) old.remove();
+  const note = document.createElement('div');
+  note.className = 'card';
+  note.id = 'mac-file-note';
+  note.style.marginTop = '12px';
+  note.innerHTML = `<h2>${L.esc(name)}</h2><p>macOS apps use Apple Cocoa and Mach-O formats. LuminaOS has no macOS runtime, so this ${/\.pkg$/i.test(name) ? 'package' : 'disk image'} cannot be installed or run here. You can still inspect its contents with 7-Zip in Files, or look for a native Linux equivalent in the Store.</p><div class="acts"><button class="btn small" id="mac-alt">Find Native App Equivalent</button><button class="btn small" id="mac-open">Show in Files</button></div>`;
+  box.appendChild(note);
+  note.querySelector('#mac-alt').onclick = () => L.app('store');
+  note.querySelector('#mac-open').onclick = () => { if (file) L.app('files', [file.replace(/\/[^/]+$/, '')]); };
+  success('Selected ' + name + '. macOS apps are not supported; native alternatives are suggested below.');
+}
+let lastArgs = null;
+async function handleArgs(a) {
+  a = (a || []).map(x => String(x));
+  const key = a.join('\u0000');
+  if (key === lastArgs) return;
+  lastArgs = key;
+  if (a[0] === '--setup-wine') {
+    showTab('windows');
+    if (a[1]) success('Wine is not installed yet. Setting up Wine so you can run ' + a[1].split('/').pop() + '.');
+    await setup('wine-install', 'Wine 32-bit/64-bit multiarch install');
+  } else if (a[0] === '--setup-android') {
+    showTab('android');
+    await setup('android', 'Android Waydroid setup');
+  } else if (a[0] === '--mac-file') {
+    showTab('mac');
+    inspectMac(a[1] || '');
+  }
+}
+
+LWin.init({ icon: '/ui/img/apps/windows.svg', title: 'Compatibility wizard', onArgs: handleArgs }).then(async () => { await refresh(); handleArgs(LWin.args); });
 </script></body></html>

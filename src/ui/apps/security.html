@@ -69,6 +69,13 @@ document.getElementById('diag').onclick = async () => {
   const r = await L.post('/api/diagnostics/export', {});
   $('#msg').textContent = r.ok ? ('Diagnostics saved to ' + (r.path || '')) : (r.error || 'Could not export diagnostics.');
 };
-LWin.init({ icon: '/ui/img/apps/security.svg', title: 'Security Centre' }).then(load);
+const tr = (k, en) => { const v = L.t(k); return v && v !== k ? v : en; };
+function localize() {
+  const t = tr('security', 'Security Centre');
+  if (document.getElementById('tt')) LWin.setTitle(t);
+  const h = document.querySelector('.hero h1'); if (h) h.textContent = t;
+}
+L.on('i18n', localize);
+LWin.init({ icon: '/ui/img/apps/security.svg', title: 'Security Centre' }).then(() => { localize(); load(); });
 </script>
 </body></html>

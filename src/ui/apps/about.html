@@ -24,7 +24,11 @@ dt { color: var(--fg-3); } dd { margin: 0; user-select: text; -webkit-user-selec
 <script src="/ui/js/lumina.js"></script><script src="/ui/js/window.js"></script>
 <script>
 const L = Lumina, $ = s => document.querySelector(s);
+const tr = (k, en) => { const v = L.t(k); return v && v !== k ? v : en; };
+function localize() { if (document.getElementById('tt')) LWin.setTitle(tr('about', 'About LuminaOS')); }
+L.on('i18n', localize);
 LWin.init({ icon: false }).then(async () => {
+  localize();
   const s = await L.get('/api/sys');
   $('#ver').textContent = `Version ${s.version}${s.codename ? ' "' + s.codename + '"' : ''}${s.live ? ' · Live session' : ''}`;
   const rows = [['Device', s.hostname], ['Processor', s.cpu], ['Memory', L.bytes(s.mem)], ['Graphics', s.gpu || 'Unknown'], ['Storage', L.bytes(s.disk)], ['Kernel', 'Linux ' + s.kernel], ['Base', s.os]];

@@ -27,13 +27,22 @@
 <script>
 const L = Lumina, $ = s => document.querySelector(s);
 let mode = localStorage.snipMode || 'region', last = null, waiting = false;
+const tr = (k, en) => { const v = L.t(k); return v && v !== k ? v : en; };
+function localize() { if (document.getElementById('tt')) LWin.setTitle(tr('snip', 'Snipping Tool')); }
+L.on('i18n', localize);
 LWin.init({ icon: '/ui/img/apps/snip.svg', onArgs: a => { if (a[0]) { mode = a[0]; paint(); snip(); } } }).then(() => {
+  localize();
   $('#new').innerHTML = L.icon('plus') + 'New'; $('#copy').innerHTML = L.icon('copy'); $('#save').innerHTML = L.icon('folder'); $('#edit').innerHTML = L.icon('image');
   const ic = { region: 'region', window: 'window', full: 'fullscreen' }, lab = { region: 'Rectangle', window: 'Window', full: 'Full screen' };
   document.querySelectorAll('#seg button').forEach(b => { b.innerHTML = L.icon(ic[b.dataset.m]) + lab[b.dataset.m]; b.onclick = () => { mode = b.dataset.m; localStorage.snipMode = mode; paint(); }; });
   paint();
   $('#new').onclick = snip;
-  $('#copy').onclick = () => L.post('/api/clipboard/image', { path: last });
+  $('#copy').onclick = async () => {
+    if (!last) return;
+    const r = await L.post('/api/clipboard/image', { path: last });
+    if (!r || !r.ok) L.notify('Could not copy', (r && r.error) || 'The screenshot could not be copied to the clipboard.', 'lumina-snip', 'Snipping Tool');
+    else L.notify('Copied', 'Screenshot copied to the clipboard.', 'lumina-snip', 'Snipping Tool');
+  };
   $('#save').onclick = () => L.app('files', [last.replace(/\/[^/]+$/, '')]);
   $('#edit').onclick = () => L.app('photos', [last]);
   L.on('snip', d => { if (!waiting) return; waiting = false; last = d.path; $('#img').src = L.tokenUrl('/api/fs/raw?path=' + encodeURIComponent(d.path) + '&t=' + Date.now());

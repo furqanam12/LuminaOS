@@ -40,19 +40,25 @@ let list = [], idx = 0, zoom = 0, rot = 0, pan = [0, 0], show = null;
 const isImg = n => /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(n);
 const src = p => p.startsWith('/ui/') ? p : L.tokenUrl('/api/fs/raw?path=' + encodeURIComponent(p));
 async function gallery() {
-  const pl = await L.get('/api/fs/places'); const pics = (pl.places.find(p => p.icon === 'pictures') || {}).path;
-  let mine = [];
-  if (pics) { const r = await L.get('/api/fs/list', { path: pics }); mine = r.items.filter(i => isImg(i.name)).map(i => i.path);
-    const sh = r.items.find(i => i.dir && i.name === 'Screenshots'); if (sh) { const r2 = await L.get('/api/fs/list', { path: sh.path }); mine = mine.concat(r2.items.filter(i => isImg(i.name)).map(i => i.path)); } }
-  const w = await L.get('/api/wallpapers');
-  const walls = w.items.filter(x => !x.name.startsWith('user:')).map(x => x.url);
-  $('#gal').innerHTML = `<h2>Pictures</h2>${mine.length ? `<div class="grid">${mine.map((p, i) => `<div data-g="m" data-i="${i}" style="animation-delay:${Math.min(i, 10) * 12}ms"><img loading="lazy" src="/api/fs/thumb?path=${encodeURIComponent(p)}"></div>`).join('')}</div>` : '<div class="card empty">Pictures and screenshots you save show up here.</div>'}
-    <h2 style="margin-top:22px">LuminaOS wallpapers</h2><div class="grid">${walls.map((p, i) => `<div data-g="w" data-i="${i}" style="animation-delay:${Math.min(i, 10) * 14}ms"><img loading="lazy" src="${p}"></div>`).join('')}</div>`;
-  $('#gal').querySelectorAll('[data-g]').forEach(d => d.onclick = () => open(d.dataset.g === 'm' ? mine : walls, +d.dataset.i));
+  try {
+    const pl = await L.get('/api/fs/places'); const pics = (pl.places.find(p => p.icon === 'pictures') || {}).path;
+    let mine = [];
+    if (pics) { const r = await L.get('/api/fs/list', { path: pics }); mine = r.items.filter(i => isImg(i.name)).map(i => i.path);
+      const sh = r.items.find(i => i.dir && i.name === 'Screenshots'); if (sh) { const r2 = await L.get('/api/fs/list', { path: sh.path }); mine = mine.concat(r2.items.filter(i => isImg(i.name)).map(i => i.path)); } }
+    const w = await L.get('/api/wallpapers');
+    const walls = w.items.filter(x => !x.name.startsWith('user:')).map(x => x.url);
+    $('#gal').innerHTML = `<h2>Pictures</h2>${mine.length ? `<div class="grid">${mine.map((p, i) => `<div data-g="m" data-i="${i}" style="animation-delay:${Math.min(i, 10) * 12}ms"><img loading="lazy" src="/api/fs/thumb?path=${encodeURIComponent(p)}"></div>`).join('')}</div>` : '<div class="card empty">Pictures and screenshots you save show up here.</div>'}
+      <h2 style="margin-top:22px">LuminaOS wallpapers</h2><div class="grid">${walls.map((p, i) => `<div data-g="w" data-i="${i}" style="animation-delay:${Math.min(i, 10) * 14}ms"><img loading="lazy" src="${p}"></div>`).join('')}</div>`;
+    $('#gal').querySelectorAll('[data-g]').forEach(d => d.onclick = () => open(d.dataset.g === 'm' ? mine : walls, +d.dataset.i));
+  } catch (e) {
+    $('#gal').innerHTML = L.ui.error('Could not load your photos. ' + ((e && e.message) || 'Check that Pictures is accessible and try again.'));
+  }
 }
 async function openPath(p) {
-  const dir = p.replace(/\/[^/]+$/, ''); const r = await L.get('/api/fs/list', { path: dir });
-  const l = (r.items || []).filter(i => isImg(i.name)).map(i => i.path); open(l.length ? l : [p], Math.max(0, l.indexOf(p)));
+  try {
+    const dir = p.replace(/\/[^/]+$/, ''); const r = await L.get('/api/fs/list', { path: dir });
+    const l = (r.items || []).filter(i => isImg(i.name)).map(i => i.path); open(l.length ? l : [p], Math.max(0, l.indexOf(p)));
+  } catch (e) { L.dialog({ title: "Couldn't open that photo", text: (e && e.message) || 'The picture could not be loaded.' }); }
 }
 function open(l, i) {
   list = l; idx = i; $('#col').classList.add('viewing'); $('#back').style.display = ''; $('#vtools').style.display = 'flex';
@@ -72,10 +78,14 @@ function load() {
 function fit() { const im = $('#img'), v = $('#view'); const sw = v.clientWidth / (rot % 180 ? im.naturalHeight : im.naturalWidth), sh = v.clientHeight / (rot % 180 ? im.naturalWidth : im.naturalHeight); apply(Math.min(1, sw, sh), true); }
 function apply(z, isFit) { const im = $('#img'); zoom = z; im.style.transform = `translate(calc(-50% + ${pan[0]}px), calc(-50% + ${pan[1]}px)) scale(${z}) rotate(${rot}deg)`; $('#zl').textContent = isFit ? 'Fit' : Math.round(z * 100) + '%'; }
 function step(d) { if (list.length < 2) return; idx = (idx + d + list.length) % list.length; load(); }
+const tr = (k, en) => { const v = L.t(k); return v && v !== k ? v : en; };
+function localize() { if (document.getElementById('tt')) LWin.setTitle(tr('photos', 'Photos')); }
+L.on('i18n', localize);
 LWin.init({ icon: '/ui/img/apps/photos.svg', onArgs: a => a[0] && openPath(a[0]) }).then(() => {
+  localize();
   const I = L.icon; $('#back').innerHTML = I('left'); $('#zo').innerHTML = I('zoomout'); $('#zi').innerHTML = I('zoomin'); $('#rot').innerHTML = I('rotate'); $('#wall').innerHTML = I('desktop');
   $('#del').innerHTML = I('trash'); $('#info').innerHTML = I('folder'); $('#play').innerHTML = I('play'); $('#pv').innerHTML = I('chevl'); $('#nx').innerHTML = I('chevr');
-  $('#back').onclick = () => { $('#col').classList.remove('viewing'); $('#back').style.display = 'none'; $('#vtools').style.display = 'none'; $('#ttl').textContent = 'Gallery'; LWin.setTitle('Photos'); clearInterval(show); };
+  $('#back').onclick = () => { $('#col').classList.remove('viewing'); $('#back').style.display = 'none'; $('#vtools').style.display = 'none'; $('#ttl').textContent = 'Gallery'; LWin.setTitle(tr('photos', 'Photos')); clearInterval(show); };
   $('#zi').onclick = () => apply(zoom * 1.25); $('#zo').onclick = () => apply(zoom / 1.25);
   $('#rot').onclick = () => { rot = (rot + 90) % 360; fit(); };
   $('#pv').onclick = () => step(-1); $('#nx').onclick = () => step(1);

@@ -117,5 +117,8 @@ run_suite "$PY" tools/test-performance.py
 echo "==> Performance tests (JavaScript)"
 run_suite node tools/test-performance.js
 
+echo "==> Built-in app page tests (LUMI-21 audit fixes)"
+run_suite "$PY" tools/test-apps.py
+
 echo "==> All local tests passed"
 echo "==> Total: $TOTAL checks passed across $SUITES suites"

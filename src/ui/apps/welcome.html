@@ -83,7 +83,11 @@ function goStep(n) {
   $('#prev').style.visibility = i ? 'visible' : 'hidden'; $('#next').style.display = i === steps.length - 1 ? 'none' : ''; $('#skip').style.visibility = i === steps.length - 1 ? 'hidden' : 'visible';
 }
 function finish() { L.setSettings({ welcomed: true }); LWin.close(); }
+const tr = (k, en) => { const v = L.t(k); return v && v !== k ? v : en; };
+function localize() { if (document.getElementById('tt')) LWin.setTitle(tr('welcome', 'Welcome to LuminaOS')); }
+L.on('i18n', localize);
 LWin.init({ icon: false, onArgs: a => goStep(a[0] === 'shortcuts' ? 4 : 0) }).then(async () => {
+  localize();
   const s = L.settings;
   $('#themes').innerHTML = ['dark', 'light'].map(t => `<div class="opt ${s.theme === t ? 'on' : ''}" data-t="${t}"><div class="pv"><i style="background:${t === 'dark' ? 'rgba(24,24,30,.92)' : 'rgba(246,246,250,.95)'}"></i></div><span>${t === 'dark' ? 'Dark' : 'Light'}</span></div>`).join('');
   $('#themes').querySelectorAll('.opt').forEach(o => o.onclick = () => { L.setSettings({ theme: o.dataset.t }); $('#themes').querySelectorAll('.opt').forEach(x => x.classList.toggle('on', x === o)); });
@@ -96,7 +100,11 @@ LWin.init({ icon: false, onArgs: a => goStep(a[0] === 'shortcuts' ? 4 : 0) }).th
   $('#ess').onclick = () => L.app('store', ['--essentials']);
   const sys = await L.get('/api/sys');
   if (sys.live) { $('#inst').style.display = ''; $('#donep').textContent = "You're running LuminaOS live from the ISO. Install it to keep your files and settings."; }
-  $('#inst').onclick = () => { L.post('/api/install/launch', {}); finish(); };
+  $('#inst').onclick = async () => {
+    const r = await L.post('/api/install/launch', {});
+    if (!r || !r.ok) { L.dialog({ title: 'Installer unavailable', text: (r && r.error) || 'The installer could not be started in this session.', buttons: ['OK'] }); return; }
+    finish();
+  };
   document.addEventListener('keydown', e => { if (e.key === 'ArrowRight' || e.key === 'Enter') goStep(i + 1); if (e.key === 'ArrowLeft') goStep(i - 1); });
   goStep(LWin.args[0] === 'shortcuts' ? 4 : 0);
 });

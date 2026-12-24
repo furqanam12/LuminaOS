@@ -317,6 +317,13 @@ async function init() {
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if ($('#msg-input').value.trim()) sendMessage(); }
   });
 }
-LWin.init({ icon: '/ui/img/apps/ai-assistant.svg', title: 'AI Assistant' }).then(init);
+const tr = (k, en) => { const v = L.t(k); return v && v !== k ? v : en; };
+function localize() {
+  const t = tr('ai', 'AI Assistant');
+  if (document.getElementById('tt')) LWin.setTitle(t);
+  const h = document.querySelector('.hero h1'); if (h) h.textContent = t;
+}
+L.on('i18n', localize);
+LWin.init({ icon: '/ui/img/apps/ai-assistant.svg', title: 'AI Assistant' }).then(() => { localize(); init(); });
 </script>
 </body></html>

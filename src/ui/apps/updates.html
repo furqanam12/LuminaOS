@@ -63,7 +63,7 @@
 <script src="/ui/js/lumina.js"></script><script src="/ui/js/window.js"></script>
 <script>
 const L = Lumina, $ = s => document.querySelector(s), esc = L.esc;
-let pending = [], installJob = null, installPoll = null;
+let pending = [], installJob = null, installPoll = null, dataSaver = false;
 function setMsg(t, err) { const m = $('#msg'); m.textContent = t || ''; m.className = 'msg' + (err ? ' err' : ''); }
 async function finishJob(message, err) {
   installJob = null;
@@ -90,7 +90,7 @@ function renderUpdates(r) {
   const n = pending.length, sec = (r && r.securityCount) || 0;
   $('#sub').textContent = r && r.ok ? (n ? n + ' update(s) available' + (sec ? ', ' + sec + ' security' : '') : 'You are up to date') : 'Status unavailable';
   $('#ins').style.display = n ? '' : 'none';
-  const size = r && r.downloadSize ? `<div class="d">Download size: ${esc(r.downloadSize)}${r.dataSaver ? ' · Data Saver reduces optional downloads; security updates remain visible' : ''}</div>` : '';
+  const size = r && r.downloadSize ? `<div class="d">Download size: ${esc(r.downloadSize)}${(r.dataSaver || dataSaver) ? ' · Data Saver reduces optional downloads; security updates remain visible' : ''}</div>` : '';
   $('#pending').innerHTML = n ? `<div class="item"><span><b>${n} package(s)</b>${size}</span></div>` + pending.map(u =>
     `<div class="item"><span><b>${esc(u.name)}</b><div class="d">${esc(u.from || '?')} → ${esc(u.to)}${u.security ? ' · security' : ''}</div></span>
       ${u.security ? '<span class="pill sec">Security</span>' : '<span class="pill">Update</span>'}</div>`).join('')
@@ -98,9 +98,14 @@ function renderUpdates(r) {
 }
 async function check() {
   setMsg('Checking for updates (simulation only)…');
-  const r = await L.get('/api/updates/check', { refresh: '1' });
-  renderUpdates(r);
-  setMsg(r && r.ok ? 'Checked ' + new Date().toLocaleTimeString() + '. Nothing has been installed yet.' : ((r && r.error) || 'Update check failed.'), !(r && r.ok));
+  try {
+    const r = await L.get('/api/updates/check', { refresh: '1' });
+    renderUpdates(r);
+    setMsg(r && r.ok ? 'Checked ' + new Date().toLocaleTimeString() + '. Nothing has been installed yet.' : ((r && r.error) || 'Update check failed.'), !(r && r.ok));
+  } catch (e) {
+    renderUpdates({ ok: false, error: 'Could not reach the update service.' });
+    setMsg((e && e.message) || 'Update check failed. Check your connection and try again.', true);
+  }
 }
 async function installAll() {
   if (!pending.length) return;
@@ -158,10 +163,18 @@ async function init() {
     loadAuto();
   };
   const info = await L.get('/api/updates/info').catch(() => ({}));
+  dataSaver = !!info.dataSaver;
   const cur = (info.channels || []).find(c => c.id === info.current) || {};
   $('#channel-note').innerHTML = '<b>Channel: ' + esc(cur.label || 'Stable') + '</b> — ' + esc(cur.description || '') + ' Security updates are always visible, including in Data Saver mode.';
   await Promise.all([check(), loadHistory(), loadAuto()]);
 }
-LWin.init({ icon: '/ui/img/apps/updates.svg', title: 'Update Centre' }).then(init);
+const tr = (k, en) => { const v = L.t(k); return v && v !== k ? v : en; };
+function localize() {
+  const t = tr('updates', 'Update Centre');
+  if (document.getElementById('tt')) LWin.setTitle(t);
+  const h = document.querySelector('.hero h1'); if (h) h.textContent = t;
+}
+L.on('i18n', localize);
+LWin.init({ icon: '/ui/img/apps/updates.svg', title: 'Update Centre' }).then(() => { localize(); init(); });
 </script>
 </body></html>

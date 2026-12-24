@@ -88,7 +88,7 @@ h3 a { margin-left: auto; font-size: 12px; font-weight: 500; color: var(--accent
 <script src="/ui/js/lumina.js"></script><script src="/ui/js/window.js"></script>
 <script>
 const L = Lumina, $ = s => document.querySelector(s);
-let CAT = { apps: [], categories: [] }, JOBS = {}, page = 'home', cur = null;
+let CAT = { apps: [], categories: [] }, JOBS = {}, page = 'home', cur = null, backTo = 'home';
 const ico = a => a.icon.startsWith('/') ? a.icon : '/api/icon?size=128&name=' + encodeURIComponent(a.icon);
 const byId = id => CAT.apps.find(a => a.id === id);
 const HERO = [
@@ -158,19 +158,36 @@ async function installAll() {
 async function install(ids, remove) {
   const apps = ids.map(byId).filter(Boolean);
   if (!apps.length) return;
-  if (!remove && apps.some(a => a.kind === 'android')) {
-    const c = await L.get('/api/compat');
-    if (!c.binder && !(await L.dialog({ title: 'Android support is experimental', text: 'Waydroid needs the binder kernel feature and works best on an installed system (not the live ISO). Continue anyway?', buttons: ['Continue', 'Cancel'] }))) return;
+  if (!remove) {
+    const unsupported = apps.find(a => (a.verification || {}).compatibility === 'Unsupported');
+    if (unsupported) {
+      const ver = unsupported.verification || {};
+      L.dialog({ title: 'Compatibility notice', text: (ver.knownLimitations || 'This platform is not supported in the current session.') + '\n\nNo installation was started.', buttons: ['OK'] });
+      return;
+    }
+    const exp = apps.filter(a => a.kind === 'android' || (a.verification || {}).compatibility === 'Experimental');
+    if (exp.length) {
+      const c = await L.get('/api/compat').catch(() => ({}));
+      const note = exp.map(a => (a.verification || {}).knownLimitations).filter(Boolean)[0] || 'This platform is experimental and may not work on every system.';
+      const extra = c.binder ? '' : '\n\nWaydroid needs the binder kernel feature and works best on an installed system (not the live ISO).';
+      const title = exp.some(a => a.kind === 'android') ? 'Android support is experimental' : 'Compatibility notice';
+      if (!(await L.dialog({ title, text: note + extra + '\n\nContinue anyway?', buttons: ['Continue', 'Cancel'] }))) return;
+    }
   }
   const j = await L.post('/api/store/install', { ids, remove: !!remove });
+  if (!j || !j.id) { L.dialog({ title: 'Could not start installation', text: (j && (j.error || j.msg)) || 'The Store service did not return an install job. Try again.', buttons: ['OK'] }); return; }
   JOBS[j.id] = j; refreshButtons();
 }
 function openApp(a) {
   if (!a) return;
   L.get('/api/apps').then(list => {
     const k = a.name.toLowerCase().split(' ')[0], m = list.find(x => x.name.toLowerCase().includes(k) || (x.id || '').toLowerCase().includes(a.pkg.toLowerCase()));
-    if (m) L.post('/api/launch', { id: m.id }); else L.notify(a.name + ' is installed', 'Find it in Start and Launchpad.', 'lumina-store', 'Lumina Store');
-  });
+    if (m) { L.post('/api/launch', { id: m.id }); return; }
+    L.dialog({ title: a.name + ' is a command-line app', text: a.name + ' has no desktop window. Run "' + a.pkg + '" in a terminal.', buttons: ['Open Terminal', 'Close'] }).then(ok => {
+      if (ok !== true) return;
+      L.post('/api/terminal', { mode: 'standard' }).then(r => { if (!r || !r.ok) L.notify('Terminal unavailable', (r && r.error) || 'No terminal emulator was found.', 'lumina-store', 'Lumina Store'); });
+    });
+  }).catch(() => L.notify(a.name + ' is installed', 'Run "' + a.pkg + '" in a terminal.', 'lumina-store', 'Lumina Store'));
 }
 function go(p, arg) {
   page = p; drawRail();
@@ -210,7 +227,9 @@ function drawList(cat, sel) {
   $('#pane').querySelectorAll('.chip').forEach(c => c.onclick = () => { $('#q').value = ''; drawList(null, c.dataset.c || null); });
 }
 function detail(id) {
-  cur = byId(id); if (!cur) return; page = 'detail'; drawRail();
+  cur = byId(id); if (!cur) return;
+  if (page !== 'detail') backTo = page || 'home';
+  page = 'detail'; drawRail();
   const a = cur, c = CAT.categories.find(x => x.id === a.category), v = a.verification || {};
   $('#pane').innerHTML = `<div class="page"><button class="btn ghost small" id="back" style="margin-bottom:10px">${L.icon('left')} Back</button>
     <div class="det"><img src="${ico(a)}"><div style="flex:1;min-width:0"><h1>${L.esc(a.name)}</h1><p>${L.esc(a.desc)}</p><div class="acts" id="dacts"></div><div class="prog" id="dprog"><i></i></div><div class="last" id="dlast"></div></div></div>
@@ -224,7 +243,7 @@ function detail(id) {
     ${a.kind === 'android' ? `<div class="note">Android support is experimental. Waydroid runs a full Android system in a container and needs the <b>binder</b> kernel module and a Wayland session (Lumina starts one for Android apps). It is not available in the live ISO session.</div>` : ''}
     ${a.id === 'wine' ? `<div class="note">Wine runs many, but not all, Windows programs. Check compatibility at appdb.winehq.org. After installing, double-click any .exe or .msi in Files.</div>` : ''}
     <h3>You may also like</h3><div class="grid">${CAT.apps.filter(x => x.category === a.category && x.id !== a.id).slice(0, 6).map(card).join('')}</div></div>`;
-  $('#back').onclick = () => go('home');
+  $('#back').onclick = () => go(backTo || 'home');
   bindCards($('#pane')); drawDetailActs();
 }
 function drawDetailActs() {
@@ -237,14 +256,7 @@ function drawDetailActs() {
     el.innerHTML = a.installed ? `<button class="btn primary" id="dopen">Open</button><button class="btn" id="drm">${L.icon('trash')} Uninstall</button>` : `<button class="btn primary" id="dget">${L.icon('download')} Install</button>`;
     if ($('#dopen')) $('#dopen').onclick = () => openApp(a);
     if ($('#drm')) $('#drm').onclick = async () => { if (await L.dialog({ title: 'Uninstall ' + a.name + '?', text: 'The app will be removed. Your files are kept.', buttons: ['Uninstall', 'Cancel'] })) install([a.id], true); };
-    if ($('#dget')) $('#dget').onclick = () => {
-      const ver = a.verification || {};
-      if (ver.compatibility === 'Unsupported' || ver.compatibility === 'Experimental') {
-        L.dialog({ title: 'Compatibility notice', text: (ver.knownLimitations || 'This platform is not supported in the current session.') + '\n\nNo installation was started.', buttons: ['OK'] });
-        return;
-      }
-      install([a.id]);
-    };
+    if ($('#dget')) $('#dget').onclick = () => install([a.id]);
   }
 }
 function drawEssentials() {
@@ -276,13 +288,19 @@ async function filePage(f) {
     <p style="color:var(--fg-3);font-size:12px;max-width:440px;margin:0 auto 16px">Lumina Universal App Installer supports .exe, .msi, .deb, .AppImage, .flatpak, .snap, and .rpm.</p>
     <button class="btn primary" id="fgo">${L.icon('download')} Install</button> <button class="btn" id="fno">Cancel</button><div id="fst" style="margin-top:14px;color:var(--fg-3)"></div></div>`;
   $('#fno').onclick = () => go('home');
-  $('#fgo').onclick = async () => { const j = await L.post('/api/store/install', { ids: [], file: f }); j.names = [n]; JOBS[j.id] = j; go('library'); };
+  $('#fgo').onclick = async () => {
+    const j = await L.post('/api/store/install', { ids: [], file: f });
+    if (!j || !j.id) { $('#fst').textContent = (j && (j.error || j.msg)) || 'Could not start the installation.'; return; }
+    j.names = [n]; JOBS[j.id] = j; go('library');
+  };
 }
 async function uninstallPage(desk) {
   const o = await L.get('/api/store/owner', { desktop: desk });
   if (!o.pkg) { await L.dialog({ title: "Can't uninstall " + o.name, text: 'This app is part of LuminaOS or was not installed from a package.', buttons: ['OK'] }); return go('library'); }
   if (await L.dialog({ title: 'Uninstall ' + o.name + '?', text: `Package “${o.pkg}” will be removed. Your files are kept.`, buttons: ['Uninstall', 'Cancel'] })) {
-    const j = await L.post('/api/store/install', { ids: [], pkgs: [o.pkg], remove: true }); j.names = [o.name]; JOBS[j.id] = j;
+    const j = await L.post('/api/store/install', { ids: [], pkgs: [o.pkg], remove: true });
+    if (!j || !j.id) { await L.dialog({ title: 'Could not uninstall ' + o.name, text: (j && (j.error || j.msg)) || 'The Store service did not start the removal.', buttons: ['OK'] }); return go('library'); }
+    j.names = [o.name]; JOBS[j.id] = j;
   }
   go('library');
 }
@@ -297,7 +315,11 @@ function handleArgs(a) {
   if (a[0] && byId(a[0])) return detail(a[0]);
   go(page === 'detail' || page === 'file' ? 'home' : page);
 }
+const tr = (k, en) => { const v = L.t(k); return v && v !== k ? v : en; };
+function localize() { if (document.getElementById('tt')) LWin.setTitle(tr('store', 'Lumina Store')); }
+L.on('i18n', localize);
 LWin.init({ icon: '/ui/img/apps/store.svg', titlebar: `<div id="tbslot"><div class="tbsearch"><svg class="qi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input class="input" id="q" placeholder="Search apps and games"></div><button class="btn small" id="installAll">Install all</button></div>`, onArgs: handleArgs }).then(async () => {
+  localize();
   try { [CAT] = await Promise.all([L.get('/api/store')]); }
   catch (e) { document.getElementById('pane').innerHTML = '<div class="empty">Store catalogue unavailable while offline. Installed applications still work.</div>'; return; }
   (await L.get('/api/store/jobs')).forEach(j => JOBS[j.id] = j);
