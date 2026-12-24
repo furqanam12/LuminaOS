@@ -14,7 +14,7 @@ forks a child per launch, so every app window starts from an already warmed
 interpreter.  If no zygote is running the client starts one on demand and
 falls back to a direct launch if that fails.
 """
-import os, sys, re, json, time, socket, traceback, signal
+import os, sys, re, json, time, socket, traceback, signal, html as _html
 
 M = 16  # shadow margin (px) drawn by the page around the window
 ZYGOTE_IDLE = 300  # seconds without a launch before the zygote exits
@@ -64,6 +64,30 @@ def _log_exception(aid):
         with open(os.path.join(d, "app-%s.log" % aid), "a") as f:
             f.write("--- %s\n" % time.strftime("%Y-%m-%d %H:%M:%S"))
             traceback.print_exc(file=f)
+    except Exception:
+        pass
+
+
+def _redirect_logs(aid):
+    """Send this app's stdout/stderr to ~/.cache/lumina/app-<id>.log.
+
+    api.spawn() starts lumina-app with stdout/stderr on DEVNULL, so JS console
+    errors and Python tracebacks used to vanish.  Keep the last 256 KB.
+    """
+    try:
+        d = os.path.join(os.path.expanduser("~"), ".cache", "lumina")
+        os.makedirs(d, exist_ok=True)
+        path = os.path.join(d, "app-%s.log" % aid)
+        try:
+            if os.path.getsize(path) > 262144:
+                os.replace(path, path + ".1")
+        except OSError:
+            pass
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+        os.dup2(fd, 1)
+        os.dup2(fd, 2)
+        if fd > 2:
+            os.close(fd)
     except Exception:
         pass
 
@@ -346,8 +370,92 @@ def _load_gui():
             self.connect("size-allocate", lambda *a: self.update_shape())
             self.closing = False
             q = urllib.parse.urlencode({"args": json.dumps(args), "m": M})
-            self.view.load_uri(_base() + aid + ".html?" + q)
+            self._url = _base() + aid + ".html?" + q
+            self._crash_retries = 0
+            self._crash_source = None
+            # A crashed/OOM-killed WebKit web process used to leave the window
+            # transparent for the rest of the session; reload with backoff and
+            # show a local error page with Retry if the page cannot load.
+            for sig, cb in (("web-process-terminated", self.on_web_crash),
+                            ("load-failed", self.on_load_failed),
+                            ("load-changed", self.on_load_changed)):
+                try:
+                    self.view.connect(sig, cb)
+                except Exception:
+                    pass
+            self.view.load_uri(self._url)
             self.show_all()
+
+        def _reload(self):
+            try:
+                self.view.load_uri(self._url)
+                return True
+            except Exception as e:
+                print("[%s] reload failed: %s" % (self.aid, e), flush=True)
+                return False
+
+        def _schedule_reload(self, why):
+            self._crash_retries = int(getattr(self, "_crash_retries", 0)) + 1
+            n = self._crash_retries
+            delay = min(10.0, 0.4 * (2 ** min(n - 1, 4))) if n <= 4 else 10.0
+            print("[%s] web view %s (attempt %d); reloading in %.1fs" % (self.aid, why, n, delay), flush=True)
+
+            def _do():
+                self._crash_source = None
+                self._reload()
+                return False
+            try:
+                if self._crash_source is not None:
+                    GLib.source_remove(self._crash_source)
+                self._crash_source = GLib.timeout_add(int(delay * 1000), _do)
+            except Exception:
+                pass
+
+        def on_web_crash(self, view, reason):
+            try:
+                self._schedule_reload("web process terminated (%s)" % reason)
+            except Exception:
+                pass
+
+        def on_load_failed(self, view, event, uri, error):
+            try:
+                if not str(uri).startswith(_base()):
+                    return False
+                msg = getattr(error, "message", None) or str(error)
+                if "cancel" in msg.lower():
+                    return False
+                self._crash_retries = int(getattr(self, "_crash_retries", 0)) + 1
+                if self._crash_retries <= 3:
+                    self._schedule_reload("load failed: %s" % msg)
+                    return True
+                self._show_error_page(msg)
+                return True
+            except Exception:
+                return False
+
+        def on_load_changed(self, view, event):
+            try:
+                if event == WebKit2.LoadEvent.FINISHED:
+                    self._crash_retries = 0
+            except Exception:
+                pass
+
+        def _show_error_page(self, msg):
+            """Render a local error page with Retry when the app page cannot load."""
+            try:
+                title = TITLES.get(self.aid, self.aid)
+                html = ("<!doctype html><html><head><meta charset='utf-8'><style>"
+                        "html,body{height:100%;margin:0;background:#101018;color:#e8e8f0;font:14px system-ui,sans-serif}"
+                        "body{display:grid;place-items:center}.c{max-width:420px;padding:28px;text-align:center}"
+                        "h1{font-size:18px;margin:0 0 8px}p{color:#a0a0b8;line-height:1.5;margin:0 0 18px}"
+                        "button{background:#ff375f;color:#fff;border:0;border-radius:10px;padding:9px 18px;font:inherit;cursor:pointer}"
+                        "</style></head><body><div class='c'><h1>" + _html.escape(title) + "</h1>"
+                        "<p>This app could not be loaded. " + _html.escape(str(msg)) + "</p>"
+                        "<button onclick=\"window.webkit.messageHandlers.lumina.postMessage(JSON.stringify({cmd:'reload'}))\">Retry</button>"
+                        "</div></body></html>")
+                self.view.load_html(html, _base() + self.aid + ".html")
+            except Exception as e:
+                print("[%s] error page failed: %s" % (self.aid, e), flush=True)
 
         def on_draw(self, w, cr):
             cr.set_operator(cairo.OPERATOR_SOURCE)
@@ -358,7 +466,10 @@ def _load_gui():
         def on_policy(self, view, decision, kind):
             if kind == WebKit2.PolicyDecisionType.NEW_WINDOW_ACTION:
                 uri = decision.get_navigation_action().get_request().get_uri()
-                Gio.AppInfo.launch_default_for_uri(uri, None)
+                try:
+                    Gio.AppInfo.launch_default_for_uri(uri, None)
+                except Exception as e:
+                    print("[%s] could not open link %s: %s" % (self.aid, uri, e), flush=True)
                 decision.ignore()
                 return True
             return False
@@ -493,6 +604,9 @@ def _load_gui():
                 self.fullscreen() if m.get("on") else self.unfullscreen()
             elif c == "ready":
                 self.send("state", {"maximized": self.maximized, "focused": self.is_active()})
+            elif c == "reload":
+                self._crash_retries = 0
+                self._reload()
             elif c == "log":
                 print("[%s] %s" % (self.aid, m.get("msg")), flush=True)
 
@@ -518,6 +632,7 @@ def _load_gui():
 
 
     def run_direct(aid, args):
+        _redirect_logs(aid)
         app = App(aid)
         return app.run(["lumina-app", aid] + list(args))
 

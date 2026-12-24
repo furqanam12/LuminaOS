@@ -163,7 +163,75 @@ class ShellWindow(Gtk.Window):
         url = BASE + page + "?win=" + name
         if query:
             url += "&" + query
+        self._url = url
+        self._crash_retries = 0
+        self._crash_source = None
+        # Each shell view is its own WebKitWebProcess.  If one is OOM-killed or
+        # crashes, the window used to stay blank/frozen for the rest of the
+        # session; reload it with bounded backoff instead.
+        for sig, cb in (("web-process-terminated", self.on_web_crash),
+                        ("load-failed", self.on_load_failed),
+                        ("load-changed", self.on_load_changed)):
+            try:
+                self.view.connect(sig, cb)
+            except Exception:
+                pass
         self.view.load_uri(url)
+
+    def _reload(self):
+        try:
+            self.view.load_uri(self._url)
+            return True
+        except Exception as e:
+            print("[%s] reload failed: %s" % (self.name, e), flush=True)
+            return False
+
+    def _schedule_reload(self, why):
+        """Reload after a WebKit crash or failed load with bounded backoff.
+
+        Retry quickly at first, then back off; after 5 failures keep a slow
+        30 s self-heal instead of spinning or leaving the view dead forever.
+        """
+        self._crash_retries = int(getattr(self, "_crash_retries", 0)) + 1
+        n = self._crash_retries
+        delay = min(30.0, 0.4 * (2 ** min(n - 1, 5))) if n <= 5 else 30.0
+        print("[%s] web view %s (attempt %d); reloading in %.1fs" % (self.name, why, n, delay), flush=True)
+
+        def _do():
+            self._crash_source = None
+            self._reload()
+            return False
+        try:
+            if self._crash_source is not None:
+                GLib.source_remove(self._crash_source)
+            self._crash_source = GLib.timeout_add(int(delay * 1000), _do)
+        except Exception:
+            pass
+
+    def on_web_crash(self, view, reason):
+        try:
+            self._schedule_reload("web process terminated (%s)" % reason)
+        except Exception:
+            pass
+
+    def on_load_failed(self, view, event, uri, error):
+        try:
+            if not str(uri).startswith(BASE):
+                return False
+            msg = getattr(error, "message", None) or str(error)
+            if "cancel" in msg.lower():
+                return False
+            self._schedule_reload("load failed: %s" % msg)
+            return True
+        except Exception:
+            return False
+
+    def on_load_changed(self, view, event):
+        try:
+            if event == _webkit().LoadEvent.FINISHED:
+                self._crash_retries = 0
+        except Exception:
+            pass
 
     def on_policy(self, view, decision, kind):
         if kind == _webkit().PolicyDecisionType.NEW_WINDOW_ACTION:
@@ -734,6 +802,7 @@ class Shell:
                     "active-workspace-changed", "workspace-created", "workspace-destroyed"):
             self.wnck.connect(sig, self.on_wnck)
         self._wtimer = None
+        self._watched = set()
         for w in self.wnck.get_windows():
             self.watch(w)
 
@@ -847,15 +916,28 @@ class Shell:
         self._chrome_made = True
         bootlog("chrome windows created")
         H = Gdk.WindowTypeHint
-        self.topbar = ShellWindow(self, "topbar", "topbar.html", H.DOCK, focusable=False)
-        self.dock = ShellWindow(self, "dock", "dock.html", H.DOCK, focusable=False)
-        self.overlay = ShellWindow(self, "overlay", "overlay.html", H.NORMAL, focusable=True,
-                                   query="")
-        self.overlay.set_keep_above(True)
-        self.topbar.set_keep_above(True)
-        self.dock.set_keep_above(True)
-        self.overlay.connect("focus-out-event", self.on_overlay_blur)
-        self.dock.set_input_rects([])
+
+        def _make(attr, *a, **kw):
+            # One failed WebKit view (e.g. OOM) must not abort the rest of the
+            # chrome or leave a half-built state that later handlers crash on.
+            try:
+                w = ShellWindow(self, *a, **kw)
+                setattr(self, attr, w)
+                return w
+            except Exception as e:
+                print("chrome window %s failed: %s" % (a[0], e), flush=True)
+                return None
+        _make("topbar", "topbar", "topbar.html", H.DOCK, focusable=False)
+        _make("dock", "dock", "dock.html", H.DOCK, focusable=False)
+        ov = _make("overlay", "overlay", "overlay.html", H.NORMAL, focusable=True, query="")
+        if ov is not None:
+            ov.set_keep_above(True)
+            ov.connect("focus-out-event", self.on_overlay_blur)
+        for w in (self.topbar, self.dock):
+            if w is not None:
+                w.set_keep_above(True)
+        if self.dock is not None:
+            self.dock.set_input_rects([])
         if self._toast_pending:
             self._ensure_toasts()
         self.layout()
@@ -866,10 +948,14 @@ class Shell:
         if self.toasts is not None:
             return self.toasts
         H = Gdk.WindowTypeHint
-        self.toasts = ShellWindow(self, "toasts", "toasts.html", H.NOTIFICATION, focusable=False)
-        self.toasts.set_keep_above(True)
-        self.toasts.set_input_rects([])
-        self._place_toasts()
+        try:
+            self.toasts = ShellWindow(self, "toasts", "toasts.html", H.NOTIFICATION, focusable=False)
+            self.toasts.set_keep_above(True)
+            self.toasts.set_input_rects([])
+            self._place_toasts()
+        except Exception as e:
+            print("toast window failed: %s" % e, flush=True)
+            self.toasts = None
         return self.toasts
 
     def _place_toasts(self):
@@ -1030,11 +1116,24 @@ class Shell:
         return True
 
     def apply_initial(self):
-        s = api.get_settings()
-        api.apply_native_theme(s, {"theme": s["theme"], "perfShadows": s.get("perfShadows", True)})
-        if s.get("brightness", 100) != 100 or s.get("nightLight"):
-            threading.Thread(target=api.apply_brightness, args=(s,), daemon=True).start()
-        threading.Thread(target=api.apply_blank, args=(s,), daemon=True).start()
+        # A broken settings file or a failing native-theme helper must never
+        # abort Shell.__init__ (that turned into a crash loop -> safe mode).
+        try:
+            s = api.get_settings()
+        except Exception as e:
+            print("apply_initial: settings unavailable (%s); using defaults" % e, flush=True)
+            s = dict(api.DEFAULTS)
+        try:
+            api.apply_native_theme(s, {"theme": s.get("theme", "dark"),
+                                       "perfShadows": s.get("perfShadows", True)})
+        except Exception as e:
+            print("apply_initial: native theme failed: %s" % e, flush=True)
+        try:
+            if s.get("brightness", 100) != 100 or s.get("nightLight"):
+                threading.Thread(target=api.apply_brightness, args=(s,), daemon=True).start()
+            threading.Thread(target=api.apply_blank, args=(s,), daemon=True).start()
+        except Exception as e:
+            print("apply_initial: display helpers failed: %s" % e, flush=True)
 
     # ------------------------------------------------------------ geometry
     def geom(self):
@@ -1059,7 +1158,9 @@ class Shell:
         self.desktop.move(x, y); self.desktop.resize(W, H); self.desktop.set_size_request(W, H)
         if self.topbar is not None:
             self.topbar.move(x, y); self.topbar.set_size_request(W, TB); self.topbar.resize(W, TB)
+        if self.dock is not None:
             self.dock.move(x, y + H - DH); self.dock.set_size_request(W, DH); self.dock.resize(W, DH)
+        if self.topbar is not None or self.dock is not None:
             self._place_toasts()
             self._place_overlay(self._overlay_rect, self._overlay_full)
         self.geo = {"x": x, "y": y, "w": W, "h": H, "topbar": TB, "dockH": DH, "dockStrut": DOCK_STRUT}
@@ -1183,15 +1284,20 @@ class Shell:
             self._perf_visible = not self._perf_visible
             if self._perf_visible:
                 if self.perf is None:
-                    self.perf = ShellWindow(self, "perf", "perf.html", Gdk.WindowTypeHint.NORMAL, focusable=False)
-                    self.perf.set_keep_above(True)
-                x, y, W, H = self.geom()
-                self.perf.move(x + W - 320, y + 40)
-                self.perf.resize(300, 420)
-                self.perf.show_all()
-                self.perf.present_with_time(Gdk.CURRENT_TIME)
-                # start stats updates
-                self._perf_timer = GLib.timeout_add(1000, self._perf_tick)
+                    try:
+                        self.perf = ShellWindow(self, "perf", "perf.html", Gdk.WindowTypeHint.NORMAL, focusable=False)
+                        self.perf.set_keep_above(True)
+                    except Exception as e:
+                        print("perf window failed: %s" % e, flush=True)
+                        self.perf = None
+                if self.perf is not None:
+                    x, y, W, H = self.geom()
+                    self.perf.move(x + W - 320, y + 40)
+                    self.perf.resize(300, 420)
+                    self.perf.show_all()
+                    self.perf.present_with_time(Gdk.CURRENT_TIME)
+                    # start stats updates
+                    self._perf_timer = GLib.timeout_add(1000, self._perf_tick)
             else:
                 if self.perf is not None:
                     self.perf.hide()
@@ -1239,6 +1345,8 @@ class Shell:
             else:
                 rx = tx = 0.0
             self._perf_prev = (now, net.bytes_recv, net.bytes_sent)
+            if self.perf is None:
+                return False
             self.perf.send("perf", {
                 "cpu": cpu, "mem": mem, "disk": disk, "rx": rx, "tx": tx,
                 "uptime": time.time() - psutil.boot_time(),
@@ -1251,6 +1359,8 @@ class Shell:
         if show:
             if not self._chrome_made:
                 self._make_chrome()
+            if self.overlay is None:
+                return
             if not self.overlay_visible:
                 self.overlay_visible = True
                 self._place_overlay(rect, full)
@@ -1264,7 +1374,8 @@ class Shell:
             self.overlay_visible = False
             self._overlay_rect = None
             self._overlay_full = False
-            self.overlay.hide()
+            if self.overlay is not None:
+                self.overlay.hide()
 
     def _place_overlay(self, rect=None, full=False):
         """Size the overlay window to the popup area it actually paints.
@@ -1278,6 +1389,8 @@ class Shell:
         """
         self._overlay_rect = rect
         self._overlay_full = bool(full)
+        if self.overlay is None:
+            return
         x, y, W, H = self.geom()
         try:
             if full:
@@ -1336,7 +1449,8 @@ class Shell:
             GLib.timeout_add(400, lambda: (self.layout(), False)[1])
 
     def on_overlay_blur(self, *a):
-        self.overlay.send("blur", None)
+        if self.overlay is not None:
+            self.overlay.send("blur", None)
         if getattr(self, "overlay_full", False):
             GLib.timeout_add(150, self._refocus_lock)
         return False
@@ -1471,17 +1585,37 @@ class Shell:
 
     # ------------------------------------------------------------ windows (wnck)
     def watch(self, w):
+        # Connect once per window: active-window-changed reports the window
+        # that just lost focus, so the old code re-connected three handlers on
+        # every focus change and leaked them for the whole session.
+        try:
+            xid = w.get_xid()
+        except Exception:
+            return
+        watched = getattr(self, "_watched", None)
+        if watched is None:
+            watched = self._watched = set()
+        if xid in watched:
+            return
+        watched.add(xid)
         w.connect("state-changed", lambda *a: self.windows_changed())
         w.connect("name-changed", lambda *a: self.windows_changed())
         w.connect("workspace-changed", lambda *a: self.windows_changed())
 
     def on_wnck(self, scr, *a):
-        if a and isinstance(a[0], Wnck.Window) and scr.get_windows().count(a[0]):
-            self.watch(a[0])
-            if getattr(self, "overlay_full", False):
-                # A first-boot Welcome/setup window or an autostart app may
-                # map while the lock is up; it must not take the keyboard.
-                GLib.timeout_add(180, self._refocus_lock)
+        if a and isinstance(a[0], Wnck.Window):
+            try:
+                xid = a[0].get_xid()
+            except Exception:
+                xid = None
+            if scr.get_windows().count(a[0]):
+                self.watch(a[0])
+                if getattr(self, "overlay_full", False):
+                    # A first-boot Welcome/setup window or an autostart app may
+                    # map while the lock is up; it must not take the keyboard.
+                    GLib.timeout_add(180, self._refocus_lock)
+            elif xid is not None:
+                getattr(self, "_watched", set()).discard(xid)
         self.windows_changed()
 
     def windows_changed(self):
@@ -1620,40 +1754,60 @@ class Shell:
 
         def run():
             time.sleep(max(0.45, delay))
-            if mode == "region":
-                argv = ["maim", "-s", "-u", "-b", "2", "-c", "1,0.22,0.37,0.9", path]
-            elif mode == "window":
-                xid = api.sh(["xdotool", "getactivewindow"])
-                argv = ["maim", "-u", "-i", xid, path] if xid else ["maim", "-u", path]
-            else:
-                argv = ["maim", "-u", path]
-            if not shutil.which("maim"):
-                argv = ["import", "-window", "root", path]
-            rc = subprocess.run(argv).returncode
-            if rc == 0 and os.path.exists(path):
-                subprocess.run(["xclip", "-selection", "clipboard", "-t", "image/png", "-i", path],
-                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                api.HUB.emit("snip", {"path": path})
-                api.notify("Screenshot saved", "Copied to clipboard and saved to Pictures/Screenshots",
-                           path, "Snip")
+            err = ""
+            try:
+                if mode == "region":
+                    argv = ["maim", "-s", "-u", "-b", "2", "-c", "1,0.22,0.37,0.9", path]
+                elif mode == "window":
+                    xid = api.sh(["xdotool", "getactivewindow"])
+                    argv = ["maim", "-u", "-i", xid, path] if xid else ["maim", "-u", path]
+                else:
+                    argv = ["maim", "-u", path]
+                if not shutil.which("maim"):
+                    argv = ["import", "-window", "root", path]
+                rc = subprocess.run(argv, timeout=30).returncode
+                if rc == 0 and os.path.exists(path):
+                    try:
+                        subprocess.run(["xclip", "-selection", "clipboard", "-t", "image/png", "-i", path],
+                                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=10)
+                    except Exception:
+                        pass
+                    api.HUB.emit("snip", {"path": path})
+                    api.notify("Screenshot saved", "Copied to clipboard and saved to Pictures/Screenshots",
+                               path, "Snip")
+                    return
+                err = "The screenshot could not be captured."
+            except Exception as e:
+                err = str(e) or "The screenshot could not be captured."
+            # Tell the page instead of leaving it waiting 60 s for an event
+            # that never arrives.
+            api.HUB.emit("snip", {"error": err})
+            try:
+                api.notify("Screenshot failed", err, "lumina-snip", "Snip")
+            except Exception:
+                pass
         threading.Thread(target=run, daemon=True).start()
         return {"ok": True, "path": path}
 
     # ------------------------------------------------------------ notifications (D-Bus)
     def start_notification_daemon(self):
+        # Notifications are optional: a missing/broken session bus must never
+        # abort Shell.__init__ (that turned into a crash loop -> safe mode).
         try:
-            import dbus, dbus.service
-            from dbus.mainloop.glib import DBusGMainLoop
+            self._start_notification_daemon()
         except Exception as e:
-            print("dbus unavailable", e)
-            return
+            print("notifications unavailable:", e, flush=True)
+
+    def _start_notification_daemon(self):
+        import dbus, dbus.service
+        from dbus.mainloop.glib import DBusGMainLoop
         DBusGMainLoop(set_as_default=True)
         bus = dbus.SessionBus()
         try:
             name = dbus.service.BusName("org.freedesktop.Notifications", bus, replace_existing=True,
                                         allow_replacement=True, do_not_queue=True)
         except Exception as e:
-            print("notification name busy", e)
+            print("notification name busy", e, flush=True)
             return
         shell = self
 
