@@ -644,7 +644,8 @@ L.on('ui', m => {
     const shift = m.mode === 'notifications' ? 372 : m.mode === 'cc' ? 344 : 0;
     const w = $w('widgets');
     const was = w.classList.contains('shift');
-    w.style.setProperty('--wg-shift', shift ? '-' + shift + 'px' : '0px');
+    const shiftVal = shift ? '-' + shift + 'px' : '0px';
+    if (w.style.getPropertyValue('--wg-shift') !== shiftVal) w.style.setProperty('--wg-shift', shiftVal);
     w.classList.toggle('shift', !!shift);
     if (was !== !!shift) {
       // Promote only for the duration of the slide.

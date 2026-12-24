@@ -421,7 +421,15 @@ L.on('geom', () => {
 });
 L.on('reshape', () => { L._lastHit = null; updateGlass(); });
 L.on('ui', m => {
-  if (m.cmd === 'overlay-state') { overlayMode = m.mode; $('dock').classList.toggle('tips-off', !!m.mode); build(); }
+  if (m.cmd === 'overlay-state') {
+    overlayMode = m.mode; $('dock').classList.toggle('tips-off', !!m.mode);
+    // Only the four system buttons carry the active highlight; rebuilding the
+    // whole dock (and its rAF fitDock/updateGlass pass) on every overlay
+    // open/close was wasted work.
+    [...$('dock').children].forEach(el => {
+      if (el.dataset.key && ['start', 'search', 'taskview', 'launchpad'].includes(el.dataset.key)) el.classList.toggle('on', overlayMode === el.dataset.key);
+    });
+  }
   if (m.cmd === 'dock-launch') bounce(m.id);
   if (m.cmd === 'win-minimize') pulseIcon(m.id, 'pulse', 640);
   if (m.cmd === 'win-restored') pulseIcon(m.id, 'pull', 460);

@@ -364,6 +364,7 @@ class ShellHotPathTests(unittest.TestCase):
         self.assertIn("if (line === W.spark) return;", desktop)
         self.assertIn("Math.abs(num - W.lastNum[id]) < tol", desktop)
         self.assertIn("toFixed(1) + '%', 0.5)", desktop)
+        self.assertIn("if (w.style.getPropertyValue('--wg-shift') !== shiftVal)", desktop)
 
     def test_dock_hover_and_geom_are_cheap_on_software_gpu(self):
         dock = self.read("src/ui/dock.html")
@@ -372,6 +373,7 @@ class ShellHotPathTests(unittest.TestCase):
         self.assertIn("if (mx != null && magnifyEnabled()) { scheduleGlass(); return; }", dock)
         self.assertIn("if (k === lastGeomKey) return;", dock)
         self.assertIn("updateGlass(); }, 200);", dock)
+        self.assertIn("['start', 'search', 'taskview', 'launchpad'].includes(el.dataset.key)", dock)
         self.assertIn("function desiredDockH()", dock)
         self.assertIn("function syncDockHeight(force)", dock)
         self.assertIn("L.native('dockh', { h: want });", dock)
