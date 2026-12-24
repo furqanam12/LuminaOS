@@ -21,8 +21,12 @@
   .di span { margin-top: 5px; font-size: 12px; color: #fff; text-align: center; line-height: 1.25; max-width: 84px; overflow: hidden;
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; text-shadow: 0 1px 3px rgba(0,0,0,.8); word-break: break-word; }
   /* Desktop widgets: a right-hand column of frosted glass cards. */
-  #widgets { position: fixed; z-index: 5; right: 24px; top: 46px; width: 318px; display: none; flex-direction: column; gap: 14px; }
+  #widgets { position: fixed; z-index: 5; right: 24px; top: 46px; width: 318px; display: none; flex-direction: column; gap: 14px;
+    transition: transform 560ms cubic-bezier(.22,1,.36,1); will-change: transform; }
   #widgets.on { display: flex; }
+  /* Slide the whole stack aside while a right-hand panel (notifications /
+     control centre) is open, so it sits beside the panel instead of under it. */
+  #widgets.shift { transform: translateX(var(--wg-shift, -372px)); }
   .wg { border-radius: 22px; padding: 15px 18px 17px; color: var(--fg); animation: riseIn 420ms var(--ease-enter) both; }
   .wg:nth-child(2) { animation-delay: 50ms; }
   .wg:nth-child(3) { animation-delay: 100ms; }
@@ -390,5 +394,15 @@ function apply(s) {
 }
 L.init().then(s => { apply(s); loadIcons(); setInterval(loadIcons, 15000); });
 L.on('settings', apply);
-L.on('ui', m => { if (m.cmd === 'desktop-refresh') loadIcons(true); });
+L.on('ui', m => {
+  if (m.cmd === 'desktop-refresh') loadIcons(true);
+  if (m.cmd === 'overlay-state') {
+    // Notifications panel is 370px wide at right:10, control centre 344px at right:8;
+    // the stack sits at right:24, so shift by panel + gap - 24.
+    const shift = m.mode === 'notifications' ? 372 : m.mode === 'cc' ? 344 : 0;
+    const w = $w('widgets');
+    w.style.setProperty('--wg-shift', shift ? '-' + shift + 'px' : '0px');
+    w.classList.toggle('shift', !!shift);
+  }
+});
 </script></body></html>

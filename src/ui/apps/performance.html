@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html class="dark"><head><meta charset="utf-8"><title>Performance</title>
+<link rel="stylesheet" href="/ui/css/lumina.css"><link rel="stylesheet" href="/ui/css/window.css">
+<style>
+.wrap { display: flex; flex-direction: column; height: 100%; background: var(--bg-win); }
+.hero { padding: 20px 26px 16px; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 16px; }
+.hero img { width: 46px; height: 46px; }
+.hero h1 { margin: 0; font-size: 19px; font-weight: 600; }
+.hero p { margin: 3px 0 0; color: var(--fg-3); font-size: 12.5px; }
+.body { flex: 1; overflow-y: auto; padding: 18px 26px 22px; }
+.grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.stat { background: var(--card-a); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
+.stat .k { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--fg-3); }
+.stat .v { font-size: 26px; font-weight: 300; margin-top: 4px; font-variant-numeric: tabular-nums; }
+.stat .b { margin-top: 10px; height: 5px; border-radius: 5px; background: var(--line-2); overflow: hidden; }
+.stat .b i { display: block; height: 100%; border-radius: 5px; background: var(--accent); transition: width .5s var(--ease-std); }
+.stat.cpu .b i { background: linear-gradient(90deg, var(--accent), #ff9f6b); }
+.stat.mem .b i { background: linear-gradient(90deg, #5ac8fa, #7d7aff); }
+.stat.disk .b i { background: linear-gradient(90deg, #34c759, #a3e635); }
+.stat.net .b i { background: linear-gradient(90deg, #64d2ff, #5e5ce6); }
+.spark { margin-top: 12px; height: 64px; width: 100%; display: block; }
+.spark polygon { fill: rgba(var(--accent-rgb), .14); }
+.spark polyline { stroke: var(--accent); }
+h2 { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--fg-3); margin: 22px 0 10px; }
+.presets { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.preset { text-align: left; border: 1px solid var(--line); background: var(--card-a); border-radius: 14px; padding: 14px 16px; cursor: pointer; color: var(--fg); font: inherit; transition: border-color .15s, background .15s; }
+.preset:hover { background: var(--card-h); }
+.preset.on { border-color: var(--accent); background: var(--sel); box-shadow: inset 0 0 0 1px var(--accent); }
+.preset b { display: block; font-size: 13.5px; font-weight: 600; }
+.preset small { display: block; margin-top: 4px; color: var(--fg-3); font-size: 11.5px; line-height: 1.45; }
+.rows { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.row { display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.row:last-child { border-bottom: 0; }
+.row .t { flex: 1; }
+.row .t b { display: block; font-size: 13px; font-weight: 550; }
+.row .t small { display: block; color: var(--fg-3); font-size: 11.5px; margin-top: 2px; }
+.foot { padding: 12px 26px; border-top: 1px solid var(--line); display: flex; gap: 8px; align-items: center; }
+.foot .muted { flex: 1; font-size: 12px; }
+</style></head><body>
+<div class="wrap">
+  <div class="hero">
+    <img src="/ui/img/apps/performance.svg" alt="">
+    <div>
+      <h1>Performance</h1>
+      <p>Live system load and the visual settings that keep LuminaOS responsive.</p>
+    </div>
+  </div>
+  <div class="body">
+    <div class="grid">
+      <div class="stat cpu"><div class="k">CPU</div><div class="v" id="s-cpu">–</div><div class="b"><i id="b-cpu" style="width:0%"></i></div></div>
+      <div class="stat mem"><div class="k">Memory</div><div class="v" id="s-mem">–</div><div class="b"><i id="b-mem" style="width:0%"></i></div></div>
+      <div class="stat disk"><div class="k">Storage</div><div class="v" id="s-disk">–</div><div class="b"><i id="b-disk" style="width:0%"></i></div></div>
+      <div class="stat net"><div class="k">Network</div><div class="v" id="s-net">–</div><div class="b"><i id="b-net" style="width:0%"></i></div></div>
+    </div>
+    <svg class="spark" viewBox="0 0 100 34" preserveAspectRatio="none" aria-hidden="true">
+      <polygon id="sp-area" points=""></polygon>
+      <polyline id="sp-line" points="" fill="none" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"></polyline>
+    </svg>
+    <h2>Performance preset</h2>
+    <div class="presets">
+      <button class="preset" data-p="balanced"><b>Balanced</b><small>Full visual effects: blur, shadows, motion and dock magnification.</small></button>
+      <button class="preset" data-p="low-power"><b>VM / low-power</b><small>Fewer effects for virtual machines and older PCs. Changes apply immediately.</small></button>
+      <button class="preset" data-p="custom"><b>Custom</b><small>Keep your own choices from the switches below.</small></button>
+    </div>
+    <h2>Visual effects</h2>
+    <div class="rows">
+      <div class="row"><div class="t"><b>Motion</b><small>Full: springs and spatial movement. Subtle: short fades only. Off: no motion.</small></div>
+        <select class="input" id="p-motion" style="width:150px" aria-label="Motion"><option value="full">Full</option><option value="subtle">Subtle</option><option value="off">Off</option></select></div>
+      <div class="row"><div class="t"><b>Transparency &amp; blur</b><small>Use solid panels instead of blurred wallpaper</small></div>
+        <label class="switch"><input type="checkbox" id="p-glass" aria-label="Transparency and blur"><span></span></label></div>
+      <div class="row"><div class="t"><b>Dock magnification</b><small>Grow icons under the pointer; requires Full motion</small></div>
+        <label class="switch"><input type="checkbox" id="p-dock" aria-label="Dock magnification"><span></span></label></div>
+      <div class="row"><div class="t"><b>Window shadows</b><small>Native and built-in app shadows; compositing stays enabled</small></div>
+        <label class="switch"><input type="checkbox" id="p-shadow" aria-label="Window shadows"><span></span></label></div>
+    </div>
+    <div class="muted" style="margin-top:12px;font-size:12px;line-height:1.55">Power Saver limits animation workload without changing your accessibility Motion preference. Effective motion: <b id="p-eff">full</b></div>
+  </div>
+  <div class="foot">
+    <span class="muted" id="p-info">Reading system load…</span>
+    <button class="btn" id="p-task">Open Task Manager</button>
+    <button class="btn primary" id="p-done">Done</button>
+  </div>
+</div>
+<script src="/ui/js/lumina.js"></script><script src="/ui/js/window.js"></script>
+<script>
+const L = Lumina, $ = s => document.querySelector(s);
+const hist = [];
+function fmtRate(bps) {
+  if (bps == null || !isFinite(bps)) return '–';
+  const u = ['B/s', 'KB/s', 'MB/s', 'GB/s']; let i = 0, v = Math.max(0, Number(bps));
+  while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
+  return (i ? v.toFixed(v < 10 ? 1 : 0) : Math.round(v)) + ' ' + u[i];
+}
+function fmtDur(sec) {
+  sec = Math.max(0, Math.floor(Number(sec) || 0));
+  const d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600), m = Math.floor(sec % 3600 / 60);
+  return d ? d + 'd ' + h + 'h' : h ? h + 'h ' + m + 'm' : m + 'm';
+}
+function setStat(k, pct, text) {
+  $('#s-' + k).textContent = text;
+  $('#b-' + k).style.width = (Number.isFinite(pct) ? Math.max(0, Math.min(100, pct)) : 0).toFixed(1) + '%';
+}
+function drawSpark() {
+  const n = hist.length; if (!n) return;
+  const pts = hist.map((v, i) => {
+    const x = n === 1 ? 100 : (i / (n - 1)) * 100;
+    const y = 33 - Math.max(0, Math.min(100, v)) / 100 * 31;
+    return x.toFixed(1) + ',' + y.toFixed(1);
+  });
+  $('#sp-line').setAttribute('points', pts.join(' '));
+  $('#sp-area').setAttribute('points', '0,34 ' + pts.join(' ') + ' 100,34');
+}
+let busy = false;
+async function refresh() {
+  if (busy) return;
+  busy = true;
+  try {
+    const s = await L.get('/api/stats');
+    const cpu = Number(s.cpu), mem = s.mem ? Number(s.mem.percent) : NaN;
+    const disk = s.disk && s.disk.total ? s.disk.used / s.disk.total * 100 : NaN;
+    setStat('cpu', cpu, Number.isFinite(cpu) ? Math.round(cpu) + '%' : '–');
+    setStat('mem', mem, Number.isFinite(mem) ? Math.round(mem) + '%' : '–');
+    setStat('disk', disk, Number.isFinite(disk) ? Math.round(disk) + '%' : '–');
+    const rate = (Number(s.netRecv) || 0) + (Number(s.netSent) || 0);
+    setStat('net', Math.min(100, rate / (1024 * 1024) * 100), fmtRate(rate));
+    $('#p-info').textContent = (s.procs ? s.procs + ' processes' : '') + (s.uptime != null ? ' · up ' + fmtDur(s.uptime) : '') + (s.temp != null ? ' · ' + Math.round(s.temp) + '°C' : '');
+    if (Number.isFinite(cpu)) { hist.push(cpu); if (hist.length > 60) hist.shift(); drawSpark(); }
+  } catch (e) { /* keep the last sample */ }
+  finally { busy = false; }
+}
+function render(s) {
+  const preset = ['low-power', 'balanced', 'custom'].includes(s.performancePreset) ? s.performancePreset : 'custom';
+  document.querySelectorAll('.preset').forEach(b => b.classList.toggle('on', b.dataset.p === preset));
+  $('#p-motion').value = s.motionLevel || 'full';
+  $('#p-glass').checked = s.transparency !== false;
+  $('#p-dock').checked = s.dockMagnify !== false;
+  $('#p-shadow').checked = s.perfShadows !== false;
+  $('#p-eff').textContent = s.effectiveMotionLevel || s.motionLevel || 'full';
+}
+async function save(patch) {
+  try { await L.setSettings(patch); }
+  catch (e) { L.notify('Could not save', e.message || 'Please try again.', 'lumina-perf', 'Performance'); }
+}
+document.querySelectorAll('.preset').forEach(b => b.onclick = () => save({ performancePreset: b.dataset.p }));
+$('#p-motion').onchange = e => save({ motionLevel: e.target.value });
+$('#p-glass').onchange = e => save({ transparency: e.target.checked });
+$('#p-dock').onchange = e => save({ dockMagnify: e.target.checked });
+$('#p-shadow').onchange = e => save({ perfShadows: e.target.checked });
+$('#p-task').onclick = () => L.app('taskmgr', ['perf']);
+$('#p-done').onclick = () => LWin.close();
+L.on('settings', render);
+LWin.init({ icon: '/ui/img/apps/performance.svg', title: 'Performance' }).then(s => { render(s || L.settings || {}); refresh(); setInterval(refresh, 2000); });
+</script></body></html>

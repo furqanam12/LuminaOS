@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Performance
+GenericName=Performance
+Comment=Live system load and visual effects settings
+Exec=lumina-app performance
+Icon=lumina-performance
+Categories=System;Monitor;
+Keywords=performance;cpu;memory;speed;effects;preset;
+StartupWMClass=lumina-performance
+StartupNotify=false
+Terminal=false
