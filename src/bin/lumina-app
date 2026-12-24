@@ -161,11 +161,34 @@ class AppWindow(Gtk.ApplicationWindow):
         focused = bool(st & Gdk.WindowState.FOCUSED)
         if ev.changed_mask & Gdk.WindowState.ICONIFIED and not st & Gdk.WindowState.ICONIFIED:
             self.send("restored")
+            self._repaint_after_restore()
         self.send("state", {"maximized": self.maximized, "focused": focused,
                             "minimized": bool(st & Gdk.WindowState.ICONIFIED),
                             "fullscreen": bool(st & Gdk.WindowState.FULLSCREEN)})
         self.update_shape()
         return False
+
+    def _repaint_after_restore(self):
+        """Force a redraw after a minimised window is restored.
+
+        WebKitGTK on llvmpipe can leave a de-iconified window unpainted: the
+        window maps and takes focus but the web view never draws again, so the
+        window stays fully transparent (the desktop shows through) until
+        something forces a redraw.  Queue one on idle and again shortly after.
+        """
+        def nudge():
+            try:
+                self.queue_draw()
+                self.view.queue_draw()
+                gw = self.get_window()
+                if gw:
+                    gw.invalidate_rect(None, True)
+            except Exception:
+                pass
+            return False
+        GLib.idle_add(nudge)
+        GLib.timeout_add(120, nudge)
+        GLib.timeout_add(450, nudge)
 
     def on_delete(self, *a):
         if self.closing:
