@@ -1,0 +1,88 @@
+/* Lumina Lock — the LightDM greeter theme (slick-greeter).
+ *
+ * Built on Adwaita-dark so every widget slick-greeter creates (entries,
+ * buttons, the session combo, the top bar) keeps a sane base, then restyled to
+ * match the Lumina desktop: frosted dark glass, rounded corners, Inter, a calm
+ * top bar and a clear focus ring on the password field.
+ *
+ * slick-greeter marks its own widgets with the "lightdm" style class, so the
+ * rules below only touch the greeter and leave the base theme alone.
+ */
+@import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained-dark.css");
+
+/* ---- top bar ---------------------------------------------------------- */
+menubar {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 0 8px;
+}
+menubar > menuitem {
+  padding: 4px 10px;
+  border-radius: 8px;
+  min-height: 20px;
+}
+menubar > menuitem:hover { background: rgba(255, 255, 255, .10); }
+menubar menuitem label,
+menubar menuitem:disabled label {
+  color: rgba(255, 255, 255, .86);
+  font-weight: 500;
+}
+
+/* ---- password / username entry ---------------------------------------- */
+entry.lightdm,
+.lightdm entry {
+  border-radius: 12px;
+  padding: 9px 14px;
+  min-height: 24px;
+  background: rgba(255, 255, 255, .10);
+  border: 1px solid rgba(255, 255, 255, .18);
+  color: #ffffff;
+  caret-color: #ffffff;
+  box-shadow: none;
+  transition: background 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+entry.lightdm:focus,
+.lightdm entry:focus {
+  background: rgba(255, 255, 255, .16);
+  border-color: rgba(255, 255, 255, .60);
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, .10);
+}
+entry.lightdm selection,
+.lightdm entry selection {
+  background: rgba(255, 255, 255, .30);
+  color: #ffffff;
+}
+entry.lightdm image,
+.lightdm entry image { color: rgba(255, 255, 255, .70); }
+
+/* ---- buttons ---------------------------------------------------------- */
+button.lightdm,
+.lightdm button {
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .10);
+  border: 1px solid rgba(255, 255, 255, .14);
+  box-shadow: none;
+  color: #ffffff;
+}
+button.lightdm:hover,
+.lightdm button:hover { background: rgba(255, 255, 255, .18); }
+button.lightdm:active,
+.lightdm button:active { background: rgba(255, 255, 255, .24); }
+button.lightdm.option-button,
+.lightdm button.option-button {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+
+/* ---- session picker --------------------------------------------------- */
+.lightdm-combo,
+.lightdm-combo button,
+combobox.lightdm button {
+  border-radius: 10px;
+  background: rgba(255, 255, 255, .10);
+  border: 1px solid rgba(255, 255, 255, .14);
+  box-shadow: none;
+  color: #ffffff;
+}
