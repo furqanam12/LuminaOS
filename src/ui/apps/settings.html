@@ -952,7 +952,7 @@ const PAGES = {
     const controls = (rep.controls || []).map(c => row(c.key === 'privacyClipboard' ? 'copy' : c.key === 'privacyThumbnails' ? 'image' : 'filetext', L.esc(c.label), L.esc(c.description), sw(c.key, s[c.key] !== undefined ? s[c.key] : c.default))).join('');
     const items = (rep.items || []).map(it => {
       const size = it.size ? (L.bytes ? L.bytes(it.size) : it.size + ' B') : '';
-      const state = it.exists ? `${it.count} item(s)${size ? ' · ' + size : ''}` : (it.notStored ? tr('settings.not_stored', 'Not stored') : tr('settings.nothing_stored', 'Nothing stored'));
+      const state = it.exists ? `${tr('settings.items_n', '{n} item(s)', { n: it.count })}${size ? ' · ' + size : ''}` : (it.notStored ? tr('settings.not_stored', 'Not stored') : tr('settings.nothing_stored', 'Nothing stored'));
       const where = it.where ? `<div class="muted" style="font-size:11.5px">${L.esc(it.where)}${it.note ? ' — ' + L.esc(it.note) : ''}</div>` : '';
       const btn = it.clearable ? `<button class="btn small" data-clear="${L.esc(it.key)}">${L.esc(tr('settings.clear', 'Clear'))}</button>` : '';
       return `<div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--line)"><span><b style="font-weight:500">${L.esc(it.label)}</b><div class="muted" style="font-size:11.5px">${L.esc(state)} — ${L.esc(it.description)}</div>${where}</span><span style="display:flex;gap:8px;align-items:center">${it.enabled === false ? `<span class="pill warn">${L.esc(tr('settings.recording_off', 'Recording off'))}</span>` : ''}${btn}</span></div>`;

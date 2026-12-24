@@ -341,6 +341,9 @@ class SettingsSearchTests(unittest.TestCase):
         self.assertIn("settings.backend_i18n_note", EN)
         self.assertIn("settings.backend_i18n_note", UR)
         self.assertNotEqual(EN["settings.backend_i18n_note"], UR["settings.backend_i18n_note"])
+        self.assertIn("settings.items_n", EN)
+        self.assertIn("settings.items_n", UR)
+        self.assertIn("tr('settings.items_n', '{n} item(s)', { n: it.count })", SETTINGS_HTML)
 
 
 class LanguageCacheTests(unittest.TestCase):

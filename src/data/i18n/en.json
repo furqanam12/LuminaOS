@@ -2371,5 +2371,6 @@
   "compat.touchpad_ready": "Touchpad detected — tap to click, natural scrolling and disable-while-typing are in Settings",
   "compat.touchpad_none": "No touchpad detected (external mouse or VM tablet)",
   "settings.default_device": "Default",
-  "help": "Help"
+  "help": "Help",
+  "settings.items_n": "{n} item(s)"
 }
