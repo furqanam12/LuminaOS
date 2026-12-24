@@ -3,7 +3,7 @@
 A small HTTP + Server-Sent-Events hub that the shell UI and every Lumina app
 talk to.  Runs inside the lumina-shell process on 127.0.0.1:7700.
 """
-import json, os, sys, time, threading, queue, subprocess, shutil, mimetypes, re, glob, pwd, socket, shlex, zipfile, tarfile
+import json, os, sys, time, threading, queue, subprocess, shutil, mimetypes, re, glob, pwd, socket, shlex, zipfile, tarfile, hashlib
 import urllib.parse, configparser, ctypes, ctypes.util, signal, uuid, html, hmac, secrets, base64, functools
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
@@ -55,6 +55,9 @@ DEFAULTS = {
                     "firefox-esr.desktop", "lumina-terminal.desktop", "lumina-snip.desktop",
                     "lumina-photos.desktop", "lumina-welcome.desktop", "lumina-about.desktop"],
     "brightness": 100,
+    "displayOutput": "",         # persisted xrandr output name
+    "displayMode": "",           # persisted xrandr mode (e.g. 1920x1080)
+    "keyboardLayout": "us",      # us | us,pk | pk
     "nightLight": False,
     "blank": 0,                  # seconds of idle before the screen blanks (0 = never)
     "uiScale": 100,
@@ -101,18 +104,29 @@ _MOTION_RANK = {"off": 0, "subtle": 1, "full": 2}
 
 def _load_revisions():
     data = read_json(SETTINGS_REV_FILE, [])
-    return data if isinstance(data, list) else []
+    if not isinstance(data, list):
+        return []
+    return [r for r in data if isinstance(r, dict)]
 
 
 def _current_revision():
     revs = _load_revisions()
-    return int(revs[0].get("rev", 0)) if revs and isinstance(revs[0], dict) else 0
+    if not revs:
+        return 0
+    try:
+        return int(revs[0].get("rev", 0))
+    except (TypeError, ValueError):
+        return 0
 
 
 def _record_revision(prev_saved, changed):
     """Record an atomic, reversible snapshot of the previous saved settings."""
     revs = _load_revisions()
-    rev = (int(revs[0].get("rev", 0)) if revs and isinstance(revs[0], dict) else 0) + 1
+    try:
+        prev = int(revs[0].get("rev", 0)) if revs else 0
+    except (TypeError, ValueError):
+        prev = 0
+    rev = prev + 1
     entry = {"rev": rev, "time": time.time(),
              "changed": sorted(str(k) for k in changed),
              "settings": dict(DEFAULTS, **prev_saved)}
@@ -123,7 +137,18 @@ def _record_revision(prev_saved, changed):
 
 def _restore_revision(rev):
     revs = _load_revisions()
-    rec = next((r for r in revs if isinstance(r, dict) and int(r.get("rev", -1)) == int(rev)), None)
+    try:
+        want = int(rev)
+    except (TypeError, ValueError):
+        return None
+    rec = None
+    for r in revs:
+        try:
+            if int(r.get("rev", -1)) == want:
+                rec = r
+                break
+        except (TypeError, ValueError):
+            continue
     if not rec or not isinstance(rec.get("settings"), dict):
         return None
     clean = {k: v for k, v in rec["settings"].items() if k in DEFAULTS}
@@ -171,6 +196,8 @@ def ensure_token(rotate=False) -> str:
 
     With rotate=True (called once at session API start) a fresh token replaces
     any stale token on disk so a token stolen in an earlier session is useless.
+    Both the atomic path and the fallback create the file with mode 0600; if
+    the fallback cannot write securely the error propagates (fail closed).
     """
     if not rotate:
         tok = api_token()
@@ -189,30 +216,35 @@ def ensure_token(rotate=False) -> str:
             os.chmod(TOKEN_FILE, 0o600)
     except Exception:
         try:
-            with open(TOKEN_FILE, "w") as f:
-                f.write(tok)
-        except Exception:
+            os.unlink(tmp)
+        except OSError:
             pass
+        fd = os.open(TOKEN_FILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0), 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(tok)
+        if os.name == "posix":
+            os.chmod(TOKEN_FILE, 0o600)
     return tok
 
 
 def token_ok(headers) -> bool:
     """Validate API token from request headers.
-    
+
     Checks for a valid X-Lumina-Token header against the cached per-boot token.
-    Read-only GET endpoints remain open; mutating POST endpoints require validation.
-    
+    Fails closed: if no token is configured, every request is refused until the
+    session creates one (serve() does this before binding).
+
     Args:
         headers: HTTP request headers dict
-        
+
     Returns:
-        True if token is valid or not configured; False if required but missing/invalid.
+        True only if a token is configured and the header matches it.
     """
     tok = api_token()
     if not tok:
-        return True  # No token configured -> open GETs stay open
+        return False  # Fail closed: no token configured -> refuse
     provided = (headers.get("X-Lumina-Token") or "").strip()
-    return bool(provided) and hmac.compare_digest(provided, tok)
+    return bool(provided) and hmac.compare_digest(provided.encode("utf-8"), tok.encode("utf-8"))
 
 # ----------------------------------------------------------------- rate limiting
 # Per-client (IP) request counters with a sliding window.
@@ -270,9 +302,60 @@ def rate_check(ip: str, category: str = "default") -> bool:
         return True  # Allowed
 
 
+def rate_key(token: str | None, ip: str) -> str:
+    """Rate-limit key: authenticated sessions get their own budget.
+
+    Keying only by IP put every local process in the same 127.0.0.1 bucket, so
+    an unauthenticated local client could spend the desktop UI's budget and
+    make the shell get HTTP 429.  Authenticated requests are keyed by a digest
+    of the session token; unauthenticated ones keep a separate per-IP bucket.
+    """
+    if token:
+        digest = hmac.new(b"lumina-rate", str(token).encode("utf-8"), hashlib.sha256).hexdigest()[:16]
+        return "token:" + digest
+    return "ip:" + (ip or "local")
+
+
 # ----------------------------------------------------------------- audit logging
 AUDIT_FILE = os.path.join(CACHE, "audit.log")
 AUDIT_MAX_BYTES = 512 * 1024
+_AUDIT_LOCK = threading.Lock()
+_AUDIT_BUF = []
+_AUDIT_FLUSH_AT = 16
+_AUDIT_FLUSH_SECS = 2.0
+_AUDIT_LAST = 0.0
+
+
+def _audit_flush():
+    """Write buffered audit lines to disk (rotating past AUDIT_MAX_BYTES)."""
+    try:
+        buf = globals().get("_AUDIT_BUF")
+        lock = globals().get("_AUDIT_LOCK")
+        if buf is None or lock is None:
+            return
+        with lock:
+            if not buf:
+                return
+            data = "".join(buf)
+            buf.clear()
+            globals()["_AUDIT_LAST"] = time.time()
+        try:
+            if os.path.getsize(AUDIT_FILE) > AUDIT_MAX_BYTES:
+                os.replace(AUDIT_FILE, AUDIT_FILE + ".1")
+                if os.name == "posix":
+                    os.chmod(AUDIT_FILE + ".1", 0o600)
+        except OSError:
+            pass  # first write or missing file
+        fd = os.open(AUDIT_FILE, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+        if os.name == "posix":
+            try:
+                os.chmod(AUDIT_FILE, 0o600)
+            except OSError:
+                pass
+        with os.fdopen(fd, "a", encoding="utf-8") as f:
+            f.write(data)
+    except Exception:
+        pass  # Best-effort; logging failure shouldn't break the API
 
 
 def audit_log(ip: str, method: str, path: str, ok: bool, detail: str = "") -> None:
@@ -282,6 +365,9 @@ def audit_log(ip: str, method: str, path: str, ok: bool, detail: str = "") -> No
     endpoint path (query strings are never logged), success/failure status,
     and optional detail string.  The log is size-capped: past 512 KB it is
     rotated to audit.log.1 (one generation kept) so it cannot grow unbounded.
+    Lines are buffered in memory and flushed in batches (or every 2 s by the
+    flusher thread in serve()) so polling endpoints do not open/close the
+    file on every request.
 
     Args:
         ip: Client IP address as string (e.g. "127.0.0.1")
@@ -297,16 +383,43 @@ def audit_log(ip: str, method: str, path: str, ok: bool, detail: str = "") -> No
         audit_log("192.168.1.100", "POST", "/api/password", True, "changed successfully")
     """
     try:
+        line = "%s %s %s %s %s %s\n" % (
+            time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime()),
+            ip, method, path, "OK" if ok else "FAIL", detail)
+        buf = globals().get("_AUDIT_BUF")
+        lock = globals().get("_AUDIT_LOCK")
+        if buf is not None and lock is not None:
+            now = time.time()
+            with lock:
+                buf.append(line)
+                if (len(buf) < globals().get("_AUDIT_FLUSH_AT", 16) and
+                        now - globals().get("_AUDIT_LAST", 0.0) < globals().get("_AUDIT_FLUSH_SECS", 2.0)):
+                    return
+            flusher = globals().get("_audit_flush")
+            if flusher is not None:
+                flusher()
+                return
+            with lock:
+                data = "".join(buf)
+                buf.clear()
+                globals()["_AUDIT_LAST"] = now
+        else:
+            data = line
         try:
             if os.path.getsize(AUDIT_FILE) > AUDIT_MAX_BYTES:
                 os.replace(AUDIT_FILE, AUDIT_FILE + ".1")
+                if os.name == "posix":
+                    os.chmod(AUDIT_FILE + ".1", 0o600)
         except OSError:
             pass  # first write or missing file
         fd = os.open(AUDIT_FILE, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+        if os.name == "posix":
+            try:
+                os.chmod(AUDIT_FILE, 0o600)
+            except OSError:
+                pass
         with os.fdopen(fd, "a", encoding="utf-8") as f:
-            f.write("%s %s %s %s %s %s\n" % (
-                time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime()),
-                ip, method, path, "OK" if ok else "FAIL", detail))
+            f.write(data)
     except Exception:
         pass  # Best-effort; logging failure shouldn't break the API
 
@@ -428,6 +541,22 @@ def priv_prefix(helper=PKG_HELPER):
         return ["sudo", "-n", helper]
     return ["pkexec", helper]
 
+
+UFW_CONF = "/etc/ufw/ufw.conf"
+
+
+def ufw_enabled():
+    """Read UFW's enabled state without root: /etc/ufw/ufw.conf ENABLED=yes."""
+    try:
+        with open(UFW_CONF, encoding="utf-8", errors="ignore") as f:
+            for line in f:
+                line = line.strip()
+                if line.startswith("ENABLED="):
+                    return line.split("=", 1)[1].strip().strip('"').lower() == "yes"
+    except OSError:
+        pass
+    return False
+
 def read_json(path, default):
     try:
         with open(path) as f:
@@ -463,27 +592,92 @@ def write_json(path, data):
         raise
 
 
+IMAGE_EXTS = (".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".svg", ".tif", ".tiff")
+
+
+def _inside_dir(base, target):
+    try:
+        return os.path.commonpath([base, target]) == base
+    except ValueError:  # different drives / mixed absolute and relative
+        return False
+
+
+def _is_image_name(name):
+    return os.path.splitext(str(name or ""))[1].lower() in IMAGE_EXTS
+
+
+def thumb_source(path):
+    """Resolve a thumbnail source: an image file inside the user's home only."""
+    try:
+        src = os.path.realpath(safe_path(path))
+    except Exception:
+        return ""
+    home_real = os.path.realpath(HOME)
+    if not _inside_dir(home_real, src) or not os.path.isfile(src) or not _is_image_name(src):
+        return ""
+    return src
+
+
+def _valid_password(pw):
+    return bool(pw) and len(pw) <= 256 and not any(c in pw for c in "\n\r\x00")
+
+
+ICON_ROOTS = ("/usr/share/icons", "/usr/share/pixmaps", "/usr/local/share/icons")
+
+
+def _icon_roots():
+    roots = list(ICON_ROOTS)
+    roots += [os.path.join(HOME, ".local/share/icons"), os.path.join(HOME, ".icons")]
+    return [os.path.realpath(r) for r in roots]
+
+
+def _icon_name_allowed(name):
+    """Theme icon names only (or an absolute path inside an icon theme root)."""
+    name = str(name or "").strip()
+    if not name or "\x00" in name or len(name) > 512:
+        return False
+    if os.path.isabs(name):
+        real = os.path.realpath(name)
+        return any(_inside_dir(root, real) for root in _icon_roots())
+    if ".." in name or "/" in name or "\\" in name:
+        return False
+    return bool(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._+@-]{0,127}", name))
+
+
+def _icon_path_allowed(path):
+    try:
+        real = os.path.realpath(path)
+    except Exception:
+        return False
+    return any(_inside_dir(root, real) for root in _icon_roots())
+
+
 def wallpaper_file(name):
     """Resolve a wallpaper setting to the picture it names.
 
-    "user:<file>" lives in the per-user wallpaper folder, "~/..." and any
-    absolute path are used as-is, and a bare name is one of the bundled
-    pictures shipped in the UI.  Keeping this in one place means the desktop
+    Only bundled wallpapers (a bare file name under ui/img/wallpapers) and the
+    user's own copies ("user:<file>" under ~/.local/share/lumina/wallpapers)
+    are allowed.  Absolute paths, ".." traversal and non-image files are
+    rejected (return "") so the tokenless asset routes can never be used to
+    read arbitrary files.  Keeping this in one place means the desktop
     preview, the picker and the validation below can never disagree.
     """
     name = str(name or "").strip()
+    if not name or "\x00" in name:
+        return ""
     if name.startswith("user:"):
+        sub = name[5:]
+        if (not sub or sub in (".", "..") or "/" in sub or "\\" in sub
+                or ".." in sub or not _is_image_name(sub)):
+            return ""
         base = os.path.realpath(os.path.join(HOME, ".local/share/lumina/wallpapers"))
-        target = os.path.realpath(os.path.join(base, name[5:]))
-        try:
-            inside = os.path.commonpath([base, target]) == base
-        except ValueError:  # different drives / mixed absolute and relative
-            inside = False
-        return target if inside else base
-    name = os.path.expanduser(name)
-    if os.path.isabs(name):
-        return name
-    return os.path.join(UI, "img", "wallpapers", name)
+        target = os.path.realpath(os.path.join(base, sub))
+        return target if _inside_dir(base, target) else ""
+    if os.path.isabs(name) or "/" in name or "\\" in name or ".." in name or not _is_image_name(name):
+        return ""
+    base = os.path.realpath(os.path.join(UI, "img", "wallpapers"))
+    target = os.path.realpath(os.path.join(base, name))
+    return target if _inside_dir(base, target) else ""
 
 
 _wall_cache_lock = threading.Lock()
@@ -516,6 +710,8 @@ def _convert_cached(dst, build):
 def sized_wallpaper(name, w, h):
     """Cached screen-sized copy of a wallpaper (see /api/wallpaper/sized)."""
     src = wallpaper_file(name)
+    if not src or not os.path.isfile(src):
+        return ""
     key = re.sub(r"[^A-Za-z0-9]", "_", name)
     dst = os.path.join(CACHE, "wall-%s-%dx%d.jpg" % (key, w, h))
     if not os.path.exists(dst) or os.path.getmtime(dst) < os.path.getmtime(src):
@@ -528,6 +724,8 @@ def sized_wallpaper(name, w, h):
 def blur_wallpaper(name, w, h):
     """Cached frosted-glass copy of a wallpaper (see /api/wallpaper/blur)."""
     src = wallpaper_file(name)
+    if not src or not os.path.isfile(src):
+        return ""
     key = re.sub(r"[^A-Za-z0-9]", "_", name)
     radius = max(1, round(14 * w / 640))
     dst = os.path.join(CACHE, "blur-%s-%dx%d.jpg" % (key, w, h))
@@ -744,6 +942,25 @@ def _sysfs_backlight():
     return None, None
 
 
+def _xrandr_brightness():
+    """Return (has_connected_output, brightness_percent_or_None) from xrandr --verbose."""
+    out = sh(["xrandr", "--verbose"], 5)
+    has_connected = False
+    cur = False
+    for line in out.splitlines():
+        if line and not line[0].isspace():
+            cur = " connected" in line
+            has_connected = has_connected or cur
+        elif cur:
+            m = re.search(r"Brightness:\s*([\d.]+)", line)
+            if m:
+                try:
+                    return True, round(max(0.0, min(1.0, float(m.group(1)))) * 100)
+                except ValueError:
+                    pass
+    return has_connected, None
+
+
 def brightness_state():
     """Read the current effective brightness and whether the display supports control."""
     if shutil.which("brightnessctl"):
@@ -766,9 +983,12 @@ def brightness_state():
                 return {"supported": True, "mechanism": "sysfs-backlight", "level": round(100.0 * c / m)}
         except Exception:
             pass
-    if shutil.which("xrandr") and connected_outputs():
-        lvl = _BRIGHTNESS_LAST.get("level") if _BRIGHTNESS_LAST.get("mechanism") == "xrandr-software" else None
-        return {"supported": True, "mechanism": "xrandr-software", "level": lvl}
+    if shutil.which("xrandr"):
+        has_out, lvl = _xrandr_brightness()
+        if has_out:
+            if lvl is None:
+                lvl = _BRIGHTNESS_LAST.get("level") if _BRIGHTNESS_LAST.get("mechanism") == "xrandr-software" else None
+            return {"supported": True, "mechanism": "xrandr-software", "level": lvl}
     return {"supported": False, "mechanism": None, "level": None}
 
 
@@ -823,6 +1043,8 @@ def connected_outputs():
 
 # ----------------------------------------------------------------- notifications
 _notifs = read_json(NOTIF_FILE, [])
+if not isinstance(_notifs, list):
+    _notifs = []
 _notif_lock = threading.Lock()
 
 def in_quiet_hours(settings):
@@ -837,13 +1059,21 @@ def in_quiet_hours(settings):
 
 
 def notify(title, body="", icon="", app="LuminaOS", actions=None, urgency=1):
+    global _notifs
     settings = get_settings()
     now = time.time()
-    rule = (settings.get("notificationRules") or {}).get(app, "normal")
+    try:
+        rules = settings.get("notificationRules")
+        rule = rules.get(app, "normal") if isinstance(rules, dict) else "normal"
+    except Exception:
+        rule = "normal"
     if rule == "off":
         return {"id": "", "suppressed": True}
-    silent = (rule == "silent" or bool(settings.get("focus")) or
-              float(settings.get("focusUntil") or 0) > now or in_quiet_hours(settings))
+    try:
+        silent = (rule == "silent" or bool(settings.get("focus")) or
+                  float(settings.get("focusUntil") or 0) > now or in_quiet_hours(settings))
+    except Exception:
+        silent = rule == "silent"
     if isinstance(actions, (list, tuple)) and all(isinstance(a, dict) for a in actions):
         actions = [{"id": str(a.get("id", "")), "label": str(a.get("label", "")),
                     "cmd": str(a.get("cmd", ""))} for a in actions if a.get("label")]
@@ -857,9 +1087,14 @@ def notify(title, body="", icon="", app="LuminaOS", actions=None, urgency=1):
     n = {"id": uuid.uuid4().hex[:10], "title": title, "body": body, "icon": icon,
          "app": app, "time": now, "urgency": urgency, "actions": actions, "silent": silent}
     with _notif_lock:
+        if not isinstance(_notifs, list):
+            _notifs = []
         _notifs.insert(0, n)
         del _notifs[60:]
-        write_json(NOTIF_FILE, _notifs)
+        try:
+            write_json(NOTIF_FILE, _notifs)
+        except Exception:
+            pass
     HUB.emit("notification", {"n": n, "silent": silent})
     return n
 
@@ -892,7 +1127,7 @@ def real_session_lock():
 
 
 def hibernate_capability(state_path="/sys/power/state", swaps_path="/proc/swaps",
-                         resume_path="/sys/power/resume"):
+                         resume_path="/sys/power/resume", meminfo_path="/proc/meminfo"):
     """Return (available, reason) for hibernating to disk.
 
     Needs kernel support ("disk" in /sys/power/state) and a swap area at least
@@ -904,9 +1139,19 @@ def hibernate_capability(state_path="/sys/power/state", swaps_path="/proc/swaps"
     except OSError:
         states = []
     swap = False
+    swap_kb = 0
     try:
         with open(swaps_path, "r") as f:
-            swap = any(l.strip() for l in f.read().splitlines()[1:])
+            for line in f.read().splitlines()[1:]:
+                parts = line.split()
+                if not parts:
+                    continue
+                swap = True
+                if len(parts) >= 3:
+                    try:
+                        swap_kb += int(parts[2])
+                    except ValueError:
+                        pass
     except OSError:
         pass
     if not swap:
@@ -916,6 +1161,17 @@ def hibernate_capability(state_path="/sys/power/state", swaps_path="/proc/swaps"
         except OSError:
             pass
     if "disk" in states and swap:
+        if swap_kb > 0:
+            try:
+                with open(meminfo_path, "r") as f:
+                    for line in f:
+                        if line.startswith("MemTotal:"):
+                            ram_kb = int(line.split()[1])
+                            if swap_kb < ram_kb:
+                                return False, "Hibernation needs a swap area at least as large as RAM."
+                            break
+            except (OSError, ValueError, IndexError):
+                pass
         return True, ""
     return False, "Hibernation needs a swap area at least as large as RAM."
 
@@ -956,6 +1212,21 @@ def pam_auth(user, password, service="login"):
 _prev_io = {"t": 0}
 
 _GPU_CACHE = {"t": 0.0, "render": ""}
+_LSPCI_CACHE = {"t": 0.0, "gpu": ""}
+
+
+def lspci_gpu():
+    """GPU description from lspci, cached 60 s (/api/sys is polled by every window)."""
+    now = time.time()
+    if _LSPCI_CACHE["t"] and now - _LSPCI_CACHE["t"] < 60:
+        return _LSPCI_CACHE["gpu"]
+    gpu = ""
+    for l in sh(["lspci"], 5).splitlines():
+        if re.search(r"VGA|3D|Display", l):
+            gpu = l.split(":", 2)[-1].strip()
+            break
+    _LSPCI_CACHE.update(t=now, gpu=gpu)
+    return gpu
 
 
 def gpu_renderer():
@@ -1001,11 +1272,7 @@ def sysinfo():
             return open("/sys/class/dmi/id/" + k).read().strip()
         except Exception:
             return ""
-    gpu = ""
-    for l in sh(["lspci"]).splitlines():
-        if re.search(r"VGA|3D|Display", l):
-            gpu = l.split(":", 2)[-1].strip()
-            break
+    gpu = lspci_gpu()
     # real renderer (llvmpipe vs hardware) - shown in About and used to pick
     # the WebKit hardware-acceleration policy (1.0.1 fix #8)
     gpu_render = gpu_renderer()
@@ -1304,8 +1571,13 @@ def autostart_set(fid, enabled):
 
 # ----------------------------------------------------------------- files
 XDG_DIRS = ["DESKTOP", "DOCUMENTS", "DOWNLOAD", "PICTURES", "MUSIC", "VIDEOS"]
+_PLACES_CACHE = {"t": 0.0, "data": None}
+
 
 def places():
+    now = time.time()
+    if _PLACES_CACHE["data"] is not None and now - _PLACES_CACHE["t"] < 60:
+        return [dict(p) for p in _PLACES_CACHE["data"]]
     res = [{"name": "Home", "path": HOME, "icon": "home"}]
     names = {"DESKTOP": "Desktop", "DOCUMENTS": "Documents", "DOWNLOAD": "Downloads",
              "PICTURES": "Pictures", "MUSIC": "Music", "VIDEOS": "Videos"}
@@ -1319,7 +1591,8 @@ def places():
     trash = os.path.join(HOME, ".local/share/Trash/files")
     os.makedirs(trash, exist_ok=True)
     res.append({"name": "Trash", "path": trash, "icon": "trash"})
-    return res
+    _PLACES_CACHE.update(t=now, data=res)
+    return [dict(p) for p in res]
 
 def drives():
     out = []
@@ -1688,17 +1961,38 @@ def set_file_permissions(path, mode):
     return file_permissions(path)
 
 # ----------------------------------------------------------------- audio / net / display
+_AUDIO_CACHE = {"t": 0.0, "data": None}
+_NET_CACHE = {"t": 0.0, "data": None}
+_BT_CACHE = {"t": 0.0, "data": None}
+_PERF_CACHE_TTL = 5.0
+_BT_CACHE_TTL = 30.0
+
+
+def _bt_cache_clear():
+    cache = globals().get("_BT_CACHE")
+    if cache is not None:
+        cache.update(t=0.0, data=None)
+
+
 def audio_get():
+    now = time.time()
+    cache = globals().get("_AUDIO_CACHE")
+    if cache and cache.get("data") is not None and now - cache.get("t", 0) < globals().get("_PERF_CACHE_TTL", 5.0):
+        return dict(cache["data"])
+    res = {"available": False, "volume": 0, "muted": True}
     out = sh(["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"])
     m = re.search(r"Volume:\s*([\d.]+)", out)
     if m:
-        return {"available": True, "volume": round(float(m.group(1)) * 100), "muted": "MUTED" in out}
-    out = sh(["pactl", "get-sink-volume", "@DEFAULT_SINK@"])
-    m = re.search(r"(\d+)%", out)
-    if m:
-        mute = "yes" in sh(["pactl", "get-sink-mute", "@DEFAULT_SINK@"])
-        return {"available": True, "volume": int(m.group(1)), "muted": mute}
-    return {"available": False, "volume": 0, "muted": True}
+        res = {"available": True, "volume": round(float(m.group(1)) * 100), "muted": "MUTED" in out}
+    else:
+        out = sh(["pactl", "get-sink-volume", "@DEFAULT_SINK@"])
+        m = re.search(r"(\d+)%", out)
+        if m:
+            mute = "yes" in sh(["pactl", "get-sink-mute", "@DEFAULT_SINK@"])
+            res = {"available": True, "volume": int(m.group(1)), "muted": mute}
+    if cache is not None:
+        cache.update(t=now, data=res)
+    return dict(res)
 
 def audio_set(volume=None, muted=None):
     if volume is not None:
@@ -1708,14 +2002,21 @@ def audio_set(volume=None, muted=None):
     if muted is not None:
         if sh_rc(["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "1" if muted else "0"])[0] != 0:
             sh(["pactl", "set-sink-mute", "@DEFAULT_SINK@", "1" if muted else "0"])
+    globals().get("_AUDIO_CACHE", {}).update(t=0.0, data=None)
     a = audio_get()
     HUB.emit("audio", a)
     return a
 
 def net_get():
+    now = time.time()
+    cache = globals().get("_NET_CACHE")
+    if cache and cache.get("data") is not None and now - cache.get("t", 0) < globals().get("_PERF_CACHE_TTL", 5.0):
+        return dict(cache["data"])
     res = {"available": bool(shutil.which("nmcli")), "devices": [], "wifi": [], "enabled": True, "primary": None}
     if not res["available"]:
-        return res
+        if cache is not None:
+            cache.update(t=now, data=res)
+        return dict(res)
     res["enabled"] = sh(["nmcli", "networking"]) == "enabled"
     for l in sh(["nmcli", "-t", "-f", "DEVICE,TYPE,STATE,CONNECTION", "dev"]).splitlines():
         p = l.split(":")
@@ -1747,13 +2048,15 @@ def net_get():
         out = sh(["hostname", "-I"])
         ip = out.split()[0] if out.split() else ""
     res["ip"] = ip
-    return res
+    if cache is not None:
+        cache.update(t=now, data=res)
+    return dict(res)
 
 def bt_devices():
     """Paired Bluetooth devices from bluetoothctl (name, address, connected)."""
     if not shutil.which("bluetoothctl"):
         return []
-    out = sh(["bluetoothctl", "devices", "Paired"])
+    out = sh(["bluetoothctl", "--timeout", "2", "devices", "Paired"], 4)
     devs = []
     for line in out.splitlines():
         parts = line.strip().split(None, 2)
@@ -1761,7 +2064,7 @@ def bt_devices():
             addr = parts[1]
             name = parts[2] if len(parts) > 2 else addr
             devs.append({"address": addr, "name": name, "connected": False})
-    info = sh(["bluetoothctl", "info"])
+    info = sh(["bluetoothctl", "--timeout", "2", "info"], 4)
     # A single info dump lists every known device; mark connected ones.
     cur = None
     for line in info.splitlines():
@@ -1779,17 +2082,37 @@ def bt_devices():
     return devs
 
 def bt_get():
+    now = time.time()
+    cache = globals().get("_BT_CACHE")
+    if cache and cache.get("data") is not None and now - cache.get("t", 0) < globals().get("_BT_CACHE_TTL", 30.0):
+        return dict(cache["data"])
     has_radio = os.path.isdir("/sys/class/bluetooth") and bool(os.listdir("/sys/class/bluetooth"))
     has_tool = bool(shutil.which("bluetoothctl"))
-    has = has_radio or has_tool
+    res = {"available": has_radio, "enabled": False, "devices": []}
+    if not has_radio:
+        # No adapter: never wait on bluetoothctl (it blocks ~25 s when bluetoothd is down).
+        if cache is not None:
+            cache.update(t=now, data=res)
+        return dict(res)
+    active = True
+    if shutil.which("systemctl"):
+        active = sh(["systemctl", "is-active", "bluetooth"], 2).strip() == "active"
+    if not active:
+        if cache is not None:
+            cache.update(t=now, data=res)
+        return dict(res)
     enabled = False
-    if has_radio and shutil.which("rfkill"):
-        out = sh(["rfkill", "list", "bluetooth"])
+    if shutil.which("rfkill"):
+        out = sh(["rfkill", "list", "bluetooth"], 2)
         enabled = bool(out) and "Soft blocked: yes" not in out and "Hard blocked: yes" not in out
     if not enabled and has_tool:
-        out = sh(["bluetoothctl", "show"], 5)
+        out = sh(["bluetoothctl", "--timeout", "2", "show"], 4)
         enabled = "Powered: yes" in out
-    return {"available": has, "enabled": enabled, "devices": bt_devices()}
+    res["enabled"] = enabled
+    res["devices"] = bt_devices()
+    if cache is not None:
+        cache.update(t=now, data=res)
+    return dict(res)
 
 def bt_set(enabled):
     """Power the Bluetooth radio on or off (the switch on the Bluetooth page)."""
@@ -1808,6 +2131,7 @@ def bt_set(enabled):
     if not used:
         return {"ok": False, "error": "BlueZ (bluetoothctl) and rfkill are not installed",
                 "available": False, "enabled": False, "devices": []}
+    _bt_cache_clear()
     state = bt_get()
     state.update({"ok": state["enabled"] == bool(enabled), "error": "" if state["enabled"] == bool(enabled) else last_err})
     return state
@@ -1827,6 +2151,7 @@ def bt_action(action, address=""):
             return {"ok": False, "error": "Invalid Bluetooth address"}
         args, timeout = cmd_map[action]
         rc, out = sh_rc(priv_prefix() + args, timeout)
+        _bt_cache_clear()
         return {"ok": rc == 0, "msg": out, "devices": bt_devices()}
     if action == "scan":
         if not shutil.which("bluetoothctl"):
@@ -1993,15 +2318,63 @@ def display_get():
     return {"outputs": outputs}
 
 def display_set(output, mode):
+    output = str(output or "").strip()
+    mode = str(mode or "").strip()
+    if not re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", output) or not re.fullmatch(r"\d{3,5}x\d{3,5}", mode):
+        return {"ok": False, "msg": "Invalid display output or mode"}
     rc, out = sh_rc(["xrandr", "--output", output, "--mode", mode])
+    if rc == 0:
+        try:
+            set_settings({"displayOutput": output, "displayMode": mode})
+        except Exception:
+            pass
     return {"ok": rc == 0, "msg": out}
+
+
+def apply_saved_display():
+    """Re-apply the persisted resolution choice when the session API starts."""
+    try:
+        s = get_settings()
+        out = str(s.get("displayOutput") or "").strip()
+        mode = str(s.get("displayMode") or "").strip()
+        if not out or not mode:
+            return
+        if not re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", out) or not re.fullmatch(r"\d{3,5}x\d{3,5}", mode):
+            return
+        if shutil.which("xrandr"):
+            sh_rc(["xrandr", "--output", out, "--mode", mode], 10)
+    except Exception:
+        pass
+
+
+def apply_saved_keyboard():
+    """Re-apply the persisted keyboard layout when the session API starts."""
+    try:
+        layout = str(get_settings().get("keyboardLayout") or "").strip()
+        if layout == "us,ur":
+            layout = "us,pk"
+        if layout not in ("us", "us,pk", "pk"):
+            return
+        if shutil.which("setxkbmap"):
+            sh_rc(["setxkbmap", "-layout", layout, "-option", "grp:alt_shift_toggle"], 10)
+    except Exception:
+        pass
 
 # ----------------------------------------------------------------- store
 STORE_JOBS = {}
+_STORE_CATALOG_CACHE = {"t": 0.0, "data": None}
+_STORE_CATALOG_TTL = 30.0
+
 
 def store_catalog():
+    now = time.time()
+    cache = globals().get("_STORE_CATALOG_CACHE")
+    if cache and cache.get("data") is not None and now - cache.get("t", 0) < globals().get("_STORE_CATALOG_TTL", 30.0):
+        return cache["data"]
     cat = read_json(os.path.join(ROOT, "data", "store.json"), {"apps": [], "categories": []})
-    pkgs = [a["pkg"] for a in cat["apps"] if a.get("kind") == "apt"]
+    if not isinstance(cat, dict) or not isinstance(cat.get("apps"), list):
+        cat = {"apps": [], "categories": []}
+    pkgs = [a["pkg"] for a in cat["apps"] if isinstance(a, dict) and a.get("kind") == "apt" and a.get("pkg")]
     installed = set()
     if pkgs:
         out = sh(["dpkg-query", "-W", "-f=${Package} ${Status}\n"] + pkgs)
@@ -2013,22 +2386,126 @@ def store_catalog():
     if shutil.which("flatpak"):
         flat = set(sh(["flatpak", "list", "--app", "--columns=application"]).split())
     for a in cat["apps"]:
+        if not isinstance(a, dict):
+            continue
         if a.get("kind") == "apt":
-            a["installed"] = a["pkg"] in installed
+            a["installed"] = a.get("pkg") in installed
         elif a.get("kind") == "flatpak":
-            a["installed"] = a["pkg"] in flat
+            a["installed"] = a.get("pkg") in flat
         elif a.get("kind") == "android":
             a["installed"] = bool(shutil.which("waydroid"))
         else:
             a["installed"] = False
+    if cache is not None:
+        cache.update(t=now, data=cat)
     return cat
 
+
+def _stream_command(argv, log_fp, job, total_timeout=1800, idle_timeout=600):
+    """Run argv, streaming output into log_fp/job with idle and total timeouts.
+
+    Returns (returncode, last_line, error).  A hung apt/pkexec is killed after
+    idle_timeout seconds without output (or total_timeout overall) so a job can
+    never stay "running" forever.
+    """
+    p = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+    q = queue.Queue()
+
+    def _reader():
+        try:
+            for line in p.stdout:
+                q.put(line)
+        except Exception:
+            pass
+        finally:
+            try:
+                p.stdout.close()
+            except Exception:
+                pass
+            q.put(None)
+
+    threading.Thread(target=_reader, daemon=True).start()
+    started = time.time()
+    last_activity = started
+    last = ""
+    while True:
+        try:
+            line = q.get(timeout=1.0)
+        except queue.Empty:
+            now = time.time()
+            if now - last_activity > idle_timeout or now - started > total_timeout:
+                try:
+                    p.kill()
+                except Exception:
+                    pass
+                return 124, last, "Command timed out"
+            if p.poll() is not None:
+                try:
+                    line = q.get(timeout=0.5)
+                except queue.Empty:
+                    break
+            else:
+                continue
+        if line is None:
+            break
+        last_activity = time.time()
+        if log_fp is not None:
+            log_fp.write(line)
+            log_fp.flush()
+        m = (re.search(r"(?:pmstatus|dlstatus):[^:]*:(\d+(?:\.\d+)?):", line) or
+             re.search(r"(\d+(?:\.\d+)?)%", line))
+        if m:
+            try:
+                job["progress"] = float(m.group(1))
+            except ValueError:
+                pass
+        last = line.strip()[-160:]
+        job["last"] = last
+        HUB.emit("job", {k: v for k, v in job.items() if k != "log"})
+    try:
+        rc = p.wait(timeout=10)
+    except Exception:
+        try:
+            p.kill()
+        except Exception:
+            pass
+        rc = 1
+    return rc, last, ""
+
+
 def store_install(ids, remove=False, file=None, pkgs=None):
-    cat = {a["id"]: a for a in store_catalog()["apps"]}
+    ids = ids if isinstance(ids, list) else []
+    pkgs = pkgs if isinstance(pkgs, list) else []
+    if file and str(file).lower().endswith((".exe", ".msi", ".bat")):
+        res = open_path(str(file))
+        jid = uuid.uuid4().hex[:8]
+        job = {"id": jid, "names": [os.path.basename(str(file))],
+               "state": "done" if res.get("ok") else "failed",
+               "progress": 100 if res.get("ok") else 0, "remove": False, "started": time.time(),
+               "last": res.get("via", "") or res.get("error", "")}
+        if not res.get("ok"):
+            job["error"] = res.get("error", "Could not start Windows program")
+        STORE_JOBS[jid] = job
+        try:
+            store_history_add(job, job["state"], job.get("last", ""))
+        except Exception:
+            pass
+        HUB.emit("job", job)
+        return job
+    cat_list = store_catalog()["apps"]
+    cat = {a["id"]: a for a in cat_list if isinstance(a, dict) and a.get("id")}
+    by_pkg = {a.get("pkg"): a for a in cat_list if isinstance(a, dict) and a.get("pkg")}
     apt, flat, names, android = [], [], [], False
-    for pk in pkgs or []:
-        if re.fullmatch(r"[a-zA-Z0-9.+_-]+", pk):
-            (flat if pk.count(".") >= 2 else apt).append(pk); names.append(pk)
+    for pk in pkgs:
+        if isinstance(pk, str) and len(pk) <= 128 and re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9.+_-]*", pk):
+            kind = (by_pkg.get(pk) or {}).get("kind")
+            if kind == "apt":
+                apt.append(pk)
+            elif kind == "flatpak":
+                flat.append(pk)
+            else:
+                (flat if pk.count(".") >= 2 else apt).append(pk)
+            names.append(pk)
     for i in ids:
         a = cat.get(i)
         if not a:
@@ -2054,34 +2531,50 @@ def store_install(ids, remove=False, file=None, pkgs=None):
         if android:
             steps.append(["android-setup"])
         if apt:
-            steps.append(["remove" if remove else "install"] + apt)
+            if remove:
+                steps.append(["remove"] + apt)
+            else:
+                # Install apt packages one-by-one so one bad entry cannot abort the batch.
+                for pkg in apt:
+                    steps.append(["install", pkg])
         if flat:
             steps.append(["flatpak-remove" if remove else "flatpak-install"] + flat)
         rc = 0
-        with open(log, "w") as lf:
-            for st in steps:
-                argv = priv_prefix(helper) + st
-                p = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
-                for line in p.stdout:
-                    lf.write(line); lf.flush()
-                    m = re.search(r"(\d+(?:\.\d+)?)%", line)
-                    if m:
-                        job["progress"] = float(m.group(1))
-                    job["last"] = line.strip()[-160:]
-                    HUB.emit("job", {k: v for k, v in job.items() if k != "log"})
-                rc = p.wait() or rc
+        try:
+            with open(log, "w") as lf:
+                for st in steps:
+                    argv = priv_prefix(helper) + st
+                    step_rc, step_last, err = _stream_command(argv, lf, job)
+                    if step_last:
+                        job["last"] = step_last
+                    if err:
+                        job["last"] = err
+                    if step_rc != 0 and rc == 0:
+                        rc = step_rc
+        except Exception as e:
+            rc = rc or 1
+            job["last"] = str(e)[-160:]
         job["state"] = "done" if rc == 0 else "failed"
         job["progress"] = 100 if rc == 0 else job["progress"]
-        store_history_add(job, job["state"], job.get("last", "") if rc else "")
+        if rc != 0:
+            job["error"] = job.get("last", "") or "Install failed"
+        try:
+            store_history_add(job, job["state"], job.get("last", "") if rc else "")
+        except Exception:
+            pass
         HUB.emit("job", {k: v for k, v in job.items() if k != "log"})
         HUB.emit("apps-changed", None)
+        globals().get("_STORE_CATALOG_CACHE", {}).update(t=0.0, data=None)
         verb = "removed" if remove else "installed"
-        if rc == 0:
-            notify("%s %s" % (", ".join(names) or os.path.basename(file or "Package"), verb),
-                   "Find it in Start and Launchpad." if not remove else "", "lumina-store", "Lumina Store")
-        else:
-            notify("Couldn't finish: %s" % ", ".join(names or [os.path.basename(file or "")]),
-                   job.get("last", "Check your internet connection and try again."), "lumina-store", "Lumina Store")
+        try:
+            if rc == 0:
+                notify("%s %s" % (", ".join(names) or os.path.basename(file or "Package"), verb),
+                       "Find it in Start and Launchpad." if not remove else "", "lumina-store", "Lumina Store")
+            else:
+                notify("Couldn't finish: %s" % ", ".join(names or [os.path.basename(file or "")]),
+                       job.get("last", "Check your internet connection and try again."), "lumina-store", "Lumina Store")
+        except Exception:
+            pass
     threading.Thread(target=run, daemon=True).start()
     return job
 
@@ -2090,18 +2583,53 @@ def updates_check():
     job = {"id": jid, "names": ["System update"], "state": "running", "progress": 0, "kind": "update"}
     STORE_JOBS[jid] = job
     def run():
-        p = subprocess.Popen(priv_prefix() + ["check"], stdout=subprocess.PIPE,
-                             stderr=subprocess.STDOUT, text=True)
-        out = p.communicate()[0]
-        ups = [l for l in out.splitlines() if l.startswith("Inst ")]
-        job["state"] = "done" if p.returncode == 0 else "failed"
-        job["updates"] = [l.split()[1] for l in ups]
-        job["progress"] = 100
-        if p.returncode == 0:
-            update_history_add("checked", "check", "%d update(s) available" % len(job["updates"]),
-                               updates=len(job["updates"]))
-        else:
-            update_history_add("failed", "check", "Update check failed")
+        try:
+            p = subprocess.Popen(priv_prefix() + ["check"], stdout=subprocess.PIPE,
+                                 stderr=subprocess.STDOUT, text=True)
+            try:
+                out = p.communicate(timeout=180)[0] or ""
+            except subprocess.TimeoutExpired:
+                try:
+                    p.kill()
+                except Exception:
+                    pass
+                out = p.communicate()[0] or ""
+                job["state"] = "failed"
+                job["error"] = "Update check timed out"
+                job["last"] = job["error"]
+                job["progress"] = 100
+                try:
+                    update_history_add("failed", "check", "Update check timed out")
+                except Exception:
+                    pass
+                HUB.emit("job", job)
+                return
+            ups = [l for l in out.splitlines() if l.startswith("Inst ")]
+            job["state"] = "done" if p.returncode == 0 else "failed"
+            job["updates"] = [l.split()[1] for l in ups if len(l.split()) > 1]
+            job["progress"] = 100
+            if p.returncode == 0:
+                try:
+                    update_history_add("checked", "check", "%d update(s) available" % len(job["updates"]),
+                                       updates=len(job["updates"]))
+                except Exception:
+                    pass
+            else:
+                job["error"] = (out.strip().splitlines()[-1] if out.strip() else "Update check failed")[:200]
+                job["last"] = job["error"]
+                try:
+                    update_history_add("failed", "check", "Update check failed")
+                except Exception:
+                    pass
+        except Exception as e:
+            job["state"] = "failed"
+            job["error"] = str(e)[:200]
+            job["last"] = job["error"]
+            job["progress"] = 100
+            try:
+                update_history_add("failed", "check", "Update check failed: %s" % str(e)[:160])
+            except Exception:
+                pass
         HUB.emit("job", job)
     threading.Thread(target=run, daemon=True).start()
     return job
@@ -2111,26 +2639,26 @@ def updates_install():
     job = {"id": jid, "names": ["System update"], "state": "running", "progress": 0, "kind": "update"}
     STORE_JOBS[jid] = job
     started = time.time()
-    update_journal_write({"id": jid, "state": "running", "started": started, "kind": "update"})
-    update_history_add("started", "update", "Update installation started")
+    try:
+        update_journal_write({"id": jid, "state": "running", "started": started, "kind": "update"})
+        update_history_add("started", "update", "Update installation started")
+    except Exception:
+        pass
     def run():
         rc = 1
         last = ""
         try:
-            p = subprocess.Popen(priv_prefix() + ["upgrade"], stdout=subprocess.PIPE,
-                                 stderr=subprocess.STDOUT, text=True, bufsize=1)
-            for line in p.stdout:
-                m = re.search(r"(\d+(?:\.\d+)?)%", line)
-                if m:
-                    job["progress"] = float(m.group(1))
-                last = line.strip()[-160:]
-                job["last"] = last
-                HUB.emit("job", job)
-            rc = p.wait()
+            rc, last, err = _stream_command(priv_prefix() + ["upgrade"], None, job,
+                                            total_timeout=3600, idle_timeout=900)
+            if err:
+                last = err
+                job["last"] = err
         except Exception as e:
             last = str(e)[-160:]
             job["last"] = last
         job["state"] = "done" if rc == 0 else "failed"
+        if rc != 0:
+            job["error"] = last or "Update failed"
         state = "done" if rc == 0 else "failed"
         try:
             update_journal_write({"id": jid, "state": state, "started": started, "finished": time.time(),
@@ -2139,8 +2667,11 @@ def updates_install():
         except Exception:
             pass
         HUB.emit("job", job)
-        notify("Updates installed" if rc == 0 else "Update failed", "" if rc == 0 else last,
-               "lumina-settings", "Update & drivers")
+        try:
+            notify("Updates installed" if rc == 0 else "Update failed", "" if rc == 0 else last,
+                   "lumina-settings", "Update & drivers")
+        except Exception:
+            pass
     threading.Thread(target=run, daemon=True).start()
     return job
 
@@ -2332,13 +2863,12 @@ def security_status():
 
     # ---- firewall
     if shutil.which("ufw"):
-        fw = sh(["ufw", "status"], 5)
-        fw_ok = "Status: active" in fw
+        fw_ok = ufw_enabled()
         add("Firewall (UFW)", fw_ok, "UFW is active" if fw_ok else "UFW is installed but inactive",
             level="warn", status="Enabled" if fw_ok else "Disabled",
             meaning="A host firewall filters incoming network connections.",
             why="Reduces exposure of local services on shared or untrusted networks.",
-            how="ufw status.",
+            how="Read /etc/ufw/ufw.conf (ENABLED=yes).",
             action="Turn on the firewall in Settings > Security (requires administrator authentication).",
             admin=True)
     else:
@@ -2627,6 +3157,7 @@ CSP_VALUE = ("default-src 'self'; script-src 'self' 'unsafe-inline'; "
              "style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
              "connect-src 'self'; font-src 'self' data:; media-src 'self' blob:; "
              "object-src 'none'; frame-ancestors 'none'; base-uri 'self'; form-action 'self';")
+_WINTHUMB_CACHE = {}
 PORT = int(os.environ.get("LUMINA_PORT", "7700"))
 MAX_BODY_BYTES = 4 * 1024 * 1024
 ALLOWED_HOSTS = {"127.0.0.1:%d" % PORT, "localhost:%d" % PORT, "[::1]:%d" % PORT}
@@ -2641,11 +3172,15 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         # Never log query strings: the SSE endpoint accepts the per-boot API
         # token as ?token=, and the default logger would write it to stderr.
+        # Per-request logging is opt-in (LUMINA_API_LOG=1): printing every poll
+        # filled ~/.cache/lumina-shell.log with one line per request.
+        if os.environ.get("LUMINA_API_LOG") != "1":
+            return
         try:
             path = self.path.split("?", 1)[0]
         except Exception:
             path = "?"
-        print("[api] %s %s" % (self.command, path))
+        print("[api] %s %s" % (self.command, path), flush=True)
 
     # ---- access control -------------------------------------------------
     def _origin_allowed(self):
@@ -2699,9 +3234,17 @@ class Handler(BaseHTTPRequestHandler):
         """Token check that also accepts ?token= (EventSource cannot set headers)."""
         if token_ok(self.headers):
             return True
-        tok = (q or {}).get("token", "")
+        tok = str((q or {}).get("token", "") or "")
         cached = api_token()
-        return bool(tok) and bool(cached) and hmac.compare_digest(tok, cached)
+        return bool(tok) and bool(cached) and hmac.compare_digest(tok.encode("utf-8"), cached.encode("utf-8"))
+
+    def _rate_key(self, q=None):
+        """Rate-limit key for this request: token digest when authenticated."""
+        tok = (self.headers.get("X-Lumina-Token") or "").strip() or str((q or {}).get("token", "") or "")
+        cached = api_token()
+        if tok and cached and hmac.compare_digest(tok.encode("utf-8"), cached.encode("utf-8")):
+            return rate_key(tok, self.client_address[0])
+        return rate_key(None, self.client_address[0])
 
     def _send(self, code, body, ctype="application/json", extra=None):
         self._last_status = code
@@ -2786,9 +3329,12 @@ class Handler(BaseHTTPRequestHandler):
     # consumed from <img> tags and CSS url() (which cannot set headers), carry
     # no personal data beyond pixels, and the same-origin CORS policy already
     # stops foreign pages from *reading* them.  /ui/* is the shell itself.
+    # Every open asset route resolves only inside its own asset roots:
+    # wallpapers -> bundled + user: wallpapers, icon -> theme icons,
+    # fs/thumb -> image files under the user's home.  winthumb needs the token.
     OPEN_GET = frozenset((
         "/api/health", "/api/auth/token",
-        "/api/icon", "/api/fs/thumb", "/api/winicon", "/api/winthumb",
+        "/api/icon", "/api/fs/thumb", "/api/winicon",
         "/api/wallpaper/blur", "/api/wallpaper/file", "/api/wallpaper/preview", "/api/wallpaper/sized",
     ))
 
@@ -2820,14 +3366,16 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(404, {"error": "not found"})
         # Icons, wallpapers, thumbnails and the event stream draw from their
         # own budget so a screenful of <img> tags can never starve the data
-        # endpoints -- or be starved by them.
+        # endpoints -- or be starved by them.  Authenticated requests are keyed
+        # by token so unauthenticated local clients cannot 429 the desktop UI.
+        authed = self._token_ok(q)
         bucket = "asset" if p.startswith(self.ASSET_PREFIXES) else "default"
-        if not rate_check(ip, bucket):
+        if p != "/api/auth/token" and not rate_check(self._rate_key(q), bucket):
             audit_log(ip, "GET", p, False, "rate limited")
             return self._send(429, {"error": "rate limited"})
         # Every data endpoint requires the per-boot token (headers or ?token=).
         # The shell UI fetches it from /api/auth/token on start.
-        if not self._token_ok(q):
+        if not authed:
             if p not in self.OPEN_GET or (p != "/api/health" and not self._browser_same_origin()):
                 audit_log(ip, "GET", p, False, "unauthorized")
                 return self._send(401, {"error": "authentication required"})
@@ -2852,8 +3400,9 @@ class Handler(BaseHTTPRequestHandler):
         u = urllib.parse.urlparse(self.path)
         ip = self.client_address[0]
         p = u.path
-        bucket = "auth" if p in ("/api/auth", "/api/password") else "mutating"
-        if not rate_check(ip, bucket):
+        bucket = "auth" if p in ("/api/auth", "/api/password", "/api/users/password",
+                                 "/api/users/add", "/api/users/remove") else "mutating"
+        if not rate_check(self._rate_key(), bucket):
             audit_log(ip, "POST", p, False, "rate limited")
             return self._send(429, {"error": "rate limited"})
         try:
@@ -2928,22 +3477,55 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/api/apps":
             return self._send(200, S.apps() if S else [])
         if p == "/api/icon":
-            f = S.icon_file(q.get("name", ""), int(q.get("size", 64))) if S else None
-            if f:
+            name = str(q.get("name", "")).strip()
+            try:
+                size = max(16, min(512, int(q.get("size", 64))))
+            except (TypeError, ValueError):
+                size = 64
+            f = None
+            if S and _icon_name_allowed(name):
+                try:
+                    f = S.icon_file(name, size)
+                except Exception:
+                    f = None
+            if f and _icon_path_allowed(f):
                 return self._file(f)
             return self._file(os.path.join(UI, "img", "app-generic.svg"))
         if p == "/api/windows":
             return self._send(200, S.windows() if S else [])
         if p == "/api/winicon":
-            data = S.window_icon_png(int(q.get("xid", 0))) if S else None
+            xid = str(q.get("xid", "0")).strip()
+            data = None
+            if S and re.fullmatch(r"\d{1,12}", xid):
+                try:
+                    data = S.window_icon_png(int(xid))
+                except Exception:
+                    data = None
             if data:
                 return self._send(200, data, "image/png")
             return self._file(os.path.join(UI, "img", "app-generic.svg"))
         if p == "/api/winthumb":
-            xid = q.get("xid", "0")
-            out = subprocess.run(["import", "-silent", "-window", xid, "-resize", q.get("w", "480") + "x", "jpg:-"],
-                                 capture_output=True, timeout=6).stdout
+            xid = str(q.get("xid", "0")).strip()
+            if not re.fullmatch(r"\d{1,12}", xid):
+                return self._send(400, {"error": "invalid window id"})
+            try:
+                w = max(32, min(1024, int(q.get("w", "480"))))
+            except (TypeError, ValueError):
+                w = 480
+            now = time.time()
+            key = (xid, w)
+            cached = _WINTHUMB_CACHE.get(key)
+            if cached and now - cached[0] < 3.0:
+                return self._send(200, cached[1], "image/jpeg")
+            try:
+                out = subprocess.run(["import", "-silent", "-window", xid, "-resize", "%dx" % w, "jpg:-"],
+                                     capture_output=True, timeout=2).stdout
+            except Exception:
+                out = b""
             if out:
+                if len(_WINTHUMB_CACHE) >= 64:
+                    _WINTHUMB_CACHE.clear()
+                _WINTHUMB_CACHE[key] = (now, out)
                 return self._send(200, out, "image/jpeg")
             return self._send(404, {"error": "no thumb"})
         if p == "/api/workspaces":
@@ -2980,8 +3562,13 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/api/fs/thumb":
             if not get_settings().get("privacyThumbnails", True):
                 return self._send(404, {"error": "Thumbnails are turned off in Privacy settings"})
-            src = safe_path(q.get("path"))
-            key = re.sub(r"[^A-Za-z0-9]", "_", src)[-120:] + "_%d" % int(os.path.getmtime(src))
+            src = thumb_source(q.get("path"))
+            if not src:
+                return self._send(404, {"error": "not found"})
+            try:
+                key = re.sub(r"[^A-Za-z0-9]", "_", src)[-120:] + "_%d" % int(os.path.getmtime(src))
+            except OSError:
+                return self._send(404, {"error": "not found"})
             dst = os.path.join(CACHE, "thumbs", key + ".jpg")
             if not os.path.exists(dst):
                 os.makedirs(os.path.dirname(dst), exist_ok=True)
@@ -3016,7 +3603,7 @@ class Handler(BaseHTTPRequestHandler):
             if os.path.isdir(user_d):
                 items += [{"name": "user:" + f,
                            "url": "/api/wallpaper/preview?name=" + urllib.parse.quote("user:" + f)}
-                          for f in sorted(os.listdir(user_d))]
+                          for f in sorted(os.listdir(user_d)) if _is_image_name(f)]
             return self._send(200, {"items": items, "credits": read_json(os.path.join(d, "credits.json"), [])})
         if p == "/api/wallpaper/preview":
             # A small, cached picture for the Background grid.  This has to be
@@ -3025,7 +3612,7 @@ class Handler(BaseHTTPRequestHandler):
             # that made every user wallpaper look like a broken image.
             name = q.get("name") or ""
             src = wallpaper_file(name)
-            if not os.path.isfile(src):
+            if not src or not os.path.isfile(src):
                 return self._send(404, {"error": "not found"})
             key = re.sub(r"[^A-Za-z0-9]", "_", name)[-100:] + "_%d" % int(os.path.getmtime(src))
             dst = os.path.join(CACHE, "wallpreviews", key + ".jpg")
@@ -3098,7 +3685,8 @@ class Handler(BaseHTTPRequestHandler):
             extra = get_settings().get("backupDir")
             return self._send(200, _backup.list_backups(HOME, extra))
         if p == "/api/updates/check":
-            return self._send(200, _updates.check_updates(sh, sh_rc, force=q.get("refresh") == "1"))
+            return self._send(200, _updates.check_updates(sh, sh_rc, force=q.get("refresh") == "1",
+                                                          settings=get_settings()))
         if p == "/api/updates/info":
             return self._send(200, _updates.channel_info(get_settings()))
         # ---------------------------------------------------------------- i18n / Spaces / Lens / Data Saver / Accessibility
@@ -3182,9 +3770,10 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 import subprocess as _sp
                 r = _sp.run(["ufw", "status"], capture_output=True, text=True)
-                return self._send(200, {"enabled": "Status: active" in r.stdout, "rules": r.stdout})
-            except Exception as e:
-                return self._send(200, {"enabled": False, "error": str(e)})
+                rules = r.stdout if "Status:" in r.stdout else ""
+            except Exception:
+                rules = ""
+            return self._send(200, {"enabled": ufw_enabled(), "rules": rules})
         if p == "/api/update/auto/get":
             timer = sh(["systemctl", "is-enabled", "lumina-auto-updates.timer"], 5).strip()
             enabled = timer == "enabled"
@@ -3347,24 +3936,13 @@ class Handler(BaseHTTPRequestHandler):
             spawn(["nm-connection-editor"])
             return self._send(200, {"ok": True})
         if p == "/api/settings/reset":
-            with _settings_lock:
-                try:
-                    if os.path.exists(SETTINGS_FILE):
-                        os.remove(SETTINGS_FILE)
-                except OSError as e:
-                    return self._send(500, {"ok": False, "error": str(e)})
-            s = get_settings()
-            apply_native_theme(s, dict(DEFAULTS))
-            HUB.emit("settings", s)
-            return self._send(200, {"ok": True, "settings": s})
-        if p == "/api/settings/reset":
             s = set_settings(dict(DEFAULTS))
             return self._send(200, {"ok": True, "settings": s,
                                     "message": "All settings restored to defaults (previous configuration saved as a revision)."})
         if p == "/api/settings/import":
-            raw = b.get("settings")
-            if not isinstance(raw, dict):
-                return self._send(400, {"ok": False, "error": "Import file does not contain settings"})
+            if b.get("format") != "lumina-settings" or not isinstance(b.get("settings"), dict):
+                return self._send(400, {"ok": False, "error": "Expected a LuminaOS settings export"})
+            raw = b["settings"]
             clean = {}
             for key, value in raw.items():
                 if key not in DEFAULTS:
@@ -3581,6 +4159,7 @@ class Handler(BaseHTTPRequestHandler):
                     args += ["password", b["password"]]
                 rc, out = sh_rc(args, 40)
                 return self._send(200, {"ok": rc == 0, "msg": out})
+            globals().get("_NET_CACHE", {}).update(t=0.0, data=None)
             r = net_get()
             HUB.emit("net", r)
             return self._send(200, r)
@@ -3621,7 +4200,10 @@ class Handler(BaseHTTPRequestHandler):
             user = pwd.getpwuid(os.getuid()).pw_name
             if not pam_auth(user, b.get("old", "")):
                 return self._send(200, {"ok": False, "error": "Current password is wrong."})
-            rc, out = sh_rc(priv_prefix() + ["user-passwd", user, str(b.get("new", ""))], 30)
+            new = str(b.get("new", ""))
+            if not _valid_password(new):
+                return self._send(200, {"ok": False, "error": "Enter a valid new password."})
+            rc, out = sh_rc(priv_prefix() + ["user-passwd", user], 30, inp=new + "\n")
             return self._send(200, {"ok": rc == 0, "error": "" if rc == 0 else out})
         if p == "/api/notify":
             return self._send(200, notify(b.get("title", ""), b.get("body", ""), b.get("icon", ""), b.get("app", "LuminaOS")))
@@ -3648,12 +4230,18 @@ class Handler(BaseHTTPRequestHandler):
             set_settings({"focusUntil": time.time() + minutes * 60})
             return self._send(200, {"ok": True, "until": get_settings().get("focusUntil")})
         if p == "/api/notifications/clear":
+            global _notifs
             with _notif_lock:
+                if not isinstance(_notifs, list):
+                    _notifs = []
                 if b.get("id"):
-                    _notifs[:] = [n for n in _notifs if n["id"] != b["id"]]
+                    _notifs[:] = [n for n in _notifs if isinstance(n, dict) and n.get("id") != b["id"]]
                 else:
                     _notifs.clear()
-                write_json(NOTIF_FILE, _notifs)
+                try:
+                    write_json(NOTIF_FILE, _notifs)
+                except Exception:
+                    pass
             HUB.emit("notifications-changed", None)
             return self._send(200, {"ok": True})
         if p == "/api/snip":
@@ -3857,8 +4445,7 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/api/firewall/toggle":
             on = bool(b.get("on", True))
             rc, out = sh_rc(priv_prefix() + ["firewall-enable" if on else "firewall-disable"], 45)
-            fw = sh(["ufw", "status"], 5)
-            actual = "Status: active" in fw
+            actual = ufw_enabled()
             ok = (rc == 0 and actual == on)
             return self._send(200 if ok else 400, {
                 "ok": ok, "enabled": actual, "effective": actual, "requested": on,
@@ -3926,9 +4513,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"ok": False, "error": "Use lowercase letters, digits, _ or - (max 32)."})
             if name in ("root", "lumina"):
                 return self._send(200, {"ok": False, "error": "That account name is reserved."})
-            if not password:
+            if not _valid_password(password):
                 return self._send(200, {"ok": False, "error": "A password is required."})
-            rc, out = sh_rc(priv_prefix() + ["user-add", name, full, password], 60)
+            rc, out = sh_rc(priv_prefix() + ["user-add", name, full], 60, inp=password + "\n")
             return self._send(200, {"ok": rc == 0, "msg": out, "error": "" if rc == 0 else out})
         if p == "/api/users/remove":
             name = str(b.get("name", "")).strip()
@@ -3941,9 +4528,17 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/api/users/password":
             name = str(b.get("name", "")).strip()
             password = str(b.get("password", ""))
-            if not re.fullmatch(r"[a-z_][a-z0-9_-]{0,31}", name) or not password:
+            if not re.fullmatch(r"[a-z_][a-z0-9_-]{0,31}", name) or not _valid_password(password):
                 return self._send(200, {"ok": False, "error": "Enter a valid username and password."})
-            rc, out = sh_rc(priv_prefix() + ["user-passwd", name, password], 30)
+            if name == "root":
+                return self._send(200, {"ok": False, "error": "The root account cannot be changed here."})
+            try:
+                uid = pwd.getpwnam(name).pw_uid
+            except KeyError:
+                return self._send(200, {"ok": False, "error": "User not found."})
+            if uid < 1000:
+                return self._send(200, {"ok": False, "error": "System accounts cannot be changed here."})
+            rc, out = sh_rc(priv_prefix() + ["user-passwd", name], 30, inp=password + "\n")
             return self._send(200, {"ok": rc == 0, "msg": out, "error": "" if rc == 0 else out})
         # ---------------------------------------------------------------- printers (5.8)
         if p == "/api/printers/add":
@@ -3992,15 +4587,6 @@ class Handler(BaseHTTPRequestHandler):
             if restored is None:
                 return self._send(404, {"ok": False, "error": "Revision not found"})
             return self._send(200, {"ok": True, "settings": restored, "restoredFrom": rev})
-        if p == "/api/settings/import":
-            if b.get("format") != "lumina-settings" or not isinstance(b.get("settings"), dict):
-                return self._send(400, {"ok": False, "error": "Expected a LuminaOS settings export"})
-            clean = {k: v for k, v in b["settings"].items() if k in DEFAULTS}
-            try:
-                applied = set_settings(clean)
-            except ValueError as e:
-                return self._send(400, {"ok": False, "error": str(e)})
-            return self._send(200, {"ok": True, "settings": applied, "applied": sorted(clean)})
         if p == "/api/rescue/interface":
             patch = _rescue.interface_recovery(CONF_DIR)
             s = set_settings(patch)
@@ -4071,11 +4657,18 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, {"ok": True, "settings": s, "report": _ds.report(s, sh)})
         if p == "/api/accessibility/keyboard":
             layout = str(b.get("layout") or "us,pk").strip()
-            if layout not in ("us", "us,pk", "pk", "us,ur"):
+            if layout == "us,ur":
+                layout = "us,pk"  # xkb has no 'ur' symbols on this image; use the Urdu/Pakistan layout
+            if layout not in ("us", "us,pk", "pk"):
                 return self._send(400, {"ok": False, "error": "Unsupported keyboard layout"})
             if not shutil.which("setxkbmap"):
                 return self._send(400, {"ok": False, "error": "setxkbmap is not installed"})
             rc, out = sh_rc(["setxkbmap", "-layout", layout, "-option", "grp:alt_shift_toggle"], 10)
+            if rc == 0:
+                try:
+                    set_settings({"keyboardLayout": layout})
+                except Exception:
+                    pass
             return self._send(200 if rc == 0 else 400, {"ok": rc == 0, "layout": layout, "msg": out,
                                                         "toggle": "Alt+Shift"})
         if p == "/api/accessibility/onboard":
@@ -4138,7 +4731,7 @@ CLIP_DIR = os.path.join(CACHE, "clipboard")
 CLIP_FILE = os.path.join(CLIP_DIR, "history")
 CLIP_MAX = 100
 CLIP_MAX_ENTRY = 8 * 1024  # cap a single entry at 8 KB (one huge copy must not fill the file)
-CLIP_POLL = 1.5            # seconds between clipboard checks
+CLIP_POLL = 5.0            # seconds between clipboard checks (was 1.5: ~1% of a core idle)
 os.makedirs(CLIP_DIR, exist_ok=True)
 if not os.path.exists(CLIP_FILE):
     with open(CLIP_FILE, "w") as f:
@@ -4260,18 +4853,33 @@ def _clipboard_watcher():
 
 # ----------------------------------------------------------------- clipboard history end
 def audio_inputs():
-    """List PulseAudio/PipeWire input sources."""
-    try:
-        import subprocess as _sp
-        r = _sp.run(["pactl", "list", "short", "sources"], capture_output=True, text=True)
-        srcs = []
-        for line in r.stdout.splitlines():
+    """List PulseAudio/PipeWire input sources (Description names, monitors excluded)."""
+    out = sh(["pactl", "list", "short", "sources"], 6)
+    desc = sh(["pactl", "list", "sources"], 6)
+    names = {}
+    cur, buf = None, []
+    for line in desc.splitlines():
+        s = line.strip()
+        if s.startswith("Name:"):
+            if cur:
+                names[cur] = " ".join(buf).strip() or cur
+            cur = s.split(":", 1)[1].strip()
+            buf = []
+        elif cur and s.startswith("Description:"):
+            buf.append(s.split(":", 1)[1].strip())
+    if cur:
+        names[cur] = " ".join(buf).strip() or cur
+    srcs = []
+    for line in out.splitlines():
+        parts = line.split("\t")
+        if len(parts) < 2:
             parts = line.split()
-            if len(parts) >= 2:
-                srcs.append({"name": parts[1], "description": parts[0]})
-        return srcs
-    except Exception:
-        return []
+        if len(parts) >= 2:
+            name = parts[1]
+            if name.endswith(".monitor"):
+                continue
+            srcs.append({"name": name, "description": names.get(name, name)})
+    return srcs
 
 
 OPS = _ops_mod.OperationManager(state_file=os.path.join(CACHE, "operations.json"))
@@ -4391,4 +4999,13 @@ def serve(shell, port=None):
     # clipboard history recorder (nothing else ever recorded entries)
     if int(os.environ.get("LUMINA_CLIPBOARD", "1")):
         threading.Thread(target=_clipboard_watcher, daemon=True).start()
+
+    def _audit_flusher():
+        while True:
+            time.sleep(2.0)
+            _audit_flush()
+
+    threading.Thread(target=_audit_flusher, daemon=True).start()
+    threading.Thread(target=apply_saved_display, daemon=True).start()
+    threading.Thread(target=apply_saved_keyboard, daemon=True).start()
     return srv

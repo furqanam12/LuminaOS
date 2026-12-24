@@ -25,11 +25,12 @@ TREE = ast.parse(API.read_text(encoding="utf-8"), filename=str(API))
 FUNCTIONS = {
     "performance_patch", "read_json", "write_json", "get_settings", "set_settings",
     "wallpaper_file", "cpu_load", "stats", "apply_window_shadows", "_effective_motion",
+    "_inside_dir", "_is_image_name",
 }
 GLOBALS = {
     "DEFAULTS", "PERFORMANCE_PRESETS", "PERFORMANCE_KEYS", "BOOL_PERF_KEYS", "MOTION_LEVELS",
     "_MOTION_RANK", "_settings_lock", "_shadow_lock", "_stats_lock", "_stats_cache",
-    "_stats_time", "_cpu_previous", "_prev_io",
+    "_stats_time", "_cpu_previous", "_prev_io", "IMAGE_EXTS",
 }
 SELECTED = [n for n in TREE.body if
             isinstance(n, ast.FunctionDef) and n.name in FUNCTIONS or
@@ -221,14 +222,19 @@ class PerformanceTests(unittest.TestCase):
         self.settings({"wallpaper": "saved.jpg"})
 
     def test_user_wallpaper_paths_stay_inside_their_folder(self):
-        """wallpaper_file: user: names cannot climb out of the wallpaper folder."""
+        """wallpaper_file: only bundled names and user: wallpapers are allowed."""
         wf = self.api["wallpaper_file"]
         base = (self.home / ".local/share/lumina/wallpapers").resolve()
         self.assertEqual(Path(wf("user:shot.jpg")), base / "shot.jpg")
-        self.assertEqual(Path(wf("user:../../etc/passwd")), base)
+        # Traversal, absolute paths and non-images are rejected outright.
+        self.assertEqual(wf("user:../../etc/passwd"), "")
+        self.assertEqual(wf("user:/etc/passwd"), "")
+        self.assertEqual(wf("user:notes.txt"), "")
+        self.assertEqual(wf("notes.txt"), "")
+        self.assertEqual(wf("../../etc/passwd"), "")
         posix_abs = "/tmp/pic.jpg" if os.name == "posix" else os.path.abspath("pic.jpg")
-        self.assertEqual(wf(posix_abs), posix_abs)
-        self.assertEqual(wf("aurora.jpg"), str(self.ui / "img" / "wallpapers" / "aurora.jpg"))
+        self.assertEqual(wf(posix_abs), "")
+        self.assertEqual(wf("aurora.jpg"), os.path.realpath(str(self.ui / "img" / "wallpapers" / "aurora.jpg")))
 
     def test_json_atomic_replace_and_malformed_fallback(self):
         """read_json/write_json: round-trip and corrupt/missing-file defaults."""

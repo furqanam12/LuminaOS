@@ -21,6 +21,8 @@ import hmac
 import os
 import re
 import secrets
+import shutil
+import subprocess
 import sys
 import tempfile
 import threading
@@ -70,6 +72,7 @@ class BaseApiTests(unittest.TestCase):
         cls.tmp = tempfile.TemporaryDirectory(prefix="lumina-sec-")
         ns = {
             "os": os, "time": time, "threading": threading, "hmac": hmac,
+            "hashlib": __import__("hashlib"), "re": re,
             "secrets": secrets, "json": __import__("json"),
             "CACHE": cls.tmp.name,
             "TOKEN_FILE": os.path.join(cls.tmp.name, "api-token"),
@@ -81,12 +84,21 @@ class BaseApiTests(unittest.TestCase):
                             "asset": {"max_requests": 1200, "window_secs": 10}},
             "_rate_state": {}, "_rate_lock": threading.Lock(),
             "AUDIT_FILE": os.path.join(cls.tmp.name, "audit.log"),
+            "AUDIT_MAX_BYTES": 512 * 1024,
+            "_AUDIT_LOCK": threading.Lock(), "_AUDIT_BUF": [],
+            "_AUDIT_FLUSH_AT": 16, "_AUDIT_FLUSH_SECS": 2.0, "_AUDIT_LAST": 0.0,
             "HOME": cls.tmp.name,
+            "UI": os.path.join(cls.tmp.name, "ui"),
+            "UFW_CONF": os.path.join(cls.tmp.name, "ufw.conf"),
             # priv probe replaced in individual tests
             "sh_rc": lambda cmd, timeout=8, inp=None: (1, "denied"),
         }
-        exec(extract({"api_token", "ensure_token", "token_ok", "rate_check",
-                      "audit_log", "safe_path", "priv_prefix",
+        exec(extract({"api_token", "ensure_token", "token_ok", "rate_check", "rate_key",
+                      "audit_log", "_audit_flush", "safe_path", "priv_prefix",
+                      "wallpaper_file", "_inside_dir", "_is_image_name", "thumb_source",
+                      "_icon_roots", "_icon_name_allowed", "_icon_path_allowed",
+                      "_valid_password", "ufw_enabled",
+                      "IMAGE_EXTS", "ICON_ROOTS",
                       "gpu_renderer", "display_get", "net_get",
                       "PORT", "ALLOWED_HOSTS", "ALLOWED_ORIGINS"}), ns)
         cls.api = ns
@@ -110,6 +122,41 @@ class TokenTests(BaseApiTests):
         self.assertFalse(self.api["token_ok"](bad))
         self.assertFalse(self.api["token_ok"](none))
 
+    def test_token_ok_fails_closed_without_token(self):
+        # A missing/unreadable token file must refuse requests, never open them.
+        try:
+            os.unlink(self.api["TOKEN_FILE"])
+        except OSError:
+            pass
+        anyhdr = types.SimpleNamespace(get=lambda k, d=None: "anything")
+        self.assertFalse(self.api["token_ok"](anyhdr))
+        self.assertFalse(self.api["token_ok"]({}))
+        self.api["ensure_token"](rotate=True)
+
+    def test_token_ok_non_ascii_header_is_false(self):
+        # hmac.compare_digest on str raises TypeError for non-ASCII; bytes compare must not.
+        tok = self.api["ensure_token"]()
+        hdr = types.SimpleNamespace(get=lambda k, d=None: "t\u00f6k\u00e9n-\u00fcnicode")
+        self.assertFalse(self.api["token_ok"](hdr))
+        good = types.SimpleNamespace(get=lambda k, d=None: tok)
+        self.assertTrue(self.api["token_ok"](good))
+
+    def test_ensure_token_fallback_is_0600(self):
+        # If the atomic replace fails, the fallback write must still be 0600.
+        with patch.object(os, "replace", side_effect=OSError("cross-device")):
+            tok = self.api["ensure_token"](rotate=True)
+        self.assertTrue(tok)
+        self.assertEqual(self.api["api_token"](), tok)
+        if os.name == "posix":
+            self.assertEqual(os.stat(self.api["TOKEN_FILE"]).st_mode & 0o777, 0o600)
+        self.api["ensure_token"](rotate=True)
+
+    def test_ensure_token_fails_closed_when_write_fails(self):
+        with patch.object(os, "open", side_effect=OSError("read-only cache")):
+            with self.assertRaises(OSError):
+                self.api["ensure_token"](rotate=True)
+        self.api["ensure_token"](rotate=True)
+
 
 class OriginPolicyTests(BaseApiTests):
     """Handler._origin_allowed / _cors_headers / _token_ok, bound to a stub."""
@@ -117,7 +164,7 @@ class OriginPolicyTests(BaseApiTests):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        exec(extract_handler_methods({"_origin_allowed", "_cors_headers", "_token_ok"}), cls.api)
+        exec(extract_handler_methods({"_origin_allowed", "_cors_headers", "_token_ok", "_rate_key"}), cls.api)
         # bind the extracted methods to a stub namespace; staticmethod so the
         # test instance is not passed as the first argument
         cls.origin_allowed = staticmethod(
@@ -170,6 +217,17 @@ class OriginPolicyTests(BaseApiTests):
         self.assertTrue(self.token_ok_q(h, {"token": tok}))
         self.assertFalse(self.token_ok_q(h, {"token": "nope"}))
 
+    def test_rate_key_separates_authenticated_and_anonymous(self):
+        tok = self.api["ensure_token"]()
+        stub = lambda headers: types.SimpleNamespace(
+            headers=headers, client_address=("127.0.0.1", 1234))
+        authed = self.api["_rate_key"](stub({"X-Lumina-Token": tok}), None)
+        anon = self.api["_rate_key"](stub({}), None)
+        self.assertTrue(authed.startswith("token:"))
+        self.assertTrue(anon.startswith("ip:"))
+        self.assertNotEqual(authed, anon)
+        self.assertNotIn(tok, authed)  # key is a digest, not the raw token
+
 
 class RateLimitTests(BaseApiTests):
     def test_rate_limit_kicks_in(self):
@@ -186,6 +244,16 @@ class RateLimitTests(BaseApiTests):
         allowed = sum(1 for _ in range(600) if self.api["rate_check"](ip, "asset"))
         self.assertEqual(allowed, 600)
         self.assertTrue(self.api["rate_check"](ip, "default"))
+
+    def test_unauthenticated_client_cannot_exhaust_ui_budget(self):
+        # All local clients share 127.0.0.1: the anonymous bucket can be
+        # exhausted, but the authenticated session keeps its own budget.
+        anon = self.api["rate_key"](None, "127.0.0.1")
+        authed = self.api["rate_key"]("session-token", "127.0.0.1")
+        self.assertEqual(sum(1 for _ in range(61) if self.api["rate_check"](anon, "default")), 60)
+        self.assertFalse(self.api["rate_check"](anon, "default"))
+        self.assertTrue(self.api["rate_check"](authed, "default"))
+        self.assertTrue(self.api["rate_check"](authed, "mutating"))
 
 
 class PrivPrefixTests(BaseApiTests):
@@ -213,6 +281,187 @@ class SafePathTests(BaseApiTests):
             self.assertEqual(self.api["safe_path"]("~/x").lower(),
                              os.path.join(self.tmp.name, "x").lower())
         self.assertTrue(os.path.isabs(self.api["safe_path"]("rel")))
+
+
+class AssetConfinementTests(BaseApiTests):
+    """P0-3: tokenless GET asset routes must never read arbitrary files."""
+
+    def test_wallpaper_file_rejects_absolute_traversal_and_non_images(self):
+        wf = self.api["wallpaper_file"]
+        ui_wall = os.path.realpath(os.path.join(self.api["UI"], "img", "wallpapers"))
+        user_wall = os.path.realpath(os.path.join(self.api["HOME"], ".local", "share", "lumina", "wallpapers"))
+        self.assertEqual(wf("/etc/passwd"), "")
+        self.assertEqual(wf("/etc/passwd.jpg"), "")
+        self.assertEqual(wf("../../etc/passwd"), "")
+        self.assertEqual(wf("user:../../etc/passwd"), "")
+        self.assertEqual(wf("user:/etc/passwd"), "")
+        self.assertEqual(wf("user:notes.txt"), "")
+        self.assertEqual(wf("notes.txt"), "")
+        self.assertEqual(wf(""), "")
+        self.assertEqual(wf("aurora.jpg"), os.path.join(ui_wall, "aurora.jpg"))
+        self.assertEqual(wf("user:shot.jpg"), os.path.join(user_wall, "shot.jpg"))
+
+    def test_icon_route_theme_icons_only(self):
+        allowed = self.api["_icon_name_allowed"]
+        path_ok = self.api["_icon_path_allowed"]
+        self.assertFalse(allowed("/etc/passwd"))
+        self.assertFalse(allowed("/home/user/.cache/lumina/api-token"))
+        self.assertFalse(allowed("../../etc/passwd"))
+        self.assertFalse(allowed("a/b"))
+        self.assertFalse(allowed(""))
+        self.assertTrue(allowed("utilities-terminal"))
+        self.assertTrue(allowed("org.gnome.Terminal"))
+        self.assertTrue(allowed("/usr/share/icons/Adwaita/16x16/apps/x.png"))
+        self.assertFalse(path_ok("/etc/passwd"))
+        self.assertFalse(path_ok("/home/user/.cache/lumina/api-token"))
+        self.assertTrue(path_ok(os.path.join(self.api["HOME"], ".local", "share", "icons", "x.png")))
+
+    def test_fs_thumb_only_images_under_home(self):
+        home = self.api["HOME"]
+        os.makedirs(home, exist_ok=True)
+        img = os.path.join(home, "picture.jpg")
+        txt = os.path.join(home, "notes.txt")
+        with open(img, "wb") as f:
+            f.write(b"x")
+        with open(txt, "w") as f:
+            f.write("x")
+        ts = self.api["thumb_source"]
+        self.assertEqual(ts(img), os.path.realpath(img))
+        self.assertEqual(ts(txt), "")
+        self.assertEqual(ts("/etc/passwd"), "")
+        self.assertEqual(ts("/etc/passwd.jpg"), "")
+        self.assertEqual(ts(os.path.join(home, "..", "outside.jpg")), "")
+        self.assertEqual(ts(""), "")
+
+    def test_open_get_asset_routes_confined_in_source(self):
+        m = re.search(r"OPEN_GET = frozenset\(\((.*?)\)\)", API_SRC, re.S)
+        items = re.findall(r'"(/[^"]+)"', m.group(1))
+        self.assertNotIn("/api/winthumb", items)
+        self.assertIn("/api/fs/thumb", items)
+        self.assertIn("/api/wallpaper/file", items)
+        # winthumb requires the token and accepts digits only
+        self.assertIn('re.fullmatch(r"\\d{1,12}", xid)', API_SRC)
+        # fs/thumb resolves through thumb_source (home + image only)
+        self.assertIn('src = thumb_source(q.get("path"))', API_SRC)
+        # wallpaper routes resolve through the confined wallpaper_file
+        self.assertIn('if os.path.isabs(name) or "/" in name', API_SRC)
+        # icon route validates name and resolved path
+        self.assertIn("_icon_name_allowed(name)", API_SRC)
+        self.assertIn("_icon_path_allowed(f)", API_SRC)
+
+
+class HelperHardeningTests(BaseApiTests):
+    def test_ufw_enabled_reads_conf(self):
+        conf = self.api["UFW_CONF"]
+        with open(conf, "w") as f:
+            f.write("ENABLED=yes\n")
+        self.assertTrue(self.api["ufw_enabled"]())
+        with open(conf, "w") as f:
+            f.write('ENABLED="no"\n')
+        self.assertFalse(self.api["ufw_enabled"]())
+        os.unlink(conf)
+        self.assertFalse(self.api["ufw_enabled"]())
+
+    def test_valid_password(self):
+        vp = self.api["_valid_password"]
+        self.assertTrue(vp("correct horse battery staple"))
+        self.assertFalse(vp(""))
+        self.assertFalse(vp("line\nbreak"))
+        self.assertFalse(vp("carriage\rreturn"))
+        self.assertFalse(vp("nul\x00byte"))
+        self.assertFalse(vp("x" * 300))
+
+    def test_audit_rotation_chmods_rotated_file(self):
+        audit = self.api["AUDIT_FILE"]
+        old_max = self.api["AUDIT_MAX_BYTES"]
+        try:
+            with open(audit, "w") as f:
+                f.write("x" * 100)
+            if os.name == "posix":
+                os.chmod(audit, 0o664)
+            self.api["AUDIT_MAX_BYTES"] = 10
+            self.api["_AUDIT_BUF"].append("line\n")
+            self.api["_audit_flush"]()
+            self.assertTrue(os.path.exists(audit + ".1"))
+            if os.name == "posix":
+                self.assertEqual(os.stat(audit + ".1").st_mode & 0o777, 0o600)
+                self.assertEqual(os.stat(audit).st_mode & 0o777, 0o600)
+        finally:
+            self.api["AUDIT_MAX_BYTES"] = old_max
+            for p in (audit, audit + ".1"):
+                try:
+                    os.unlink(p)
+                except OSError:
+                    pass
+
+
+class SecurityHardeningContractTests(unittest.TestCase):
+    def test_pkg_rejects_option_injection_and_uses_double_dash(self):
+        self.assertIn('""|-*|=*', PKG)
+        self.assertIn('$APT install --no-install-recommends -- "$@"', PKG)
+        self.assertIn('$APT remove -- "$@"', PKG)
+        self.assertIn('flatpak install --system -y --noninteractive flathub -- "$@"', PKG)
+        self.assertIn('flatpak uninstall --system -y --noninteractive -- "$@"', PKG)
+        self.assertIn('$APT install -t kali-rolling -- "$@"', PKG)
+        # passwords arrive on stdin, never argv
+        self.assertIn('IFS= read -r pass', PKG)
+        self.assertNotIn('pass="${3:-}"', PKG)
+        self.assertNotIn('pass="${2:-}"', PKG)
+        self.assertIn('[ "$name" != "root" ]', PKG)
+        self.assertIn('"$uid" -ge 1000', PKG)
+        # API regex rejects leading '-'
+        self.assertIn('r"[a-zA-Z0-9][a-zA-Z0-9.+_-]*"', API_SRC)
+        self.assertNotIn('r"[a-zA-Z0-9.+_-]+"', API_SRC)
+
+    def test_passwords_not_in_privileged_argv(self):
+        self.assertNotIn('["user-passwd", user, str(b.get("new", ""))]', API_SRC)
+        self.assertNotIn('["user-passwd", name, password]', API_SRC)
+        self.assertNotIn('["user-add", name, full, password]', API_SRC)
+        self.assertIn('["user-passwd", user], 30, inp=new + "\\n"', API_SRC)
+        self.assertIn('["user-passwd", name], 30, inp=password + "\\n"', API_SRC)
+        self.assertIn('["user-add", name, full], 60, inp=password + "\\n"', API_SRC)
+        # account management uses the strict auth bucket
+        bucket_line = API_SRC.split('bucket = "auth"', 1)[1].split("else", 1)[0]
+        self.assertIn('"/api/users/password"', bucket_line)
+        # root/system accounts refused
+        self.assertIn('if name == "root":', API_SRC)
+        self.assertIn('if uid < 1000:', API_SRC)
+
+    def test_ctl_token_not_in_argv(self):
+        self.assertIn("-K -", CTL)
+        self.assertIn("X-Lumina-Token", CTL)
+        self.assertNotIn("-H X-Lumina-Token:$TOK", CTL)
+        self.assertNotIn("$HDR", CTL)
+
+    def test_auto_updates_pipefail(self):
+        unit = (ROOT / "src/libexec/lumina-auto-updates.service").read_text(encoding="utf-8")
+        self.assertIn("pipefail", unit)
+        self.assertIn("/bin/bash -eo pipefail -c", unit)
+
+    def test_backup_private_and_narrow_scope(self):
+        bk = (ROOT / "src/lib/lumina/backup.py").read_text(encoding="utf-8")
+        self.assertIn("os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)", bk)
+        self.assertIn("os.chmod(dest, 0o600)", bk)
+        self.assertIn('".config/lumina"', bk)
+        self.assertIn('".config/xfce4"', bk)
+        self.assertNotIn('(".config", ".local/share/lumina")', bk)
+        self.assertNotIn('".config/", ".local/share/lumina/"', bk)
+        self.assertIn('"chromium"', bk)
+
+    def test_single_settings_import_route(self):
+        self.assertEqual(API_SRC.count('if p == "/api/settings/import":'), 1)
+        m = re.search(r'if p == "/api/settings/import":(.*?)if p == ', API_SRC, re.S)
+        self.assertIn("key not in DEFAULTS", m.group(1))
+
+    def test_pkg_valid_rejects_leading_dash_live(self):
+        sh = shutil.which("sh")
+        if not sh:
+            self.skipTest("sh not available")
+        script = (ROOT / "src/libexec/lumina-pkg").as_posix()
+        for args in (["install", "--help"], ["flatpak-install", "-y"], ["install", "=foo"]):
+            r = subprocess.run([sh, script] + args, capture_output=True, text=True, timeout=10)
+            self.assertEqual(r.returncode, 2, args)
+            self.assertIn("invalid package", r.stdout + r.stderr)
 
 
 class ClipboardTests(BaseApiTests):
@@ -315,8 +564,9 @@ class AutoUpdatesTests(unittest.TestCase):
         m = re.search(r"ExecStart=(.+)", unit)
         self.assertTrue(m)
         # ExecStart must be wrapped in a shell: systemd would otherwise pass
-        # && and | to apt-get as literal arguments
-        self.assertIn("/bin/sh -c", m.group(1))
+        # && and | to apt-get as literal arguments.  The pipeline needs
+        # pipefail (bash; dash has no pipefail) so a failed apt-get fails the unit.
+        self.assertIn("/bin/bash -eo pipefail -c", m.group(1))
         self.assertIn("network-online.target", unit)
 
     def test_units_installed_and_timer_enabled(self):
@@ -432,10 +682,11 @@ class SourceContractTests(unittest.TestCase):
         self.assertIn("def _browser_same_origin(self):", API_SRC)
         self.assertIn("Sec-Fetch-Site", API_SRC)
         self.assertIn("Referer", API_SRC)
-        m = re.search(r"if not self\._token_ok\(q\):(.*?)return self\._send\(401", API_SRC, re.S)
+        m = re.search(r"if not authed:(.*?)return self\._send\(401", API_SRC, re.S)
         self.assertTrue(m, "do_GET token gate not found")
         self.assertIn("_browser_same_origin()", m.group(1))
         self.assertIn('p != "/api/health"', m.group(1))
+        self.assertIn("authed = self._token_ok(q)", API_SRC)
 
     def test_serve_rotates_token_and_avoids_port_collision(self):
         m = re.search(r"def serve\(shell, port=None\):(.*?)(?=\n\ndef |\Z)", API_SRC, re.S)

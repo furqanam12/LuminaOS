@@ -28,8 +28,13 @@ MAX_EXPANDED_BYTES = 16 * 1024 ** 3  # 16 GiB safety cap
 MIN_FREE_MARGIN = 64 * 1024 ** 2
 
 # scope key -> (label, tuple of home-relative directories)
+# "settings" is an explicit allow-list of Lumina/desktop preference folders:
+# never all of ~/.config (browser profiles, cookies and login databases live
+# there and must not be archived).
 SCOPES = {
-    "settings": ("Settings & app preferences (~/.config and Lumina data)", (".config", ".local/share/lumina")),
+    "settings": ("Settings & app preferences (~/.config/lumina, xfce4, gtk-3.0, autostart, dconf and Lumina data)",
+                 (".config/lumina", ".config/xfce4", ".config/gtk-3.0", ".config/autostart",
+                  ".config/dconf", ".local/share/lumina")),
     "documents": ("Documents (~/Documents)", ("Documents",)),
     "pictures": ("Pictures (~/Pictures)", ("Pictures",)),
     "desktop": ("Desktop files (~/Desktop)", ("Desktop",)),
@@ -37,10 +42,13 @@ SCOPES = {
 
 # Restore may ONLY write below these home-relative prefixes.
 ALLOWED_RESTORE_PREFIXES = (
-    ".config/", ".local/share/lumina/", "Documents/", "Pictures/", "Desktop/",
+    ".config/lumina/", ".config/xfce4/", ".config/gtk-3.0/", ".config/autostart/",
+    ".config/dconf/", ".local/share/lumina/", "Documents/", "Pictures/", "Desktop/",
 )
 
-EXCLUDED_DIR_NAMES = {".cache", "Cache", "cache", "Trash", ".Trash-1000", "__pycache__", ".git"}
+EXCLUDED_DIR_NAMES = {".cache", "Cache", "cache", "Trash", ".Trash-1000", "__pycache__", ".git",
+                      "chromium", "google-chrome", "mozilla", "firefox", "BraveSoftware",
+                      "vivaldi", "opera"}
 SECRET_FILENAMES = {"nous.key", "api-token", "nous-portal.key"}
 # Also exclude ai secret config from ~/.config/lumina
 EXCLUDED_REL_PATHS = {".config/lumina/nous.key", ".config/lumina/config.json"}
@@ -248,7 +256,8 @@ def create_backup(dest=None, scopes=None, progress=None, cancel_event=None, home
                 progress(done_bytes, total_bytes or 1)
 
         try:
-            with tarfile.open(tmp, "w:gz", compresslevel=6) as tf:
+            fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+            with os.fdopen(fd, "wb") as raw, tarfile.open(fileobj=raw, mode="w:gz", compresslevel=6) as tf:
                 minfo = tarfile.TarInfo(MANIFEST_NAME)
                 minfo.size = len(manifest_bytes)
                 minfo.mtime = int(time.time())
@@ -297,6 +306,8 @@ def create_backup(dest=None, scopes=None, progress=None, cancel_event=None, home
 
         # Atomic finalize only after tar closed cleanly.
         os.replace(tmp, dest)
+        if os.name == "posix":
+            os.chmod(dest, 0o600)
         final_size = os.path.getsize(dest)
         manifest["archive_bytes"] = final_size
         manifest["files"] = written_files

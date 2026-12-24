@@ -5,11 +5,18 @@
 # greeter) so locking works even if lumina-shell has crashed or is restarting.
 # It is also invoked by xss-lock on screen blank and suspend.
 TOK="$(cat "$HOME/.cache/lumina/api-token" 2>/dev/null)"
-HDR=""
-[ -n "$TOK" ] && HDR="-H X-Lumina-Token:$TOK"
 PORT="${LUMINA_PORT:-$(cat "$HOME/.cache/lumina/api-port" 2>/dev/null || echo 7700)}"
 case "$PORT" in *[!0-9]*|"") PORT=7700 ;; esac
 BASE="http://127.0.0.1:$PORT"
+# Pass the token header through curl's stdin config (-K -) so the secret never
+# appears in /proc/<pid>/cmdline while the request runs.
+api_post() {
+  if [ -n "$TOK" ]; then
+    printf 'header = "X-Lumina-Token: %s"\n' "$TOK" | curl -s -m 3 -K - -X POST -H 'Content-Type: application/json' -d "$1" "$BASE$2" >/dev/null
+  else
+    curl -s -m 3 -X POST -H 'Content-Type: application/json' -d "$1" "$BASE$2" >/dev/null
+  fi
+}
 cmd="${1:-start}"; arg="${2:-}"
 case "$cmd" in
   lock)
@@ -22,7 +29,6 @@ case "$cmd" in
   files|settings|taskmgr|store|notepad|calculator|about|welcome|setup|compat|rescue|updates) exec lumina-app "$cmd" ;;
   check) exec lumina-app check ;;
   terminal) exec x-terminal-emulator ;;
-  snip) exec curl -s -m 3 -X POST -H 'Content-Type: application/json' $HDR -d "{\"mode\":\"${arg:-region}\"}" $BASE/api/snip >/dev/null ;;
+  snip) api_post "{\"mode\":\"${arg:-region}\"}" /api/snip ;;
 esac
-curl -s -m 3 -X POST -H 'Content-Type: application/json' $HDR \
-  -d "{\"cmd\":\"$cmd\",\"arg\":\"$arg\"}" $BASE/api/ui >/dev/null
+api_post "{\"cmd\":\"$cmd\",\"arg\":\"$arg\"}" /api/ui

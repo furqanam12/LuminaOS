@@ -4,7 +4,7 @@
 set -e
 export DEBIAN_FRONTEND=noninteractive
 APT="apt-get -y -o Dpkg::Progress-Fancy=0 -o APT::Status-Fd=1 -o Dpkg::Use-Pty=0"
-valid() { for p in "$@"; do case "$p" in *[!a-zA-Z0-9.+_:-]*) echo "invalid package: $p"; exit 2;; esac; done; }
+valid() { for p in "$@"; do case "$p" in ""|-*|=*|*[!a-zA-Z0-9.+_:-]*) echo "invalid package: $p"; exit 2;; esac; done; }
 online() { getent hosts deb.debian.org >/dev/null 2>&1 || getent hosts flathub.org >/dev/null 2>&1 || getent hosts http.kali.org >/dev/null 2>&1 || getent hosts repo.waydro.id >/dev/null 2>&1; }
 
 cmd="$1"; shift || true
@@ -81,7 +81,7 @@ case "$cmd" in
     online || { echo "No internet connection"; exit 3; }
     log_history "install start $*"
     apt-get update -o APT::Status-Fd=1 || true
-    $APT install --no-install-recommends "$@"
+    $APT install --no-install-recommends -- "$@"
     log_history "install done $*" ;;
     
   remove)
@@ -89,7 +89,7 @@ case "$cmd" in
     [ "$#" -gt 0 ] || { echo "usage: lumina-pkg remove <package>..."; exit 1; }
     guard_core "$@"
     log_history "remove start $*"
-    $APT remove "$@"
+    $APT remove -- "$@"
     log_history "remove done $*" ;;
     
   recover)
@@ -107,7 +107,7 @@ case "$cmd" in
     case "$f" in
       *.deb)
         apt-get update -o APT::Status-Fd=1 || true
-        $APT install "$f" ;;
+        $APT install -- "$f" ;;
       *.flatpakref)
         command -v flatpak >/dev/null || { apt-get update; $APT install flatpak; }
         flatpak remote-add --system --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo || true
@@ -164,10 +164,10 @@ case "$cmd" in
     log_history "flatpak-install $*"
     command -v flatpak >/dev/null || { apt-get update; $APT install flatpak; }
     flatpak remote-add --system --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo || true
-    flatpak install --system -y --noninteractive flathub "$@" ;;
+    flatpak install --system -y --noninteractive flathub -- "$@" ;;
     
   flatpak-remove)
-    valid "$@"; log_history "flatpak-remove $*"; flatpak uninstall --system -y --noninteractive "$@" ;;
+    valid "$@"; log_history "flatpak-remove $*"; flatpak uninstall --system -y --noninteractive -- "$@" ;;
     
   flatpak-setup)
     online || { echo "No internet connection"; exit 3; }
@@ -222,7 +222,7 @@ EOF
     valid "$@"
     online || { echo "No internet connection"; exit 3; }
     apt-get update -o APT::Status-Fd=1 || true
-    $APT install -t kali-rolling "$@" 2>/dev/null || $APT install "$@" ;;
+    $APT install -t kali-rolling -- "$@" 2>/dev/null || $APT install -- "$@" ;;
 
   terminal-fix)
     apt-get update -o APT::Status-Fd=1 || true
@@ -440,7 +440,8 @@ EOF
 
   # ---------------------------------------------------------- user accounts
   user-add)
-    name="${1:-}"; full="${2:-}"; pass="${3:-}"
+    name="${1:-}"; full="${2:-}"; pass=""
+    IFS= read -r pass || true
     printf '%s\n' "$name" | grep -Eq '^[a-z_][a-z0-9_-]{0,31}$' || { echo "Invalid username. Use lowercase letters, digits, _ or -."; exit 2; }
     id "$name" >/dev/null 2>&1 && { echo "User already exists"; exit 4; }
     [ -n "$pass" ] || { echo "A password is required"; exit 2; }
@@ -459,10 +460,14 @@ EOF
     echo "Removed user: $name" ;;
 
   user-passwd)
-    name="${1:-}"; pass="${2:-}"
+    name="${1:-}"; pass=""
+    IFS= read -r pass || true
     printf '%s\n' "$name" | grep -Eq '^[a-z_][a-z0-9_-]{0,31}$' || { echo "Invalid username"; exit 2; }
     [ -n "$pass" ] || { echo "A password is required"; exit 2; }
     id "$name" >/dev/null 2>&1 || { echo "User not found"; exit 4; }
+    [ "$name" != "root" ] || { echo "The root account cannot be changed here"; exit 4; }
+    uid=$(id -u "$name" 2>/dev/null || echo 0)
+    [ "$uid" -ge 1000 ] || { echo "System accounts cannot be changed here"; exit 4; }
     printf '%s:%s\n' "$name" "$pass" | chpasswd || { echo "Could not set password"; exit 4; }
     echo "Password updated for $name" ;;
 
