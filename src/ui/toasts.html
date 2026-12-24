@@ -1,8 +1,9 @@
 <!doctype html>
-<html class="dark"><head><meta charset="utf-8"><title>Toasts</title>
+<html class="dark" lang="en" dir="ltr"><head><meta charset="utf-8"><title>Toasts</title>
+<script>try{var m=localStorage.getItem('lumina-motion');if(m&&m!=='full'){var h=document.documentElement;h.classList.add('reduce-motion');if(m==='off')h.classList.add('motion-off');if(m==='subtle')h.classList.add('motion-subtle');}}catch(e){}</script>
 <link rel="stylesheet" href="css/lumina.css">
 <style>
-  #stack { position: fixed; top: 10px; right: 10px; width: 360px; display: flex; flex-direction: column; gap: 10px; }
+  #stack { position: fixed; top: 10px; right: 10px; width: min(calc(370px * var(--ui-scale, 1)), calc(100vw - 20px)); display: flex; flex-direction: column; gap: 10px; }
   .toast { display: flex; gap: 12px; padding: 13px 14px; border-radius: 16px; background: rgba(28,28,36,.9); color: #fff;
     border: 1px solid rgba(255,255,255,.12); box-shadow: 0 12px 40px rgba(0,0,0,.4); position: relative;
     animation: tIn 240ms var(--ease-enter) backwards; transition: transform 190ms var(--spring-ui), opacity 140ms var(--ease-std), border-color var(--m-feedback) var(--ease-standard);
@@ -17,13 +18,14 @@
   @keyframes tIn { from { transform: translateY(-12px) scale(.98); opacity: 0; } to { transform: none; opacity: 1; } }
   .toast img { width: 36px; height: 36px; border-radius: 9px; object-fit: cover; flex: none; }
   .toast .b { flex: 1; min-width: 0; }
-  .toast .a { font-size: 11px; color: var(--fg-3); display: flex; justify-content: space-between; margin-bottom: 3px; }
-  .toast b { display: block; font-weight: 600; font-size: 13px; }
-  .toast p { margin: 2px 0 0; font-size: 12.5px; color: var(--fg-2); line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .toast .a { font-size: calc(11px * var(--ui-scale, 1)); color: var(--fg-3); display: flex; justify-content: space-between; margin-bottom: 3px; }
+  .toast b { display: block; font-weight: 600; font-size: calc(13px * var(--ui-scale, 1)); }
+  .toast p { margin: 2px 0 0; font-size: calc(12.5px * var(--ui-scale, 1)); color: var(--fg-2); line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
   .toast .x { position: absolute; top: 8px; right: 8px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center;
-    opacity: 0; background: rgba(255,255,255,.12); transition: opacity var(--dur-1) var(--ease-std), transform var(--dur-1) var(--spring-control); }
+    opacity: 0; background: rgba(255,255,255,.12); border: 0; padding: 0; color: inherit; cursor: pointer;
+    transition: opacity var(--dur-1) var(--ease-std), transform var(--dur-1) var(--spring-control); }
   .toast .x:active { transform: scale(.88); }
-  .toast:hover .x { opacity: 1; }
+  .toast:hover .x, .toast:focus-within .x { opacity: 1; }
   .toast .x svg { width: 12px; height: 12px; }
   .toast .bar { position: absolute; left: 14px; right: 14px; bottom: 5px; height: 2px; border-radius: 2px; background: rgba(var(--accent-rgb), .6);
     transform-origin: left; animation: life 6s linear forwards; }
@@ -39,15 +41,15 @@
   .light .osd .oi { background: rgba(0,0,0,.06); }
   .osd .oi svg { width: 17px; height: 17px; }
   .osd .ob { flex: 1; min-width: 0; }
-  .osd .ob b { display: block; font-size: 12.5px; font-weight: 600; }
-  .osd .ob small { display: block; font-size: 11px; color: var(--fg-3); margin-bottom: 6px; }
+  .osd .ob b { display: block; font-size: calc(12.5px * var(--ui-scale, 1)); font-weight: 600; }
+  .osd .ob small { display: block; font-size: calc(11px * var(--ui-scale, 1)); color: var(--fg-3); margin-bottom: 6px; }
   .osd .ot { height: 4px; border-radius: 4px; background: rgba(128,128,128,.3); overflow: hidden; }
   .osd .ot i { display: block; height: 100%; width: 100%; border-radius: 4px; background: var(--accent); transform-origin: left center;
     transform: scaleX(var(--v, 0)); transition: transform 90ms linear; }
   @keyframes osdIn { from { opacity: 0; transform: translateY(-8px) scale(.98); } to { opacity: 1; transform: none; } }
 </style></head>
 <body>
-<div id="stack"></div>
+<div id="stack" role="region" aria-live="polite" aria-label="Notifications"></div>
 <script src="js/lumina.js"></script>
 <script>
 const L = Lumina, stack = document.getElementById('stack'), EASE = 'cubic-bezier(.2,.8,.2,1)';
@@ -81,8 +83,10 @@ function trim() {
 function show(n) {
   const t = document.createElement('div');
   t.className = 'toast';
+  t.tabIndex = 0;
+  t.setAttribute('role', 'status');
   t.innerHTML = `<img src="${iconUrl(n)}" onerror="Lumina.imgFail(this,'/ui/img/apps/logo.svg')"><div class="b"><div class="a"><span>${L.esc(n.app)}</span><span>now</span></div>
-    <b>${L.esc(n.title)}</b>${n.body ? `<p>${L.esc(n.body)}</p>` : ''}</div><div class="x">${L.icon('x')}</div><div class="bar"></div>`;
+    <b>${L.esc(n.title)}</b>${n.body ? `<p>${L.esc(n.body)}</p>` : ''}</div><button class="x" type="button" aria-label="Dismiss notification">${L.icon('x')}</button><div class="bar"></div>`;
   let timer = null, left = 6000, started = Date.now(), done = false;
   let dragging = false, moved = false, startX = 0, startY = 0, lastX = 0, lastT = 0;
 
@@ -119,10 +123,16 @@ function show(n) {
   t.onmouseenter = pause;
   t.onmouseleave = () => { if (!done && !dragging) arm(); };
   t.querySelector('.x').onclick = (e) => { e.stopPropagation(); close(1); };
-  t.onclick = () => {
+  const open = () => {
     if (moved) { moved = false; return; }
     close(1); L.ui('notifications');
   };
+  t.onclick = open;
+  t.addEventListener('keydown', (e) => {
+    if (e.target && e.target.closest && e.target.closest('.x')) return;
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); }
+    else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); close(1); }
+  });
 
   // Horizontal swipe with resistance and velocity; vertical gestures are left
   // to the platform so a short banner never traps scrolling.

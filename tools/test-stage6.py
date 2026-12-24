@@ -282,5 +282,281 @@ class SettingsDeepLinkTests(unittest.TestCase):
         self.assertIn("L.app('settings', ['--page', 'privacy'])", security)
 
 
+class ShellUIFixTests(unittest.TestCase):
+    """LUMI-20 shell UI fixes and LUMI-27 shell accessibility items."""
+
+    @classmethod
+    def setUpClass(cls):
+        ui = ROOT / "src/ui"
+        cls.pages = {name: (ui / name).read_text(encoding="utf-8")
+                     for name in ("overlay.html", "topbar.html", "dock.html", "desktop.html",
+                                  "taskview.html", "toasts.html", "perf.html")}
+        cls.overlay = cls.pages["overlay.html"]
+        cls.topbar = cls.pages["topbar.html"]
+        cls.dock = cls.pages["dock.html"]
+        cls.desktop = cls.pages["desktop.html"]
+        cls.taskview = cls.pages["taskview.html"]
+        cls.toasts = cls.pages["toasts.html"]
+        cls.perf = cls.pages["perf.html"]
+        cls.overlay_css = (ui / "css/overlay.css").read_text(encoding="utf-8")
+
+    # ---- P0: pinned apps launch from Start / Launchpad / Spotlight / palette
+    def test_pinned_apps_always_launch(self):
+        self.assertNotIn("if (!(L.settings.pinned || []).includes(id)) L.launch(id);", self.overlay)
+        self.assertIn("L.ui('dock-launch', { id });\n  L.launch(id);", self.overlay)
+
+    # ---- P1: one quick-settings surface, Start click-through, widgets, task view, shortcuts
+    def test_topbar_gear_routes_to_control_centre(self):
+        self.assertNotIn('id="qs-panel"', self.topbar)
+        self.assertNotIn("quickSettings", self.topbar)
+        self.assertNotIn("quickSettings()", JS)
+        self.assertIn("$('qs-btn').onclick = () => L.ui('cc');", self.topbar)
+        self.assertNotIn(".qs-panel", CSS)
+
+    def test_dock_exclusion_rect_does_not_overlap_start_footer(self):
+        self.assertNotIn("oy + d.top - 30", self.dock)
+        self.assertIn("[d.left, oy + d.top, d.width, d.height]", self.dock)
+
+    def test_desktop_widgets_scroll_above_dock_and_icons_stay_clear(self):
+        self.assertIn("max-height: calc(100vh - 46px - 88px)", self.desktop)
+        self.assertIn("overflow-y: auto", self.desktop)
+        self.assertIn("body.widgets-on #icons { right: 360px; }", self.desktop)
+        self.assertIn("classList.toggle('widgets-on', on)", self.desktop)
+        self.assertIn("gridTemplateRows", self.desktop)
+
+    def test_single_task_view_surface(self):
+        self.assertIn('id="tvhint"', self.overlay)
+        self.assertIn("d.onclick = (e) => { if (e.target.closest('.x')) return; close();", self.overlay)
+        self.assertIn("$('t-task').onclick = () => open('taskview');", self.overlay)
+        self.assertNotIn("L.native('taskview'", self.overlay)
+        self.assertNotIn("L.native('taskview'", JS)
+        self.assertIn("L.ui('taskview')", JS)
+        self.assertIn("#tvhint", self.overlay_css)
+
+    def test_shortcuts_match_xfce_bindings_and_ctrl_k_is_command_palette(self):
+        self.assertIn("if (s && e.key.toLowerCase() === 'k') { e.preventDefault(); L.ui('command'); return; }", JS)
+        self.assertIn("if (s && e.key === '/') { e.preventDefault(); L.shortcuts(); return; }", JS)
+        for row in ("['Super', 'A'], 'Control Centre'", "['Super', 'G'], 'Launchpad'",
+                    "['Super', 'Tab'], 'Task view'", "['Ctrl', 'K'], 'Command palette'",
+                    "['Ctrl', '/'], 'Keyboard shortcuts'", "['Super', 'E'], 'File Explorer'",
+                    "['Ctrl', 'Alt', 'T'], 'Terminal'", "['Alt', 'Tab'], 'Switch windows'"):
+            self.assertIn(row, JS, row)
+        self.assertNotIn("All apps (Launchpad)", JS)
+        self.assertNotIn("['F11'], 'Maximise window'", JS)
+
+    # ---- P2 shell polish
+    def test_control_centre_error_state_and_slider_hold(self):
+        self.assertIn("Promise.allSettled([L.get('/api/audio'), L.get('/api/net'), L.get('/api/bt')])", self.overlay)
+        self.assertIn("function ccSettings()", self.overlay)
+        self.assertIn("if (mode === 'cc') ccSettings();", self.overlay)
+        self.assertIn("volHeld", self.overlay)
+        self.assertIn("brHeld", self.overlay)
+        self.assertIn("'Unavailable'", self.overlay)
+
+    def test_overlay_polls_ops_only_while_notifications_open(self):
+        self.assertNotIn("updateActBadge(); setInterval(updateActBadge, 5000);", self.overlay)
+        self.assertIn("function syncActPoll()", self.overlay)
+        self.assertIn("const on = mode === 'notifications';", self.overlay)
+        self.assertIn("clearInterval(actTimer)", self.overlay)
+
+    def test_empty_states_and_notification_error(self):
+        self.assertIn("No commands found", self.overlay)
+        self.assertIn("No apps found", self.overlay)
+        self.assertIn("Pin apps to see them here.", self.overlay)
+        self.assertIn("Could not load notifications", self.overlay)
+        self.assertIn("try { list = await L.get('/api/notifications'); } catch (e) { list = null; }", self.overlay)
+
+    def test_best_match_and_footer_user(self):
+        self.assertNotIn("results[0].g === 'Calculator'", self.overlay)
+        self.assertIn("g === 'Apps' && i === 0 ? 'Best match' : g", self.overlay)
+        self.assertIn("function renderUser()", self.overlay)
+        self.assertIn("L.on('sys', s => { sys = s; if (mode === 'start') renderUser(); });", self.overlay)
+
+    def test_desktop_rubber_band_and_calendar_title(self):
+        self.assertIn("e.target.closest('#widgets')", self.desktop)
+        self.assertIn('title="Back to today"', self.desktop)
+        self.assertIn("#cal-m { cursor: pointer; }", self.desktop)
+        self.assertIn("$w('cal-m').onkeydown", self.desktop)
+
+    def test_toast_alignment_and_keyboard(self):
+        self.assertIn("width: min(calc(370px * var(--ui-scale, 1)), calc(100vw - 20px))", self.toasts)
+        self.assertIn(".toast:hover .x, .toast:focus-within .x { opacity: 1; }", self.toasts)
+        self.assertIn("t.tabIndex = 0;", self.toasts)
+        self.assertIn('aria-label="Dismiss notification"', self.toasts)
+        self.assertIn("e.key === 'Delete' || e.key === 'Backspace'", self.toasts)
+
+    def test_shortcuts_overlay_dismissible_and_dialog(self):
+        self.assertIn("d.setAttribute('role', 'dialog');", JS)
+        self.assertIn("if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }", JS)
+        self.assertIn("if (e.target === d) close();", JS)
+        self.assertIn("max-height: calc(100vh - 48px); overflow-y: auto;", CSS)
+
+    def test_dead_alt_tab_switcher_removed(self):
+        self.assertNotIn("e.key === 'Alt' && !e.altKey", JS)
+        self.assertNotIn("className = 'switcher'", JS)
+        self.assertNotIn("e.metaKey && e.key.toLowerCase() === 'd'", JS)
+
+    def test_dock_menu_clamped_and_scrollable(self):
+        self.assertIn("Math.max(6, Math.min(r.top - mr.height - 14, innerHeight - mr.height - 6))", self.dock)
+        self.assertIn("max-height: calc(100vh - 16px); overflow-y: auto;", CSS)
+        self.assertIn("function fitDock()", self.dock)
+        self.assertIn("const natural = dock.scrollWidth - outW;", self.dock)
+        self.assertIn("#dock.measuring .it { transition: none !important; }", self.dock)
+
+    def test_perf_overlay_uses_theme_tokens_and_readable_fps(self):
+        self.assertIn("color: var(--fg)", self.perf)
+        self.assertIn("background: var(--glass-strong)", self.perf)
+        self.assertNotIn("rgba(20,20,28,.82)", self.perf)
+        self.assertIn("fps + ' fps · ' + jank + ' dropped'", self.perf)
+        self.assertIn('role="region" aria-label="Performance"', self.perf)
+
+    def test_keyboard_reachability_classes_and_activation(self):
+        for cls in ("'row'", "'click'", "'r'", "'ac'", "'chip'", "'crumb'", "'nitem'", "'x'",
+                    "'pill'", "'user'", "'dchip'"):
+            self.assertIn(cls, JS, cls)
+        self.assertIn("if (cls === 'pill' && typeof el.onclick !== 'function') return;", JS)
+        self.assertIn("if (cls === 'row' && !el.classList.contains('click') && typeof el.onclick !== 'function') return;", JS)
+        self.assertIn("else if (typeof el.onmousedown === 'function') el.onmousedown(e);", JS)
+        self.assertIn("else if (typeof el.ondblclick === 'function') el.ondblclick(e);", JS)
+
+    def test_topbar_polish_and_nits(self):
+        self.assertIn("max-width: min(240px, 22vw)", self.topbar)
+        self.assertIn("const hidden = windows.filter(w => w.minimized);", self.topbar)
+        self.assertIn('id="tray" title="Control Centre"', self.topbar)
+        self.assertNotIn("L.notify('Notifications snoozed'", self.overlay)
+        self.assertIn("Copied", self.overlay)
+        self.assertIn('id="nhead-acts"', self.overlay)
+        self.assertIn("acts.style.display = list.length ? 'flex' : 'none';", self.overlay)
+
+    # ---- LUMI-27 accessibility in shell files
+    def test_light_theme_contrast_tokens(self):
+        self.assertIn("--fg-3: rgba(28,28,34,.72); --fg-4: rgba(28,28,34,.5);", CSS)
+        self.assertIn("--fg-3: rgba(242,242,247,.56); --fg-4: rgba(242,242,247,.36);", CSS)
+        self.assertIn(".light .pill.ok { color: #0b6b2e; }", CSS)
+        self.assertIn(".light .pill.no { color: #8a4b00; }", CSS)
+        self.assertIn("var(--accent-solid, var(--accent))", CSS)
+        self.assertIn("var(--accent-solid, var(--accent))", self.overlay_css)
+        self.assertIn("--accent-solid", JS)
+        self.assertIn("--focus-ring", CSS)
+        self.assertIn("--focus-ring", JS)
+        self.assertNotIn("rgba(255,55,95,.25)", CSS)
+
+    def test_ui_scale_reaches_shell_pages(self):
+        self.assertIn("html.shell body { font-size: calc(13px * var(--ui-scale, 1)); }", CSS)
+        self.assertIn("h.classList.toggle('shell', !L.qs.has('m'));", JS)
+        self.assertIn("calc(62px * var(--ui-scale, 1))", self.overlay_css)
+        self.assertIn("function uiScale()", self.overlay)
+        self.assertIn("min(var(--ui-scale, 1), 1.2)", self.topbar)
+        self.assertIn("(Number(L.settings.uiScale) || 100) / 100", self.dock)
+        self.assertIn("var(--ui-scale, 1)", self.desktop)
+        self.assertIn("var(--ui-scale, 1)", self.toasts)
+        self.assertIn("var(--ui-scale, 1)", self.perf)
+        self.assertIn("var(--ui-scale, 1)", self.taskview)
+
+    def test_aria_labels_and_roles(self):
+        for marker in ('aria-label="Volume"', 'aria-label="Brightness"', 'aria-label="Focus"',
+                       'aria-label="Dismiss notification"', 'aria-label="Close window"',
+                       'role="dialog" aria-label="Start"', 'role="dialog" aria-label="Control Centre"',
+                       'role="dialog" aria-label="Command palette"', 'role="dialog" aria-label="Task view"',
+                       'role="dialog" aria-label="Power"', 'aria-live="polite"'):
+            self.assertIn(marker, self.overlay, marker)
+        self.assertIn('aria-label="Notifications"', self.topbar)
+        self.assertIn('aria-label="Control Centre"', self.topbar)
+        self.assertIn('role="region" aria-live="polite"', self.toasts)
+        self.assertIn('aria-label="Quick notes"', self.desktop)
+        self.assertIn('aria-label="Previous month"', self.desktop)
+
+    def test_lang_attribute_and_reduced_motion_pre_set(self):
+        for name, html in self.pages.items():
+            self.assertIn('<html class="dark" lang="en" dir="ltr">', html, name)
+            self.assertIn("localStorage.getItem('lumina-motion')", html, name)
+        self.assertIn("localStorage.setItem('lumina-motion', level)", JS)
+        self.assertIn("locale() { return (this.settings && this.settings.language) === 'ur' ? 'ur-PK' : 'en-GB'; }", JS)
+        self.assertIn("L.locale()", self.topbar)
+        self.assertIn("L.locale()", self.overlay)
+        self.assertIn("L.locale()", self.desktop)
+
+    def test_shortcuts_overlay_runtime(self):
+        node = shutil.which("node")
+        self.assertIsNotNone(node, "node is required for shell UI runtime checks")
+        script = r"""
+const fs = require('fs'), vm = require('vm');
+const src = fs.readFileSync('src/ui/js/lumina.js', 'utf8');
+function makeEl(tag) {
+  const e = {
+    tagName: (tag || 'div').toUpperCase(), children: [], attrs: {}, parentNode: null,
+    style: { setProperty(k, v) { this[k] = String(v); }, getPropertyValue(k) { return this[k] || ''; } },
+    classList: { _s: new Set(), add(...n) { n.forEach(x => this._s.add(x)); }, remove(...n) { n.forEach(x => this._s.delete(x)); },
+      toggle(n, on) { on = on === undefined ? !this._s.has(n) : !!on; on ? this._s.add(n) : this._s.delete(n); return on; },
+      contains(n) { return this._s.has(n); } },
+    setAttribute(k, v) { this.attrs[k] = String(v); }, getAttribute(k) { return this.attrs[k]; },
+    hasAttribute(k) { return k in this.attrs; }, appendChild(c) { c.parentNode = this; this.children.push(c); return c; },
+    remove() { if (this.parentNode) this.parentNode.children = this.parentNode.children.filter(x => x !== this); this.parentNode = null; },
+    addEventListener() {}, removeEventListener() {}, focus() {},
+    querySelector(sel) { return this.children.find(c => sel === 'button' ? c.tagName === 'BUTTON' : false) || null; },
+  };
+  let html = '';
+  Object.defineProperty(e, 'innerHTML', {
+    get() { return html; },
+    set(v) { html = String(v); if (html.includes('<button')) { const b = makeEl('button'); b.parentNode = e; e.children.push(b); } },
+  });
+  Object.defineProperty(e, 'className', {
+    get() { return [...e.classList._s].join(' '); },
+    set(v) { e.classList._s = new Set(String(v).split(/\s+/).filter(Boolean)); },
+  });
+  return e;
+}
+const root = makeEl('html'), body = makeEl('body');
+const document = {
+  documentElement: root, body,
+  createElement: tag => makeEl(tag),
+  querySelector(sel) { return sel === '.shortcuts' ? (body.children.find(c => c.classList.contains('shortcuts')) || null) : null; },
+  addEventListener() {}, removeEventListener() {},
+};
+const context = vm.createContext({
+  document, console, URL, URLSearchParams, location: { search: '', origin: 'http://127.0.0.1' },
+  screen: { width: 1280, height: 800 }, innerWidth: 1280, innerHeight: 800,
+  setTimeout: fn => { fn(); return 1; }, clearTimeout() {}, setInterval() { return 1; }, clearInterval() {},
+  requestAnimationFrame: () => 1, cancelAnimationFrame() {}, addEventListener() {}, removeEventListener() {},
+  matchMedia: () => ({ matches: false, addEventListener() {} }),
+});
+context.window = context;
+vm.runInContext(src, context, { filename: 'lumina.js' });
+const L = context.Lumina;
+L.settings = { theme: 'light', accent: '#ffd60a', wallpaper: 'x.jpg', language: 'ur', uiScale: 125, transparency: true, perfShadows: true };
+L.applySettings();
+const out = {
+  solid: root.style.getPropertyValue('--accent-solid'),
+  hover: root.style.getPropertyValue('--accent-solid-hover'),
+  ring: root.style.getPropertyValue('--focus-ring'),
+  shell: root.classList.contains('shell'),
+  locale: L.locale(),
+  scale: root.style.getPropertyValue('--ui-scale'),
+};
+L.shortcuts();
+const sc = body.children.find(c => c.classList.contains('shortcuts'));
+out.role = sc && sc.getAttribute('role');
+out.aria = sc && sc.getAttribute('aria-label');
+out.html = sc && sc.innerHTML;
+console.log(JSON.stringify(out));
+"""
+        out = json.loads(subprocess.run([node, "-e", script], capture_output=True, text=True, encoding="utf-8",
+                                        check=True, cwd=str(ROOT)).stdout)
+        self.assertEqual(out["role"], "dialog")
+        self.assertEqual(out["aria"], "Keyboard shortcuts")
+        self.assertEqual(out["locale"], "ur-PK")
+        self.assertEqual(out["scale"], "1.25")
+        self.assertTrue(out["shell"])
+        self.assertIn("Control Centre", out["html"])
+        self.assertIn("Command palette", out["html"])
+        self.assertIn("Keyboard shortcuts", out["html"])
+        self.assertNotIn("All apps (Launchpad)", out["html"])
+        self.assertNotIn("F11", out["html"])
+        # Yellow accent on the light theme: solid fill darkened for white text,
+        # focus ring falls back to the foreground colour.
+        self.assertNotEqual(out["solid"], "#ffd60a")
+        self.assertEqual(out["ring"], "#1c1c22")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -1,5 +1,6 @@
 <!doctype html>
-<html class="dark"><head><meta charset="utf-8"><title>Desktop</title>
+<html class="dark" lang="en" dir="ltr"><head><meta charset="utf-8"><title>Desktop</title>
+<script>try{var m=localStorage.getItem('lumina-motion');if(m&&m!=='full'){var h=document.documentElement;h.classList.add('reduce-motion');if(m==='off')h.classList.add('motion-off');if(m==='subtle')h.classList.add('motion-subtle');}}catch(e){}</script>
 <link rel="stylesheet" href="css/lumina.css">
 <style>
   body { background: #0b0b10; }
@@ -9,8 +10,10 @@
   .wall { position: fixed; inset: 0; background-size: cover; background-position: center; opacity: 0;
     transition: opacity 400ms var(--ease-enter); transform: none; }
   .wall.on { opacity: 1; }
-  #icons { position: fixed; z-index: 5; top: 44px; left: 14px; bottom: 90px; display: grid; grid-auto-flow: column;
+  #icons { position: fixed; z-index: 5; top: 44px; left: 14px; right: 14px; bottom: 90px; display: grid; grid-auto-flow: column;
     grid-template-rows: repeat(auto-fill, 96px); grid-auto-columns: 88px; gap: 4px; }
+  /* Keep the icon grid clear of the widget column when widgets are on. */
+  body.widgets-on #icons { right: 360px; }
   .di { width: 88px; height: 96px; display: flex; flex-direction: column; align-items: center; padding-top: 6px; border-radius: 8px;
     border: 1px solid transparent; position: relative; z-index: 1;
     transition: background var(--m-feedback) var(--ease-std), border-color var(--m-feedback) var(--ease-std), transform 140ms var(--spring-control);
@@ -33,12 +36,19 @@
   .di.dragging { z-index: 4; background: rgba(255,255,255,.14); cursor: grabbing; }
   .di.dragging::after { opacity: 1; }
   .di.dragging img { transform: scale(1.06); }
-  .di span { margin-top: 5px; font-size: 12px; color: #fff; text-align: center; line-height: 1.25; max-width: 84px; overflow: hidden;
+  .di span { margin-top: 5px; font-size: calc(12px * var(--ui-scale, 1)); color: #fff; text-align: center; line-height: 1.25; max-width: 84px; overflow: hidden;
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; text-shadow: 0 1px 3px rgba(0,0,0,.8); word-break: break-word; }
-  /* Desktop widgets: a right-hand column of frosted glass cards. */
+  /* Desktop widgets: a right-hand column of frosted glass cards.  The column
+     scrolls inside the space above the dock so it never runs off a 1280x800
+     screen or overlaps the dock pill. */
   #widgets { position: fixed; z-index: 5; right: 24px; top: 46px; width: 318px; display: none; flex-direction: column; gap: 14px;
+    max-height: calc(100vh - 46px - 88px); overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain;
     transition: transform 420ms var(--ease-enter); }
   #widgets.on { display: flex; }
+  @media (max-height: 860px) {
+    #widgets { gap: 10px; }
+    .wg { padding: 12px 16px 14px; }
+  }
   /* will-change only while the stack is actually sliding: a permanent
      promotion of a 318px column costs memory and repaints on llvmpipe. */
   #widgets.sliding { will-change: transform; }
@@ -50,17 +60,19 @@
   .wg:nth-child(3) { animation-delay: 80ms; }
   .wg:nth-child(4) { animation-delay: 120ms; }
   .wg-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
-  .wg-k { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--fg-3); }
-  .wg-sub { font-size: 11.5px; color: var(--fg-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wg-k { font-size: calc(11px * var(--ui-scale, 1)); font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--fg-3); }
+  #cal-m { cursor: pointer; }
+  #cal-m:hover { color: var(--fg); }
+  .wg-sub { font-size: calc(11.5px * var(--ui-scale, 1)); color: var(--fg-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .cl-time { display: flex; align-items: baseline; gap: 8px; }
-  .cl-time b { font-size: 54px; font-weight: 200; letter-spacing: -.03em; line-height: 1; font-variant-numeric: tabular-nums; }
-  .cl-time i { font-style: normal; font-size: 15px; font-weight: 500; color: var(--fg-3); }
-  .cl-date { margin-top: 6px; font-size: 14px; color: var(--fg-2); }
+  .cl-time b { font-size: calc(54px * min(var(--ui-scale, 1), 1.25)); font-weight: 200; letter-spacing: -.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+  .cl-time i { font-style: normal; font-size: calc(15px * var(--ui-scale, 1)); font-weight: 500; color: var(--fg-3); }
+  .cl-date { margin-top: 6px; font-size: calc(14px * var(--ui-scale, 1)); color: var(--fg-2); }
   .cl-bar { margin-top: 14px; height: 4px; border-radius: 4px; background: var(--line-2); overflow: hidden; }
   .cl-bar i { display: block; height: 100%; border-radius: 4px; background: var(--accent); }
-  .cl-foot { display: flex; justify-content: space-between; margin-top: 8px; font-size: 11.5px; color: var(--fg-3); }
+  .cl-foot { display: flex; justify-content: space-between; margin-top: 8px; font-size: calc(11.5px * var(--ui-scale, 1)); color: var(--fg-3); }
   .meter + .meter { margin-top: 10px; }
-  .m-h { display: flex; justify-content: space-between; align-items: baseline; font-size: 12.5px; color: var(--fg-2); }
+  .m-h { display: flex; justify-content: space-between; align-items: baseline; font-size: calc(12.5px * var(--ui-scale, 1)); color: var(--fg-2); }
   .m-h b { font-weight: 600; font-variant-numeric: tabular-nums; color: var(--fg); }
   .m-b { margin-top: 5px; height: 5px; border-radius: 5px; background: var(--line-2); overflow: hidden; }
   /* No width transition: the meters refresh every 3s, and animating the width
@@ -70,7 +82,7 @@
   .meter[data-k="mem"] .m-b i { background: linear-gradient(90deg, #5ac8fa, #7d7aff); }
   .meter[data-k="disk"] .m-b i { background: linear-gradient(90deg, #34c759, #a3e635); }
   .sy-spark { margin-top: 12px; height: 34px; display: block; width: 100%; }
-  .sy-net { display: flex; gap: 14px; margin-top: 10px; font-size: 11.5px; color: var(--fg-3); }
+  .sy-net { display: flex; gap: 14px; margin-top: 10px; font-size: calc(11.5px * var(--ui-scale, 1)); color: var(--fg-3); }
   .sy-net b { color: var(--fg); font-weight: 600; font-variant-numeric: tabular-nums; }
   .sy-spark polygon { fill: rgba(var(--accent-rgb), .14); }
   .sy-spark polyline { stroke: var(--accent); }
@@ -78,15 +90,15 @@
   .cal-nav button { width: 24px; height: 24px; border-radius: 8px; border: 0; background: var(--hover); color: var(--fg); font-size: 14px; line-height: 1; cursor: pointer; }
   .cal-nav button:hover { background: var(--line-2); }
   .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
-  .cal-grid span { height: 28px; display: grid; place-items: center; font-size: 12px; border-radius: 9px; color: var(--fg-2); font-variant-numeric: tabular-nums; }
-  .cal-grid span.h { font-size: 10.5px; font-weight: 600; color: var(--fg-3); text-transform: uppercase; }
+  .cal-grid span { height: calc(28px * var(--ui-scale, 1)); display: grid; place-items: center; font-size: calc(12px * var(--ui-scale, 1)); border-radius: 9px; color: var(--fg-2); font-variant-numeric: tabular-nums; }
+  .cal-grid span.h { font-size: calc(10.5px * var(--ui-scale, 1)); font-weight: 600; color: var(--fg-3); text-transform: uppercase; }
   .cal-grid span.o { color: var(--fg-4); }
-  .cal-grid span.t { background: var(--accent); color: #fff; font-weight: 700; }
+  .cal-grid span.t { background: var(--accent-solid, var(--accent)); color: #fff; font-weight: 700; }
   .cal-grid.cal-next { animation: calNext 180ms var(--ease-enter) backwards; }
   .cal-grid.cal-prev { animation: calPrev 180ms var(--ease-enter) backwards; }
   @keyframes calNext { from { opacity: 0; transform: translateX(8px); } to { opacity: 1; transform: none; } }
   @keyframes calPrev { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
-  #nt { width: 100%; height: 86px; resize: none; border: 0; outline: 0; background: transparent; color: var(--fg); font: inherit; font-size: 13px; line-height: 1.45; }
+  #nt { width: 100%; height: 86px; resize: none; border: 0; outline: 0; background: transparent; color: var(--fg); font: inherit; font-size: calc(13px * var(--ui-scale, 1)); line-height: 1.45; }
   #nt::placeholder { color: var(--fg-3); }
   /* Boot curtain - "First Light / Aurora".  It mirrors the shell splash so
      the handoff is invisible, and it must never be the thing that keeps the
@@ -163,8 +175,8 @@
 </style></head>
 <body>
 <div class="wall" id="w1"></div><div class="wall" id="w2"></div>
-<div id="icons"></div>
-<div id="widgets">
+<div id="icons" role="list" aria-label="Desktop icons"></div>
+<div id="widgets" aria-label="Desktop widgets">
   <section class="wg glass" id="wg-clock">
     <div class="wg-top"><span class="wg-k">Clock</span><span class="wg-sub" id="cl-greet"></span></div>
     <div class="cl-time"><b id="cl-t">--:--</b><i id="cl-ap"></i></div>
@@ -184,12 +196,12 @@
     <div class="sy-net"><span>↓ <b id="sy-dn">--</b></span><span>↑ <b id="sy-up">--</b></span><span id="sy-temp"></span></div>
   </section>
   <section class="wg glass" id="wg-cal">
-    <div class="wg-top"><span class="wg-k" id="cal-m"></span><span class="cal-nav"><button id="cal-prev" title="Previous month">‹</button><button id="cal-next" title="Next month">›</button></span></div>
+    <div class="wg-top"><span class="wg-k" id="cal-m" role="button" tabindex="0" title="Back to today"></span><span class="cal-nav"><button id="cal-prev" title="Previous month" aria-label="Previous month">‹</button><button id="cal-next" title="Next month" aria-label="Next month">›</button></span></div>
     <div class="cal-grid" id="cal-grid"></div>
   </section>
   <section class="wg glass" id="wg-notes">
     <div class="wg-top"><span class="wg-k">Quick notes</span><span class="wg-sub" id="nt-state"></span></div>
-    <textarea id="nt" placeholder="Write a note…" spellcheck="false"></textarea>
+    <textarea id="nt" placeholder="Write a note…" aria-label="Quick notes" spellcheck="false"></textarea>
   </section>
 </div>
 <div id="rubber"></div>
@@ -360,6 +372,14 @@ async function loadIcons(force = false) {
     }
     const signature = JSON.stringify(items.map(it => JSON.stringify([it.name, it.path, it.icon, it.metadata])).sort());
     if (signature === iconsSignature) return;
+    // Cap the grid at the space left of the widget column: grow rows instead
+    // of letting extra columns run under the widgets.
+    const cw = box.clientWidth || (innerWidth - 28);
+    const ch = box.clientHeight || (innerHeight - 134);
+    const maxCols = Math.max(1, Math.floor((cw + 4) / 92));
+    const fitRows = Math.max(1, Math.floor((ch + 4) / 100));
+    const rows = Math.max(fitRows, Math.ceil(items.length / maxCols));
+    box.style.gridTemplateRows = 'repeat(' + rows + ', 96px)';
     box.innerHTML = '';
     items.forEach((it, i) => {
       const el = document.createElement('div');
@@ -419,6 +439,9 @@ document.addEventListener('mousedown', (e) => {
   // so a click on the desktop lands here instead of on the overlay page.
   L.ui('close');
   document.querySelectorAll('.di.sel').forEach(x => x.classList.remove('sel'));
+  // Dragging inside a widget (selecting note text, calendar buttons) must not
+  // start the desktop rubber-band selection.
+  if (e.target && e.target.closest && e.target.closest('#widgets')) return;
   const r = document.getElementById('rubber'); const sx = e.clientX, sy = e.clientY;
   let raf = 0, last = null;
   const apply = () => {
@@ -511,7 +534,7 @@ function tick() {
   if (!h24) { ap = hh >= 12 ? 'PM' : 'AM'; hh = hh % 12 || 12; }
   setText('cl-t', (h24 ? pad2(hh) : hh) + ':' + pad2(d.getMinutes()));
   setText('cl-ap', ap);
-  setText('cl-d', d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }));
+  setText('cl-d', d.toLocaleDateString(L.locale(), { weekday: 'long', day: 'numeric', month: 'long' }));
   const start = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
   setWidth('cl-prog', (((d.getTime() - start) / 86400000) * 100).toFixed(1) + '%');
   const doy = Math.floor((start - new Date(d.getFullYear(), 0, 1).getTime()) / 86400000) + 1;
@@ -551,7 +574,7 @@ function renderCal(dir) {
   const now = new Date();
   const m = W.calMonth || new Date(now.getFullYear(), now.getMonth(), 1);
   const y = m.getFullYear(), mo = m.getMonth();
-  $w('cal-m').textContent = m.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+  $w('cal-m').textContent = m.toLocaleDateString(L.locale(), { month: 'long', year: 'numeric' });
   const startDow = (new Date(y, mo, 1).getDay() + 6) % 7; // Monday first
   const days = new Date(y, mo + 1, 0).getDate();
   const prevDays = new Date(y, mo, 0).getDate();
@@ -567,7 +590,9 @@ function renderCal(dir) {
 }
 $w('cal-prev').onclick = () => { const m = W.calMonth || new Date(); W.calMonth = new Date(m.getFullYear(), m.getMonth() - 1, 1); renderCal(-1); };
 $w('cal-next').onclick = () => { const m = W.calMonth || new Date(); W.calMonth = new Date(m.getFullYear(), m.getMonth() + 1, 1); renderCal(1); };
-$w('cal-m').onclick = () => { W.calMonth = null; renderCal(); };
+const calToday = () => { W.calMonth = null; renderCal(); };
+$w('cal-m').onclick = calToday;
+$w('cal-m').onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); calToday(); } };
 const nt = $w('nt');
 let ntTimer = null;
 nt.oninput = () => {
@@ -582,6 +607,7 @@ function apply(s) {
   setWall(s.wallpaper);
   const on = !!s.widgets;
   $w('widgets').classList.toggle('on', on);
+  document.body.classList.toggle('widgets-on', on);
   if (document.activeElement !== nt && nt.value !== (s.widgetNotes || '')) nt.value = s.widgetNotes || '';
   if (!on) {
     clearInterval(widgetTickTimer); clearInterval(widgetStatsTimer);

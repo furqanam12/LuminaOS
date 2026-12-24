@@ -1,26 +1,27 @@
 <!doctype html>
-<html class="dark"><head><meta charset="utf-8"><title>Performance</title>
+<html class="dark" lang="en" dir="ltr"><head><meta charset="utf-8"><title>Performance</title>
+<script>try{var m=localStorage.getItem('lumina-motion');if(m&&m!=='full'){var h=document.documentElement;h.classList.add('reduce-motion');if(m==='off')h.classList.add('motion-off');if(m==='subtle')h.classList.add('motion-subtle');}}catch(e){}</script>
 <link rel="stylesheet" href="css/lumina.css">
 <style>
-  body { margin: 0; padding: 12px; background: transparent; color: #fff; font-family: var(--font); font-size: 12px; }
-  #card { border-radius: 14px; padding: 12px 14px; background: rgba(20,20,28,.82); border: 1px solid rgba(255,255,255,.12);
-    box-shadow: 0 12px 36px rgba(0,0,0,.4); }
-  .row { display: grid; grid-template-columns: 52px 1fr 58px; align-items: center; gap: 10px; padding: 5px 0; }
-  .k { font-size: 10px; letter-spacing: .05em; text-transform: uppercase; color: rgba(255,255,255,.55); }
-  .v { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
-  .bar { height: 4px; border-radius: 2px; background: rgba(255,255,255,.14); overflow: hidden; }
+  body { margin: 0; padding: 12px; background: transparent; color: var(--fg); font-family: var(--font); font-size: calc(12px * var(--ui-scale, 1)); }
+  #card { border-radius: 14px; padding: 12px 14px; background: var(--glass-strong); border: 1px solid var(--glass-line);
+    box-shadow: var(--shadow); }
+  .row { display: grid; grid-template-columns: calc(48px * var(--ui-scale, 1)) 1fr calc(104px * min(var(--ui-scale, 1), 1.25)); align-items: center; gap: 10px; padding: 5px 0; }
+  .k { font-size: calc(10px * var(--ui-scale, 1)); letter-spacing: .05em; text-transform: uppercase; color: var(--fg-3); }
+  .v { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; font-size: calc(11.5px * min(var(--ui-scale, 1), 1.25)); }
+  .bar { height: 4px; border-radius: 2px; background: var(--line-2); overflow: hidden; }
   .bar i { display: block; height: 100%; width: 100%; border-radius: 2px; background: var(--accent); transform-origin: left center;
     transform: scaleX(0); transition: transform .4s var(--ease-out); }
   .row.net .bar i { background: #10b981; }
   #fps-bar i { background: #30d158; }
-  #up { margin-top: 6px; font-size: 11px; color: rgba(255,255,255,.55); }
+  #up { margin-top: 6px; font-size: calc(11px * var(--ui-scale, 1)); color: var(--fg-3); }
 </style></head><body>
-<div id="card">
-  <div class="row"><span class="k">CPU</span><span class="bar"><i id="cpu-bar"></i></span><span class="v" id="cpu">–</span></div>
-  <div class="row"><span class="k">Memory</span><span class="bar"><i id="mem-bar"></i></span><span class="v" id="mem">–</span></div>
-  <div class="row"><span class="k">Disk</span><span class="bar"><i id="disk-bar"></i></span><span class="v" id="disk">–</span></div>
-  <div class="row"><span class="k">Net</span><span class="bar"><i id="net-bar"></i></span><span class="v" id="net">–</span></div>
-  <div class="row"><span class="k">FPS</span><span class="bar"><i id="fps-bar"></i></span><span class="v" id="fps">–</span></div>
+<div id="card" role="region" aria-label="Performance">
+  <div class="row"><span class="k">CPU</span><span class="bar" aria-hidden="true"><i id="cpu-bar"></i></span><span class="v" id="cpu">–</span></div>
+  <div class="row"><span class="k">Memory</span><span class="bar" aria-hidden="true"><i id="mem-bar"></i></span><span class="v" id="mem">–</span></div>
+  <div class="row"><span class="k">Disk</span><span class="bar" aria-hidden="true"><i id="disk-bar"></i></span><span class="v" id="disk">–</span></div>
+  <div class="row"><span class="k">Net</span><span class="bar" aria-hidden="true"><i id="net-bar"></i></span><span class="v" id="net">–</span></div>
+  <div class="row"><span class="k">FPS</span><span class="bar" aria-hidden="true"><i id="fps-bar"></i></span><span class="v" id="fps">–</span></div>
   <div id="up">Uptime –</div>
 </div>
 <script src="js/lumina.js"></script>
@@ -56,7 +57,7 @@ let frames = 0, jank = 0, sampleStart = performance.now(), lastFrame = sampleSta
   if (now - sampleStart >= 500) {
     const fps = Math.round(frames * 1000 / (now - sampleStart));
     setBar('fps-bar', fps / 60 * 100);
-    $('fps').textContent = fps + ' / ' + jank + 'j';
+    $('fps').textContent = fps + ' fps · ' + jank + ' dropped';
     frames = 0; jank = 0; sampleStart = now;
   }
   requestAnimationFrame(sample);

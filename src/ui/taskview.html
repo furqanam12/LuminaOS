@@ -1,24 +1,25 @@
 <!doctype html>
-<html class="dark"><head><meta charset="utf-8"><title>Task View</title>
+<html class="dark" lang="en" dir="ltr"><head><meta charset="utf-8"><title>Task View</title>
+<script>try{var m=localStorage.getItem('lumina-motion');if(m&&m!=='full'){var h=document.documentElement;h.classList.add('reduce-motion');if(m==='off')h.classList.add('motion-off');if(m==='subtle')h.classList.add('motion-subtle');}}catch(e){}</script>
 <link rel="stylesheet" href="css/lumina.css">
 <style>
   body { margin: 0; background: #0a0a10; color: #fff; overflow: hidden; }
   #bg { position: fixed; inset: 0; background: var(--wall-blur) center/cover; filter: brightness(.5); z-index: -1; }
   #wins { position: fixed; left: 40px; right: 40px; top: 56px; bottom: 46px; display: flex; flex-wrap: wrap;
     align-content: center; justify-content: center; gap: 46px; overflow: auto; padding: 14px; }
-  .tw { width: 380px; display: flex; flex-direction: column; gap: 10px; animation: twIn 340ms var(--spring-ui) backwards; cursor: pointer; position: relative; }
-  .tw::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 230px; border-radius: 14px; pointer-events: none;
+  .tw { width: calc(380px * min(var(--ui-scale, 1), 1.25)); display: flex; flex-direction: column; gap: 10px; animation: twIn 340ms var(--spring-ui) backwards; cursor: pointer; position: relative; }
+  .tw::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: calc(230px * min(var(--ui-scale, 1), 1.25)); border-radius: 14px; pointer-events: none;
     box-shadow: 0 0 0 3px rgba(var(--accent-rgb), .45), 0 24px 60px rgba(var(--accent-rgb), .25); opacity: 0; transition: opacity 200ms var(--ease-standard); }
   .tw:hover::after { opacity: 1; }
-  .tw .h { display: flex; align-items: center; gap: 8px; font-size: 12.5px; padding: 0 4px; }
+  .tw .h { display: flex; align-items: center; gap: 8px; font-size: calc(12.5px * var(--ui-scale, 1)); padding: 0 4px; }
   .tw .h img { width: 18px; height: 18px; }
   .tw .h span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tw .h .x { width: 24px; height: 24px; border-radius: 6px; display: grid; place-items: center; opacity: 0;
-    background: rgba(255,255,255,.12); transition: opacity 120ms, transform 160ms var(--spring-control); }
+    background: rgba(255,255,255,.12); border: 0; padding: 0; color: inherit; cursor: pointer; transition: opacity 120ms, transform 160ms var(--spring-control); }
   .tw:hover .h .x, .tw:focus-within .h .x { opacity: 1; }
   .tw .h .x:hover { background: var(--tl-red); transform: scale(1.1); }
   .tw .h .x svg { width: 13px; height: 13px; }
-  .tw .th { height: 230px; border-radius: 14px; overflow: hidden; background: rgba(30,30,40,.65);
+  .tw .th { height: calc(230px * min(var(--ui-scale, 1), 1.25)); border-radius: 14px; overflow: hidden; background: rgba(30,30,40,.65);
     border: 1px solid rgba(255,255,255,.14); display: grid; place-items: center; box-shadow: 0 20px 50px rgba(0,0,0,.5);
     transition: transform 240ms var(--spring-ui), border-color 200ms;
     transform: scale(.995); transform-origin: center; }
@@ -32,9 +33,9 @@
 @keyframes twOut { to { opacity: 0; transform: scale(.9) translateY(14px); } }
 .tw.out { animation: twOut 200ms var(--win-close) forwards; pointer-events: none; }
   .empty { position: fixed; inset: 0; display: grid; place-items: center; color: rgba(255,255,255,.7); font-size: 14px; }
-  #hint { position: fixed; left: 0; right: 0; bottom: 14px; text-align: center; font-size: 12px; color: rgba(255,255,255,.55); }
+  #hint { position: fixed; left: 0; right: 0; bottom: 14px; text-align: center; font-size: calc(12px * var(--ui-scale, 1)); color: rgba(255,255,255,.55); }
 </style></head><body>
-<div id="bg"></div><div id="wins"></div><div id="hint">Click a window to switch to it · Esc to close</div>
+<div id="bg"></div><div id="wins" role="dialog" aria-label="Task view"></div><div id="hint">Click a window to switch to it · Esc to close</div>
 <script src="js/lumina.js"></script>
 <script>
 const L = Lumina, $ = s => document.getElementById(s);
@@ -56,7 +57,7 @@ function render() {
       : `<img class="shot" src="${L.tokenUrl('/api/winthumb?xid=' + w.xid + '&w=520&t=' + Date.now())}" onerror="this.className='big';this.src='${L.esc(icon)}'">`;
     return `<div class="tw" data-i="${i}" data-xid="${w.xid}" style="animation-delay:${Math.min(i, 6) * 20}ms">
       <div class="h"><img src="${L.esc(icon)}" onerror="Lumina.imgFail(this,'img/app-generic.svg')"><span>${L.esc(w.title || w.app || 'Window')}</span>
-      <div class="x" data-x="${i}" title="Close">${L.icon('x')}</div></div>
+      <button class="x" type="button" data-x="${i}" title="Close" aria-label="Close window">${L.icon('x')}</button></div>
       <div class="th">${shot}</div></div>`;
   }).join('');
   box.querySelectorAll('.tw').forEach(el => {

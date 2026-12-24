@@ -117,6 +117,25 @@
   }
 
   const qs = new URLSearchParams(location.search);
+  function srgbLum(rgb) {
+    const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+    return 0.2126 * f(rgb[0]) + 0.7152 * f(rgb[1]) + 0.0722 * f(rgb[2]);
+  }
+  function contrastRatio(a, b) {
+    const la = srgbLum(a), lb = srgbLum(b);
+    return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+  }
+  function hexRgb(hex) {
+    const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim());
+    if (!m) return [255, 55, 95];
+    return [0, 2, 4].map(i => parseInt(m[1].substr(i, 2), 16));
+  }
+  function rgbHex(rgb) { return '#' + rgb.map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join(''); }
+  function solidAccent(rgb, target) {
+    let c = rgb.slice(), guard = 0;
+    while (contrastRatio(c, [255, 255, 255]) < target && guard++ < 60) c = c.map(v => v * 0.94);
+    return rgbHex(c);
+  }
   const TRANSLATIONS = {
     en: { welcome: 'Welcome', settings: 'Settings', cancel: 'Cancel', save: 'Save', ok: 'OK', yes: 'Yes', no: 'No' },
     ur: { welcome: 'خوش آمدید', settings: 'ترتیبات', cancel: 'منسوخ', save: 'محفوظ کریں', ok: 'ٹھیک ہے', yes: 'ہاں', no: 'نہیں' }
@@ -299,12 +318,16 @@
       h.classList.toggle('reduce-motion', level !== 'full');
       h.classList.toggle('motion-subtle', level === 'subtle');
       h.classList.toggle('motion-off', level === 'off');
+      try { localStorage.setItem('lumina-motion', level); } catch (_) {}
       h.classList.toggle('dark', s.theme !== 'light');
       h.classList.toggle('light', s.theme === 'light');
       h.classList.toggle('no-transparency', s.transparency === false);
       h.classList.toggle('no-shadows', s.perfShadows === false);
       h.classList.toggle('high-contrast', !!s.highContrast);
       h.classList.toggle('strong-focus', !!s.strongFocus);
+      // Shell pages (no ?m= app marker) scale their own type/controls from
+      // --ui-scale; app windows use body zoom below.
+      h.classList.toggle('shell', !L.qs.has('m'));
       if (this.motion && this.motion.sync) this.motion.sync();
       // Language and RTL support
       const lang = s.language || 'en';
@@ -318,10 +341,17 @@
       // coordinates, so zooming them would invalidate hit regions.
       if (document.body && L.qs.has('m')) document.body.style.zoom = scale === 1 ? '' : String(scale);
       const a = s.accent || '#ff375f';
-      const rgb = [1, 3, 5].map(i => parseInt(a.substr(i, 2), 16));
+      const rgb = hexRgb(a);
       h.style.setProperty('--accent', a);
       h.style.setProperty('--accent-rgb', rgb.join(','));
       h.style.setProperty('--accent-2', `rgb(${rgb.map(c => Math.min(255, c + 40)).join(',')})`);
+      // Solid accent fills carry white text: darken the accent until it meets
+      // WCAG AA (4.5:1) so buttons, chips and badges stay readable.
+      h.style.setProperty('--accent-solid', solidAccent(rgb, 5.0));
+      h.style.setProperty('--accent-solid-hover', solidAccent(rgb, 4.5));
+      // Focus ring must stay visible against the page background (3:1).
+      const bgRgb = s.theme === 'light' ? [243, 243, 246] : [18, 18, 24];
+      h.style.setProperty('--focus-ring', contrastRatio(rgb, bgRgb) >= 3 ? a : (s.theme === 'light' ? '#1c1c22' : '#f2f2f7'));
       const wv = encodeURIComponent(s.wallpaper);
       const wurl = this.tokenUrl("/api/wallpaper/file?name=" + wv);
       const sw = (this.geom && this.geom.w) || screen.width, sh = (this.geom && this.geom.h) || screen.height;
@@ -454,17 +484,18 @@
       while (b >= 1024 && i < u.length - 1) { b /= 1024; i++; }
       return (i ? b.toFixed(b < 10 ? d : (b < 100 ? 1 : 0)) : b) + ' ' + u[i];
     },
+    locale() { return (this.settings && this.settings.language) === 'ur' ? 'ur-PK' : 'en-GB'; },
     rel(t) {
       const s = (Date.now() / 1000) - t;
       if (s < 60) return 'now';
       if (s < 3600) return Math.floor(s / 60) + ' min ago';
       if (s < 86400) return Math.floor(s / 3600) + ' h ago';
-      return new Date(t * 1000).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+      return new Date(t * 1000).toLocaleDateString(this.locale(), { day: 'numeric', month: 'short' });
     },
     time(d, sec) {
       d = d || new Date();
       const h24 = !this.settings || this.settings.clock24 !== false;
-      return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: sec ? '2-digit' : undefined, hour12: !h24 });
+      return d.toLocaleTimeString(this.locale(), { hour: '2-digit', minute: '2-digit', second: sec ? '2-digit' : undefined, hour12: !h24 });
     },
     esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]); },
     debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; },
@@ -578,45 +609,65 @@
       if (this.motion) this.motion.ripple(el, e);
     },
 
-    /* quick settings panel (topbar) */
-    quickSettings() {
-      const p = document.getElementById('qs-panel');
-      const b = document.getElementById('qs-btn');
-      if (!p || !b) return;
-      const show = () => {
-        p.classList.add('show');
-        L.get('/api/net').then(n => { const el = document.getElementById('qs-wifi'); if (el) el.textContent = n.primary ? 'Connected' : 'Off'; });
-        L.get('/api/audio').then(a => { const el = document.getElementById('qs-vol'); if (el) el.value = a.volume; });
-      };
-      const hide = () => p.classList.remove('show');
-      b.onclick = e => { e.stopPropagation(); p.classList.toggle('show'); if (p.classList.contains('show')) show(); };
-      document.getElementById('qs-open').onclick = () => { L.app('settings'); hide(); };
-      document.getElementById('qs-vol').oninput = e => L.post('/api/audio', { volume: +e.target.value });
-      document.getElementById('qs-night').onchange = e => L.setSettings({ nightLight: e.target.checked });
-      document.addEventListener('click', e => { if (p && !p.contains(e.target) && e.target !== b) hide(); });
-    },
-
-    /* keyboard shortcut hints: show a small overlay with common shortcuts */
+    /* keyboard shortcut hints: show a small overlay with the real bindings
+       from system/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-keyboard-shortcuts.xml */
     shortcuts() {
+      if (document.querySelector('.shortcuts')) return;
       const d = document.createElement('div');
       d.className = 'shortcuts';
+      d.setAttribute('role', 'dialog');
+      d.setAttribute('aria-modal', 'true');
+      d.setAttribute('aria-label', 'Keyboard shortcuts');
+      const rows = [
+        [['Super'], 'Start menu'],
+        [['Super', 'A'], 'Control Centre'],
+        [['Super', 'G'], 'Launchpad'],
+        [['Super', 'S'], 'Search'],
+        [['Super', 'Space'], 'Search'],
+        [['Super', 'Tab'], 'Task view'],
+        [['Super', 'E'], 'File Explorer'],
+        [['Super', 'I'], 'Settings'],
+        [['Super', 'N'], 'Notifications'],
+        [['Super', 'P'], 'Performance overlay'],
+        [['Super', 'L'], 'Lock screen'],
+        [['Super', 'D'], 'Show desktop'],
+        [['Super', '1…4'], 'Switch workspace'],
+        [['Ctrl', 'Super', '← / →'], 'Previous / next workspace'],
+        [['Ctrl', 'K'], 'Command palette'],
+        [['Ctrl', '/'], 'Keyboard shortcuts'],
+        [['Ctrl', 'Alt', 'T'], 'Terminal'],
+        [['Ctrl', 'Shift', 'Esc'], 'Task Manager'],
+        [['Ctrl', 'Alt', 'Delete'], 'Power menu'],
+        [['Print'], 'Snip a region'],
+        [['Super', 'Shift', 'S'], 'Snip a region'],
+        [['Shift', 'Print'], 'Snip full screen'],
+        [['Alt', 'Tab'], 'Switch windows'],
+        [['Alt', 'F4'], 'Close window'],
+        [['Super', '↑ / ↓'], 'Maximise / minimise window'],
+        [['Super', '← / →'], 'Tile window left / right'],
+        [['Esc'], 'Close menus and dialogs'],
+      ];
       d.innerHTML = `
         <div class="sc-panel">
           <h3>Keyboard shortcuts</h3>
           <table>
-            <tr><td><kbd>Super</kbd></td><td>Start / overlay</td></tr>
-            <tr><td><kbd>Super</kbd> + <kbd>A</kbd></td><td>All apps (Launchpad)</td></tr>
-            <tr><td><kbd>Super</kbd> + <kbd>D</kbd></td><td>Show desktop</td></tr>
-            <tr><td><kbd>Super</kbd> + <kbd>L</kbd></td><td>Lock screen</td></tr>
-            <tr><td><kbd>Super</kbd> + <kbd>Tab</kbd></td><td>Switch window</td></tr>
-            <tr><td><kbd>Alt</kbd> + <kbd>F4</kbd></td><td>Close window</td></tr>
-            <tr><td><kbd>F11</kbd></td><td>Maximise window</td></tr>
-            <tr><td><kbd>Esc</kbd></td><td>Close menus / dialogs</td></tr>
+            ${rows.map(([keys, label]) => `<tr><td>${keys.map(k => `<kbd>${L.esc(k)}</kbd>`).join(' + ')}</td><td>${L.esc(label)}</td></tr>`).join('')}
           </table>
-          <button class="btn primary" onclick="this.closest('.shortcuts').remove()">Got it</button>
+          <button class="btn primary" type="button">Got it</button>
         </div>`;
+      const close = () => {
+        if (!d.parentNode) return;
+        d.classList.remove('on');
+        document.removeEventListener('keydown', onKey, true);
+        setTimeout(() => d.remove(), 220);
+      };
+      const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
+      d.addEventListener('mousedown', (e) => { if (e.target === d) close(); });
+      d.querySelector('button').onclick = close;
+      document.addEventListener('keydown', onKey, true);
       document.body.appendChild(d);
       setTimeout(() => d.classList.add('on'), 10);
+      const btn = d.querySelector('button'); if (btn && btn.focus) btn.focus();
     },
   };
 
@@ -858,73 +909,38 @@
     }
   } catch (e) { }
 
-  /* Global keyboard shortcuts (work in every shell page) */
+  /* Global keyboard shortcuts (work in every shell page).
+     Ctrl+K opens the command palette (xfce4-keyboard-shortcuts.xml binds
+     <Primary>k to `lumina-ctl command`); Ctrl+/ shows this shortcut sheet.
+     Super+D, Super+L and Super+Tab are WM/command grabs; the page handlers
+     below are only fallbacks for when the grab does not fire. */
   (function () {
     let ignoring = false;
     document.addEventListener('keydown', e => {
       if (ignoring || e.repeat) return;
       const s = e.metaKey || e.ctrlKey;
       if (e.key === 'Escape') { L.closeMenu(); return; }
-      if (s && e.key.toLowerCase() === 'k') { e.preventDefault(); L.shortcuts(); return; }
+      if (s && e.key.toLowerCase() === 'k') { e.preventDefault(); L.ui('command'); return; }
+      if (s && e.key === '/') { e.preventDefault(); L.shortcuts(); return; }
       if (e.metaKey && e.key.toLowerCase() === 'l') { e.preventDefault(); L.post('/api/power', { action: 'lock' }).then(r => { if (!r || !r.ok) L.notify('Could not lock the screen', (r && r.error) || 'No trusted session locker is available.', 'lock', 'LuminaOS'); }); return; }
-      if (e.metaKey && e.key.toLowerCase() === 'd') { e.preventDefault(); L.ui('close'); return; }
-      if (e.metaKey && e.key === 'Tab') { e.preventDefault(); L.native('taskview', { show: true }); return; }
-    });
-  })();
-
-  /* Alt+Tab window switcher */
-  (function () {
-    let switcher = null, tabs = [], idx = 0;
-    function open() {
-      if (switcher) return;
-      L.get('/api/windows').then(ws => {
-        tabs = (ws || []).filter(w => w.title && w.title !== 'Lumina Shell');
-        if (!tabs.length) return;
-        idx = 0;
-        switcher = document.createElement('div');
-        switcher.className = 'switcher';
-        render();
-        document.body.appendChild(switcher);
-        setTimeout(() => switcher.classList.add('on'), 10);
-      });
-    }
-    function render() {
-      switcher.innerHTML = `<div class="switcher-panel">${tabs.map((w, i) => `
-        <div class="switch-item ${i === idx ? 'on' : ''}">
-          <img src="/api/winicon?xid=${w.xid}&size=48" class="switch-ic">
-          <div class="switch-title">${L.esc(w.title)}</div>
-        </div>`).join('')}</div>`;
-    }
-    function next(d) { idx = (idx + d + tabs.length) % tabs.length; render(); }
-    function close(activate = true) {
-      if (!switcher) return;
-      switcher.classList.remove('on');
-      setTimeout(() => { switcher.remove(); switcher = null; }, 200);
-      if (activate && tabs[idx]) L.post('/api/window', { xid: tabs[idx].xid, action: 'present' });
-    }
-    document.addEventListener('keydown', e => {
-      if (e.key === 'Tab' && e.altKey && !e.metaKey && !e.ctrlKey) {
-        e.preventDefault();
-        if (switcher) next(1); else open();
-      }
-      if (switcher && e.key === 'Escape') { e.preventDefault(); close(false); }
-      if (switcher && e.key === 'ArrowRight') { e.preventDefault(); next(1); }
-      if (switcher && e.key === 'ArrowLeft') { e.preventDefault(); next(-1); }
-      if (switcher && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); close(true); }
-      if (e.key === 'Alt' && !e.altKey && switcher) close(true);
+      if (e.metaKey && e.key === 'Tab') { e.preventDefault(); L.ui('taskview'); return; }
     });
   })();
   document.addEventListener('keydown', e => { if (e.key === 'Escape') L.closeMenu(); });
 
   /* Keyboard accessibility: expose common clickable surfaces to Tab and
      activate them with Enter or Space. Native controls keep their own behavior. */
-  const KEY_CLASSES = ['nav', 'tile', 'opt', 'swatch', 'wall', 'gi', 'pitem', 'it', 'di', 'ai', 'tab', 'lpi', 'ri2', 'tw', 'pb', 'tvd', 'q', 'switch-item'];
+  const KEY_CLASSES = ['nav', 'tile', 'opt', 'swatch', 'wall', 'gi', 'pitem', 'it', 'di', 'ai', 'tab', 'lpi', 'ri2', 'tw', 'pb', 'tvd', 'q', 'switch-item',
+    'row', 'click', 'r', 'ac', 'chip', 'crumb', 'nitem', 'x', 'pill', 'user', 'dchip'];
   function enhanceKeyboard(root) {
     if (!root || !root.querySelectorAll) return;
     KEY_CLASSES.forEach(cls => {
       root.querySelectorAll('.' + cls).forEach(el => {
         const native = ['INPUT', 'BUTTON', 'SELECT', 'TEXTAREA', 'A'].indexOf(el.tagName) >= 0;
         if (native || !el.setAttribute || el.hasAttribute('tabindex')) return;
+        // Static status pills and non-clickable info rows are not controls.
+        if (cls === 'pill' && typeof el.onclick !== 'function') return;
+        if (cls === 'row' && !el.classList.contains('click') && typeof el.onclick !== 'function') return;
         el.setAttribute('tabindex', '0');
         if (!el.hasAttribute('role')) el.setAttribute('role', 'button');
       });
@@ -936,9 +952,12 @@
       if (e.key !== 'Enter' && e.key !== ' ') return;
       const el = document.activeElement;
       if (!el || ['INPUT', 'BUTTON', 'SELECT', 'TEXTAREA', 'A'].indexOf(el.tagName) >= 0) return;
-      if (el.hasAttribute && el.getAttribute('role') === 'button' && typeof el.click === 'function') {
-        e.preventDefault(); el.click();
-      }
+      if (!el.hasAttribute || el.getAttribute('role') !== 'button') return;
+      e.preventDefault();
+      if (typeof el.onclick === 'function') el.click();
+      else if (typeof el.onmousedown === 'function') el.onmousedown(e);
+      else if (typeof el.ondblclick === 'function') el.ondblclick(e);
+      else if (typeof el.click === 'function') el.click();
     });
     if (typeof MutationObserver !== 'undefined' && document.body) {
       let pending = null;

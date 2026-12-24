@@ -1,5 +1,6 @@
 <!doctype html>
-<html class="dark"><head><meta charset="utf-8"><title>Dock</title>
+<html class="dark" lang="en" dir="ltr"><head><meta charset="utf-8"><title>Dock</title>
+<script>try{var m=localStorage.getItem('lumina-motion');if(m&&m!=='full'){var h=document.documentElement;h.classList.add('reduce-motion');if(m==='off')h.classList.add('motion-off');if(m==='subtle')h.classList.add('motion-subtle');}}catch(e){}</script>
 <link rel="stylesheet" href="css/lumina.css">
 <style>
   :root { --s: 44px; }
@@ -29,6 +30,8 @@
      would make the dock trail behind the cursor.  Leaving the dock removes
      .hot, so the icons spring back to 1x with their normal transitions. */
   #dock.hot .it, #dock.hot .it .ic, #dock.hot .it.sys .ic { transition: none; }
+  /* fitDock measures the natural pill width without the width transition. */
+  #dock.measuring .it { transition: none !important; }
   .it.sys .ic svg { width: 46%; height: 46%; }
   .it.sys:hover .ic { background: rgba(255,255,255,.12); }
   .light .it.sys:hover .ic { background: rgba(0,0,0,.06); }
@@ -58,7 +61,7 @@
   .launching .ic { animation: launchPress 260ms var(--ease-out) both; }
   @keyframes launchPress { 0% { transform: scale(1); } 50% { transform: scale(.72); } 100% { transform: scale(1); } }
   .tip { position: absolute; bottom: calc(100% + 18px + (var(--k, 1) - 1) * 18px); left: 50%; transform: translateX(-50%) translateY(4px); white-space: nowrap;
-    padding: 5px 10px; border-radius: 8px; font-size: 12px; background: rgba(28,28,36,.92); color: #fff; border: 1px solid rgba(255,255,255,.12);
+    padding: 5px 10px; border-radius: 8px; font-size: calc(12px * var(--ui-scale, 1)); background: rgba(28,28,36,.92); color: #fff; border: 1px solid rgba(255,255,255,.12);
     opacity: 0; pointer-events: none; transition: opacity 120ms var(--ease-standard) 0ms, transform 200ms var(--spring-control) 0ms; box-shadow: 0 6px 20px rgba(0,0,0,.3); }
   .light .tip { background: rgba(255,255,255,.95); color: #222; border-color: rgba(0,0,0,.08); }
   .it:hover .tip { opacity: 1; transform: translateX(-50%); transition-delay: 320ms; }
@@ -74,7 +77,7 @@
   .light #bell { color: #222; } .light #bell.glass::after { background: rgba(250,250,253,.55); }
   #bell:hover { transform: scale(1.06); } #bell:active { transform: scale(.92); }
   #bell svg { width: 18px; height: 18px; }
-  #bell .n { position: absolute; display: none; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 11px;
+  #bell .n { position: absolute; display: none; width: 22px; height: 22px; border-radius: 50%; background: var(--accent-solid, var(--accent)); color: #fff; font-size: 11px;
     font-weight: 700; place-items: center; animation: popIn 220ms var(--ease-spring) backwards; }
   #bell .n.pop { animation: popIn 220ms var(--ease-spring) backwards; }
   #bell.has .n { display: grid; } #bell.has svg { display: none; }
@@ -84,8 +87,8 @@
   .menu { position: fixed; }
 </style></head>
 <body>
-<div id="dockwrap"><div id="dock" class="glass" data-hit></div></div>
-<div id="bell" class="glass" data-hit title="Notifications"><span class="n" id="bn">0</span></div>
+<div id="dockwrap"><div id="dock" class="glass" data-hit role="toolbar" aria-label="Dock"></div></div>
+<div id="bell" class="glass" data-hit title="Notifications" role="button" aria-label="Notifications"><span class="n" id="bn">0</span></div>
 <script src="js/lumina.js"></script>
 <script>
 const L = Lumina, $ = (s) => document.getElementById(s);
@@ -142,6 +145,8 @@ function build() {
         const img = it.app ? `<div class="ic"><img src="${L.appIcon(it.app)}" onerror="Lumina.imgFail(this,'img/app-generic.svg')"></div>`
                   : it.xwin ? `<div class="ic"><img src="/api/winicon?xid=${it.xwin.xid}" onerror="Lumina.imgFail(this,'img/app-generic.svg')"></div>` : it.html;
         el.innerHTML = img + `<div class="dot"></div><div class="tip">${L.esc(name)}</div>`;
+        el.setAttribute('role', 'button');
+        el.setAttribute('aria-label', name);
         el.onclick = (e) => { it.click ? it.click() : clickApp(it); };
         el.oncontextmenu = (e) => { e.preventDefault(); ctx(e, it); };
         if (L.ready && Date.now() - startT > 1500) {
@@ -162,7 +167,31 @@ function build() {
     if (it.sys) el.classList.toggle('on', overlayMode === it.key);
   });
   Object.entries(existing).forEach(([k, el]) => { if (!keep.has(k)) { el.classList.add('out'); setTimeout(() => el.remove(), 250); } });
-  requestAnimationFrame(() => { measureIcons(); updateGlass(); });
+  requestAnimationFrame(() => { fitDock(); measureIcons(); updateGlass(); });
+}
+/* Shrink the icon size only when the pill would otherwise leave the screen
+   (many running apps at 1280px).  Icons animating out are excluded so a
+   closing app does not keep the dock small. */
+function fitDock() {
+  const dock = $('dock');
+  const max = Math.max(240, innerWidth - 24);
+  dock.classList.add('measuring');
+  document.documentElement.style.setProperty('--s', baseS + 'px');
+  let outW = 0, iconW = 0, iconN = 0;
+  [...dock.children].forEach(el => {
+    const w = el.getBoundingClientRect().width;
+    if (el.classList.contains('out')) { outW += w; return; }
+    if (el.classList.contains('it')) { iconW += Math.max(0, w - 6); iconN++; }
+  });
+  const natural = dock.scrollWidth - outW;
+  if (natural > max && iconN > 0 && iconW > 0) {
+    // Slot padding (6px) and separators do not scale with --s.
+    const fixed = natural - iconW - iconN * 6;
+    const s = Math.max(26, Math.min(baseS, Math.floor(baseS * (max - 4 - fixed - iconN * 6) / iconW)));
+    document.documentElement.style.setProperty('--s', s + 'px');
+  }
+  void dock.offsetWidth;
+  dock.classList.remove('measuring');
 }
 async function clickApp(it) {
   let list = windows;
@@ -234,7 +263,10 @@ function ctx(e, it) {
   const r = e.currentTarget.getBoundingClientRect();
   const m = L.menu(r.left + r.width / 2 - 100, r.top - 12, items, () => setTimeout(() => L.hit(), 20));
   m.setAttribute('data-hit', ''); m.style.transformOrigin = 'bottom center';
-  const mr = m.getBoundingClientRect(); m.style.top = (r.top - mr.height - 14) + 'px';
+  const mr = m.getBoundingClientRect();
+  // The dock window is only 340px tall: clamp the menu inside it so a long
+  // window list is never clipped at the top edge.
+  m.style.top = Math.max(6, Math.min(r.top - mr.height - 14, innerHeight - mr.height - 6)) + 'px';
   L.hit();
 }
 
@@ -317,7 +349,7 @@ function updateGlass() {
   if (key !== updateGlass.k) {
     updateGlass.k = key;
     try { localStorage.setItem('lumina-dock-icons', JSON.stringify({ t: Date.now(), icons })); } catch (e) { }
-    L.ui('dockrect', { rects: [[d.left, oy + d.top - 30, d.width, d.height + 40], [b.left, oy + b.top, b.width, b.height]], icons });
+    L.ui('dockrect', { rects: [[d.left, oy + d.top, d.width, d.height], [b.left, oy + b.top, b.width, b.height]], icons });
   }
 }
 new ResizeObserver(() => updateGlass()).observe($('dock'));
@@ -331,7 +363,12 @@ function setCount(c) {
   if (changed && c > 0) { const n = $('bn'); n.classList.remove('pop'); void n.offsetWidth; n.classList.add('pop'); }
 }
 const startT = Date.now();
-function applySize() { baseS = L.settings.dockSize || 44; document.documentElement.style.setProperty('--s', baseS + 'px'); setTimeout(updateGlass, 50); requestAnimationFrame(measureIcons); }
+function applySize() {
+  const sc = Math.max(0.8, Math.min(1.5, (Number(L.settings.uiScale) || 100) / 100));
+  baseS = Math.round((L.settings.dockSize || 44) * sc);
+  document.documentElement.style.setProperty('--s', baseS + 'px');
+  setTimeout(updateGlass, 50); requestAnimationFrame(() => { fitDock(); measureIcons(); });
+}
 L.on('windows', ws => { windows = ws || []; build(); });
 L.on('apps-changed', () => setTimeout(loadApps, 500));
 L.on('launching', d => { /* app started from elsewhere */ });

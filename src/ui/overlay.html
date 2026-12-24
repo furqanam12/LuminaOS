@@ -1,31 +1,32 @@
 <!doctype html>
-<html class="dark"><head><meta charset="utf-8"><title>Overlay</title>
+<html class="dark" lang="en" dir="ltr"><head><meta charset="utf-8"><title>Overlay</title>
+<script>try{var m=localStorage.getItem('lumina-motion');if(m&&m!=='full'){var h=document.documentElement;h.classList.add('reduce-motion');if(m==='off')h.classList.add('motion-off');if(m==='subtle')h.classList.add('motion-subtle');}}catch(e){}</script>
 <link rel="stylesheet" href="css/lumina.css">
 <link rel="stylesheet" href="css/overlay.css">
 </head>
 <body>
 <!-- Start -->
-<div id="start" class="pop glass">
-  <div class="top"><label class="search"><span id="s-ic"></span><input id="sq" placeholder="Search apps, files and the web" autocomplete="off"></label></div>
+<div id="start" class="pop glass" role="dialog" aria-label="Start">
+  <div class="top"><label class="search"><span id="s-ic"></span><input id="sq" placeholder="Search apps, files and the web" aria-label="Search apps, files and the web" autocomplete="off"></label></div>
   <div class="body">
     <div class="pane" id="p-home">
-      <div class="sec"><b>Pinned</b><div class="pill" id="allbtn">All Apps <span id="chev1"></span></div></div>
+      <div class="sec"><b>Pinned</b><div class="pill" id="allbtn" role="button" tabindex="0">All Apps <span id="chev1"></span></div></div>
       <div class="grid6" id="pinned"></div>
-      <div class="sec"><b>Recommended</b><div class="pill" id="morebtn">More <span id="chev2"></span></div></div>
+      <div class="sec"><b>Recommended</b><div class="pill" id="morebtn" role="button" tabindex="0">More <span id="chev2"></span></div></div>
       <div class="rec" id="recent"></div>
     </div>
     <div class="pane off-r" id="p-all">
-      <div class="sec"><b>All Apps</b><div class="pill" id="backbtn"><span id="chev3"></span> Back</div></div>
+      <div class="sec"><b>All Apps</b><div class="pill" id="backbtn" role="button" tabindex="0"><span id="chev3"></span> Back</div></div>
       <div class="alist" id="alllist"></div>
     </div>
     <div class="pane off-r" id="p-search"><div class="sres has" id="sres1" style="border:0;padding:0"></div></div>
   </div>
-  <div class="foot"><div class="user" id="userbtn"><div class="avatar" id="av1">L</div><span id="uname">Live User</span></div><div style="flex:1"></div>
-    <button class="icon-btn" id="pwrbtn" title="Power"></button></div>
+  <div class="foot"><div class="user" id="userbtn" role="button" tabindex="0"><div class="avatar" id="av1">L</div><span id="uname">Live User</span></div><div style="flex:1"></div>
+    <button class="icon-btn" id="pwrbtn" title="Power" aria-label="Power"></button></div>
 </div>
 
 <!-- Control Center -->
-<div id="cc" class="pop glass">
+<div id="cc" class="pop glass" role="dialog" aria-label="Control Centre">
   <div class="ccg stg">
     <div class="tile" id="t-net"><div class="tc"></div><div><b>Network</b><small id="t-net-s">Checking…</small></div></div>
     <div class="tile" id="t-dark"><div class="tc"></div><div><b>Dark Mode</b><small id="t-dark-s">On</small></div></div>
@@ -33,9 +34,9 @@
     <div class="tile" id="t-focus"><div class="tc"></div><div><b>Focus</b><small id="t-focus-s">Off</small></div></div>
   </div>
   <div class="ccard"><div class="hd">Sound<span id="volv">0%</span></div>
-    <div class="fat-slider"><div class="fill" id="volf"></div><span id="voli"></span><input type="range" id="vol" min="0" max="100"></div></div>
+    <div class="fat-slider"><div class="fill" id="volf"></div><span id="voli"></span><input type="range" id="vol" min="0" max="100" aria-label="Volume"></div></div>
   <div class="ccard"><div class="hd">Display<span><label style="cursor:pointer" id="nl">Night light</label></span></div>
-    <div class="fat-slider"><div class="fill" id="brf"></div><span id="bri"></span><input type="range" id="br" min="30" max="100"></div></div>
+    <div class="fat-slider"><div class="fill" id="brf"></div><span id="bri"></span><input type="range" id="br" min="30" max="100" aria-label="Brightness"></div></div>
   <div class="ccb stg">
     <div class="tile" id="t-task"></div><div class="tile" id="b-snip"></div><div class="tile" id="b-set"></div><div class="tile" id="b-lock"></div><div class="tile" id="b-pow"></div>
   </div>
@@ -44,28 +45,28 @@
 </div>
 
 <!-- Notification center -->
-<div id="nc">
-  <div class="panel glass" id="nlist-w"><div class="hd"><b>Notifications</b><span class="pill" id="act-badge" style="display:none"></span><div style="display:flex;gap:4px"><button class="btn small ghost" id="act-tab" title="Show running operations">Activity</button><button class="btn small ghost" id="nsnooze" title="Snooze for 15 minutes">Snooze</button><button class="btn small ghost" id="nclear">Clear all</button></div></div><div id="nlist"></div></div>
+<div id="nc" role="region" aria-label="Notifications">
+  <div class="panel glass" id="nlist-w"><div class="hd"><b>Notifications</b><span class="pill" id="act-badge" style="display:none"></span><div id="nhead-acts" style="display:flex;gap:4px"><button class="btn small ghost" id="act-tab" title="Show running operations">Activity</button><button class="btn small ghost" id="nsnooze" title="Snooze for 15 minutes">Snooze</button><button class="btn small ghost" id="nclear">Clear all</button></div></div><div id="nlist" aria-live="polite"></div></div>
   <div class="panel glass" id="activity-w" style="display:none;flex:1;min-height:120px;flex-direction:column"><div class="hd"><b>Activity Centre</b><button class="btn small ghost" id="act-back">Notifications</button></div><div id="actlist"></div></div>
   <div class="panel glass focusrow"><div style="display:flex;align-items:center;gap:10px"><span id="fic"></span><div><b style="font-weight:600">Focus</b><br><small class="muted">Silence notification banners</small></div></div>
-    <label class="switch"><input type="checkbox" id="fsw"><span></span></label></div>
-  <div class="panel glass cal"><div class="big" id="cbig"></div><div class="ch"><b id="cmonth"></b><div><button class="icon-btn" id="cprev"></button><button class="icon-btn" id="cnext"></button></div></div><div class="grid" id="cgrid"></div></div>
+    <label class="switch"><input type="checkbox" id="fsw" aria-label="Focus"><span></span></label></div>
+  <div class="panel glass cal"><div class="big" id="cbig"></div><div class="ch"><b id="cmonth"></b><div><button class="icon-btn" id="cprev" title="Previous month" aria-label="Previous month"></button><button class="icon-btn" id="cnext" title="Next month" aria-label="Next month"></button></div></div><div class="grid" id="cgrid"></div></div>
 </div>
 
 <!-- Spotlight search -->
-<div id="search" class="pop glass"><div class="sbox"><span id="s2-ic"></span><input id="sq2" placeholder="Search LuminaOS" autocomplete="off"></div><div class="sres" id="sres2"></div></div>
+<div id="search" class="pop glass" role="dialog" aria-label="Search"><div class="sbox"><span id="s2-ic"></span><input id="sq2" placeholder="Search LuminaOS" aria-label="Search LuminaOS" autocomplete="off"></div><div class="sres" id="sres2"></div></div>
 
 <!-- Command palette -->
-<div id="command" class="pop glass"><div class="sbox"><span id="c-ic"></span><input id="cq" placeholder="Type a command or setting…" autocomplete="off"><kbd>Ctrl K</kbd></div><div class="sres" id="cres"></div></div>
+<div id="command" class="pop glass" role="dialog" aria-label="Command palette"><div class="sbox"><span id="c-ic"></span><input id="cq" placeholder="Type a command or setting…" aria-label="Type a command or setting" autocomplete="off"><kbd>Ctrl K</kbd></div><div class="sres" id="cres"></div></div>
 
 <!-- Launchpad -->
-<div id="launchpad" class="layer"><div class="lpin"><label class="search"><span id="lp-ic"></span><input id="lpq" placeholder="Search" autocomplete="off"></label><div id="lpgrid"></div></div></div>
+<div id="launchpad" class="layer" role="dialog" aria-label="Launchpad"><div class="lpin"><label class="search"><span id="lp-ic"></span><input id="lpq" placeholder="Search" aria-label="Search apps" autocomplete="off"></label><div id="lpgrid"></div></div></div>
 
 <!-- Task view -->
-<div id="taskview" class="layer"><div id="tvwins"></div><div id="tvdesks"></div></div>
+<div id="taskview" class="layer" role="dialog" aria-label="Task view"><div id="tvwins"></div><div id="tvdesks"></div><div id="tvhint">Click a window to switch to it · Esc to close</div></div>
 
 <!-- Power -->
-<div id="power" class="layer"><div class="pc">
+<div id="power" class="layer" role="dialog" aria-label="Power"><div class="pc">
   <div class="pb" data-a="lock"><i></i>Lock</div><div class="pb" data-a="suspend"><i></i>Sleep</div><div class="pb" data-a="hibernate"><i></i>Hibernate</div><div class="pb" data-a="logout"><i></i>Sign out</div>
   <div class="pb" data-a="reboot"><i></i>Restart</div><div class="pb" data-a="shutdown"><i></i>Shut down</div></div><div class="note">Press Esc to cancel</div></div>
 
@@ -158,6 +159,7 @@ function open(m, arg) {
   prepare(m, arg);
   if (e) { if (e.classList.contains('layer')) e.classList.add('vis'); glassPos(); requestAnimationFrame(() => requestAnimationFrame(() => e.classList.add('show'))); }
   inputRegion();
+  syncActPoll();
   L.ui('overlay-state', { mode: m });
   setTimeout(() => focusFor(m), 60);
 }
@@ -166,6 +168,7 @@ function close(cb) {
   const m = mode, e = el(m); mode = null; closingEl = e && e.classList.contains('layer') ? e : null;
   if (e) e.classList.remove('show');
   if (m === 'menu') L.closeMenu();
+  syncActPoll();
   L.ui('overlay-state', { mode: null });
   hideT = setTimeout(() => { closingEl = null; if (e && e.classList.contains('layer')) e.classList.remove('vis'); if (!mode) L.native('overlay', { show: false }); else L.native('overlay', { show: true, full: mode === 'power', rect: windowRect(mode) }); if (typeof cb === 'function') cb(); }, 180);
 }
@@ -236,7 +239,7 @@ function launch(id, src) {
     } catch (e) { }
   }
   L.ui('dock-launch', { id });
-  if (!(L.settings.pinned || []).includes(id)) L.launch(id);
+  L.launch(id);
 }
 function appCtx(e, a, where) {
   const sp = L.settings.startPinned || [], dp = L.settings.pinned || [];
@@ -265,26 +268,36 @@ function showPane(id) {
 /* The panel used to be a fixed 660 px tall whatever it held, which left a
    large dead area under "Recommended".  Size it to the visible pane and keep
    the full height only for the scrolling All-apps list. */
+function uiScale() { return Math.max(0.8, Math.min(1.5, (Number(L.settings && L.settings.uiScale) || 100) / 100)); }
 function fitStart(kind) {
   const st = $('start');
   if (!st) return;
-  const max = Math.min(660, screenBox().h - 140);
+  const sc = uiScale();
+  const max = Math.min(660 * sc, screenBox().h - 140);
   if (kind === 'full') { st.style.height = Math.round(max) + 'px'; return; }
   /* Collapse first so the pane can report its natural height, then apply the
      clamped value.  Both writes land in the same frame. */
   st.style.height = 'auto';
   const pane = kind === 'search' ? $('p-search') : $('p-home');
-  const need = 56 + pane.scrollHeight + 62; // search row + content + footer
-  st.style.height = Math.max(320, Math.min(max, need)) + 'px';
+  const need = 56 * sc + pane.scrollHeight + 62 * sc; // search row + content + footer
+  st.style.height = Math.max(320 * sc, Math.min(max, need)) + 'px';
 }
 function fileThumb(f) {
   if (/\.(png|jpe?g|gif|webp|bmp)$/i.test(f.path)) return '/api/fs/thumb?path=' + encodeURIComponent(f.path);
   return '/api/icon?size=64&name=' + encodeURIComponent((f.mime || 'text-plain').replace('/', '-'));
 }
+function renderUser() {
+  const s = (sys && (sys.fullname || sys.user)) ? sys : (L.sys || {});
+  const n = s.fullname || s.user || 'User';
+  $('uname').textContent = n; $('av1').textContent = (n[0] || 'U').toUpperCase();
+}
 async function renderStart() {
   const box = $('pinned'); box.innerHTML = ''; box.classList.remove('stagger'); void box.offsetWidth; box.classList.add('stagger');
-  (L.settings.startPinned || []).map(id => byId[id]).filter(Boolean).slice(0, 18).forEach(a => box.appendChild(gi(a)));
+  const pinnedApps = (L.settings.startPinned || []).map(id => byId[id]).filter(Boolean).slice(0, 18);
+  if (!pinnedApps.length) box.innerHTML = '<div class="empty" style="grid-column:1/-1">Pin apps to see them here.</div>';
+  else pinnedApps.forEach(a => box.appendChild(gi(a)));
   const al = $('alllist'); al.innerHTML = '';
+  if (!apps.length) al.innerHTML = '<div class="empty">No apps found</div>';
   let letter = '';
   apps.forEach(a => {
     const l = (a.name[0] || '#').toUpperCase();
@@ -303,8 +316,7 @@ async function renderStart() {
     d.onclick = () => { close(); L.post('/api/fs/open', { path: f.path }); };
     rb.appendChild(d);
   });
-  const n = (sys.fullname || sys.user || 'User');
-  $('uname').textContent = n; $('av1').textContent = n[0].toUpperCase();
+  renderUser();
   if (mode === 'start' && !$('p-home').classList.contains('off-l')) fitStart('home');
 }
 $('allbtn').onclick = () => showPane('p-all');
@@ -313,18 +325,8 @@ $('morebtn').onclick = () => { close(); L.app('files', ['recent:']); };
 $('userbtn').onclick = (e) => L.menu(e.clientX, e.clientY - 120, [
   { label: 'Change account settings', icon: 'user', action: () => { close(); L.app('settings', ['accounts']); } },
   { label: 'Lock', icon: 'lock', action: () => realLock() },
-  { label: 'Sign out', icon: 'logout', action: () => L.post('/api/power', { action: 'logout' }) }]);
-$('pwrbtn').onclick = (e) => {
-  const r = e.currentTarget.getBoundingClientRect();
-  const m = L.menu(r.left - 150, r.top - 10, [
-    { label: 'Lock', icon: 'lock', action: () => realLock() },
-    { label: 'Sleep', icon: 'sleep', action: () => { close(); L.post('/api/power', { action: 'suspend' }); } },
-    { label: 'Hibernate', icon: 'hibernate', action: () => { close(); L.post('/api/power', { action: 'hibernate' }); } },
-    { label: 'Restart', icon: 'restart', action: () => L.post('/api/power', { action: 'reboot' }) },
-    { label: 'Shut down', icon: 'power', action: () => L.post('/api/power', { action: 'shutdown' }) }]);
-  m.style.top = (r.top - m.offsetHeight - 8) + 'px';
-  m.style.transformOrigin = 'bottom left';
-};
+  { label: 'Sign out', icon: 'logout', action: () => powerAction('logout') }]);
+$('pwrbtn').onclick = () => open('power');
 
 // ---------- search (shared by Start and Spotlight)
 let sel = 0, results = [];
@@ -361,7 +363,11 @@ async function doSearch(q, box) {
   if (lens && Array.isArray(lens.results)) {
     const seen = new Set(results.map(r => (r.name || '').toLowerCase()));
     lens.results.forEach(x => {
-      if (x.kind === 'calculate') results.unshift({ g: 'Lens', calc: x.title, act: () => navigator.clipboard && navigator.clipboard.writeText(String(x.payload.text)) });
+      if (x.kind === 'calculate') results.unshift({ g: 'Lens', calc: x.title, act: (el) => {
+        const sub = el && el.querySelector('.sub');
+        if (!navigator.clipboard || !navigator.clipboard.writeText) { if (sub) sub.textContent = 'Copy unavailable'; return; }
+        navigator.clipboard.writeText(String(x.payload.text)).then(() => { if (sub) sub.textContent = 'Copied'; }, () => { if (sub) sub.textContent = 'Copy failed'; });
+      } });
       else if (['action', 'settings', 'app', 'space', 'files', 'recent', 'store'].includes(x.kind) && !seen.has((x.title || '').toLowerCase())) {
         results.push({ g: 'Lens', name: x.title, gl: ({ action: 'bolt', settings: 'gear', app: 'apps', space: 'layout', files: 'folder', recent: 'clock', store: 'bag' })[x.kind] || 'sparkle',
           sub: x.subtitle || '', act: () => lensAction(x) });
@@ -381,19 +387,19 @@ async function doSearch(q, box) {
 function render(box, q) {
   box.innerHTML = ''; box.classList.add('has'); let g = '';
   results.forEach((r, i) => {
-    if (r.g !== g) { g = r.g; box.insertAdjacentHTML('beforeend', `<div class="g">${g === 'Apps' && i === (results[0].g === 'Calculator' ? 1 : 0) ? 'Best match' : g}</div>`); }
+    if (r.g !== g) { g = r.g; box.insertAdjacentHTML('beforeend', `<div class="g">${g === 'Apps' && i === 0 ? 'Best match' : g}</div>`); }
     const d = document.createElement('div'); d.className = 'ai' + (i === sel ? ' sel' : '');
     if (r.calc !== undefined) { d.classList.add('calc'); d.innerHTML = `= ${r.calc}<span class="sub">Enter to copy</span>`; }
     else d.innerHTML = (r.img ? `<img src="${r.img}" onerror="Lumina.imgFail(this,'img/app-generic.svg')">` : `<span class="gl">${I(r.gl)}</span>`) + `<span>${L.esc(r.name)}</span><span class="sub">${L.esc(r.sub || '')}</span>`;
     d.onmouseenter = () => { sel = i; box.querySelectorAll('.ai').forEach((x, j) => x.classList.toggle('sel', j === i)); };
-    d.onclick = () => r.act();
+    d.onclick = () => r.act(d);
     box.appendChild(d);
   });
 }
 function keyNav(e, box) {
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sel = (sel + (e.key === 'ArrowDown' ? 1 : -1) + results.length) % Math.max(1, results.length);
     box.querySelectorAll('.ai').forEach((x, j) => { x.classList.toggle('sel', j === sel); if (j === sel) x.scrollIntoView({ block: 'nearest' }); }); }
-  if (e.key === 'Enter' && results[sel]) results[sel].act();
+  if (e.key === 'Enter' && results[sel]) results[sel].act(box.querySelectorAll('.ai')[sel]);
 }
 const ds1 = L.debounce(() => doSearch($('sq').value, $('sres1')), 90), ds2 = L.debounce(() => doSearch($('sq2').value, $('sres2')), 90);
 $('sq').oninput = () => { if ($('sq').value.trim()) { showPane('p-search'); ds1(); } else showPane('p-home'); };
@@ -411,9 +417,9 @@ function commandItems() {
     { g: 'Actions', name: 'Task view', gl: 'taskview', sub: 'Super + Tab', act: () => open('taskview') },
     { g: 'Actions', name: 'Snip a region', gl: 'scissors', sub: 'Print', act: () => { close(); L.post('/api/snip', { mode: 'region', delay: .4 }); } },
     { g: 'Actions', name: 'Open Terminal', gl: 'terminal', sub: 'Ctrl + Alt + T', act: () => { close(); L.post('/api/terminal', { mode: 'standard' }); } },
-    { g: 'Actions', name: 'Restart LuminaOS', gl: 'restart', act: () => L.post('/api/power', { action: 'reboot' }) },
-    { g: 'Actions', name: 'Hibernate', gl: 'hibernate', act: () => L.post('/api/power', { action: 'hibernate' }) },
-    { g: 'Actions', name: 'Shut down', gl: 'power', act: () => L.post('/api/power', { action: 'shutdown' }) },
+    { g: 'Actions', name: 'Restart LuminaOS', gl: 'restart', act: () => powerAction('reboot') },
+    { g: 'Actions', name: 'Hibernate', gl: 'hibernate', act: () => powerAction('hibernate') },
+    { g: 'Actions', name: 'Shut down', gl: 'power', act: () => powerAction('shutdown') },
   ];
   SETTINGS_PAGES.forEach(s => items.push({ g: 'Settings', name: s[0], gl: s[2], sub: 'Open setting',
     act: () => { close(); if (s[1] === 'setup') L.app('setup'); else L.app('settings', [s[1]]); } }));
@@ -424,7 +430,8 @@ function commandItems() {
 function renderCommands(q) {
   const ql = q.trim().toLowerCase(), box = $('cres');
   cmdResults = commandItems().filter(c => !ql || c.name.toLowerCase().includes(ql) || (c.sub || '').toLowerCase().includes(ql)).slice(0, 24);
-  cmdSel = 0; box.innerHTML = ''; box.classList.toggle('has', !!cmdResults.length);
+  cmdSel = 0; box.innerHTML = ''; box.classList.add('has');
+  if (!cmdResults.length) { box.innerHTML = '<div class="empty">No commands found</div>'; return; }
   let group = '';
   cmdResults.forEach((c, i) => {
     if (c.g !== group) { group = c.g; box.insertAdjacentHTML('beforeend', `<div class="g">${group}</div>`); }
@@ -446,46 +453,64 @@ $('cq').oninput = () => renderCommands($('cq').value);
 $('cq').onkeydown = commandNav;
 
 // ---------- Control Center
-async function renderCC() {
+let volHeld = false, brHeld = false;
+function holdSlider(el, set) {
+  el.addEventListener('pointerdown', () => set(true));
+  el.addEventListener('pointerup', () => set(false));
+  el.addEventListener('pointercancel', () => set(false));
+  el.addEventListener('blur', () => set(false));
+}
+function ccSettings() {
   const s = L.settings;
   $('t-dark').classList.toggle('on', s.theme !== 'light'); $('t-dark-s').textContent = s.theme !== 'light' ? 'On' : 'Off';
   $('t-focus').classList.toggle('on', !!s.focus); $('t-focus-s').textContent = s.focus ? 'On' : 'Off';
-  setSlider('br', 'brf', s.brightness || 100, 30); $('nl').style.color = s.nightLight ? 'var(--accent)' : '';
-  $('desks').innerHTML = Array.from({ length: Math.max(1, Math.min(ws.count, 6)) }, (_, i) => `<i class="${i === ws.active ? 'on' : ''}" data-n="${i}">${i + 1}</i>`).join('');
-  const [a, n, bt] = await Promise.all([L.get('/api/audio'), L.get('/api/net'), L.get('/api/bt')]);
-  audio = a; net = n; setAudio(a);
-  const p = n.primary;
-  $('t-net').classList.toggle('on', !!p && n.enabled);
-  $('t-net').querySelector('.tc').innerHTML = I(p && p.type === 'wifi' ? 'wifi' : p ? 'ethernet' : 'globe');
-  $('t-net-s').textContent = !n.available ? 'Not available' : !n.enabled ? 'Off' : p ? (p.type === 'wifi' ? p.connection : 'Ethernet') : 'Disconnected';
-  $('t-bt').classList.toggle('na', !bt.available); $('t-bt-s').textContent = bt.available ? 'On' : 'Not available';
+  if (!brHeld && document.activeElement !== $('br')) setSlider('br', 'brf', s.brightness || 100, 30);
+  $('nl').style.color = s.nightLight ? 'var(--accent)' : '';
+  $('desks').innerHTML = Array.from({ length: Math.max(1, Math.min(ws.count, 6)) }, (_, i) => `<i class="dchip${i === ws.active ? ' on' : ''}" data-n="${i}" tabindex="0" role="button" aria-label="Desktop ${i + 1}">${i + 1}</i>`).join('');
+}
+async function renderCC() {
+  ccSettings();
+  const [ar, nr, br] = await Promise.allSettled([L.get('/api/audio'), L.get('/api/net'), L.get('/api/bt')]);
+  if (ar.status === 'fulfilled' && ar.value) { audio = ar.value; setAudio(audio); }
+  else { $('volv').textContent = 'Unavailable'; $('voli').innerHTML = I('volumex'); }
+  if (nr.status === 'fulfilled' && nr.value) {
+    net = nr.value; const p = net.primary;
+    $('t-net').classList.toggle('on', !!p && net.enabled);
+    $('t-net').querySelector('.tc').innerHTML = I(p && p.type === 'wifi' ? 'wifi' : p ? 'ethernet' : 'globe');
+    $('t-net-s').textContent = !net.available ? 'Not available' : !net.enabled ? 'Off' : p ? (p.type === 'wifi' ? p.connection : 'Ethernet') : 'Disconnected';
+  } else { $('t-net').classList.remove('on'); $('t-net-s').textContent = 'Unavailable'; }
+  if (br.status === 'fulfilled' && br.value) { $('t-bt').classList.toggle('na', !br.value.available); $('t-bt-s').textContent = br.value.available ? 'On' : 'Not available'; }
+  else { $('t-bt').classList.add('na'); $('t-bt-s').textContent = 'Unavailable'; }
 }
 function setSlider(id, fill, v, min) { $(id).value = v; $(fill).style.setProperty('--v', ((v - (min || 0)) / (100 - (min || 0))).toFixed(3)); }
 function setAudio(a) {
-  if (!a) return; setSlider('vol', 'volf', a.muted ? 0 : a.volume);
+  if (!a) return;
+  if (!volHeld && document.activeElement !== $('vol')) setSlider('vol', 'volf', a.muted ? 0 : a.volume);
   $('volv').textContent = a.available ? (a.muted ? 'Muted' : a.volume + '%') : 'No output device';
   $('voli').innerHTML = I(a.muted || !a.volume ? 'volumex' : 'volume');
 }
+holdSlider($('vol'), v => { volHeld = v; });
+holdSlider($('br'), v => { brHeld = v; });
 $('vol').oninput = (e) => { const v = +e.target.value; setSlider('vol', 'volf', v); $('volv').textContent = v + '%'; volPost(v); };
 const volPost = L.debounce(v => L.post('/api/audio', { volume: v, muted: false }), 60);
 $('voli').parentElement.addEventListener('dblclick', () => audio && L.post('/api/audio', { muted: !audio.muted }));
 $('br').oninput = (e) => { const v = +e.target.value; setSlider('br', 'brf', v, 30); brPost(v); };
 const brPost = L.debounce(v => L.setSettings({ brightness: v }), 120);
 $('nl').onclick = () => { L.setSettings({ nightLight: !L.settings.nightLight }); $('nl').style.color = L.settings.nightLight ? 'var(--accent)' : ''; };
-$('t-dark').onclick = () => { L.setSettings({ theme: L.settings.theme === 'light' ? 'dark' : 'light' }).then(renderCC); };
-$('t-focus').onclick = () => { L.setSettings({ focus: !L.settings.focus }); renderCC(); };
+$('t-dark').onclick = () => { L.setSettings({ theme: L.settings.theme === 'light' ? 'dark' : 'light' }).then(ccSettings); };
+$('t-focus').onclick = () => { L.setSettings({ focus: !L.settings.focus }); ccSettings(); };
 $('t-net').onclick = (e) => { if (e.target.closest('.tc') && net && net.available) L.post('/api/net', { enabled: !net.enabled }).then(renderCC); else { close(); L.app('settings', ['network']); } };
 $('t-bt').onclick = () => { close(); L.app('settings', ['bluetooth']); };
 $('b-snip').onclick = () => { close(); L.post('/api/snip', { mode: 'region', delay: .4 }); };
 $('b-set').onclick = () => { close(); L.app('settings'); };
 $('b-lock').onclick = () => realLock();
 $('b-pow').onclick = () => open('power');
-$('t-task').onclick = () => { close(); setTimeout(() => L.native('taskview', { show: true }), 120); };
-$('desks').onclick = (e) => { const n = e.target.dataset.n; if (n != null) { L.post('/api/workspace', { n: +n }); ws.active = +n; renderCC(); } };
+$('t-task').onclick = () => open('taskview');
+$('desks').onclick = (e) => { const n = e.target.dataset.n; if (n != null) { L.post('/api/workspace', { n: +n }); ws.active = +n; ccSettings(); } };
 async function renderSpacesQuick() {
   const box = $('spaces-quick'); if (!box) return;
   const st = await L.get('/api/spaces').catch(() => ({}));
-  box.innerHTML = (st.spaces || []).slice(0, 7).map(s => `<i data-space="${L.esc(s.id)}" class="${st.active === s.id ? 'on' : ''}" title="${L.esc(s.name)}">${L.esc((s.name || s.id).slice(0, 2))}</i>`).join('');
+  box.innerHTML = (st.spaces || []).slice(0, 7).map(s => `<i data-space="${L.esc(s.id)}" class="dchip${st.active === s.id ? ' on' : ''}" title="${L.esc(s.name)}" tabindex="0" role="button" aria-label="${L.esc(s.name || s.id)}">${L.esc((s.name || s.id).slice(0, 2))}</i>`).join('');
   box.querySelectorAll('[data-space]').forEach(el => el.onclick = async () => {
     const r = await L.post('/api/spaces/activate', { id: el.dataset.space });
     if (r.ok) { await L.setSettings(r.settingsPatch || {}); L.notify('Space', el.dataset.space, 'layout', 'LuminaOS'); renderSpacesQuick(); }
@@ -501,8 +526,17 @@ function nIcon(n) {
   return ic ? '/api/icon?size=64&name=' + encodeURIComponent(ic) : 'img/apps/logo.svg';
 }
 async function renderNotifs() {
-  const list = await L.get('/api/notifications');
+  let list;
+  try { list = await L.get('/api/notifications'); } catch (e) { list = null; }
+  if (list && !Array.isArray(list) && Array.isArray(list.items)) list = list.items;
   const box = $('nlist');
+  const acts = $('nhead-acts');
+  if (!Array.isArray(list)) {
+    if (acts) acts.style.display = 'none';
+    box.innerHTML = `<div class="empty" style="margin:auto">${I('bell', 'ic')}<br>Could not load notifications</div>`;
+    return;
+  }
+  if (acts) acts.style.display = list.length ? 'flex' : 'none';
   // FLIP: remember where the existing cards were so survivors glide to their
   // new positions instead of jumping when one is dismissed.
   const prev = new Map([...box.children].map(el => [el.dataset.id, el.getBoundingClientRect()]));
@@ -510,9 +544,10 @@ async function renderNotifs() {
   if (!list.length) box.innerHTML = `<div class="empty" style="margin:auto">${I('bell', 'ic')}<br>No new notifications</div>`;
   list.forEach((n, i) => {
     const d = document.createElement('div'); d.className = 'nitem' + (n.silent ? ' silent' : ''); d.dataset.id = String(n.id); d.style.animationDelay = Math.min(i, 6) * 18 + 'ms';
+    d.setAttribute('role', 'group');
     const actions = (n.actions || []).slice(0, 3).map((a, j) => `<button class="btn small" data-a="${j}">${L.esc(a.label || a)}</button>`).join('');
     d.innerHTML = `<img src="${nIcon(n)}" onerror="Lumina.imgFail(this,'img/apps/logo.svg')"><div style="flex:1;min-width:0"><div class="a"><span>${L.esc(n.app)}</span><span>${L.rel(n.time)}</span></div>
-      <b>${L.esc(n.title)}</b>${n.body ? `<p>${L.esc(n.body)}</p>` : ''}${actions ? `<div class="acts">${actions}</div>` : ''}</div><div class="x">${I('x')}</div>`;
+      <b>${L.esc(n.title)}</b>${n.body ? `<p>${L.esc(n.body)}</p>` : ''}${actions ? `<div class="acts">${actions}</div>` : ''}</div><button class="x" type="button" aria-label="Dismiss notification">${I('x')}</button>`;
     const dismiss = () => { d.classList.add('gone'); setTimeout(() => L.post('/api/notifications/clear', { id: n.id }), 250); };
     d.querySelector('.x').onclick = (e) => { e.stopPropagation(); dismiss(); };
     d.querySelectorAll('[data-a]').forEach(btn => btn.onclick = e => {
@@ -565,7 +600,12 @@ async function renderNotifs() {
   $('fsw').checked = !!L.settings.focus;
 }
 $('nclear').onclick = () => { document.querySelectorAll('.nitem').forEach((d, i) => setTimeout(() => d.classList.add('gone'), i * 40)); setTimeout(() => L.post('/api/notifications/clear', {}), 300); };
-$('nsnooze').onclick = async () => { await L.post('/api/notifications/snooze', { minutes: 15 }); L.notify('Notifications snoozed', 'Banners are silenced for 15 minutes.', 'lumina-bell', 'LuminaOS'); };
+$('nsnooze').onclick = async () => {
+  const b = $('nsnooze');
+  await L.post('/api/notifications/snooze', { minutes: 15 }).catch(() => ({}));
+  b.textContent = 'Snoozed 15 min';
+  clearTimeout(b._t); b._t = setTimeout(() => { b.textContent = 'Snooze'; }, 1800);
+};
 
 // ---------- Activity Centre (shared Operation Manager, Master Plan section 25)
 let activityOpen = false;
@@ -605,14 +645,20 @@ async function updateActBadge() {
   if (r && r.active) { badge.textContent = r.active + ' active'; badge.style.display = ''; }
   else badge.style.display = 'none';
 }
-updateActBadge(); setInterval(updateActBadge, 5000);
+let actTimer = null;
+function syncActPoll() {
+  const on = mode === 'notifications';
+  if (on && !actTimer) { updateActBadge(); actTimer = setInterval(updateActBadge, 5000); }
+  else if (!on && actTimer) { clearInterval(actTimer); actTimer = null; }
+}
 L.on('ops', () => { updateActBadge(); if (mode === 'notifications' && activityOpen) renderActivity(); });
 $('fsw').onchange = (e) => L.setSettings({ focus: e.target.checked, focusUntil: 0 });
 let calOff = 0;
 function renderCal(dir) {
   const now = new Date(); const d = new Date(now.getFullYear(), now.getMonth() + calOff, 1);
-  $('cbig').textContent = now.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
-  $('cmonth').textContent = d.toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
+  const loc = L.locale();
+  $('cbig').textContent = now.toLocaleDateString(loc, { weekday: 'long', day: 'numeric', month: 'long' });
+  $('cmonth').textContent = d.toLocaleDateString(loc, { month: 'long', year: 'numeric' });
   const start = (d.getDay() + 6) % 7; const days = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); const prevDays = new Date(d.getFullYear(), d.getMonth(), 0).getDate();
   let h = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map(x => `<span class="h">${x}</span>`).join('');
   /* Only as many weeks as the month actually needs.  A fixed 42 cells always
@@ -638,7 +684,9 @@ function renderLaunchpad(q) {
   const sw = (L.geom && L.geom.w) || screen.width; const cols = Math.max(4, Math.min(8, Math.floor((sw - 160) / 140)));
   g.style.setProperty('--cols', cols);
   const ql = q.toLowerCase();
-  apps.filter(a => !ql || a.name.toLowerCase().includes(ql)).forEach((a, i) => {
+  const list = apps.filter(a => !ql || a.name.toLowerCase().includes(ql));
+  if (!list.length) { g.innerHTML = '<div class="empty" style="grid-column:1/-1">No apps found</div>'; return; }
+  list.forEach((a, i) => {
     const d = document.createElement('div'); d.className = 'lpi';
     d.style.animationDelay = (q ? 0 : Math.min(i, 24) * 16) + 'ms';
     d.innerHTML = `<img src="${L.appIcon(a)}" onerror="Lumina.imgFail(this,'img/app-generic.svg')"><span>${L.esc(a.name)}</span>`;
@@ -661,9 +709,9 @@ async function renderTaskview() {
   cur.forEach((x, i) => {
     const d = document.createElement('div'); d.className = 'tw'; d.dataset.xid = String(x.xid); d.style.animationDelay = i * 40 + 'ms';
     const icon = x.appId ? L.appIcon(byId[x.appId] || x.appId) : x.icon;
-    d.innerHTML = `<div class="h"><img src="${icon}" onerror="Lumina.imgFail(this,'img/app-generic.svg')"><span>${L.esc(x.title)}</span><div class="x">${I('x')}</div></div>
+    d.innerHTML = `<div class="h"><img src="${icon}" onerror="Lumina.imgFail(this,'img/app-generic.svg')"><span>${L.esc(x.title)}</span><button class="x" type="button" aria-label="Close window">${I('x')}</button></div>
       <div class="th">${x.minimized ? `<img class="big" src="${icon}">` : `<img class="shot" src="${L.tokenUrl('/api/winthumb?xid=' + x.xid + '&w=520&t=' + Date.now())}" onerror="this.className='big';this.src='${L.esc(icon)}'">`}</div>`;
-    d.querySelector('.th').onclick = () => { close(); L.post('/api/window', { xid: x.xid, action: 'activate' }); };
+    d.onclick = (e) => { if (e.target.closest('.x')) return; close(); L.post('/api/window', { xid: x.xid, action: 'activate' }); };
     d.querySelector('.x').onclick = (e) => { e.stopPropagation(); L.post('/api/window', { xid: x.xid, action: 'close' }); d.classList.add('out'); setTimeout(() => d.remove(), 220); };
     box.appendChild(d);
   });
@@ -686,11 +734,20 @@ async function renderTaskview() {
 }
 
 // ---------- Power
-document.querySelectorAll('.pb').forEach(b => b.onclick = () => {
-  const a = b.dataset.a;
+async function powerAction(a) {
   if (a === 'lock') { close(); return realLock(); }
+  if (a === 'reboot' || a === 'shutdown' || a === 'logout') {
+    const label = { reboot: 'Restart', shutdown: 'Shut down', logout: 'Sign out' }[a];
+    const ok = await L.dialog({
+      title: label + ' LuminaOS?',
+      text: a === 'logout' ? 'Close all apps and sign out of this session.' : 'Any unsaved work in open apps will be lost.',
+      buttons: [label, 'Cancel'], parent: document.body,
+    });
+    if (!ok) return;
+  }
   close(); L.post('/api/power', { action: a });
-});
+}
+document.querySelectorAll('.pb').forEach(b => b.onclick = () => powerAction(b.dataset.a));
 
 // ---------- menus requested by the top bar
 function showMenu(m) {
@@ -715,8 +772,8 @@ L.on('apps-changed', () => setTimeout(loadApps, 400));
 L.on('audio', a => { audio = a; if (mode === 'cc') setAudio(a); });
 L.on('notifications-changed', () => { if (mode === 'notifications' && !activityOpen) renderNotifs(); });
 L.on('notification', () => { if (mode === 'notifications') renderNotifs(); });
-L.on('settings', () => { if (mode === 'cc') renderCC(); });
-L.on('sys', s => sys = s);
+L.on('settings', () => { if (mode === 'cc') ccSettings(); });
+L.on('sys', s => { sys = s; if (mode === 'start') renderUser(); });
 L.on('geom', () => glassPos());
 addEventListener('resize', () => { glassPos(); if (mode && POPUPS.includes(mode)) inputRegion(); });
 async function loadApps() { apps = await L.get('/api/apps'); byId = {}; apps.forEach(a => byId[a.id] = a); }
