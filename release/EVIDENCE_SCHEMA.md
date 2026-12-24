@@ -14,15 +14,24 @@ are resolved only from evidence records that validate against the schema in
 
 ## Where records live
 
-- `release/evidence/records/*.json` — canonical location; every JSON file there
-  is treated as an evidence record and validated.
+- `release/evidence/gate-evidence.json` — the simple keyed file for the 30
+  pending runtime checks: a dict keyed by exact requirement name with
+  `status`, `evidence`, `artifact`, `recorded` and `iso_sha256`. An entry
+  counts only when the artifact exists and `iso_sha256` matches a found ISO.
+  See `release/evidence/README.md` for the schema, the 30 check keys and which
+  validation thread records each one.
+- `release/evidence/records/*.json` — canonical location for full evidence
+  records; every JSON file there is treated as an evidence record and
+  validated.
 - `release/evidence/*.json` — top-level files are read only when they declare
   `"format": "lumina-evidence"`. Producer outputs such as `endurance.json`,
   `luminabench.json`, `journeys.json`, `installed-check.json` and the gate's
   own `release-gate.json` are ignored by the reader.
 
 The reader is `tools/evidence.py`; the gate imports it. Both are pure Python
-standard library (no third-party packages).
+standard library (no third-party packages). The gate reads both channels: a
+valid `gate-evidence.json` entry or a valid, fresh record can evidence a
+runtime check; `fail` always wins over `pass`.
 
 ## Record format (version 1)
 

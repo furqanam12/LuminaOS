@@ -28,7 +28,7 @@
   known issues, Prism design system, motion system, graphics compatibility
   matrix, English and Urdu user guides, technical deliverables traceability,
   and the release evidence schema (`release/EVIDENCE_SCHEMA.md`).
-- Automated source validation: `bash tools/run-tests.sh` passes **641 checks**
+- Automated source validation: `bash tools/run-tests.sh` passes **648 checks**
   across 23 suites on Windows; the last Debian 13 guest run
   (`Linux luminaos-pc 6.12.117+deb13-amd64`) passed 389 checks and is due a
   re-run on the new ISO.

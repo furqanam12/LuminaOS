@@ -357,6 +357,198 @@ def resolve_check(evidence_results, check_id):
     return "inconclusive", refs
 
 
+GATE_EVIDENCE_DEFAULT = "release/evidence/gate-evidence.json"
+
+
+def valid_recorded(value):
+    """Accept an ISO-8601 timestamp (timezone recommended, naive accepted)."""
+    if not isinstance(value, str) or not value.strip():
+        return False
+    if parse_time(value) is not None:
+        return True
+    try:
+        datetime.datetime.fromisoformat(value.strip())
+        return True
+    except ValueError:
+        return False
+
+
+def resolve_artifact(root, artifact, evidence_dir=None):
+    """Resolve an artifact path against the repo root, then the evidence dir."""
+    path = Path(artifact)
+    candidates = []
+    if path.is_absolute():
+        candidates.append(path)
+    else:
+        candidates.append(Path(root) / path)
+        if evidence_dir is not None:
+            candidates.append(Path(evidence_dir) / path)
+    for candidate in candidates:
+        if candidate.is_file():
+            return candidate
+    return None
+
+
+def discover_isos(root, extra=None):
+    """Find candidate ISO files: explicit paths, env, release/, repo root, E:\\LuminaOS-Artifacts."""
+    if extra is not None:
+        candidates = [Path(p) for p in extra]
+    else:
+        candidates = []
+        env_iso = os.environ.get("LUMINA_ISO")
+        if env_iso:
+            candidates.extend(Path(p) for p in env_iso.split(os.pathsep) if p)
+        dirs = []
+        env_dir = os.environ.get("LUMINA_ARTIFACTS_DIR")
+        if env_dir:
+            dirs.append(Path(env_dir))
+        dirs.extend([Path(root) / "release", Path(root)])
+        if os.name == "nt" or Path("E:/").exists():
+            dirs.append(Path("E:/LuminaOS-Artifacts"))
+        for directory in dirs:
+            if directory.is_dir():
+                candidates.extend(sorted(directory.glob("*.iso"),
+                                         key=lambda p: p.stat().st_mtime, reverse=True))
+    seen = set()
+    found = []
+    for candidate in candidates:
+        try:
+            resolved = candidate.resolve()
+        except Exception:
+            resolved = candidate
+        key = str(resolved)
+        if resolved.is_file() and key not in seen:
+            seen.add(key)
+            found.append(candidate)
+    return found
+
+
+def read_gate_evidence(root, path=None, iso_paths=None):
+    """Read release/evidence/gate-evidence.json (dict keyed by requirement name).
+
+    An entry counts only when status == "evidenced", evidence is non-empty,
+    artifact exists, recorded is an ISO timestamp, and iso_sha256 matches an
+    ISO found in E:\\LuminaOS-Artifacts, release/ or the repository root (or
+    the explicit iso_paths list).
+    """
+    root = Path(root)
+    path = Path(path) if path else root / GATE_EVIDENCE_DEFAULT
+    if not path.is_absolute():
+        path = root / path
+    result = {
+        "path": display_path(path, root),
+        "exists": path.is_file(),
+        "entries": {},
+        "problems": [],
+        "ignored": [],
+        "isos": [],
+        "valid": 0,
+    }
+    if not path.is_file():
+        return result
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except Exception as exc:
+        result["problems"].append({"requirement": None, "reason": "invalid JSON: %s" % exc})
+        return result
+    if not isinstance(data, dict):
+        result["problems"].append({
+            "requirement": None,
+            "reason": "top-level value must be an object keyed by requirement name",
+        })
+        return result
+    evidenced_entries = [entry for entry in data.values()
+                         if isinstance(entry, dict) and entry.get("status") == "evidenced"]
+    needed_hashes = set()
+    for entry in evidenced_entries:
+        value = entry.get("iso_sha256")
+        if isinstance(value, str) and SHA256_RE.match(value.lower()):
+            needed_hashes.add(value.lower())
+    isos = discover_isos(root, iso_paths) if evidenced_entries else []
+    iso_hashes = {}
+    remaining = set(needed_hashes)
+    for iso in isos:
+        if not remaining:
+            break
+        try:
+            digest = sha256_file(iso)
+        except Exception as exc:
+            result["problems"].append({
+                "requirement": None,
+                "reason": "cannot hash ISO %s: %s" % (display_path(iso, root), exc),
+            })
+            continue
+        iso_hashes[str(iso)] = digest
+        remaining.discard(digest)
+    result["isos"] = [{"path": display_path(iso, root), "sha256": iso_hashes.get(str(iso))}
+                      for iso in isos]
+    for requirement, entry in data.items():
+        if not isinstance(requirement, str) or not requirement.strip():
+            result["problems"].append({
+                "requirement": str(requirement),
+                "reason": "requirement key must be a non-empty string",
+            })
+            continue
+        if not isinstance(entry, dict):
+            result["problems"].append({
+                "requirement": requirement,
+                "reason": "entry must be an object",
+            })
+            continue
+        status = entry.get("status")
+        if status != "evidenced":
+            result["entries"][requirement] = {
+                "status": status,
+                "valid": False,
+                "reason": "status is %r (only 'evidenced' counts)" % status,
+            }
+            continue
+        evidence_text = entry.get("evidence")
+        artifact = entry.get("artifact")
+        recorded = entry.get("recorded")
+        iso_sha = entry.get("iso_sha256")
+        errors = []
+        artifact_path = None
+        if not isinstance(evidence_text, str) or not evidence_text.strip():
+            errors.append("evidence must be a non-empty string")
+        if not isinstance(artifact, str) or not artifact.strip():
+            errors.append("artifact must be a non-empty string")
+        else:
+            artifact_path = resolve_artifact(root, artifact, path.parent)
+            if artifact_path is None:
+                errors.append("artifact file does not exist: %s" % artifact)
+        if not valid_recorded(recorded):
+            errors.append("recorded must be an ISO-8601 timestamp")
+        if not isinstance(iso_sha, str) or not SHA256_RE.match(iso_sha.lower()):
+            errors.append("iso_sha256 must be 64 hex characters")
+        else:
+            iso_sha = iso_sha.lower()
+            if not isos:
+                errors.append("no ISO found in E:\\LuminaOS-Artifacts, release/ or the repository root to verify iso_sha256")
+            elif iso_sha not in iso_hashes.values():
+                errors.append("iso_sha256 does not match any ISO found (%s)" % ", ".join(
+                    display_path(iso, root) for iso in isos))
+        if errors:
+            reason = "; ".join(errors)
+            result["problems"].append({"requirement": requirement, "reason": reason})
+            result["entries"][requirement] = {
+                "status": status,
+                "valid": False,
+                "reason": reason,
+            }
+        else:
+            result["entries"][requirement] = {
+                "status": status,
+                "valid": True,
+                "evidence": evidence_text.strip(),
+                "artifact": artifact,
+                "artifactPath": display_path(artifact_path, root),
+                "recorded": recorded,
+                "iso_sha256": iso_sha,
+            }
+    return result
+
+
 def build_record(root, rid, results, artifact=None, attachments=None, notes="",
                  git_rev=None, generated=None):
     """Build a schema-valid evidence record dict; raise ValueError on bad input."""

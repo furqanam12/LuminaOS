@@ -8,7 +8,7 @@ and on a Debian 13 VirtualBox guest (Linux 6.12.117+deb13-amd64).
 
 ```
 Implementation:               In progress (all 7 implementation stages complete in source)
-Automated source tests:       Passed — 641 checks on Windows (last Debian 13 guest run: 389; re-run pending)
+Automated source tests:       Passed — 648 checks on Windows (last Debian 13 guest run: 389; re-run pending)
 Linux runtime verification:   Partial — 6 .deb packages built, systemd units verified,
                               /proc benchmarks + installed-system check run; no ISO rebuilt yet
 VM validation:                Partial — older installed VM booted over SSH; new ISO not built/booted
@@ -28,7 +28,7 @@ Release approval:             Pending (71-check gate: 41 evidenced, 30 pending, 
 > **Independent audit (LUMI-4, 24 Dec 2026):** a read-only audit against the
 > Master Plan and Technical Assessment found 10 P1 and ~20 P2 issues. All code
 > items were fixed in commits `800a086` and `1adde57`; documentation items were
-> fixed in the follow-up documentation commit. The suite now reports 641 checks
+> fixed in the follow-up documentation commit. The suite now reports 648 checks
 > across 17 suites.
 
 ## Summary of what was fixed and built
@@ -48,7 +48,7 @@ Release approval:             Pending (71-check gate: 41 evidenced, 30 pending, 
 ## Evidence (24 December 2026)
 
 ```
-tools/run-tests.sh (Windows host)         641 checks passed across 23 suites
+tools/run-tests.sh (Windows host)         648 checks passed across 23 suites
 tools/run-tests.sh (Debian 13 guest, last run) 389 checks (pre-fix-round; re-run on the new ISO pending)
 tools/test-security.py                    68 OK   tools/test-security-policy.py  24 OK
 tools/test-features.py                    48 OK   tools/test-platform.py         52 OK

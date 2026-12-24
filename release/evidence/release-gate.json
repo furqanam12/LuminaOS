@@ -2,7 +2,7 @@
  "ok": true,
  "format": "lumina-release-gate",
  "version": 1,
- "generated": "2026-12-24T23:20:20+0500",
+ "generated": "2026-12-25T01:02:00+0500",
  "total": 71,
  "evidenced": 41,
  "pending": 30,
@@ -48,10 +48,19 @@
  },
  "readyForStable": false,
  "verdict": "NOT READY FOR STABLE (see pending/failed checks)",
+ "gateEvidence": {
+  "path": "release/evidence/gate-evidence.json",
+  "exists": true,
+  "entries": 0,
+  "valid": 0,
+  "problems": [],
+  "ignored": [],
+  "isos": []
+ },
  "evidence": {
   "dir": "release/evidence",
   "schema": "release/evidence/schema/lumina-evidence.schema.json",
-  "head": "5ff53c861cd462b335cab9b430981cf08b42392e",
+  "head": "bcdc7316a32e9dad78d611d6af9c5b2a8d19d7e5",
   "freshnessChecked": true,
   "records": [],
   "problems": []
@@ -981,5 +990,5 @@
    "evidenceRefs": []
   }
  ],
- "note": "Pending runtime/installation/hardware checks are not failures; they mean the evidence does not yet exist and the release must be labelled honestly. Runtime checks are resolved only from valid, fresh evidence records in release/evidence/ (see release/EVIDENCE_SCHEMA.md)."
+ "note": "Pending runtime/installation/hardware checks are not failures; they mean the evidence does not yet exist and the release must be labelled honestly. Runtime checks are resolved only from valid entries in release/evidence/gate-evidence.json (artifact exists, iso_sha256 matches a found ISO) and valid, fresh records in release/evidence/records/ (see release/evidence/README.md and release/EVIDENCE_SCHEMA.md)."
 }

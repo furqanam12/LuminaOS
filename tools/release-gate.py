@@ -201,11 +201,26 @@ def check_ids():
     return [cid for checks in CHECKS.values() for cid, _req, _fn, _note in checks]
 
 
-def evaluate_with_evidence(evidence_dir=None, check_freshness=True):
+def evaluate_with_evidence(evidence_dir=None, check_freshness=True,
+                           gate_evidence=None, iso_paths=None):
     """Return (items, evidence_summary)."""
     ev = evidence_reader.read_evidence(
         ROOT, evidence_dir=evidence_dir, valid_checks=set(check_ids()),
         check_freshness=check_freshness)
+    ge = evidence_reader.read_gate_evidence(ROOT, path=gate_evidence, iso_paths=iso_paths)
+    all_requirements = {req for checks in CHECKS.values() for _cid, req, _fn, _note in checks}
+    pending_requirements = {req for checks in CHECKS.values()
+                            for _cid, req, fn, _note in checks if fn is None}
+    for req in list(ge["entries"]):
+        if req not in all_requirements:
+            ge["problems"].append({
+                "requirement": req,
+                "reason": "unknown requirement name (must match a CHECKS string exactly)",
+            })
+        elif req not in pending_requirements:
+            ge["ignored"].append(req)
+    ge["valid"] = sum(1 for req, entry in ge["entries"].items()
+                      if entry.get("valid") and req in pending_requirements)
     items = []
     for group, checks in CHECKS.items():
         for cid, requirement, fn, note in checks:
@@ -218,6 +233,10 @@ def evaluate_with_evidence(evidence_dir=None, check_freshness=True):
                     source_ok = False
                     source_note = "Source check error: %s" % exc
             runtime_status, refs = evidence_reader.resolve_check(ev["results"], cid)
+            gate_entry = ge["entries"].get(requirement) if fn is None else None
+            gate_valid = bool(gate_entry and gate_entry.get("valid"))
+            if gate_valid:
+                runtime_status = "pass"
             if source_ok is False or runtime_status == "fail":
                 status = "failed"
             elif fn is not None and source_ok:
@@ -238,7 +257,16 @@ def evaluate_with_evidence(evidence_dir=None, check_freshness=True):
                 level = "none"
             runtime_required = (fn is None) or (cid not in SOURCE_ONLY)
             runtime_pending = runtime_required and runtime_status != "pass" and status != "failed"
-            if runtime_status == "pass":
+            gate_ref = None
+            if gate_valid:
+                note_text = gate_entry["evidence"]
+                gate_ref = {
+                    "file": ge["path"],
+                    "artifact": gate_entry["artifactPath"],
+                    "recorded": gate_entry["recorded"],
+                    "iso_sha256": gate_entry["iso_sha256"],
+                }
+            elif runtime_status == "pass":
                 detail = refs[0]["detail"] or refs[0]["file"]
                 note_text = "runtime evidence: " + detail
                 if fn is not None and source_ok:
@@ -249,9 +277,12 @@ def evaluate_with_evidence(evidence_dir=None, check_freshness=True):
             elif runtime_status == "inconclusive":
                 detail = refs[0]["detail"] or refs[0]["file"]
                 note_text = "runtime evidence inconclusive: " + detail
+            elif gate_entry and not gate_valid and runtime_status == "missing":
+                note_text = "%s (gate evidence rejected: %s)" % (
+                    source_note, gate_entry.get("reason", "invalid"))
             else:
                 note_text = source_note
-            items.append({
+            item = {
                 "id": cid,
                 "group": group,
                 "requirement": requirement,
@@ -267,12 +298,19 @@ def evaluate_with_evidence(evidence_dir=None, check_freshness=True):
                     "generated": r["generated"], "detail": r["detail"],
                     "freshness": r["freshness"], "treeDirty": r["treeDirty"],
                 } for r in refs],
-            })
+            }
+            if gate_ref:
+                item["gateEvidence"] = gate_ref
+            items.append(item)
+    ev["gateEvidence"] = ge
     return items, ev
 
 
-def evaluate(evidence_dir=None, check_freshness=True):
-    items, _ev = evaluate_with_evidence(evidence_dir=evidence_dir, check_freshness=check_freshness)
+def evaluate(evidence_dir=None, check_freshness=True, gate_evidence=None, iso_paths=None):
+    items, _ev = evaluate_with_evidence(evidence_dir=evidence_dir,
+                                        check_freshness=check_freshness,
+                                        gate_evidence=gate_evidence,
+                                        iso_paths=iso_paths)
     return items
 
 
@@ -281,13 +319,20 @@ def main():
     ap.add_argument("--json", dest="json_out", default=None)
     ap.add_argument("--markdown", dest="md_out", default=None)
     ap.add_argument("--strict", action="store_true", help="Exit 1 when not ready for stable")
+    ap.add_argument("--evidence", default=None,
+                    help="Gate evidence file (default: release/evidence/gate-evidence.json)")
     ap.add_argument("--evidence-dir", default=None,
-                    help="Evidence directory (default: release/evidence)")
+                    help="Evidence records directory (default: release/evidence)")
+    ap.add_argument("--iso", action="append", default=None,
+                    help="ISO file to verify iso_sha256 against (repeatable; default: auto-discover)")
     ap.add_argument("--no-freshness", action="store_true",
                     help="Skip git revision freshness checks (archives/tests)")
     args = ap.parse_args()
     items, ev = evaluate_with_evidence(evidence_dir=args.evidence_dir,
-                                       check_freshness=not args.no_freshness)
+                                       check_freshness=not args.no_freshness,
+                                       gate_evidence=args.evidence,
+                                       iso_paths=args.iso)
+    ge = ev["gateEvidence"]
     groups = {}
     for it in items:
         g = groups.setdefault(it["group"], {"evidenced": 0, "pending": 0, "failed": 0,
@@ -299,6 +344,7 @@ def main():
     n_pe = sum(1 for i in items if i["status"] == "pending")
     n_fa = sum(1 for i in items if i["status"] == "failed")
     n_rp = sum(1 for i in items if i["runtimePending"])
+    n_ge_valid = ge.get("valid", 0)
     ready = (n_pe == 0 and n_fa == 0)
     result = {
         "ok": True, "format": "lumina-release-gate", "version": 1,
@@ -307,6 +353,15 @@ def main():
         "runtimePending": n_rp,
         "groups": groups, "readyForStable": ready,
         "verdict": "READY FOR STABLE" if ready else "NOT READY FOR STABLE (see pending/failed checks)",
+        "gateEvidence": {
+            "path": ge["path"],
+            "exists": ge["exists"],
+            "entries": len(ge["entries"]),
+            "valid": n_ge_valid,
+            "problems": ge["problems"],
+            "ignored": ge["ignored"],
+            "isos": ge["isos"],
+        },
         "evidence": {
             "dir": ev["evidenceDir"],
             "schema": "release/evidence/schema/lumina-evidence.schema.json",
@@ -318,8 +373,10 @@ def main():
         "checks": items,
         "note": ("Pending runtime/installation/hardware checks are not failures; they mean the "
                  "evidence does not yet exist and the release must be labelled honestly. "
-                 "Runtime checks are resolved only from valid, fresh evidence records in "
-                 "release/evidence/ (see release/EVIDENCE_SCHEMA.md)."),
+                 "Runtime checks are resolved only from valid entries in "
+                 "release/evidence/gate-evidence.json (artifact exists, iso_sha256 matches a "
+                 "found ISO) and valid, fresh records in release/evidence/records/ "
+                 "(see release/evidence/README.md and release/EVIDENCE_SCHEMA.md)."),
     }
     if args.json_out:
         with open(args.json_out, "w", encoding="utf-8") as f:
@@ -327,6 +384,9 @@ def main():
     if args.md_out:
         lines = ["# LuminaOS Release Gate", "", "**Verdict:** %s" % result["verdict"], "",
                  "**Generated:** %s  " % result["generated"],
+                 "**Gate evidence:** `%s` — %d valid entr%s, %d problem(s)  " % (
+                     ge["path"], n_ge_valid, "y" if n_ge_valid == 1 else "ies",
+                     len(ge["problems"])),
                  "**Evidence records:** %d valid, %d problem(s)  " % (
                      len(ev["records"]), len(ev["problems"])),
                  "**Runtime verification pending:** %d check(s)  " % n_rp,
@@ -347,6 +407,25 @@ def main():
                     mark, it["id"], it["requirement"],
                     it["evidence"].replace("|", "/"), it["evidenceLevel"]))
             lines.append("")
+        lines.append("## Gate evidence (`%s`)" % ge["path"])
+        lines.append("")
+        valid_entries = [(req, e) for req, e in ge["entries"].items() if e.get("valid")]
+        if valid_entries:
+            lines.append("| Requirement | Artifact | Recorded | ISO SHA-256 | Evidence |")
+            lines.append("|---|---|---|---|---|")
+            for req, entry in valid_entries:
+                lines.append("| %s | `%s` | %s | `%s` | %s |" % (
+                    req, entry["artifactPath"], entry["recorded"],
+                    entry["iso_sha256"][:16], entry["evidence"].replace("|", "/")))
+        else:
+            lines.append("No valid gate-evidence entries.")
+        if ge["problems"]:
+            lines.append("")
+            lines.append("### Rejected gate-evidence entries")
+            lines.append("")
+            for prob in ge["problems"]:
+                lines.append("- `%s`: %s" % (prob.get("requirement"), prob["reason"]))
+        lines.append("")
         lines.append("## Evidence records")
         lines.append("")
         if ev["records"]:
@@ -373,6 +452,10 @@ def main():
         print("  %-28s %2d evidenced, %2d pending, %2d failed" % (
             g, c["evidenced"], c["pending"], c["failed"]))
     print("Runtime verification pending: %d check(s)" % n_rp)
+    print("Gate evidence: %d valid entr%s, %d problem(s) (%s)" % (
+        n_ge_valid, "y" if n_ge_valid == 1 else "ies", len(ge["problems"]), ge["path"]))
+    for prob in ge["problems"]:
+        print("  gate evidence problem: %s — %s" % (prob.get("requirement"), prob["reason"]))
     print("Evidence records: %d valid, %d problem(s)" % (len(ev["records"]), len(ev["problems"])))
     for prob in ev["problems"]:
         print("  evidence problem: %s — %s" % (prob["file"], prob["reason"]))

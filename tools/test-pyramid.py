@@ -68,7 +68,11 @@ class EnduranceTests(unittest.TestCase):
 class ReleaseGateTests(unittest.TestCase):
     def test_71_checks_in_six_groups_and_honest_pending(self):
         tool = load_tool("release-gate")
-        items = tool.evaluate()
+        with tempfile.TemporaryDirectory() as tmp:
+            empty = Path(tmp) / "gate-evidence.json"
+            empty.write_text("{}", encoding="utf-8")
+            items = tool.evaluate(evidence_dir=Path(tmp) / "records", check_freshness=False,
+                                  gate_evidence=empty)
         self.assertEqual(len(items), 71)
         self.assertEqual(len(set(i["group"] for i in items)), 6)
         counts = {}
@@ -115,7 +119,10 @@ class ReleaseGateTests(unittest.TestCase):
     def test_baseline_without_evidence_is_unchanged(self):
         tool = load_tool("release-gate")
         with tempfile.TemporaryDirectory() as tmp:
-            items, ev = tool.evaluate_with_evidence(evidence_dir=tmp, check_freshness=False)
+            empty = Path(tmp) / "gate-evidence.json"
+            empty.write_text("{}", encoding="utf-8")
+            items, ev = tool.evaluate_with_evidence(
+                evidence_dir=Path(tmp) / "records", check_freshness=False, gate_evidence=empty)
         self.assertEqual(len(items), 71)
         self.assertEqual(sum(1 for i in items if i["status"] == "evidenced"), 41)
         self.assertEqual(sum(1 for i in items if i["status"] == "pending"), 30)
@@ -136,7 +143,33 @@ class EvidenceTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.dir = Path(self.tmp.name) / "evidence"
         (self.dir / "records").mkdir(parents=True)
+        self.empty_gate = Path(self.tmp.name) / "empty-gate-evidence.json"
+        self.empty_gate.write_text("{}", encoding="utf-8")
         self.head = self.evidence.git_head(ROOT)
+
+    def write_gate_evidence(self, data, name="gate-evidence.json"):
+        path = Path(self.tmp.name) / name
+        if isinstance(data, str):
+            path.write_text(data, encoding="utf-8")
+        else:
+            path.write_text(json.dumps(data), encoding="utf-8")
+        return path
+
+    def make_iso(self, content=b"fake-iso"):
+        iso = Path(self.tmp.name) / "LuminaOS-1.1-amd64.iso"
+        iso.write_bytes(content)
+        return iso, self.evidence.sha256_file(iso)
+
+    def gate_entry(self, artifact, iso_sha, **over):
+        entry = {
+            "status": "evidenced",
+            "evidence": "build.sh completed; ISO 2.0 GiB",
+            "artifact": str(artifact),
+            "recorded": "2026-12-24T18:30:00Z",
+            "iso_sha256": iso_sha,
+        }
+        entry.update(over)
+        return entry
 
     def base_record(self, **over):
         data = {
@@ -276,7 +309,8 @@ class EvidenceTests(unittest.TestCase):
             {"check": "A-06", "status": "inconclusive", "detail": "desktop painted late"},
             {"check": "B-02", "status": "pass", "detail": "polkit prompt shown"},
         ]))
-        items, ev = self.gate.evaluate_with_evidence(evidence_dir=self.dir, check_freshness=False)
+        items, ev = self.gate.evaluate_with_evidence(
+            evidence_dir=self.dir, check_freshness=False, gate_evidence=self.empty_gate)
         by_id = {i["id"]: i for i in items}
         self.assertEqual(by_id["A-01"]["status"], "evidenced")
         self.assertEqual(by_id["A-01"]["evidenceLevel"], "runtime")
@@ -301,7 +335,8 @@ class EvidenceTests(unittest.TestCase):
     def test_gate_fail_overrides_source_check_and_stale_is_ignored(self):
         self.write_record("fail.json", self.base_record(results=[
             {"check": "B-01", "status": "fail", "detail": "policy missing"}]))
-        items, _ev = self.gate.evaluate_with_evidence(evidence_dir=self.dir, check_freshness=False)
+        items, _ev = self.gate.evaluate_with_evidence(
+            evidence_dir=self.dir, check_freshness=False, gate_evidence=self.empty_gate)
         by_id = {i["id"]: i for i in items}
         self.assertEqual(by_id["B-01"]["status"], "failed")
         self.assertEqual(by_id["B-01"]["evidenceLevel"], "none")
@@ -310,7 +345,8 @@ class EvidenceTests(unittest.TestCase):
         self.write_record("stale.json", self.base_record(
             id="stale-record", source={"gitRevision": "0000000"},
             results=[{"check": "A-01", "status": "pass"}]))
-        items, ev = self.gate.evaluate_with_evidence(evidence_dir=self.dir, check_freshness=True)
+        items, ev = self.gate.evaluate_with_evidence(
+            evidence_dir=self.dir, check_freshness=True, gate_evidence=self.empty_gate)
         by_id = {i["id"]: i for i in items}
         self.assertEqual(by_id["A-01"]["status"], "pending")
         self.assertEqual(len(ev["problems"]), 1)
@@ -341,7 +377,8 @@ class EvidenceTests(unittest.TestCase):
             {"check": "A-01", "status": "pass", "detail": "built"}]))
         result = subprocess.run(
             [sys.executable, str(ROOT / "tools/release-gate.py"), "--json", str(json_out),
-             "--markdown", str(md_out), "--evidence-dir", str(self.dir), "--no-freshness"],
+             "--markdown", str(md_out), "--evidence-dir", str(self.dir),
+             "--evidence", str(self.empty_gate), "--no-freshness"],
             capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
         data = json.loads(json_out.read_text(encoding="utf-8"))
@@ -357,9 +394,148 @@ class EvidenceTests(unittest.TestCase):
         self.assertIn("run.json", md)
         strict = subprocess.run(
             [sys.executable, str(ROOT / "tools/release-gate.py"), "--strict",
-             "--evidence-dir", str(self.dir), "--no-freshness"],
+             "--evidence-dir", str(self.dir), "--evidence", str(self.empty_gate),
+             "--no-freshness"],
             capture_output=True, text=True)
         self.assertEqual(strict.returncode, 1)
+
+    def test_gate_evidence_valid_entry_evidences_pending_check(self):
+        iso, sha = self.make_iso()
+        log = Path(self.tmp.name) / "build.log"
+        log.write_text("build ok", encoding="utf-8")
+        ge = self.write_gate_evidence({
+            "Clean build succeeds": self.gate_entry(log, sha.upper()),
+        })
+        items, ev = self.gate.evaluate_with_evidence(
+            evidence_dir=Path(self.tmp.name) / "records", check_freshness=False,
+            gate_evidence=ge, iso_paths=[str(iso)])
+        by_id = {i["id"]: i for i in items}
+        self.assertEqual(by_id["A-01"]["status"], "evidenced")
+        self.assertEqual(by_id["A-01"]["evidence"], "build.sh completed; ISO 2.0 GiB")
+        self.assertEqual(by_id["A-01"]["evidenceLevel"], "runtime")
+        self.assertFalse(by_id["A-01"]["runtimePending"])
+        self.assertEqual(by_id["A-01"]["gateEvidence"]["artifact"],
+                         str(log).replace("\\", "/"))
+        self.assertEqual(by_id["A-01"]["gateEvidence"]["iso_sha256"], sha)
+        self.assertEqual(sum(1 for i in items if i["status"] == "evidenced"), 42)
+        self.assertEqual(sum(1 for i in items if i["status"] == "pending"), 29)
+        self.assertEqual(ev["gateEvidence"]["valid"], 1)
+        self.assertEqual(ev["gateEvidence"]["problems"], [])
+
+    def test_gate_evidence_missing_artifact_stays_pending(self):
+        iso, sha = self.make_iso()
+        ge = self.write_gate_evidence({
+            "Clean build succeeds": self.gate_entry(
+                Path(self.tmp.name) / "missing.log", sha),
+        })
+        items, ev = self.gate.evaluate_with_evidence(
+            evidence_dir=Path(self.tmp.name) / "records", check_freshness=False,
+            gate_evidence=ge, iso_paths=[str(iso)])
+        by_id = {i["id"]: i for i in items}
+        self.assertEqual(by_id["A-01"]["status"], "pending")
+        self.assertEqual(sum(1 for i in items if i["status"] == "evidenced"), 41)
+        self.assertEqual(len(ev["gateEvidence"]["problems"]), 1)
+        self.assertIn("artifact file does not exist",
+                      ev["gateEvidence"]["problems"][0]["reason"])
+        self.assertIn("gate evidence rejected", by_id["A-01"]["evidence"])
+
+    def test_gate_evidence_wrong_iso_sha_stays_pending(self):
+        iso, _sha = self.make_iso()
+        log = Path(self.tmp.name) / "build.log"
+        log.write_text("build ok", encoding="utf-8")
+        ge = self.write_gate_evidence({
+            "Clean build succeeds": self.gate_entry(log, "0" * 64),
+        })
+        items, ev = self.gate.evaluate_with_evidence(
+            evidence_dir=Path(self.tmp.name) / "records", check_freshness=False,
+            gate_evidence=ge, iso_paths=[str(iso)])
+        by_id = {i["id"]: i for i in items}
+        self.assertEqual(by_id["A-01"]["status"], "pending")
+        self.assertEqual(sum(1 for i in items if i["status"] == "evidenced"), 41)
+        self.assertEqual(len(ev["gateEvidence"]["problems"]), 1)
+        self.assertIn("iso_sha256 does not match",
+                      ev["gateEvidence"]["problems"][0]["reason"])
+
+    def test_gate_evidence_no_iso_found_stays_pending(self):
+        log = Path(self.tmp.name) / "build.log"
+        log.write_text("build ok", encoding="utf-8")
+        ge = self.write_gate_evidence({
+            "Clean build succeeds": self.gate_entry(log, "a" * 64),
+        })
+        items, ev = self.gate.evaluate_with_evidence(
+            evidence_dir=Path(self.tmp.name) / "records", check_freshness=False,
+            gate_evidence=ge, iso_paths=[])
+        by_id = {i["id"]: i for i in items}
+        self.assertEqual(by_id["A-01"]["status"], "pending")
+        self.assertIn("no ISO found", ev["gateEvidence"]["problems"][0]["reason"])
+
+    def test_gate_evidence_pending_status_invalid_json_and_unknown_requirement(self):
+        iso, sha = self.make_iso()
+        log = Path(self.tmp.name) / "build.log"
+        log.write_text("build ok", encoding="utf-8")
+        ge = self.write_gate_evidence({
+            "Clean build succeeds": self.gate_entry(log, sha, status="pending"),
+            "Known limitations documented": self.gate_entry(log, sha),
+            "Not a real requirement": self.gate_entry(log, sha),
+        })
+        items, ev = self.gate.evaluate_with_evidence(
+            evidence_dir=Path(self.tmp.name) / "records", check_freshness=False,
+            gate_evidence=ge, iso_paths=[str(iso)])
+        by_id = {i["id"]: i for i in items}
+        self.assertEqual(by_id["A-01"]["status"], "pending")
+        self.assertEqual(by_id["F-12"]["status"], "evidenced")
+        self.assertEqual(by_id["F-12"]["evidenceLevel"], "source")
+        self.assertEqual(ev["gateEvidence"]["valid"], 0)
+        self.assertEqual(ev["gateEvidence"]["ignored"], ["Known limitations documented"])
+        self.assertEqual(len(ev["gateEvidence"]["problems"]), 1)
+        self.assertIn("unknown requirement name",
+                      ev["gateEvidence"]["problems"][0]["reason"])
+        bad = self.write_gate_evidence("{not json", name="bad-gate-evidence.json")
+        items, ev = self.gate.evaluate_with_evidence(
+            evidence_dir=Path(self.tmp.name) / "records", check_freshness=False,
+            gate_evidence=bad, iso_paths=[str(iso)])
+        by_id = {i["id"]: i for i in items}
+        self.assertEqual(by_id["A-01"]["status"], "pending")
+        self.assertIn("invalid JSON", ev["gateEvidence"]["problems"][0]["reason"])
+
+    def test_gate_evidence_artifact_relative_to_evidence_dir(self):
+        iso, sha = self.make_iso()
+        evdir = Path(self.tmp.name) / "evidence-rel"
+        evdir.mkdir()
+        (evdir / "build.log").write_text("ok", encoding="utf-8")
+        ge = evdir / "gate-evidence.json"
+        ge.write_text(json.dumps({
+            "Clean build succeeds": self.gate_entry("build.log", sha),
+        }), encoding="utf-8")
+        items, ev = self.gate.evaluate_with_evidence(
+            evidence_dir=evdir, check_freshness=False, gate_evidence=ge,
+            iso_paths=[str(iso)])
+        by_id = {i["id"]: i for i in items}
+        self.assertEqual(by_id["A-01"]["status"], "evidenced")
+        self.assertEqual(ev["gateEvidence"]["problems"], [])
+
+    def test_gate_evidence_cli_option(self):
+        iso, sha = self.make_iso()
+        log = Path(self.tmp.name) / "build.log"
+        log.write_text("build ok", encoding="utf-8")
+        ge = self.write_gate_evidence({
+            "Clean build succeeds": self.gate_entry(log, sha),
+        })
+        json_out = Path(self.tmp.name) / "gate-ge.json"
+        md_out = Path(self.tmp.name) / "gate-ge.md"
+        result = subprocess.run(
+            [sys.executable, str(ROOT / "tools/release-gate.py"), "--json", str(json_out),
+             "--markdown", str(md_out), "--evidence", str(ge), "--iso", str(iso),
+             "--evidence-dir", str(Path(self.tmp.name) / "records"), "--no-freshness"],
+            capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        data = json.loads(json_out.read_text(encoding="utf-8"))
+        self.assertEqual(data["evidenced"], 42)
+        self.assertEqual(data["gateEvidence"]["valid"], 1)
+        self.assertTrue(data["gateEvidence"]["exists"])
+        md = md_out.read_text(encoding="utf-8")
+        self.assertIn("## Gate evidence", md)
+        self.assertIn("Clean build succeeds", md)
 
     def test_evidence_cli_validate_exit_codes(self):
         good = Path(self.tmp.name) / "good.json"

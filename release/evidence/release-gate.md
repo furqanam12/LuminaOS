@@ -2,7 +2,8 @@
 
 **Verdict:** NOT READY FOR STABLE (see pending/failed checks)
 
-**Generated:** 2026-12-24T23:20:20+0500  
+**Generated:** 2026-12-25T01:02:00+0500  
+**Gate evidence:** `release/evidence/gate-evidence.json` — 0 valid entries, 0 problem(s)  
 **Evidence records:** 0 valid, 0 problem(s)  
 **Runtime verification pending:** 59 check(s)  
 **Schema:** `release/evidence/schema/lumina-evidence.schema.json`
@@ -110,6 +111,10 @@
 | □ | F-10 | Small-screen layouts verified | Runtime 1366x768 check pending | none |
 | □ | F-11 | High-resolution display behavior verified | Runtime HiDPI check pending | none |
 | ✓ | F-12 | Known limitations documented | KNOWN-ISSUES.md | source |
+
+## Gate evidence (`release/evidence/gate-evidence.json`)
+
+No valid gate-evidence entries.
 
 ## Evidence records
 
