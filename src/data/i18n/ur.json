@@ -2366,5 +2366,10 @@
   "settings.urdu_keyboard_note": "اردو پاکستان (pk) xkb ترتیب اور اردو فونیٹک کی میپ استعمال کرتی ہے؛ Alt+Shift انگریزی اور اردو کے درمیان تبدیل کرتا ہے۔",
   "notif.backend.screenshot_failed.title": "اسکرین شاٹ ناکام",
   "notif.backend.view_crashed.title": "ایک ویو کریش ہو گیا اور بحال ہو گیا",
-  "notif.backend.view_crashed.body": "{name} ونڈو WebKit کریش کے بعد دوبارہ لوڈ ہو گئی۔"
+  "notif.backend.view_crashed.body": "{name} ونڈو WebKit کریش کے بعد دوبارہ لوڈ ہو گئی۔",
+  "compat.row_touchpad": "ٹچ پیڈ اشارے",
+  "compat.touchpad_ready": "ٹچ پیڈ موجود ہے — ٹیپ سے کلک، قدرتی اسکرولنگ اور ٹائپنگ کے دوران غیر فعال کرنا سیٹنگز میں ہے",
+  "compat.touchpad_none": "کوئی ٹچ پیڈ نہیں ملا (بیرونی ماؤس یا وی ایم ٹیبلٹ)",
+  "settings.default_device": "طے شدہ",
+  "help": "مدد"
 }

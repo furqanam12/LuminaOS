@@ -124,6 +124,18 @@ const SECTION_KEYS = { system: 'system', bluetooth: 'bluetooth', network: 'netwo
   dock: 'settings.dock', startup: 'settings.startup', walls: 'settings.walls' };
 const sectionLabel = (id, fallback) => SECTION_KEYS[id] ? tr(SECTION_KEYS[id], fallback) : fallback;
 const sw = (id, on) => `<label class="switch"><input type="checkbox" id="${id}" ${on ? 'checked' : ''}><span></span></label>`;
+const kbLayouts = a => (a && a.keyboard && Array.isArray(a.keyboard.layouts) && a.keyboard.layouts.length) ? a.keyboard.layouts : ['us', 'us,pk', 'pk'];
+const kbLabel = v => v === 'us' ? tr('settings.kbd_en_us', 'English (US)') : (v === 'us,ur' || v === 'us,pk') ? tr('settings.kbd_en_ur', 'English + Urdu') : tr('settings.kbd_ur_pk', 'Urdu (PK)');
+const kbSelect = (id, a) => {
+  const layouts = kbLayouts(a);
+  const cur = (a && a.keyboard && a.keyboard.layout) || '';
+  const sel = layouts.includes(cur) ? cur : (cur.includes('ur') ? (layouts.includes('us,ur') ? 'us,ur' : 'us,pk') : (cur.includes('pk') ? 'us,pk' : 'us'));
+  return `<select class="input" id="${id}" style="width:220px" aria-label="${L.esc(tr('settings.keyboard_layout', 'Keyboard layout'))}">${layouts.map(v => `<option value="${v}" ${v === sel ? 'selected' : ''}>${L.esc(kbLabel(v))}</option>`).join('')}</select>`;
+};
+const kbApplied = a => {
+  const cur = (a && a.keyboard && a.keyboard.layout) || '';
+  return cur ? `<div class="muted" style="font-size:12px;margin-top:6px" id="kb-applied">${L.esc(tr('settings.active_layout', 'Active layout: {layout}', { layout: cur }))}</div>` : '';
+};
 const motionLevel = s => (s && (s.motionLevel === 'full' || s.motionLevel === 'subtle' || s.motionLevel === 'off')) ? s.motionLevel : ((s && s.reduceMotion) ? 'off' : 'full');
 const motionSelect = id => `<select class="input" id="${id}" aria-label="${L.esc(tr('settings.motion', 'Motion'))}">${['full', 'subtle', 'off'].map(v => `<option value="${v}" ${motionLevel(S()) === v ? 'selected' : ''}>${L.esc(v === 'full' ? tr('settings.motion_full', 'Full') : v === 'subtle' ? tr('settings.motion_subtle', 'Subtle') : tr('settings.motion_off', 'Off'))}</option>`).join('')}</select>`;
 const row = (ic, t, sub, ctl, attrs) => `<div class="row ${attrs && attrs.click ? 'click' : ''}" ${attrs && attrs.go ? `data-go="${attrs.go}"` : ''} ${attrs && attrs.id ? `id="${attrs.id}"` : ''}>
@@ -286,7 +298,7 @@ const PAGES = {
       const sel = $('#out-dev'); if (!sel) return;
       const list = d.outputs || [];
       if (!list.length) { sel.innerHTML = `<option value="">${L.esc(tr('settings.no_output_devices', 'No output devices'))}</option>`; sel.disabled = true; return; }
-      sel.innerHTML = list.map(x => `<option value="${L.esc(x.name)}" ${x.default ? 'selected' : ''}>${L.esc(x.description || x.name)}</option>`).join('');
+      sel.innerHTML = list.map(x => `<option value="${L.esc(x.name)}" ${x.default ? 'selected' : ''}>${L.esc(x.description || x.name)}${x.default ? ' · ' + L.esc(tr('settings.default_device', 'Default')) : ''}</option>`).join('');
     };
     outd();
     on('out-dev', 'change', async e => {
@@ -457,6 +469,8 @@ const PAGES = {
   },
   async bluetooth(pg) {
     const b = await L.get('/api/bt');
+    const tp = await L.get('/api/input/touchpad').catch(() => null);
+    const tpv = (tp && tp.ok === true) ? tp : { touchpad: false, tapToClick: true, naturalScroll: false, disableWhileTyping: true, scrollMethod: 'twofinger' };
     const devs = b.devices || [];
     const devRows = devs.map(d => `<div class="row"><div class="ri">${I(d.connected ? 'bluetooth' : 'mouse')}</div><div class="rt"><b>${L.esc(d.name)}</b><small>${L.esc(d.address)}${d.connected ? ' · ' + L.esc(tr('settings.connected', 'Connected')) : ''}</small></div><div class="ctl"><button class="btn small" data-btact="${d.connected ? 'disconnect' : 'connect'}" data-addr="${L.esc(d.address)}">${L.esc(d.connected ? tr('settings.disconnect', 'Disconnect') : tr('settings.connect', 'Connect'))}</button><button class="btn small danger" data-btact="remove" data-addr="${L.esc(d.address)}">${L.esc(tr('settings.remove', 'Remove'))}</button></div></div>`).join('');
     const devList = b.available ? `<div class="h2">${L.esc(tr('settings.paired_devices', 'Paired devices'))}</div><div id="bt-devices">${devRows || `<div class="card empty">${L.esc(tr('settings.no_paired', 'No devices paired yet. Put your device in pairing mode and choose Scan.'))}</div>`}</div>`
@@ -465,6 +479,11 @@ const PAGES = {
       : row('bluetooth', tr('settings.bluetooth', 'Bluetooth'), tr('settings.no_bt_adapter', 'No Bluetooth adapter was found on this device. VirtualBox can pass a USB Bluetooth adapter through to the VM.'), `<span class="pill">${L.esc(tr('settings.unavailable', 'Unavailable'))}</span>`))
       + devList
       + `<div class="h2">${L.esc(tr('settings.input_devices', 'Input devices'))}</div>` + row('mouse', tr('settings.mouse_touchpad', 'Mouse & touchpad'), tr('settings.pointer_speed', 'Pointer speed, scrolling'), `<input type="range" class="slider" id="ptr" min="-10" max="10" value="${S().pointer || 0}" style="--v:${((S().pointer || 0) + 10) * 5}%">`)
+      + row('mouse', tr('settings.tap_to_click', 'Tap to click'), tr('settings.tap_to_click_desc', 'Tap the touchpad to click'), sw('tp-tap', tpv.tapToClick))
+      + row('mouse', tr('settings.natural_scroll', 'Natural scrolling'), tr('settings.natural_scroll_desc', 'Scroll content in the direction your fingers move'), sw('tp-natural', tpv.naturalScroll))
+      + row('mouse', tr('settings.disable_while_typing', 'Disable while typing'), tr('settings.disable_while_typing_desc', 'Ignore touchpad taps while you type'), sw('tp-dwt', tpv.disableWhileTyping))
+      + row('mouse', tr('settings.touchpad_scroll', 'Touchpad scrolling'), tr('settings.touchpad_scroll_desc', 'Two-finger scrolling or edge scrolling'), `<select class="input" id="tp-scroll" style="width:150px" aria-label="${L.esc(tr('settings.touchpad_scroll', 'Touchpad scrolling'))}">${[['twofinger', tr('settings.scroll_twofinger', 'Two-finger')], ['edge', tr('settings.scroll_edge', 'Edge')], ['both', tr('settings.scroll_both', 'Both')]].map(([v, l]) => `<option value="${v}" ${tpv.scrollMethod === v ? 'selected' : ''}>${L.esc(l)}</option>`).join('')}</select>`)
+      + `<div class="muted" style="padding:0 20px 10px;font-size:12px">${L.esc(tpv.touchpad ? tr('settings.touchpad_detected', 'Touchpad detected') : tr('settings.no_touchpad', 'No touchpad detected — these options apply when a touchpad is connected'))}</div>`
       + row('keyboard', tr('settings.keyboard', 'Keyboard'), tr('settings.keyboard_desc', 'Layout and shortcuts: Super opens Start, Super+A Control Centre, Super+E File Explorer'), `<button class="btn small" id="kb">${L.esc(tr('settings.shortcuts', 'Shortcuts'))}</button>`)
       + row('printer', tr('settings.printers', 'Printers'), tr('settings.printers_desc', 'Manage CUPS printers'), `<button class="btn small" id="pr">${L.esc(tr('settings.open', 'Open'))}</button>`);
     on('bt', 'change', async e => {
@@ -492,6 +511,14 @@ const PAGES = {
       });
     });
     on('ptr', 'change', e => { L.setSettings({ pointer: +e.target.value }); L.post('/api/input/accel', { value: +e.target.value }); });
+    const tpPost = async patch => {
+      const r = await L.post('/api/input/touchpad', patch);
+      if (!r.ok) L.notify(tr('settings.mouse_touchpad', 'Mouse & touchpad'), r.error || tr('settings.touchpad_failed', 'Could not change the touchpad setting'), 'lumina-settings', tr('settings', 'Settings'));
+    };
+    on('tp-tap', 'change', e => tpPost({ tapToClick: e.target.checked }));
+    on('tp-natural', 'change', e => tpPost({ naturalScroll: e.target.checked }));
+    on('tp-dwt', 'change', e => tpPost({ disableWhileTyping: e.target.checked }));
+    on('tp-scroll', 'change', e => tpPost({ scrollMethod: e.target.value }));
     on('kb', 'click', () => L.app('welcome', ['shortcuts']));
     on('pr', 'click', () => go('printers'));
   },
@@ -612,7 +639,8 @@ const PAGES = {
         ${xkbRow('mouse', 'mouse', tr('settings.mouse_keys', 'Mouse keys'), tr('settings.mouse_keys_desc', 'Move the pointer with the numeric keypad'), a.mouseKeys)}
         ${xkbRow('bounce', 'keyboard', tr('settings.bounce_keys', 'Bounce keys'), tr('settings.bounce_keys_desc', 'Ignore repeated key presses'), a.bounceKeys)}
         ${a.magnifier.available ? row('zoomin', tr('settings.magnifier', 'Screen magnifier (xmag)'), a.magnifier.note, `<button class="btn small" id="acc-mag">${L.esc(a.magnifier.running ? tr('close', 'Close') : tr('settings.start', 'Start'))}</button>`) : `<div class="muted">${L.esc(tr('settings.magnifier_missing', 'Screen magnifier: xmag is not installed.'))}</div>`}
-        ${row('keyboard', tr('settings.keyboard_layout', 'Keyboard layout'), tr('settings.keyboard_layout_desc', 'Switch between English and Urdu (Alt+Shift)'), `<select class="input" id="acc-kbd" style="width:150px" aria-label="${L.esc(tr('settings.keyboard_layout', 'Keyboard layout'))}"><option value="us" ${a.keyboard.layout === 'us' ? 'selected' : ''}>${L.esc(tr('settings.kbd_en_us', 'English (US)'))}</option><option value="us,pk" ${a.keyboard.layout.includes('pk') ? 'selected' : ''}>${L.esc(tr('settings.kbd_en_ur', 'English + Urdu'))}</option><option value="pk" ${a.keyboard.layout === 'pk' ? 'selected' : ''}>${L.esc(tr('settings.kbd_ur_pk', 'Urdu (PK)'))}</option></select>`)}
+        ${row('keyboard', tr('settings.keyboard_layout', 'Keyboard layout'), tr('settings.keyboard_layout_desc', 'Switch between English and Urdu (Alt+Shift)'), kbSelect('acc-kbd', a))}
+        ${kbApplied(a)}
         ${row('mouse', tr('settings.pointer_size', 'Pointer size'), tr('settings.pointer_size_desc', 'Cursor size in pixels'), `<select class="input" id="acc-cur" style="width:100px" aria-label="${L.esc(tr('settings.pointer_size', 'Pointer size'))}">${[24,32,48,64].map(n => `<option value="${n}" ${String(a.cursorSize).includes(' ' + n) ? 'selected' : ''}>${n}px</option>`).join('')}</select>`)}
       </div><div class="muted" style="margin-top:8px">${L.esc(bridgeText)}</div><div class="muted" style="margin-top:8px">${L.esc(a.note)}</div>`;
       const onb = $('#acc-onboard'); if (onb) onb.onclick = async () => { const r = await L.post('/api/accessibility/onboard', { enable: !a.onboard.running }); if (r.ok) PAGES.accessibility(pg); else L.dialog({ title: tr('settings.unavailable_title', 'Unavailable'), text: r.error }); };
@@ -625,7 +653,7 @@ const PAGES = {
         };
       });
       const mg = $('#acc-mag'); if (mg) mg.onclick = async () => { const r = await L.post('/api/accessibility/magnifier', { enable: !a.magnifier.running }); if (r.ok) PAGES.accessibility(pg); else L.dialog({ title: tr('settings.unavailable_title', 'Unavailable'), text: r.error }); };
-      const kb = $('#acc-kbd'); if (kb) kb.onchange = async e => { const r = await L.post('/api/accessibility/keyboard', { layout: e.target.value }); if (!r.ok) L.dialog({ title: tr('settings.keyboard_layout', 'Keyboard layout'), text: r.error }); };
+      const kb = $('#acc-kbd'); if (kb) kb.onchange = async e => { const r = await L.post('/api/accessibility/keyboard', { layout: e.target.value }); if (!r.ok) L.dialog({ title: tr('settings.keyboard_layout', 'Keyboard layout'), text: r.error }); else { const ap = $('#kb-applied'); if (ap) ap.textContent = tr('settings.active_layout', 'Active layout: {layout}', { layout: r.layout || e.target.value }); } };
       const cu = $('#acc-cur'); if (cu) cu.onchange = async e => { const r = await L.post('/api/accessibility/cursor-size', { size: +e.target.value }); if (!r.ok) L.dialog({ title: tr('settings.pointer_size', 'Pointer size'), text: r.error }); };
     }).catch(() => { if ($('#acc-backends')) $('#acc-backends').textContent = tr('settings.status_failed', 'Could not read accessibility status.'); });
   },
@@ -743,18 +771,19 @@ const PAGES = {
     load();
   },
   async time(pg) {
-    const tz = await L.get('/api/timezones');
+    const [tz, acc] = await Promise.all([L.get('/api/timezones'), L.get('/api/accessibility/status').catch(() => null)]);
     const s = S();
     pg.innerHTML = head(tr('time_language', 'Time & language')) + `<div class="hero"><div><div style="font-size:44px;font-weight:300;letter-spacing:-.02em" id="clk">${L.time(new Date(), true)}</div><div class="muted" id="dt">${new Date().toLocaleDateString(L.locale(), { dateStyle: 'full' })}</div></div></div>
       ${row('globe', tr('settings.time_zone', 'Time zone'), L.esc(tr('settings.currently', 'Currently {zone}', { zone: tz.current })), `<select class="input" id="tz" style="width:240px" aria-label="${L.esc(tr('settings.time_zone', 'Time zone'))}">${tz.zones.map(z => `<option ${z === tz.current ? 'selected' : ''}>${z}</option>`).join('')}</select>`)}
       ${row('clock', tr('settings.clock24', '24-hour clock'), '', sw('c24', s.clock24 !== false))}
       ${row('language', tr('settings.language', 'Language'), s.language === 'ur' ? tr('settings.urdu', 'اردو (Urdu)') : tr('settings.english_uk', 'English (United Kingdom)'), `<select class="input" id="lang" style="width:240px" aria-label="${L.esc(tr('settings.language', 'Language'))}"><option value="en" ${s.language === 'ur' ? '' : 'selected'}>${L.esc(tr('settings.english', 'English'))}</option><option value="ur" ${s.language === 'ur' ? 'selected' : ''}>${L.esc(tr('settings.urdu', 'اردو (Urdu)'))}</option></select>`)}
-      ${row('keyboard', tr('settings.keyboard_layout', 'Keyboard layout'), tr('settings.kbd_desc_time', 'Switch between English and Urdu with Alt+Shift'), `<select class="input" id="kbl" style="width:240px" aria-label="${L.esc(tr('settings.keyboard_layout', 'Keyboard layout'))}"><option value="us">${L.esc(tr('settings.kbd_en_us', 'English (US)'))}</option><option value="us,pk">${L.esc(tr('settings.kbd_en_ur_alt', 'English + Urdu (Alt+Shift)'))}</option><option value="pk">${L.esc(tr('settings.kbd_ur_pk', 'Urdu (PK)'))}</option></select>`)}
+      ${row('keyboard', tr('settings.keyboard_layout', 'Keyboard layout'), tr('settings.kbd_desc_time', 'Switch between English and Urdu with Alt+Shift'), kbSelect('kbl', acc))}
+      ${kbApplied(acc)}
+      <div class="muted" style="padding:0 20px 10px;font-size:12px">${L.esc(tr('settings.urdu_keyboard_note', 'Urdu uses the Pakistan (pk) xkb layout with the urd-phonetic keymap; Alt+Shift switches between English and Urdu.'))}</div>
       <div class="muted" style="padding:0 20px 10px;font-size:12px">${L.esc(tr('settings.rtl_note', 'Urdu uses right-to-left (RTL) layout, Noto Nastaliq Urdu font and isolated LTR technical paths. Some apps may need to be reopened for changes to apply.'))}</div>
       <div class="muted" style="padding:0 20px 14px;font-size:12px" id="native-apps-note">${L.esc(tr('settings.native_apps_note', 'Native apps (Terminal, text editors and other GTK programs) keep their own English interface; LuminaOS apps, the shell and desktop entries switch to Urdu.'))}</div>
       <div class="muted" style="padding:0 20px 14px;font-size:12px" id="backend-i18n-note">${L.esc(tr('settings.backend_i18n_note', 'Localized in Urdu: LuminaOS apps, the shell, Store descriptions and compatibility labels, Security Centre checks, notifications, Privacy Centre and settings search. Not localized: native apps, package names, command output and file names.'))}</div>`;
-    L.get('/api/accessibility/status').then(a => { if ($('#kbl') && a.keyboard.layout) $('#kbl').value = a.keyboard.layout.includes('pk') ? 'us,pk' : 'us'; }).catch(() => {});
-    on('kbl', 'change', async e => { const r = await L.post('/api/accessibility/keyboard', { layout: e.target.value }); if (!r.ok) L.dialog({ title: tr('settings.keyboard_layout', 'Keyboard layout'), text: r.error }); });
+    on('kbl', 'change', async e => { const r = await L.post('/api/accessibility/keyboard', { layout: e.target.value }); if (!r.ok) L.dialog({ title: tr('settings.keyboard_layout', 'Keyboard layout'), text: r.error }); else { const ap = $('#kb-applied'); if (ap) ap.textContent = tr('settings.active_layout', 'Active layout: {layout}', { layout: r.layout || e.target.value }); } });
     timers.push(setInterval(() => { const c = $('#clk'); if (c) c.textContent = L.time(new Date(), true); }, 1000));
     on('tz', 'change', async e => { const r = await L.post('/api/timezone', { zone: e.target.value }); if (!r.ok) L.dialog({ title: tr('settings.tz_failed', "Couldn't set time zone"), text: r.msg }); });
     on('c24', 'change', e => L.setSettings({ clock24: e.target.checked }));

@@ -15,6 +15,7 @@
 .rail .r:hover { background: var(--hover); } .rail .r:active svg { transform: scale(.85); }
 .rail .r.on { background: var(--sel); color: var(--fg); }
 .rail .r.on::before { content: ""; position: absolute; left: 0; top: 12px; bottom: 12px; width: 3px; border-radius: 3px; background: var(--accent-solid, var(--accent)); animation: navBar 200ms var(--ease-enter); }
+[dir="rtl"] .rail .r.on::before { left: auto; right: 0; }
 .rail .r.on svg { color: var(--accent); }
 .rail .sp { flex: 1; }
 .rail .badge { position: absolute; top: 3px; right: 12px; min-width: 16px; height: 16px; border-radius: 8px; background: var(--accent-solid, var(--accent)); color: #fff; font-size: 10px; display: grid; place-items: center; padding: 0 4px; }

@@ -48,11 +48,44 @@ from this tree in this pass.
   (for example `curl -H 'Sec-Fetch-Site: same-origin'`) — can fetch the session
   token. Planned fix: a per-user Unix socket with `SO_PEERCRED` (or equivalent)
   for token bootstrap and native clients.
-- **UI strings are not yet wired to the i18n catalogue.** `en.json`/`ur.json`
-  provide a 77-key English/Urdu catalogue served by `/api/i18n`, with RTL/Nastaliq
-  CSS and `Name[ur]` desktop entries, but `L.t()` is not called by the UI and
-  there are no `data-i18n` attributes; switching language currently flips
-  `dir`/`lang` and RTL styling only.
+- **Native GTK/X11 applications stay English.** The shell, all 26 Lumina pages,
+  notifications, Store/Security/Privacy backend strings and the 23 desktop
+  entries are localized through the 2,300+ key `en.json`/`ur.json` catalogue
+  (RTL + Nastaliq), but native apps (Terminal, GTK dialogs, package names and
+  command output) keep their own English interface.
+
+## Hardware and firmware gaps (honest disclosure)
+- **Firmware packages shipped:** `firmware-linux-nonfree` (pulls
+  `firmware-misc-nonfree` + `firmware-amd-graphics`), `firmware-iwlwifi`,
+  `firmware-realtek`, `firmware-atheros`, `firmware-brcm80211`,
+  `firmware-sof-signed`, `firmware-intel-graphics`, `firmware-intel-sound`,
+  `firmware-intel-misc`, `firmware-mediatek`, `firmware-cirrus`,
+  `firmware-nvidia-gsp`, `firmware-linux-free`, plus `intel-microcode`,
+  `amd64-microcode` and `iucode-tool`.
+- **Firmware not shipped (size or niche):** `firmware-qcom-soc` (~305 MB
+  installed, ARM laptops), `firmware-nvidia-tesla-535-gsp` (server GPUs),
+  `firmware-b43-installer` (needs network during install), printer/scanner
+  firmware and TV-capture firmware. Install them from Debian `non-free-firmware`
+  if a device needs them.
+- **Physical hardware is still unverified** (see P0 above): Wi-Fi, Bluetooth,
+  battery/AC events, backlight keys, suspend/hibernate and touchpad gestures
+  have not been exercised on a real laptop. The VirtualBox VM has no touchpad
+  (only a tablet/mouse), no cpufreq driver and no hardware backlight, so
+  touchpad toggles, CPU governor changes and `brightnessctl` paths are covered
+  by unit tests and the API contract, not by VM hardware.
+- **Touchpad controls** cover libinput tap-to-click, natural scrolling,
+  disable-while-typing and scroll method (two-finger/edge/both); multi-finger
+  gesture daemons (three-finger workspace swipe, pinch zoom) are not shipped.
+- **Brightness** uses `brightnessctl`/sysfs backlight when present, otherwise
+  xrandr software dimming, which needs an active CRTC. On a headless VM boot
+  with no CRTC the API now reports an explicit error instead of pretending the
+  level changed.
+- **Urdu keyboard:** Debian xkb-data has no `ur` symbols file; LuminaOS ships a
+  small `/usr/share/X11/xkb/symbols/ur` wrapper around `pk(urd-phonetic)` and
+  registers it in `evdev.xml` at build time, falling back to `us,pk`/`pk` when
+  the wrapper is not installed.
+- **Time sync:** `systemd-timesyncd` is installed and enabled by `build.sh`;
+  the old Nov-20 VM image predates it.
 
 ## Minor wording / tooling notes
 - `tools/release-gate.py` labels some source-only checks as "evidenced" while

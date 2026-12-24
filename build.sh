@@ -112,6 +112,7 @@ sudo mkdir -p "$CH/etc/calamares/modules"
 sudo install -m 644 "$SYS/etc/calamares/modules/lumina-cleanup.conf" "$CH/etc/calamares/modules/lumina-cleanup.conf"
 sudo install -m 644 "$SYS/etc/calamares/modules/users.conf" "$CH/etc/calamares/modules/users.conf"
 sudo install -m 644 "$HERE/tools/calamares-add-cleanup.py" "$CH/tmp/calamares-add-cleanup.py"
+sudo install -m 644 "$HERE/tools/add-xkb-ur.py" "$CH/tmp/add-xkb-ur.py"
 sudo install -m 644 "$HERE/tools/build-manifest.py" "$CH/tmp/build-manifest.py"
 # 1.0.1 fix-port: make the autologin/VBox helpers executable and the
 # polkit/udev rules readable where the daemons expect them.
@@ -207,7 +208,12 @@ python3 -m compileall -q /usr/share/lumina/lib >/dev/null 2>&1 || true
 python3 /tmp/calamares-add-cleanup.py /etc/calamares/settings.conf
 grep -q lumina-cleanup /etc/calamares/settings.conf
 rm -f /tmp/calamares-add-cleanup.py
+# List the Urdu (ur) xkb layout wrapper in evdev.xml for layout choosers.
+python3 /tmp/add-xkb-ur.py || true
+rm -f /tmp/add-xkb-ur.py
 systemctl enable NetworkManager lightdm lumina-autologin >/dev/null 2>&1 || true
+# Keep the clock accurate after suspend/hibernate and on real hardware
+systemctl enable systemd-timesyncd >/dev/null 2>&1 || true
 # First-boot swapfile + resume= so Hibernate works on freshly installed systems
 systemctl enable lumina-swap-setup.service >/dev/null 2>&1 || true
 # Daily-driver services: printing (CUPS) and Bluetooth (BlueZ)

@@ -58,6 +58,11 @@ DEFAULTS = {
     "displayOutput": "",         # persisted xrandr output name
     "displayMode": "",           # persisted xrandr mode (e.g. 1920x1080)
     "keyboardLayout": "us",      # us | us,pk | pk
+    "pointer": 0,                # pointer speed -10..10 (persisted)
+    "touchpadTap": True,         # tap-to-click on touchpads
+    "touchpadNaturalScroll": False,
+    "touchpadDwt": True,         # disable touchpad while typing
+    "touchpadScrollMethod": "twofinger",  # twofinger | edge | both
     "nightLight": False,
     "blank": 0,                  # seconds of idle before the screen blanks (0 = never)
     "uiScale": 100,
@@ -1197,11 +1202,19 @@ def apply_brightness(s):
     outs = connected_outputs()
     if outs and shutil.which("xrandr"):
         b = max(0.05, min(1.0, level / 100.0))
+        applied = False
         for out in outs:
-            sh(["xrandr", "--output", out, "--brightness", "%.2f" % b, "--gamma", gamma], 5)
-        _BRIGHTNESS_LAST.update(mechanism="xrandr-software", level=level)
-        return {"ok": True, "requested": level, "effective": level, "mechanism": "xrandr-software",
-                "note": "Software dimming (xrandr). The hardware backlight was not changed."}
+            rc, _ = sh_rc(["xrandr", "--output", out, "--brightness", "%.2f" % b, "--gamma", gamma], 5)
+            applied = applied or rc == 0
+        if applied:
+            _BRIGHTNESS_LAST.update(mechanism="xrandr-software", level=level)
+            st = brightness_state()
+            eff = st.get("level")
+            return {"ok": True, "requested": level, "effective": eff if eff is not None else level,
+                    "mechanism": "xrandr-software",
+                    "note": "Software dimming (xrandr). The hardware backlight was not changed."}
+        return {"ok": False, "requested": level, "effective": None, "mechanism": "xrandr-software",
+                "error": "The display output has no active CRTC, so software dimming could not be applied."}
     return {"ok": False, "requested": level, "effective": None, "mechanism": None,
             "error": "This display does not support brightness control (no brightnessctl, writable backlight or xrandr output)."}
 
@@ -2431,6 +2444,10 @@ def compat_info():
     kali_repo = os.path.exists("/etc/apt/sources.list.d/kali.list")
     tools = [t for t in ("nmap", "wireshark", "metasploit-framework", "burpsuite", "john", "hydra", "aircrack-ng", "sqlmap") if shutil.which(t)]
     session = os.environ.get("XDG_SESSION_TYPE") or ("wayland" if os.environ.get("WAYLAND_DISPLAY") else "x11")
+    try:
+        ptr = pointer_devices()
+    except Exception:
+        ptr = []
     return {
         "apt": bool(shutil.which("apt-get")),
         "wine": bool(shutil.which("wine")),
@@ -2452,6 +2469,8 @@ def compat_info():
         "alien": bool(shutil.which("alien")),
         "kali": kali_repo or bool(tools),
         "kaliTools": tools,
+        "touchpad": any(d["touchpad"] for d in ptr),
+        "pointerDevices": len(ptr),
     }
 
 def system_check():
@@ -2606,16 +2625,204 @@ def apply_saved_display():
         pass
 
 
+def _urdu_layout_available():
+    """True when the image ships the LuminaOS `ur` xkb symbols wrapper."""
+    return os.path.isfile("/usr/share/X11/xkb/symbols/ur")
+
+
+def _normalize_layout(layout):
+    """Map requested layout names to what this image's xkb-data supports."""
+    layout = str(layout or "").strip()
+    if layout == "us,ur":
+        return "us,ur" if _urdu_layout_available() else "us,pk"
+    if layout == "ur":
+        return "ur" if _urdu_layout_available() else "pk"
+    return layout
+
+
 def apply_saved_keyboard():
     """Re-apply the persisted keyboard layout when the session API starts."""
     try:
-        layout = str(get_settings().get("keyboardLayout") or "").strip()
-        if layout == "us,ur":
-            layout = "us,pk"
-        if layout not in ("us", "us,pk", "pk"):
+        layout = _normalize_layout(get_settings().get("keyboardLayout"))
+        if layout not in ("us", "us,ur", "ur", "us,pk", "pk"):
             return
         if shutil.which("setxkbmap"):
             sh_rc(["setxkbmap", "-layout", layout, "-option", "grp:alt_shift_toggle"], 10)
+    except Exception:
+        pass
+
+
+def _xinput_devices():
+    """Return [(id, name)] for every slave pointer device xinput reports."""
+    out = sh(["xinput", "list"], 5)
+    devs = []
+    for line in out.splitlines():
+        if "[slave  pointer" not in line and "[slave pointer" not in line:
+            continue
+        m = re.search(r"id=(\d+)", line)
+        if not m:
+            continue
+        name = line.split("\u21b3", 1)[-1].split("id=", 1)[0].strip()
+        devs.append((m.group(1), name))
+    return devs
+
+
+def _xinput_props(dev_id):
+    """Parse `xinput list-props` into {property name: value string}."""
+    props = {}
+    for line in sh(["xinput", "list-props", str(dev_id)], 5).splitlines():
+        m = re.match(r"\s*(.+?)\s*\((\d+)\):\s*(.*)$", line)
+        if m:
+            props[m.group(1).strip()] = m.group(3).strip()
+    return props
+
+
+def pointer_devices():
+    """Enumerate libinput pointer devices and whether each one is a touchpad."""
+    if not shutil.which("xinput"):
+        return []
+    devs = []
+    for did, name in _xinput_devices():
+        props = _xinput_props(did)
+        if not props:
+            continue
+        touchpad = ("libinput Tapping Enabled" in props or "libinput Tapping Enabled Default" in props
+                    or any(k in name.lower() for k in ("touchpad", "trackpad", "synaptics")))
+        devs.append({"id": did, "name": name, "touchpad": touchpad, "props": props})
+    return devs
+
+
+def _xinput_set(dev_id, prop, value):
+    return sh_rc(["xinput", "set-prop", str(dev_id), prop, value], 5)[0] == 0
+
+
+def pointer_status():
+    """Report pointer/touchpad capabilities and the effective libinput values."""
+    s = get_settings()
+    devs = pointer_devices()
+    touchpads = [d for d in devs if d["touchpad"]]
+
+    def _current(prop, touchpad_only=False):
+        for d in (touchpads if touchpad_only else touchpads + [x for x in devs if not x["touchpad"]]):
+            if prop in d["props"]:
+                return d["props"][prop]
+        return None
+
+    return {
+        "ok": True,
+        "available": bool(devs),
+        "touchpad": bool(touchpads),
+        "devices": [{"id": d["id"], "name": d["name"], "touchpad": d["touchpad"]} for d in devs],
+        "pointer": int(s.get("pointer", 0) or 0),
+        "tapToClick": bool(s.get("touchpadTap", True)),
+        "naturalScroll": bool(s.get("touchpadNaturalScroll", False)),
+        "disableWhileTyping": bool(s.get("touchpadDwt", True)),
+        "scrollMethod": str(s.get("touchpadScrollMethod") or "twofinger"),
+        "current": {
+            "accelSpeed": _current("libinput Accel Speed"),
+            "tapping": _current("libinput Tapping Enabled", True),
+            "naturalScrolling": _current("libinput Natural Scrolling Enabled"),
+            "disableWhileTyping": _current("libinput Disable While Typing Enabled", True),
+            "scrollMethod": _current("libinput Scroll Method Enabled", True),
+        },
+    }
+
+
+def apply_pointer_settings(settings=None):
+    """Apply persisted pointer speed and touchpad options to libinput devices."""
+    s = settings if settings is not None else get_settings()
+    if not shutil.which("xinput"):
+        return {"ok": False, "error": "xinput is not installed", "applied": 0}
+    devs = pointer_devices()
+    if not devs:
+        return {"ok": False, "error": "No pointer devices were found", "applied": 0}
+    try:
+        speed = max(-10, min(10, int(s.get("pointer", 0) or 0))) / 10.0
+    except (TypeError, ValueError):
+        speed = 0.0
+    tap = bool(s.get("touchpadTap", True))
+    natural = bool(s.get("touchpadNaturalScroll", False))
+    dwt = bool(s.get("touchpadDwt", True))
+    scroll = {"twofinger": "1 0 0", "edge": "0 1 0", "both": "1 1 0"}.get(
+        str(s.get("touchpadScrollMethod") or "twofinger"), "1 0 0")
+    applied = 0
+    for d in devs:
+        props = d["props"]
+        if "libinput Accel Speed" in props and _xinput_set(d["id"], "libinput Accel Speed", "%.2f" % speed):
+            applied += 1
+        if "libinput Natural Scrolling Enabled" in props and _xinput_set(
+                d["id"], "libinput Natural Scrolling Enabled", "1" if natural else "0"):
+            applied += 1
+        if not d["touchpad"]:
+            continue
+        if "libinput Tapping Enabled" in props:
+            _xinput_set(d["id"], "libinput Tapping Enabled", "1" if tap else "0")
+        if "libinput Disable While Typing Enabled" in props:
+            _xinput_set(d["id"], "libinput Disable While Typing Enabled", "1" if dwt else "0")
+        if "libinput Scroll Method Enabled" in props:
+            _xinput_set(d["id"], "libinput Scroll Method Enabled", scroll)
+    return {"ok": bool(applied), "applied": applied, "devices": len(devs),
+            "touchpads": len([d for d in devs if d["touchpad"]])}
+
+
+def apply_saved_pointer():
+    """Re-apply the persisted pointer speed and touchpad options at API start."""
+    try:
+        apply_pointer_settings(get_settings())
+    except Exception:
+        pass
+
+
+def _cpu_governor(gov):
+    """Pick the closest available cpufreq governor for the requested one."""
+    try:
+        avail = open("/sys/devices/system/cpu/cpu0/cpufreq/scaling_available_governors").read().split()
+    except Exception:
+        avail = []
+    if avail and gov not in avail:
+        for alt in {"schedutil": ("ondemand", "conservative", "powersave"),
+                    "powersave": ("powersave", "ondemand"),
+                    "performance": ("performance", "schedutil")}.get(gov, ()):
+            if alt in avail:
+                return alt
+    return gov
+
+
+def _set_cpu_governor(gov):
+    """Set the CPU frequency governor via cpupower, falling back to sysfs."""
+    gov = _cpu_governor(gov)
+    if shutil.which("cpupower"):
+        rc, _ = sh_rc(["cpupower", "frequency-set", "-g", gov], 10)
+        if rc == 0:
+            return True, "cpupower", gov
+    wrote = False
+    for path in glob.glob("/sys/devices/system/cpu/cpu*/cpufreq/scaling_governor"):
+        try:
+            with open(path, "w") as f:
+                f.write(gov)
+            wrote = True
+        except Exception:
+            pass
+    return wrote, ("sysfs" if wrote else ""), gov
+
+
+def apply_saved_governor():
+    """Re-apply the CPU governor for the saved power profile at API start."""
+    try:
+        gov = {"balanced": "schedutil", "low-power": "powersave"}.get(get_settings().get("performancePreset"))
+        if gov:
+            _set_cpu_governor(gov)
+    except Exception:
+        pass
+
+
+def apply_saved_brightness():
+    """Re-apply the saved brightness level when the session API starts."""
+    try:
+        s = get_settings()
+        level = int(s.get("brightness", 100))
+        if 0 <= level <= 100:
+            apply_brightness({"brightness": level, "nightLight": s.get("nightLight")})
     except Exception:
         pass
 
@@ -3226,7 +3433,9 @@ def accessibility_status():
                        "shortcut": "Ignore repeated key presses within 300 ms"},
         "magnifier": {"available": bool(xmag), "running": _running("xmag"),
                       "note": "xmag provides a standalone magnifier window; full-screen magnification is not yet implemented."},
-        "keyboard": {"layout": layout, "toggle": "Alt+Shift when us,pk is active"},
+        "keyboard": {"layout": layout, "toggle": "Alt+Shift when us,pk is active",
+                     "layouts": (["us", "us,ur", "ur"] if _urdu_layout_available() else ["us", "us,pk", "pk"]),
+                     "urduSymbols": _urdu_layout_available(), "variant": "urd-phonetic"},
         "cursorSize": (sh(["gsettings", "get", "org.gnome.desktop.interface", "cursor-size"], 3)
                        if shutil.which("gsettings") else "Unavailable"),
         "accessibilityIndependentOfPower": True,
@@ -4228,6 +4437,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, _ds.traffic_counters())
         if p == "/api/accessibility/status":
             return self._send(200, accessibility_status())
+        if p == "/api/input/touchpad":
+            return self._send(200, pointer_status())
         if p == "/api/security/status":
             return self._send(200, security_status())
         if p == "/api/timezones":
@@ -4448,8 +4659,40 @@ class Handler(BaseHTTPRequestHandler):
                 if re.fullmatch(r"\d+", dev):
                     if sh_rc(["xinput", "set-prop", dev, "libinput Accel Speed", "%.2f" % speed])[0] == 0:
                         applied += 1
+            if applied:
+                try:
+                    set_settings({"pointer": value})
+                except Exception:
+                    pass
             return self._send(200, {"ok": bool(applied), "value": value, "devices": applied,
                                     "error": "" if applied else "No pointer devices accepted the setting"})
+        if p == "/api/input/touchpad":
+            patch = {}
+            for key, setting in (("tapToClick", "touchpadTap"), ("naturalScroll", "touchpadNaturalScroll"),
+                                 ("disableWhileTyping", "touchpadDwt")):
+                if key in b:
+                    patch[setting] = bool(b[key])
+            if "scrollMethod" in b:
+                method = str(b.get("scrollMethod") or "").strip()
+                if method not in ("twofinger", "edge", "both"):
+                    return self._send(400, {"ok": False, "error": "scrollMethod must be twofinger, edge or both"})
+                patch["touchpadScrollMethod"] = method
+            if "pointer" in b:
+                try:
+                    pv = int(b.get("pointer"))
+                except (TypeError, ValueError):
+                    pv = 999
+                if pv < -10 or pv > 10:
+                    return self._send(400, {"ok": False, "error": "Pointer speed must be between -10 and 10"})
+                patch["pointer"] = pv
+            if not patch:
+                return self._send(400, {"ok": False, "error": "No touchpad setting provided"})
+            s = set_settings(patch)
+            res = apply_pointer_settings(s)
+            st = pointer_status()
+            st.update({"ok": bool(res.get("ok")), "applied": res.get("applied", 0),
+                       "error": "" if res.get("ok") else res.get("error", "No pointer devices accepted the setting")})
+            return self._send(200 if res.get("ok") else 400, st)
         if p == "/api/network/editor":
             if not shutil.which("nm-connection-editor"):
                 return self._send(200, {"ok": False, "error": "Network connection editor is not installed"})
@@ -4981,15 +5224,12 @@ class Handler(BaseHTTPRequestHandler):
                 patch.update({"reduceMotion": False, "motionLevel": "full", "transparency": True,
                               "dockMagnify": True, "perfShadows": True})
             set_settings(patch)
-            try:
-                import subprocess as _sp
-                gov = {"powersaver": "powersave", "low-power": "powersave",
-                       "performance": "performance", "balanced": "schedutil"}[prof]
-                _sp.run(["cpupower", "frequency-set", "-g", gov], capture_output=True, timeout=5)
-            except Exception:
-                pass
+            gov = {"powersaver": "powersave", "low-power": "powersave",
+                   "performance": "performance", "balanced": "schedutil"}[prof]
+            gov_ok, gov_mech, gov_eff = _set_cpu_governor(gov)
             HUB.emit("power-profile", {"profile": prof})
-            return self._send(200, {"ok": True, "profile": prof})
+            return self._send(200, {"ok": True, "profile": prof, "governor": gov_eff,
+                                    "governorApplied": gov_ok, "governorMechanism": gov_mech})
         # ---------------------------------------------------------------- display brightness (5.3)
         if p == "/api/display/brightness":
             try:
@@ -5231,10 +5471,8 @@ class Handler(BaseHTTPRequestHandler):
             s = set_settings(patch)
             return self._send(200, {"ok": True, "settings": s, "report": _ds.report(s, sh)})
         if p == "/api/accessibility/keyboard":
-            layout = str(b.get("layout") or "us,pk").strip()
-            if layout == "us,ur":
-                layout = "us,pk"  # xkb has no 'ur' symbols on this image; use the Urdu/Pakistan layout
-            if layout not in ("us", "us,pk", "pk"):
+            layout = _normalize_layout(b.get("layout") or "us,pk")
+            if layout not in ("us", "us,ur", "ur", "us,pk", "pk"):
                 return self._send(400, {"ok": False, "error": "Unsupported keyboard layout"})
             if not shutil.which("setxkbmap"):
                 return self._send(400, {"ok": False, "error": "setxkbmap is not installed"})
@@ -5607,4 +5845,7 @@ def serve(shell, port=None):
     threading.Thread(target=_audit_flusher, daemon=True).start()
     threading.Thread(target=apply_saved_display, daemon=True).start()
     threading.Thread(target=apply_saved_keyboard, daemon=True).start()
+    threading.Thread(target=apply_saved_pointer, daemon=True).start()
+    threading.Thread(target=apply_saved_governor, daemon=True).start()
+    threading.Thread(target=apply_saved_brightness, daemon=True).start()
     return srv

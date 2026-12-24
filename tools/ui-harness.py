@@ -213,6 +213,14 @@ class H(BaseHTTPRequestHandler):
             return self._json({"available": True, "enabled": True, "devices": [
                 {"address": "AA:BB:CC:DD:EE:01", "name": "WH-1000XM5", "connected": True},
                 {"address": "AA:BB:CC:DD:EE:02", "name": "MX Master 3S", "connected": False}]})
+        if p == "/api/input/touchpad":
+            return self._json({"ok": True, "available": True, "touchpad": True,
+                               "devices": [{"id": "14", "name": "SynPS/2 Synaptics TouchPad", "touchpad": True}],
+                               "pointer": 0, "tapToClick": True, "naturalScroll": False,
+                               "disableWhileTyping": True, "scrollMethod": "twofinger",
+                               "current": {"accelSpeed": "0.000000", "tapping": "1",
+                                           "naturalScrolling": "0", "disableWhileTyping": "1",
+                                           "scrollMethod": "1, 0, 0"}})
         if p == "/api/audio/outputs":
             return self._json({"outputs": [
                 {"name": "alsa_output.pci-0000_00_1f", "description": "Built-in Speakers", "default": True},

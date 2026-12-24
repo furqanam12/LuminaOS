@@ -55,6 +55,10 @@
   /* Slide the whole stack aside while a right-hand panel (notifications /
      control centre) is open, so it sits beside the panel instead of under it. */
   #widgets.shift { transform: translateX(var(--wg-shift, -372px)); }
+  /* RTL (Urdu): the widget column and the panel it slides beside move to the left. */
+  [dir="rtl"] #widgets { right: auto; left: 24px; }
+  [dir="rtl"] body.widgets-on #icons { right: 14px; left: 360px; }
+  [dir="rtl"] #widgets.shift { transform: translateX(calc(-1 * var(--wg-shift, -372px))); }
   .wg { border-radius: 22px; padding: 15px 18px 17px; color: var(--fg); animation: riseIn 360ms var(--ease-enter) backwards; }
   /* Widget text must stay readable over any wallpaper: stronger glass + a
      soft shadow on dark, near-opaque light glass on light. */

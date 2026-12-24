@@ -1,0 +1,11 @@
+// Urdu keyboard layout wrapper for LuminaOS.
+//
+// Debian's xkb-data ships the Urdu keymaps inside the Pakistan (pk) symbols
+// file (urd-phonetic is its default variant) and has no `ur` symbols file.
+// This wrapper makes `setxkbmap -layout ur` and `setxkbmap -layout us,ur`
+// work directly, using the standard Urdu (Pakistan) phonetic keymap.
+default partial alphanumeric_keys
+xkb_symbols "basic" {
+    include "pk(urd-phonetic)"
+    name[Group1]= "Urdu (Pakistan)";
+};

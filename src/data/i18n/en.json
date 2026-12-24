@@ -2366,5 +2366,10 @@
   "settings.urdu_keyboard_note": "Urdu uses the Pakistan (pk) xkb layout with the urd-phonetic keymap; Alt+Shift switches between English and Urdu.",
   "notif.backend.screenshot_failed.title": "Screenshot failed",
   "notif.backend.view_crashed.title": "A view crashed and was restored",
-  "notif.backend.view_crashed.body": "The {name} window was reloaded after a WebKit crash."
+  "notif.backend.view_crashed.body": "The {name} window was reloaded after a WebKit crash.",
+  "compat.row_touchpad": "Touchpad gestures",
+  "compat.touchpad_ready": "Touchpad detected — tap to click, natural scrolling and disable-while-typing are in Settings",
+  "compat.touchpad_none": "No touchpad detected (external mouse or VM tablet)",
+  "settings.default_device": "Default",
+  "help": "Help"
 }

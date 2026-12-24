@@ -19,6 +19,11 @@ esac
 # before anything redirects into it.
 mkdir -p "$HOME/.cache" "$HOME/.config/lumina" 2>/dev/null || true
 [ -f "$HOME/.config/lumina/env" ] && . "$HOME/.config/lumina/env"
+# Urdu UI: run the session under an Urdu locale so Gio.AppInfo resolves the
+# Name[ur]/Comment[ur] desktop entries (the shell lists apps through Gio).
+if grep -q '"language"[[:space:]]*:[[:space:]]*"ur"' "$HOME/.config/lumina/settings.json" 2>/dev/null; then
+  export LANG=ur_PK.UTF-8
+fi
 
 if [ -z "$DBUS_SESSION_BUS_ADDRESS" ]; then
   exec dbus-run-session -- "$0" "$@"

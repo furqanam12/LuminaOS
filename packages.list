@@ -26,6 +26,7 @@ dex
 curl
 ca-certificates
 network-manager
+systemd-timesyncd
 pipewire
 pipewire-pulse
 wireplumber
@@ -159,13 +160,22 @@ sqlmap
 hydra
 # Hardware firmware and CPU microcode (non-free-firmware is enabled in build.sh)
 firmware-linux-nonfree
+firmware-misc-nonfree
 firmware-iwlwifi
 firmware-realtek
 firmware-atheros
 firmware-sof-signed
 firmware-brcm80211
+firmware-intel-graphics
+firmware-intel-sound
+firmware-intel-misc
+firmware-mediatek
+firmware-cirrus
+firmware-nvidia-gsp
+firmware-linux-free
 intel-microcode
 amd64-microcode
+iucode-tool
 # Windows applications work out of the box (Wine + binfmt for double-click)
 wine
 wine64

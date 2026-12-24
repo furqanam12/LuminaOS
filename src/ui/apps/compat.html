@@ -152,7 +152,8 @@ async function refresh() {
     const c = await L.get('/api/compat'), sys = await L.get('/api/sys'), term = await L.get('/api/terminal/status').catch(() => ({ ok: true, installed: [] }));
     $('#checks').innerHTML = row(tr('compat.row_installed', 'Installed system'), !sys.live, sys.live ? tr('compat.installed_live', 'Run from an installed disk for full support') : tr('compat.installed_disk', 'Running from disk'))
       + row(tr('compat.row_graphics', 'Linux graphics'), !!sys.gpu, sys.gpu ? (sys.gpu + (sys.softwareGL ? tr('compat.software_rendering', ' — software rendering') : '')) : tr('compat.no_gpu', 'No GPU detected'))
-      + row(tr('compat.row_terminal', 'Terminal Emulator'), term.installed && term.installed.length > 0, term.installed && term.installed.length ? term.installed.join(', ') : tr('compat.restoring_fallbacks', 'Restoring fallbacks'));
+      + row(tr('compat.row_terminal', 'Terminal Emulator'), term.installed && term.installed.length > 0, term.installed && term.installed.length ? term.installed.join(', ') : tr('compat.restoring_fallbacks', 'Restoring fallbacks'))
+      + row(tr('compat.row_touchpad', 'Touchpad gestures'), !!c.touchpad, c.touchpad ? tr('compat.touchpad_ready', 'Touchpad detected — tap to click, natural scrolling and disable-while-typing are in Settings') : tr('compat.touchpad_none', 'No touchpad detected (external mouse or VM tablet)'));
       
     $('#wine').innerHTML = row(tr('compat.row_wine', 'Wine Runtime'), c.wine, c.wineVersion || tr('compat.not_installed', 'Not installed'))
       + row(tr('compat.row_wine_prefix', 'Wine User Prefix'), c.winePrefix, c.winePrefix ? tr('compat.wine_ready', 'Ready (~/.wine)') : tr('compat.needs_setup', 'Needs setup'))
