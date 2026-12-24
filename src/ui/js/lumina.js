@@ -1,5 +1,15 @@
 /* LuminaOS client library (shared by shell and apps) */
 (function () {
+  /* Apply the cached motion preference before the async settings fetch so
+     reduced-motion entry animations never play on first paint. */
+  try {
+    const m = localStorage.getItem('lumina-motion');
+    if (m === 'subtle' || m === 'off') {
+      const h = document.documentElement;
+      h.classList.add('reduce-motion');
+      h.classList.add(m === 'subtle' ? 'motion-subtle' : 'motion-off');
+    }
+  } catch (_) {}
   const P = {
     search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
     taskview: '<rect x="3" y="6" width="13" height="13" rx="2.5"/><path d="M8 3h10.5A2.5 2.5 0 0 1 21 5.5V16"/>',
@@ -1129,7 +1139,11 @@
     if (next < 0 || next >= items.length) return;
     e.preventDefault();
     items[next].focus();
-    if (group.matches('.tabs, [role="tablist"]')) items[next].click();
+    if (group.matches('.tabs, [role="tablist"]')) {
+      const t = items[next];
+      if (typeof t.onclick === 'function') t.click();
+      else if (typeof t.onmousedown === 'function') t.onmousedown({ button: 0, target: t, preventDefault() {}, stopPropagation() {} });
+    }
   }
   function addSkipLink() {
     if (document.querySelector('.skip-link')) return;
