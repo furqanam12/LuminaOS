@@ -108,7 +108,9 @@ class MotionContractTests(unittest.TestCase):
 
     def test_toasts_swipe_and_flip_collapse(self):
         for needle in ("pointerdown", "pointermove", "_close", "shiftUp",
-                       "translateX(${dir < 0 ? -110 : 110}%)"):
+                       "translateX(${(dir < 0 ? -110 : 110) * sgn}%)",
+                       "const sgn = L.isRTL() ? -1 : 1;",
+                       '[dir="rtl"] #stack { right: auto; left: 10px; }'):
             self.assertIn(needle, TOASTS)
         self.assertNotIn("marginTop = -(", TOASTS)
         self.assertNotIn("margin-top: -(", TOASTS)
