@@ -783,7 +783,7 @@ class Shell:
         self._toast_pending = []
         self._toast_ready = False
         self._last_audio = None
-        self._last_bri = None
+        self._last_bri = settings.get("brightness") if isinstance(settings, dict) else None
         self._dock_h = 340
         self._chrome_visible = True
         self.layout()
@@ -799,6 +799,14 @@ class Shell:
         # ~80 MB PSS and a process for the whole session.  The hub hook lets
         # the shell create it before the event's BroadcastChannel fan-out.
         api.HUB.hook(self._on_hub_event)
+        # Baseline volume for the first OSD: without it the first volume
+        # change after login would only set the baseline and show no HUD.
+        def _prime_audio():
+            try:
+                self._last_audio = api.audio_get()
+            except Exception:
+                pass
+        threading.Thread(target=_prime_audio, daemon=True).start()
         self.apply_initial()
         # Render the screen-sized wallpaper and the frosted-glass copy in the
         # background while the desktop page loads, so its first paint never
@@ -879,10 +887,12 @@ class Shell:
             if not isinstance(data, dict) or data.get("silent"):
                 return
         elif event == "audio":
-            if data is None:
+            if data is None or (self._last_audio is not None and data == self._last_audio):
                 return
         elif event == "settings":
             if not isinstance(data, dict) or "brightness" not in data:
+                return
+            if self._last_bri is not None and data.get("brightness") == self._last_bri:
                 return
         else:
             return
