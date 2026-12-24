@@ -820,6 +820,35 @@ def real_session_lock():
     return False, ""
 
 
+def hibernate_capability(state_path="/sys/power/state", swaps_path="/proc/swaps",
+                         resume_path="/sys/power/resume"):
+    """Return (available, reason) for hibernating to disk.
+
+    Needs kernel support ("disk" in /sys/power/state) and a swap area at least
+    as large as RAM (/proc/swaps has an entry or /sys/power/resume is set).
+    """
+    try:
+        with open(state_path, "r") as f:
+            states = f.read().split()
+    except OSError:
+        states = []
+    swap = False
+    try:
+        with open(swaps_path, "r") as f:
+            swap = any(l.strip() for l in f.read().splitlines()[1:])
+    except OSError:
+        pass
+    if not swap:
+        try:
+            with open(resume_path, "r") as f:
+                swap = f.read().strip() not in ("", "0:0")
+        except OSError:
+            pass
+    if "disk" in states and swap:
+        return True, ""
+    return False, "Hibernation needs a swap area at least as large as RAM."
+
+
 def pam_auth(user, password, service="login"):
     try:
         libpam = ctypes.CDLL(ctypes.util.find_library("pam"))
@@ -3036,6 +3065,9 @@ class Handler(BaseHTTPRequestHandler):
             })
         if p == "/api/power/profile/get":
             return self._send(200, {"profile": get_settings().get("performancePreset", "balanced")})
+        if p == "/api/power/capabilities":
+            ok, reason = hibernate_capability()
+            return self._send(200, {"hibernate": ok, "reason": reason})
         if p == "/api/display/brightness/get":
             saved = get_settings().get("brightness", 100)
             st = brightness_state()
@@ -3483,6 +3515,14 @@ class Handler(BaseHTTPRequestHandler):
                 if not ok:
                     return self._send(503, {"ok": False, "error": "Cannot lock the session before suspending (no trusted locker)."})
                 threading.Timer(1.0, lambda: spawn(["systemctl", "suspend"])).start()
+            elif a == "hibernate":
+                ok, reason = hibernate_capability()
+                if not ok:
+                    return self._send(503, {"ok": False, "error": reason})
+                ok, mech = real_session_lock()
+                if not ok:
+                    return self._send(503, {"ok": False, "error": "Cannot lock the session before hibernating (no trusted locker)."})
+                threading.Timer(1.0, lambda: spawn(["systemctl", "hibernate"])).start()
             elif a == "logout":
                 sid = os.environ.get("XDG_SESSION_ID", "").strip()
                 if re.fullmatch(r"[A-Za-z0-9._-]{1,64}", sid):

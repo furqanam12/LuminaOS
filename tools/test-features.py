@@ -21,7 +21,7 @@ TREE = ast.parse(API.read_text(encoding="utf-8"), filename=str(API))
 FUNCTIONS = {"in_quiet_hours", "notify", "copy_paths", "archive_extract", "archive_create",
              "file_permissions", "set_file_permissions", "trash_restore",
              "snapshots_info", "system_check", "compat_info", "audio_outputs",
-             "first_run_status", "complete_first_run"}
+             "first_run_status", "complete_first_run", "hibernate_capability"}
 SELECTED = [n for n in TREE.body if isinstance(n, ast.FunctionDef) and n.name in FUNCTIONS]
 
 
@@ -173,6 +173,31 @@ class ApiTests(unittest.TestCase):
         by = {c["name"]: c for c in res["checks"]}
         self.assertFalse(by["Windows programs (Wine)"]["ok"])
         self.assertTrue(by["Windows programs (Wine)"]["hint"])
+
+    def test_hibernate_capability_requires_disk_state_and_swap(self):
+        with tempfile.TemporaryDirectory(prefix="lumina-hib-") as tmp:
+            state = os.path.join(tmp, "state")
+            swaps = os.path.join(tmp, "swaps")
+            resume = os.path.join(tmp, "resume")
+            def write(path, text):
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write(text)
+            write(state, "freeze mem disk\n")
+            write(swaps, "Filename\tType\tSize\tUsed\tPriority\n")
+            write(resume, "0:0\n")
+            ok, reason = self.api["hibernate_capability"](state, swaps, resume)
+            self.assertFalse(ok)
+            self.assertIn("swap area", reason)
+            write(swaps, "Filename\tType\tSize\tUsed\tPriority\n/swapfile file 2097148 0 -2\n")
+            ok, reason = self.api["hibernate_capability"](state, swaps, resume)
+            self.assertTrue(ok)
+            self.assertEqual(reason, "")
+            write(swaps, "Filename\tType\tSize\tUsed\tPriority\n")
+            write(resume, "8:1\n")
+            self.assertTrue(self.api["hibernate_capability"](state, swaps, resume)[0])
+            write(state, "freeze mem\n")
+            write(resume, "0:0\n")
+            self.assertFalse(self.api["hibernate_capability"](state, swaps, resume)[0])
 
 
 class SourceTests(unittest.TestCase):
@@ -419,6 +444,25 @@ class SourceTests(unittest.TestCase):
         self.assertEqual(settings.count("async power(pg)"), 1)
         self.assertIn("opt('low-power','Power Saver')", settings)
         self.assertIn("$('#prof').value", settings)
+
+    def test_hibernate_option(self):
+        """Hibernate is offered in the API and all power surfaces, gated on swap."""
+        api = API.read_text(encoding="utf-8")
+        for marker in ('elif a == "hibernate":', "def hibernate_capability(", "/api/power/capabilities",
+                       "/sys/power/state", "/proc/swaps", "/sys/power/resume",
+                       'spawn(["systemctl", "hibernate"])',
+                       "Hibernation needs a swap area at least as large as RAM."):
+            self.assertIn(marker, api)
+        overlay = self.read("src/ui/overlay.html")
+        for marker in ('data-a="hibernate"', "Hibernate", "hibernate: 'hibernate'", "action: 'hibernate'"):
+            self.assertIn(marker, overlay)
+        settings = self.read("src/ui/apps/settings.html")
+        for marker in ("Hibernate", "/api/power/capabilities", "action: 'hibernate'", "phib"):
+            self.assertIn(marker, settings)
+        js = self.read("src/ui/js/lumina.js")
+        self.assertIn("hibernate:", js)
+        rules = self.read("system/usr/share/polkit-1/rules.d/49-lumina.rules")
+        self.assertIn("org.freedesktop.login1.hibernate", rules)
 
     def test_daily_driver_packages_and_services(self):
         """Office, media, dev, remote, printing, Bluetooth, firmware and Wine ship with the ISO."""

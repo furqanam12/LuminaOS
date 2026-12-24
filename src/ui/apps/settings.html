@@ -91,7 +91,7 @@ const ACCENTS = ['#ff375f', '#ff453a', '#ff9f0a', '#ffd60a', '#30d158', '#00c7be
 const INDEX = [ // searchable settings
   ['Display', 'brightness resolution night light screen', 'display'], ['Sound', 'volume speaker mute audio', 'sound'], ['Notifications', 'do not disturb focus alerts', 'notifications'],
   ['Performance', 'performance vm low power preset animations transparency shadows cpu', 'performance'],
-  ['Power & battery', 'shutdown restart sleep lock', 'power'], ['Storage', 'disk space drives', 'storage'], ['About', 'device name processor memory version hostname rename', 'about'],
+  ['Power & battery', 'shutdown restart sleep hibernate lock', 'power'], ['Storage', 'disk space drives', 'storage'], ['About', 'device name processor memory version hostname rename', 'about'],
   ['Bluetooth & devices', 'bluetooth mouse keyboard printer', 'bluetooth'], ['Network & internet', 'wifi ethernet airplane ip', 'network'],
   ['Theme', 'dark light mode colours', 'personalisation'], ['Accent colour', 'accent colour color', 'personalisation'], ['Background', 'wallpaper picture desktop', 'walls'],
   ['Transparency effects', 'blur glass transparency', 'personalisation'], ['Animation effects', 'reduce motion animation', 'personalisation'],
@@ -325,10 +325,12 @@ const PAGES = {
   },
   async power(pg) {
     const s = S();
+    const cap = await L.get('/api/power/capabilities').catch(() => ({ hibernate: false, reason: 'Hibernation needs a swap area at least as large as RAM.' }));
     const preset = ['low-power', 'balanced', 'custom'].includes(s.performancePreset) ? s.performancePreset : 'custom';
     const opt = (v, t) => `<option value="${v}" ${preset === v ? 'selected' : ''}>${t}</option>`;
     pg.innerHTML = head('Power') + row('lock', 'Lock screen', 'Super + L', '<button class="btn" id="plock">Lock</button>')
       + row('sleep', 'Sleep', 'Save power while away', '<button class="btn" id="psleep">Sleep</button>')
+      + row('hibernate', 'Hibernate', cap.hibernate ? 'Save your session to disk and power off' : L.esc(cap.reason || 'Hibernation is not available on this system.'), `<button class="btn" id="phib" ${cap.hibernate ? '' : 'disabled'}>Hibernate</button>`)
       + row('restart', 'Restart', 'Close all apps and restart', '<button class="btn" id="preb">Restart</button>')
       + row('power', 'Shut down', 'Close all apps and turn off', '<button class="btn primary" id="poff">Shut down</button>')
       + `<div class="h2">Screen</div>` + row('timer', 'Turn off screen after', 'When on AC', `<select class="input" id="blank">${[['0','Never'],['300','5 minutes'],['600','10 minutes'],['1800','30 minutes']].map(([v,t])=>`<option value="${v}" ${String(s.blank||0)===v?'selected':''}>${t}</option>`).join('')}</select>`)
@@ -345,6 +347,7 @@ const PAGES = {
     /* These four buttons used to render with no handler at all. */
     on('plock', 'click', () => L.post('/api/power', { action: 'lock' }));
     on('psleep', 'click', () => L.post('/api/power', { action: 'suspend' }));
+    on('phib', 'click', () => L.post('/api/power', { action: 'hibernate' }));
     on('preb', 'click', async () => {
       if (await L.dialog({ title: 'Restart this PC?', text: 'All apps will be closed.', buttons: ['Restart', 'Cancel'] }))
         L.post('/api/power', { action: 'reboot' });

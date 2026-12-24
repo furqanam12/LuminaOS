@@ -66,7 +66,7 @@
 
 <!-- Power -->
 <div id="power" class="layer"><div class="pc">
-  <div class="pb" data-a="lock"><i></i>Lock</div><div class="pb" data-a="suspend"><i></i>Sleep</div><div class="pb" data-a="logout"><i></i>Sign out</div>
+  <div class="pb" data-a="lock"><i></i>Lock</div><div class="pb" data-a="suspend"><i></i>Sleep</div><div class="pb" data-a="hibernate"><i></i>Hibernate</div><div class="pb" data-a="logout"><i></i>Sign out</div>
   <div class="pb" data-a="reboot"><i></i>Restart</div><div class="pb" data-a="shutdown"><i></i>Shut down</div></div><div class="note">Press Esc to cancel</div></div>
 
 <script src="js/lumina.js"></script>
@@ -94,7 +94,7 @@ $('voli').innerHTML = I('volume'); $('bri').innerHTML = I('sun');
 $('t-net').querySelector('.tc').innerHTML = I('ethernet'); $('t-dark').querySelector('.tc').innerHTML = I('contrast');
 $('t-bt').querySelector('.tc').innerHTML = I('bluetooth'); $('t-focus').querySelector('.tc').innerHTML = I('focus');
 [['t-task', 'taskview', 'Task view'], ['b-snip', 'snip', 'Snip'], ['b-set', 'gear', 'Settings'], ['b-lock', 'lock', 'Lock'], ['b-pow', 'power', 'Power']].forEach(([id, ic, t]) => $(id).innerHTML = I(ic) + t);
-document.querySelectorAll('.pb').forEach(b => b.querySelector('i').innerHTML = I({ lock: 'lock', suspend: 'sleep', logout: 'logout', reboot: 'restart', shutdown: 'power' }[b.dataset.a]));
+document.querySelectorAll('.pb').forEach(b => b.querySelector('i').innerHTML = I({ lock: 'lock', suspend: 'sleep', hibernate: 'hibernate', logout: 'logout', reboot: 'restart', shutdown: 'power' }[b.dataset.a]));
 
 // ---------- mode management
 function el(m) { return { start: $('start'), cc: $('cc'), notifications: $('nc'), search: $('search'), command: $('command'), launchpad: $('launchpad'), taskview: $('taskview'), power: $('power') }[m]; }
@@ -268,6 +268,7 @@ $('pwrbtn').onclick = (e) => {
   const m = L.menu(r.left - 150, r.top - 10, [
     { label: 'Lock', icon: 'lock', action: () => realLock() },
     { label: 'Sleep', icon: 'sleep', action: () => { close(); L.post('/api/power', { action: 'suspend' }); } },
+    { label: 'Hibernate', icon: 'hibernate', action: () => { close(); L.post('/api/power', { action: 'hibernate' }); } },
     { label: 'Restart', icon: 'restart', action: () => L.post('/api/power', { action: 'reboot' }) },
     { label: 'Shut down', icon: 'power', action: () => L.post('/api/power', { action: 'shutdown' }) }]);
   m.style.top = (r.top - m.offsetHeight - 8) + 'px';
@@ -359,6 +360,7 @@ function commandItems() {
     { g: 'Actions', name: 'Snip a region', gl: 'scissors', sub: 'Print', act: () => { close(); L.post('/api/snip', { mode: 'region', delay: .4 }); } },
     { g: 'Actions', name: 'Open Terminal', gl: 'terminal', sub: 'Ctrl + Alt + T', act: () => { close(); L.post('/api/terminal', { mode: 'standard' }); } },
     { g: 'Actions', name: 'Restart LuminaOS', gl: 'restart', act: () => L.post('/api/power', { action: 'reboot' }) },
+    { g: 'Actions', name: 'Hibernate', gl: 'hibernate', act: () => L.post('/api/power', { action: 'hibernate' }) },
     { g: 'Actions', name: 'Shut down', gl: 'power', act: () => L.post('/api/power', { action: 'shutdown' }) },
   ];
   SETTINGS_PAGES.forEach(s => items.push({ g: 'Settings', name: s[0], gl: s[2], sub: 'Open setting',
