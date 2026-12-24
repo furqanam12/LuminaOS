@@ -47,18 +47,18 @@ async function gallery() {
       const sh = r.items.find(i => i.dir && i.name === 'Screenshots'); if (sh) { const r2 = await L.get('/api/fs/list', { path: sh.path }); mine = mine.concat(r2.items.filter(i => isImg(i.name)).map(i => i.path)); } }
     const w = await L.get('/api/wallpapers');
     const walls = w.items.filter(x => !x.name.startsWith('user:')).map(x => x.url);
-    $('#gal').innerHTML = `<h2>Pictures</h2>${mine.length ? `<div class="grid">${mine.map((p, i) => `<div data-g="m" data-i="${i}" style="animation-delay:${Math.min(i, 10) * 12}ms"><img loading="lazy" src="/api/fs/thumb?path=${encodeURIComponent(p)}"></div>`).join('')}</div>` : '<div class="card empty">Pictures and screenshots you save show up here.</div>'}
-      <h2 style="margin-top:22px">LuminaOS wallpapers</h2><div class="grid">${walls.map((p, i) => `<div data-g="w" data-i="${i}" style="animation-delay:${Math.min(i, 10) * 14}ms"><img loading="lazy" src="${p}"></div>`).join('')}</div>`;
+    $('#gal').innerHTML = `<h2>${L.esc(tr('photos.pictures', 'Pictures'))}</h2>${mine.length ? `<div class="grid">${mine.map((p, i) => `<div data-g="m" data-i="${i}" style="animation-delay:${Math.min(i, 10) * 12}ms"><img loading="lazy" src="/api/fs/thumb?path=${encodeURIComponent(p)}"></div>`).join('')}</div>` : `<div class="card empty">${L.esc(tr('photos.empty', 'Pictures and screenshots you save show up here.'))}</div>`}
+      <h2 style="margin-top:22px">${L.esc(tr('photos.wallpapers', 'LuminaOS wallpapers'))}</h2><div class="grid">${walls.map((p, i) => `<div data-g="w" data-i="${i}" style="animation-delay:${Math.min(i, 10) * 14}ms"><img loading="lazy" src="${p}"></div>`).join('')}</div>`;
     $('#gal').querySelectorAll('[data-g]').forEach(d => d.onclick = () => open(d.dataset.g === 'm' ? mine : walls, +d.dataset.i));
   } catch (e) {
-    $('#gal').innerHTML = L.ui.error('Could not load your photos. ' + ((e && e.message) || 'Check that Pictures is accessible and try again.'));
+    $('#gal').innerHTML = L.ui.error(tr('photos.load_failed', 'Could not load your photos.') + ' ' + ((e && e.message) || tr('photos.load_hint', 'Check that Pictures is accessible and try again.')));
   }
 }
 async function openPath(p) {
   try {
     const dir = p.replace(/\/[^/]+$/, ''); const r = await L.get('/api/fs/list', { path: dir });
     const l = (r.items || []).filter(i => isImg(i.name)).map(i => i.path); open(l.length ? l : [p], Math.max(0, l.indexOf(p)));
-  } catch (e) { L.dialog({ title: "Couldn't open that photo", text: (e && e.message) || 'The picture could not be loaded.' }); }
+  } catch (e) { L.dialog({ title: tr('photos.open_failed', "Couldn't open that photo"), text: (e && e.message) || tr('photos.open_failed_text', 'The picture could not be loaded.') }); }
 }
 function open(l, i) {
   list = l; idx = i; $('#col').classList.add('viewing'); $('#back').style.display = ''; $('#vtools').style.display = 'flex';
@@ -70,22 +70,26 @@ function load() {
   const p = list[idx], im = $('#img'); zoom = 0; rot = 0; pan = [0, 0];
   im.classList.remove('enter'); im.onload = () => { fit(); void im.offsetWidth; im.classList.add('enter'); };
   im.src = src(p); const n = decodeURIComponent(p.split('/').pop());
-  $('#ttl').textContent = n + `  ·  ${idx + 1} of ${list.length}`; LWin.setTitle(n + ' - Photos');
+  $('#ttl').textContent = n + '  ·  ' + tr('photos.of_n', '{i} of {n}', { i: idx + 1, n: list.length }); LWin.setTitle(tr('photos.title_n', '{name} - Photos', { name: n }));
   $('#strip').querySelectorAll('img').forEach(x => x.classList.toggle('on', +x.dataset.k === idx));
   const on = $('#strip .on'); on && on.scrollIntoView({ inline: 'center', behavior: (L.motion && L.motion.on()) ? 'smooth' : 'auto' });
   $('#del').style.display = p.startsWith('/ui/') ? 'none' : '';
 }
 function fit() { const im = $('#img'), v = $('#view'); const sw = v.clientWidth / (rot % 180 ? im.naturalHeight : im.naturalWidth), sh = v.clientHeight / (rot % 180 ? im.naturalWidth : im.naturalHeight); apply(Math.min(1, sw, sh), true); }
-function apply(z, isFit) { const im = $('#img'); zoom = z; im.style.transform = `translate(calc(-50% + ${pan[0]}px), calc(-50% + ${pan[1]}px)) scale(${z}) rotate(${rot}deg)`; $('#zl').textContent = isFit ? 'Fit' : Math.round(z * 100) + '%'; }
+function apply(z, isFit) { const im = $('#img'); zoom = z; im.style.transform = `translate(calc(-50% + ${pan[0]}px), calc(-50% + ${pan[1]}px)) scale(${z}) rotate(${rot}deg)`; $('#zl').textContent = isFit ? tr('photos.fit', 'Fit') : Math.round(z * 100) + '%'; }
 function step(d) { if (list.length < 2) return; idx = (idx + d + list.length) % list.length; load(); }
-const tr = (k, en) => { const v = L.t(k); return v && v !== k ? v : en; };
-function localize() { if (document.getElementById('tt')) LWin.setTitle(tr('photos', 'Photos')); }
+const tr = (k, en, vars) => L.tr(k, en, vars);
+function localize() {
+  if (document.getElementById('tt')) LWin.setTitle(tr('photos', 'Photos'));
+  if ($('#col').classList.contains('viewing')) load();
+  else if ($('#gal').children.length) gallery();
+}
 L.on('i18n', localize);
 LWin.init({ icon: '/ui/img/apps/photos.svg', onArgs: a => a[0] && openPath(a[0]) }).then(() => {
   localize();
   const I = L.icon; $('#back').innerHTML = I('left'); $('#zo').innerHTML = I('zoomout'); $('#zi').innerHTML = I('zoomin'); $('#rot').innerHTML = I('rotate'); $('#wall').innerHTML = I('desktop');
   $('#del').innerHTML = I('trash'); $('#info').innerHTML = I('folder'); $('#play').innerHTML = I('play'); $('#pv').innerHTML = I('chevl'); $('#nx').innerHTML = I('chevr');
-  $('#back').onclick = () => { $('#col').classList.remove('viewing'); $('#back').style.display = 'none'; $('#vtools').style.display = 'none'; $('#ttl').textContent = 'Gallery'; LWin.setTitle(tr('photos', 'Photos')); clearInterval(show); };
+  $('#back').onclick = () => { $('#col').classList.remove('viewing'); $('#back').style.display = 'none'; $('#vtools').style.display = 'none'; $('#ttl').textContent = tr('photos.gallery', 'Gallery'); LWin.setTitle(tr('photos', 'Photos')); clearInterval(show); };
   $('#zi').onclick = () => apply(zoom * 1.25); $('#zo').onclick = () => apply(zoom / 1.25);
   $('#rot').onclick = () => { rot = (rot + 90) % 360; fit(); };
   $('#pv').onclick = () => step(-1); $('#nx').onclick = () => step(1);
@@ -95,12 +99,12 @@ LWin.init({ icon: '/ui/img/apps/photos.svg', onArgs: a => a[0] && openPath(a[0])
   b.disabled = true;
   try {
     await L.wallpaper(p.startsWith('/ui/') ? p.split('/').pop() : p);
-    L.notify('Wallpaper changed', '', 'lumina-photos', 'Photos');
+    L.notify(tr('photos.wallpaper_changed', 'Wallpaper changed'), '', 'lumina-photos', tr('photos', 'Photos'));
   } catch (e) {
-    L.notify('Could not set the wallpaper', e.message || '', 'lumina-photos', 'Photos');
+    L.notify(tr('photos.wallpaper_failed', 'Could not set the wallpaper'), e.message || '', 'lumina-photos', tr('photos', 'Photos'));
   } finally { b.disabled = false; }
 };
-  $('#del').onclick = async () => { if (!(await L.dialog({ title: 'Move this photo to the Trash?', buttons: ['Move to Trash', 'Cancel'] }))) return; await L.post('/api/fs/trash', { paths: [list[idx]] }); list.splice(idx, 1); if (!list.length) return $('#back').onclick(); idx = Math.min(idx, list.length - 1); open(list, idx); };
+  $('#del').onclick = async () => { if (!(await L.dialog({ title: tr('photos.trash_title', 'Move this photo to the Trash?'), buttons: [tr('common.move_to_trash', 'Move to Trash'), tr('cancel', 'Cancel')] }))) return; await L.post('/api/fs/trash', { paths: [list[idx]] }); list.splice(idx, 1); if (!list.length) return $('#back').onclick(); idx = Math.min(idx, list.length - 1); open(list, idx); };
   $('#info').onclick = () => { const p = list[idx]; if (!p.startsWith('/ui/')) L.app('files', [p.replace(/\/[^/]+$/, '')]); };
   $('#play').onclick = () => { if (show) { clearInterval(show); show = null; $('#play').innerHTML = I('play'); } else { show = setInterval(() => step(1), 3500); $('#play').innerHTML = I('pause'); } };
   const v = $('#view');

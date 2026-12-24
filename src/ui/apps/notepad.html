@@ -39,9 +39,10 @@ textarea#ed.wrap { white-space: pre-wrap; }
 <script src="/ui/js/lumina.js"></script><script src="/ui/js/window.js"></script>
 <script>
 const L = Lumina, $ = s => document.querySelector(s), ed = $('#ed');
+const tr = (k, en, vars) => L.tr(k, en, vars);
 let docs = [], cur = 0, zoom = +(localStorage.npZoom || 100), wrap = localStorage.npWrap !== '0', preview = false;
 const D = () => docs[cur];
-const base = p => p ? p.split('/').pop() : 'Untitled';
+const base = p => p ? p.split('/').pop() : tr('notepad.untitled', 'Untitled');
 function syncIn() { if (D()) { D().text = ed.value; D().sel = [ed.selectionStart, ed.selectionEnd]; D().scroll = ed.scrollTop; } }
 function show() {
   const d = D(); ed.value = d.text; ed.scrollTop = d.scroll || 0; if (d.sel) ed.setSelectionRange(...d.sel);
@@ -77,22 +78,22 @@ async function checkDrafts() {
   const r = await L.get('/api/drafts').catch(() => ({ items: [] }));
   const items = (r && r.items) || [];
   if (!items.length) return;
-  const ok = await L.dialog({ title: 'Recover unsaved drafts?', text: items.length + ' unsaved draft(s) from an earlier session were found. Recovering opens them as new tabs; saved files on disk are unchanged.', buttons: ['Recover', 'Discard'] });
+  const ok = await L.dialog({ title: tr('notepad.recover_title', 'Recover unsaved drafts?'), text: tr('notepad.recover_text', '{n} unsaved draft(s) from an earlier session were found. Recovering opens them as new tabs; saved files on disk are unchanged.', { n: items.length }), buttons: [tr('notepad.recover', 'Recover'), tr('notepad.discard', 'Discard')] });
   if (ok === true) items.forEach(it => newDoc(it.path || null, it.text));
   else await L.post('/api/drafts', { action: 'clear' });
 }
 async function openPath(p) {
   const ex = docs.findIndex(d => d.path === p); if (ex >= 0) { syncIn(); cur = ex; return show(); }
   const r = await L.get('/api/fs/read', { path: p });
-  if (r.error) return L.dialog({ title: "Couldn't open file", text: r.error });
+  if (r.error) return L.dialog({ title: tr('notepad.open_failed', "Couldn't open file"), text: r.error });
   if (docs.length === 1 && !D().path && !D().text) docs = [];
   docs.push({ path: r.path, text: r.text, saved: r.text }); cur = docs.length - 1; show();
 }
 async function save(as) {
   syncIn(); const d = D(); let p = d.path;
-  if (!p || as) { p = await L.dialog({ title: 'Save as', text: 'File path', input: 'text', value: p || (L.sys ? '' : '') + '~/Documents/' + (p ? base(p) : 'Untitled.txt'), buttons: ['Save', 'Cancel'] }); if (!p) return false; }
+  if (!p || as) { p = await L.dialog({ title: tr('notepad.save_as', 'Save as'), text: tr('notepad.file_path', 'File path'), input: 'text', value: p || (L.sys ? '' : '') + '~/Documents/' + (p ? base(p) : tr('notepad.untitled', 'Untitled') + '.txt'), buttons: [tr('save', 'Save'), tr('cancel', 'Cancel')] }); if (!p) return false; }
   const r = await L.post('/api/fs/write', { path: p, text: d.text });
-  if (!r.ok) { L.dialog({ title: "Couldn't save", text: r.error || '' }); return false; }
+  if (!r.ok) { L.dialog({ title: tr('notepad.save_failed', "Couldn't save"), text: r.error || '' }); return false; }
   d.path = r.path; d.saved = d.text; await deleteDraft(d); renderTabs(); show(); return true;
 }
 async function closeDoc(i) {
@@ -100,7 +101,7 @@ async function closeDoc(i) {
   if (d.text !== d.saved) { cur = i; show();
     /* 0 = Save (resolves true), 1 = Don't save, 2 = Cancel.  Escape resolves
        null, which must also mean "leave the tab alone". */
-    const r = await L.dialog({ title: `Do you want to save changes to ${base(d.path)}?`, buttons: ['Save', "Don't save", 'Cancel'], index: true });
+    const r = await L.dialog({ title: tr('notepad.save_changes', 'Do you want to save changes to {name}?', { name: base(d.path) }), buttons: [tr('save', 'Save'), tr('notepad.dont_save', "Don't save"), tr('cancel', 'Cancel')], index: true });
     if (r === true) { if (!(await save())) return; }
     else if (r !== 1) return;
     else await deleteDraft(d);
@@ -109,7 +110,7 @@ async function closeDoc(i) {
 }
 function status() {
   const v = ed.value, p = ed.selectionStart, before = v.slice(0, p), ln = before.split('\n').length, col = p - before.lastIndexOf('\n');
-  $('#pos').textContent = `Ln ${ln}, Col ${col}`; $('#cnt').textContent = `${v.length} characters`;
+  $('#pos').textContent = tr('notepad.ln_col', 'Ln {ln}, Col {col}', { ln, col }); $('#cnt').textContent = tr('notepad.chars', '{n} characters', { n: v.length });
   $('#zm').textContent = zoom + '%';
 }
 function setZoom(z) { zoom = Math.max(50, Math.min(300, z)); localStorage.npZoom = zoom; document.documentElement.style.setProperty('--fs', (14 * zoom / 100) + 'px'); status(); }
@@ -117,7 +118,7 @@ function find(dir) {
   const q = $('#fq').value; if (!q) return; const v = ed.value.toLowerCase(), ql = q.toLowerCase();
   let i = dir < 0 ? v.lastIndexOf(ql, ed.selectionStart - 1) : v.indexOf(ql, ed.selectionEnd);
   if (i < 0) i = dir < 0 ? v.lastIndexOf(ql) : v.indexOf(ql);
-  const n = v.split(ql).length - 1; $('#fc').textContent = n ? n + ' matches' : 'No matches';
+  const n = v.split(ql).length - 1; $('#fc').textContent = n ? tr('notepad.matches', '{n} matches', { n }) : tr('notepad.no_matches', 'No matches');
   if (i >= 0) { ed.focus(); ed.setSelectionRange(i, i + q.length); const lh = parseFloat(getComputedStyle(ed).lineHeight); ed.scrollTop = (ed.value.slice(0, i).split('\n').length - 5) * lh; }
 }
 function replace(all) {
@@ -135,27 +136,26 @@ function togglePreview() { preview = !preview; $('#md').style.display = preview 
 function menu(which, el) {
   const r = el.getBoundingClientRect(), x = r.left, y = r.bottom + 4;
   const M = {
-    file: [{ label: 'New tab', icon: 'plus', kbd: 'Ctrl+N', action: () => newDoc() }, { label: 'New window', icon: 'window', kbd: 'Ctrl+Shift+N', action: () => L.app('notepad') },
-      { label: 'Open…', icon: 'folder', kbd: 'Ctrl+O', action: openDlg }, { label: 'Save', icon: 'save', kbd: 'Ctrl+S', action: () => save() }, { label: 'Save as…', icon: 'save', kbd: 'Ctrl+Shift+S', action: () => save(true) }, '-',
-      { label: 'Close tab', icon: 'x', kbd: 'Ctrl+W', action: () => closeDoc(cur) }, { label: 'Exit', icon: 'logout', action: () => LWin.close() }],
-    edit: [{ label: 'Undo', icon: 'undo', kbd: 'Ctrl+Z', action: () => { ed.focus(); document.execCommand('undo'); } }, '-',
-      { label: 'Cut', icon: 'cut', kbd: 'Ctrl+X', action: () => { ed.focus(); document.execCommand('cut'); } }, { label: 'Copy', icon: 'copy', kbd: 'Ctrl+C', action: () => { ed.focus(); document.execCommand('copy'); } },
-      { label: 'Paste', icon: 'paste', kbd: 'Ctrl+V', action: async () => { ed.focus(); try { ed.setRangeText(await navigator.clipboard.readText(), ed.selectionStart, ed.selectionEnd, 'end'); syncIn(); renderTabs(); } catch (e) { } } }, '-',
-      { label: 'Find', icon: 'search', kbd: 'Ctrl+F', action: () => openFind() }, { label: 'Replace', icon: 'rename', kbd: 'Ctrl+H', action: () => openFind() }, '-',
-      { label: 'Select all', icon: 'check', kbd: 'Ctrl+A', action: () => { ed.focus(); ed.select(); } }, { label: 'Time/date', icon: 'clock', kbd: 'F5', action: insertDate }],
-    view: [{ label: 'Zoom in', icon: 'zoomin', kbd: 'Ctrl++', action: () => setZoom(zoom + 10) }, { label: 'Zoom out', icon: 'zoomout', kbd: 'Ctrl+-', action: () => setZoom(zoom - 10) },
-      { label: 'Restore default zoom', icon: 'refresh', kbd: 'Ctrl+0', action: () => setZoom(100) }, '-',
-      { label: (wrap ? '✓ ' : '') + 'Word wrap', icon: 'list', action: () => { wrap = !wrap; localStorage.npWrap = wrap ? 1 : 0; ed.classList.toggle('wrap', wrap); } },
-      { label: 'Markdown preview', icon: 'eye', disabled: !/\.md$/i.test(D().path || ''), action: togglePreview }],
+    file: [{ label: tr('notepad.new_tab', 'New tab'), icon: 'plus', kbd: 'Ctrl+N', action: () => newDoc() }, { label: tr('common.new_window', 'New window'), icon: 'window', kbd: 'Ctrl+Shift+N', action: () => L.app('notepad') },
+      { label: tr('notepad.open', 'Open…'), icon: 'folder', kbd: 'Ctrl+O', action: openDlg }, { label: tr('save', 'Save'), icon: 'save', kbd: 'Ctrl+S', action: () => save() }, { label: tr('notepad.save_as_ellipsis', 'Save as…'), icon: 'save', kbd: 'Ctrl+Shift+S', action: () => save(true) }, '-',
+      { label: tr('notepad.close_tab', 'Close tab'), icon: 'x', kbd: 'Ctrl+W', action: () => closeDoc(cur) }, { label: tr('notepad.exit', 'Exit'), icon: 'logout', action: () => LWin.close() }],
+    edit: [{ label: tr('notepad.undo', 'Undo'), icon: 'undo', kbd: 'Ctrl+Z', action: () => { ed.focus(); document.execCommand('undo'); } }, '-',
+      { label: tr('notepad.cut', 'Cut'), icon: 'cut', kbd: 'Ctrl+X', action: () => { ed.focus(); document.execCommand('cut'); } }, { label: tr('notepad.copy', 'Copy'), icon: 'copy', kbd: 'Ctrl+C', action: () => { ed.focus(); document.execCommand('copy'); } },
+      { label: tr('notepad.paste', 'Paste'), icon: 'paste', kbd: 'Ctrl+V', action: async () => { ed.focus(); try { ed.setRangeText(await navigator.clipboard.readText(), ed.selectionStart, ed.selectionEnd, 'end'); syncIn(); renderTabs(); } catch (e) { } } }, '-',
+      { label: tr('notepad.find_ph', 'Find'), icon: 'search', kbd: 'Ctrl+F', action: () => openFind() }, { label: tr('notepad.replace', 'Replace'), icon: 'rename', kbd: 'Ctrl+H', action: () => openFind() }, '-',
+      { label: tr('notepad.select_all', 'Select all'), icon: 'check', kbd: 'Ctrl+A', action: () => { ed.focus(); ed.select(); } }, { label: tr('notepad.time_date', 'Time/date'), icon: 'clock', kbd: 'F5', action: insertDate }],
+    view: [{ label: tr('notepad.zoom_in', 'Zoom in'), icon: 'zoomin', kbd: 'Ctrl++', action: () => setZoom(zoom + 10) }, { label: tr('notepad.zoom_out', 'Zoom out'), icon: 'zoomout', kbd: 'Ctrl+-', action: () => setZoom(zoom - 10) },
+      { label: tr('notepad.zoom_reset', 'Restore default zoom'), icon: 'refresh', kbd: 'Ctrl+0', action: () => setZoom(100) }, '-',
+      { label: (wrap ? '✓ ' : '') + tr('notepad.word_wrap', 'Word wrap'), icon: 'list', action: () => { wrap = !wrap; localStorage.npWrap = wrap ? 1 : 0; ed.classList.toggle('wrap', wrap); } },
+      { label: tr('notepad.markdown_preview_title', 'Markdown preview'), icon: 'eye', disabled: !/\.md$/i.test(D().path || ''), action: togglePreview }],
   };
   L.menu(x, y, M[which]);
 }
-function insertDate() { ed.setRangeText(new Date().toLocaleString('en-GB'), ed.selectionStart, ed.selectionEnd, 'end'); syncIn(); renderTabs(); }
+function insertDate() { ed.setRangeText(new Date().toLocaleString(L.locale()), ed.selectionStart, ed.selectionEnd, 'end'); syncIn(); renderTabs(); }
 function openFind() { $('#fb').classList.add('on'); const s = ed.value.slice(ed.selectionStart, ed.selectionEnd); if (s && !s.includes('\n')) $('#fq').value = s; $('#fq').focus(); $('#fq').select(); }
-async function openDlg() { const p = await L.dialog({ title: 'Open', text: 'File path', input: 'text', value: '~/Documents/', buttons: ['Open', 'Cancel'] }); if (p) openPath(p); }
+async function openDlg() { const p = await L.dialog({ title: tr('open', 'Open'), text: tr('notepad.file_path', 'File path'), input: 'text', value: '~/Documents/', buttons: [tr('open', 'Open'), tr('cancel', 'Cancel')] }); if (p) openPath(p); }
 
-const tr = (k, en) => { const v = L.t(k); return v && v !== k ? v : en; };
-function localize() { if (docs.length) renderTabs(); else if (document.getElementById('tt')) LWin.setTitle(tr('notepad', 'Notepad')); }
+function localize() { if (docs.length) { renderTabs(); status(); } else if (document.getElementById('tt')) LWin.setTitle(tr('notepad', 'Notepad')); }
 L.on('i18n', localize);
 LWin.init({ icon: false, titlebar: '<div class="tabs" id="tabs"></div>', ctrlW: false, onArgs: a => { a.forEach(openPath); if (!a.length) newDoc(); } }).then(() => {
   docs = [{ path: null, text: '', saved: '' }]; show();
@@ -180,7 +180,7 @@ LWin.init({ icon: false, titlebar: '<div class="tabs" id="tabs"></div>', ctrlW: 
   // ask before closing with unsaved changes
   const origClose = LWin.close; LWin.close = async () => {
     syncIn(); const dirty = docs.filter(d => d.text !== d.saved);
-    if (dirty.length) { L.native('hold'); const r = await L.dialog({ title: `Save changes to ${dirty.length} file(s) before closing?`, buttons: ['Save', "Don't save", 'Cancel'], index: true });
+    if (dirty.length) { L.native('hold'); const r = await L.dialog({ title: tr('notepad.save_before_close', 'Save changes to {n} file(s) before closing?', { n: dirty.length }), buttons: [tr('save', 'Save'), tr('notepad.dont_save', "Don't save"), tr('cancel', 'Cancel')], index: true });
       if (r === true) { for (const d of dirty) { cur = docs.indexOf(d); show(); if (!(await save())) return; } }
       else if (r !== 1) return; }
     origClose();

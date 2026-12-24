@@ -19,20 +19,27 @@ dt { color: var(--fg-3); } dd { margin: 0; user-select: text; -webkit-user-selec
   <h1>Lumina<span>OS</span></h1><div class="ver" id="ver">Version 1.0</div>
   <dl class="card" id="dl"></dl>
   <div class="btns"><button class="btn" id="more" data-i18n="about.more_info">More info</button><button class="btn" id="upd" data-i18n="about.check_for_updates">Check for updates</button></div>
-  <div class="legal">A free desktop that blends the Windows 11 layout, macOS motion and HarmonyOS softness.<br>Built on Debian GNU/Linux. Free software under the GPL and other open-source licences.</div>
+  <div class="legal" data-i18n-html="about.legal">A free desktop that blends the Windows 11 layout, macOS motion and HarmonyOS softness.<br>Built on Debian GNU/Linux. Free software under the GPL and other open-source licences.</div>
 </div>
 <script src="/ui/js/lumina.js"></script><script src="/ui/js/window.js"></script>
 <script>
 const L = Lumina, $ = s => document.querySelector(s);
-const tr = (k, en) => { const v = L.t(k); return v && v !== k ? v : en; };
-function localize() { if (document.getElementById('tt')) LWin.setTitle(tr('about', 'About LuminaOS')); }
+const tr = (k, en, vars) => L.tr(k, en, vars);
+let SYS = null;
+function renderInfo() {
+  const s = SYS; if (!s) return;
+  $('#ver').textContent = tr('about.version', 'Version {v}', { v: `${s.version}${s.codename ? ' "' + s.codename + '"' : ''}${s.live ? tr('about.live_session', ' · Live session') : ''}` });
+  const rows = [[tr('about.device', 'Device'), s.hostname], [tr('about.processor', 'Processor'), s.cpu], [tr('desktop.memory', 'Memory'), L.bytes(s.mem)],
+    [tr('about.graphics', 'Graphics'), s.gpu || tr('about.unknown', 'Unknown')], [tr('storage', 'Storage'), L.bytes(s.disk)],
+    [tr('about.kernel', 'Kernel'), 'Linux ' + s.kernel], [tr('about.base', 'Base'), s.os]];
+  $('#dl').innerHTML = rows.map(([k, v]) => `<dt>${L.esc(k)}</dt><dd title="${L.esc(v)}">${L.esc(v)}</dd>`).join('');
+}
+function localize() { if (document.getElementById('tt')) LWin.setTitle(tr('about', 'About LuminaOS')); renderInfo(); }
 L.on('i18n', localize);
 LWin.init({ icon: false }).then(async () => {
   localize();
-  const s = await L.get('/api/sys');
-  $('#ver').textContent = `Version ${s.version}${s.codename ? ' "' + s.codename + '"' : ''}${s.live ? ' · Live session' : ''}`;
-  const rows = [['Device', s.hostname], ['Processor', s.cpu], ['Memory', L.bytes(s.mem)], ['Graphics', s.gpu || 'Unknown'], ['Storage', L.bytes(s.disk)], ['Kernel', 'Linux ' + s.kernel], ['Base', s.os]];
-  $('#dl').innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd title="${L.esc(v)}">${L.esc(v)}</dd>`).join('');
+  SYS = await L.get('/api/sys');
+  renderInfo();
   $('#more').onclick = () => L.app('settings', ['about']); $('#upd').onclick = () => L.app('settings', ['update']);
 });
 </script></body></html>

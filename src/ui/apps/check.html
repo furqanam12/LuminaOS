@@ -53,26 +53,27 @@
 <script src="/ui/js/lumina.js"></script><script src="/ui/js/window.js"></script>
 <script>
 const L = Lumina, $ = s => document.querySelector(s);
+const tr = (k, en, vars) => L.tr(k, en, vars);
 let data = null, cat = 'All';
 
 function draw() {
   if (!data) return;
   const checks = data.checks || [];
   const cats = ['All'].concat(data.categories || []);
-  $('#tabs').innerHTML = cats.map(c => `<div class="tab ${c === cat ? 'active' : ''}" data-c="${L.esc(c)}">${L.esc(c)}</div>`).join('');
+  $('#tabs').innerHTML = cats.map(c => `<div class="tab ${c === cat ? 'active' : ''}" data-c="${L.esc(c)}">${L.esc(c === 'All' ? tr('check.all', 'All') : c)}</div>`).join('');
   document.querySelectorAll('.tab').forEach(t => t.onclick = () => { cat = t.dataset.c; draw(); });
   const list = checks.filter(c => cat === 'All' || c.cat === cat);
   const groups = [];
   list.forEach(c => { let g = groups.find(x => x.cat === c.cat); if (!g) { g = { cat: c.cat, items: [] }; groups.push(g); } g.items.push(c); });
   $('#list').innerHTML = groups.map(g => `<div class="grp"><h2>${L.esc(g.cat)}</h2>` + g.items.map(c =>
     `<div class="item ${c.ok ? '' : 'warn'}"><div class="dot">${c.ok ? '✓' : '!'}</div><div><b>${L.esc(c.name)}</b><small>${L.esc(c.detail || '')}</small></div>${!c.ok && c.hint ? `<div class="hint">${L.esc(c.hint)}</div>` : ''}</div>`).join('') + '</div>').join('')
-    || '<div class="card empty">Nothing to show in this category.</div>';
+    || `<div class="card empty">${L.esc(tr('check.empty_cat', 'Nothing to show in this category.'))}</div>`;
   const ok = checks.filter(c => c.ok).length;
   const pct = checks.length ? Math.round(ok / checks.length * 100) : 0;
   $('#ring').style.setProperty('--p', pct);
   $('#pct').textContent = pct + '%';
-  $('#sub').textContent = ok + ' of ' + checks.length + ' things are ready on this PC. ' +
-    (data.ok ? 'Everything important is set up — you can do all your daily work here.' : 'Some optional items are missing; see the hints below.');
+  $('#sub').textContent = tr('check.ready_n', '{ok} of {total} things are ready on this PC. ', { ok, total: checks.length }) +
+    (data.ok ? tr('check.all_ready', 'Everything important is set up — you can do all your daily work here.') : tr('check.some_missing', 'Some optional items are missing; see the hints below.'));
 }
 
 async function load() {
@@ -80,11 +81,12 @@ async function load() {
   try {
     data = await L.get('/api/readiness');
     draw();
-  } catch (e) { $('#err').textContent = e.message || 'Could not run the system check.'; }
+  } catch (e) { $('#err').textContent = e.message || tr('check.failed', 'Could not run the system check.'); }
 }
 
 $('#recheck').onclick = () => { $('#list').innerHTML = '<div class="spinner" style="margin:30px auto"></div>'; load(); };
 $('#store').onclick = () => L.app('store');
 $('#done').onclick = () => LWin.close();
-LWin.init({ icon: '/ui/img/apps/about.svg', title: 'System Check' }).then(load);
+L.on('i18n', () => { if (data) draw(); });
+LWin.init({ icon: '/ui/img/apps/about.svg', title: tr('check.system_check', 'System Check') }).then(load);
 </script></body></html>

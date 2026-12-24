@@ -79,6 +79,7 @@ h2 { margin: 0 0 6px; font-size: 17px; font-weight: 600; }
 <script src="/ui/js/lumina.js"></script><script src="/ui/js/window.js"></script>
 <script>
 const L = Lumina, $ = s => document.querySelector(s);
+const tr = (k, en, vars) => L.tr(k, en, vars);
 const steps = [...document.querySelectorAll('.step')];
 let status = {}, sys = {}, zones = [], step = 0, busy = false;
 function error(message) { const box = $('#errorBox'); box.hidden = !message; box.textContent = message || ''; }
@@ -99,27 +100,27 @@ async function applyStep() {
   busy = true; $('#next').disabled = true;
   try {
     if (step === 0 && $('#pw1').value) {
-      if ($('#pw1').value.length < 8) throw new Error('Use at least 8 characters for the new password.');
-      if ($('#pw1').value !== $('#pw2').value) throw new Error('The new passwords do not match.');
+      if ($('#pw1').value.length < 8) throw new Error(tr('setup.err_pw_short', 'Use at least 8 characters for the new password.'));
+      if ($('#pw1').value !== $('#pw2').value) throw new Error(tr('setup.err_pw_mismatch', 'The new passwords do not match.'));
       const changed = await post('/api/password', { old: $('#cur').value, new: $('#pw1').value });
-      if (!changed.ok) throw new Error(changed.error || 'The password could not be changed.');
+      if (!changed.ok) throw new Error(changed.error || tr('setup.err_pw_change', 'The password could not be changed.'));
       $('#cur').value = ''; $('#pw1').value = ''; $('#pw2').value = '';
     }
     if (step === 1) {
       const host = $('#host').value.trim();
-      if (!validHost(host)) throw new Error('Enter a valid device name.');
+      if (!validHost(host)) throw new Error(tr('setup.err_host', 'Enter a valid device name.'));
       const r = await post('/api/hostname', { name: host });
-      if (!r.ok) throw new Error(r.msg || 'The device name could not be changed.');
+      if (!r.ok) throw new Error(r.msg || tr('setup.err_host_change', 'The device name could not be changed.'));
     }
     if (step === 2) {
       const r = await post('/api/timezone', { zone: $('#zone').value });
-      if (!r.ok) throw new Error(r.msg || 'The time zone could not be changed.');
+      if (!r.ok) throw new Error(r.msg || tr('setup.err_tz', 'The time zone could not be changed.'));
     }
     if (step === 3) {
       await L.setSettings({ theme: $('#theme').value, accent: $('#accent').value, performancePreset: $('#preset').value });
     }
     error(''); go(step + 1);
-  } catch (e) { error(e.message || 'That setting could not be saved.'); }
+  } catch (e) { error(e.message || tr('setup.err_save', 'That setting could not be saved.')); }
   finally { busy = false; $('#next').disabled = false; }
 }
 async function renderChecks() {
@@ -128,16 +129,17 @@ async function renderChecks() {
   try {
     const r = await get('/api/system/check');
     box.innerHTML = r.checks.map(c =>
-      `<div class="check"><span>${L.esc(c.name)} <b class="${c.ok ? 'ok' : 'bad'}">${c.ok ? 'OK' : 'Check'}</b></span><small>${L.esc(c.detail || '')}</small></div>`).join('');
-  } catch (e) { box.innerHTML = `<div class="check"><span>System check unavailable</span><small>${L.esc(e.message)}</small></div>`; }
+      `<div class="check"><span>${L.esc(c.name)} <b class="${c.ok ? 'ok' : 'bad'}">${L.esc(c.ok ? tr('ok', 'OK') : tr('setup.check_bad', 'Check'))}</b></span><small>${L.esc(c.detail || '')}</small></div>`).join('');
+  } catch (e) { box.innerHTML = `<div class="check"><span>${L.esc(tr('setup.check_unavailable', 'System check unavailable'))}</span><small>${L.esc(e.message)}</small></div>`; }
 }
 async function finish() {
   if (busy) return;
   busy = true; $('#finish').disabled = true;
   try { await post('/api/first-run/complete', {}); LWin.close(); }
-  catch (e) { error(e.message || 'Setup could not be completed.'); busy = false; $('#finish').disabled = false; }
+  catch (e) { error(e.message || tr('setup.err_complete', 'Setup could not be completed.')); busy = false; $('#finish').disabled = false; }
 }
-LWin.init({ icon: '/ui/img/apps/welcome.svg', title: 'LuminaOS setup' }).then(async () => {
+L.on('i18n', () => { if (document.getElementById('tt')) LWin.setTitle(tr('setup.luminaos_setup', 'LuminaOS setup')); if (status.live) { $('#liveText').textContent = tr('setup.live_text', 'You are in the live session. Install LuminaOS to save users, settings and boot options.'); $('#skip').textContent = tr('close', 'Close'); } if (step === steps.length - 1) renderChecks(); });
+LWin.init({ icon: '/ui/img/apps/welcome.svg', title: tr('setup.luminaos_setup', 'LuminaOS setup') }).then(async () => {
   try {
     status = await get('/api/first-run/status');
     sys = await get('/api/sys');
@@ -150,12 +152,12 @@ LWin.init({ icon: '/ui/img/apps/welcome.svg', title: 'LuminaOS setup' }).then(as
     $('#preset').value = L.settings.performancePreset || 'balanced';
     if (status.live) {
       $('#liveNote').hidden = false;
-      $('#liveText').textContent = 'You are in the live session. Install LuminaOS to save users, settings and boot options.';
+      $('#liveText').textContent = tr('setup.live_text', 'You are in the live session. Install LuminaOS to save users, settings and boot options.');
       document.querySelectorAll('.step input, .step select').forEach(el => el.disabled = true);
-      $('#next').hidden = true; $('#finish').hidden = true; $('#skip').textContent = 'Close';
+      $('#next').hidden = true; $('#finish').hidden = true; $('#skip').textContent = tr('close', 'Close');
     }
     go(0);
-  } catch (e) { error(e.message || 'Setup could not load system information.'); }
+  } catch (e) { error(e.message || tr('setup.err_load', 'Setup could not load system information.')); }
 });
 $('#next').onclick = applyStep;
 $('#prev').onclick = () => go(step - 1);

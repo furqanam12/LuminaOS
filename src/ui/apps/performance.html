@@ -95,7 +95,8 @@ function fmtRate(bps) {
 function fmtDur(sec) {
   sec = Math.max(0, Math.floor(Number(sec) || 0));
   const d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600), m = Math.floor(sec % 3600 / 60);
-  return d ? d + 'd ' + h + 'h' : h ? h + 'h ' + m + 'm' : m + 'm';
+  const dd = tr('desktop.dur_d', '{n}d', { n: d }), hh = tr('desktop.dur_h', '{n}h', { n: h }), mm = tr('desktop.dur_m', '{n}m', { n: m });
+  return d ? dd + ' ' + hh : h ? hh + ' ' + mm : mm;
 }
 function setStat(k, pct, text) {
   $('#s-' + k).textContent = text;
@@ -124,7 +125,7 @@ async function refresh() {
     setStat('disk', disk, Number.isFinite(disk) ? Math.round(disk) + '%' : '–');
     const rate = (Number(s.netRecv) || 0) + (Number(s.netSent) || 0);
     setStat('net', Math.min(100, rate / (1024 * 1024) * 100), fmtRate(rate));
-    $('#p-info').textContent = (s.procs ? s.procs + ' processes' : '') + (s.uptime != null ? ' · up ' + fmtDur(s.uptime) : '') + (s.temp != null ? ' · ' + Math.round(s.temp) + '°C' : '');
+    $('#p-info').textContent = (s.procs ? tr('desktop.processes', '{n} processes', { n: s.procs }) : '') + (s.uptime != null ? ' · ' + tr('desktop.uptime', 'up {d}', { d: fmtDur(s.uptime) }) : '') + (s.temp != null ? ' · ' + Math.round(s.temp) + '°C' : '');
     if (Number.isFinite(cpu)) { hist.push(cpu); if (hist.length > 60) hist.shift(); drawSpark(); }
   } catch (e) { /* keep the last sample */ }
   finally { busy = false; }
@@ -136,11 +137,11 @@ function render(s) {
   $('#p-glass').checked = s.transparency !== false;
   $('#p-dock').checked = s.dockMagnify !== false;
   $('#p-shadow').checked = s.perfShadows !== false;
-  $('#p-eff').textContent = s.effectiveMotionLevel || s.motionLevel || 'full';
+  const eff = s.effectiveMotionLevel || s.motionLevel || 'full'; $('#p-eff').textContent = tr('performance.' + eff, eff);
 }
 async function save(patch) {
   try { await L.setSettings(patch); }
-  catch (e) { L.notify('Could not save', e.message || 'Please try again.', 'lumina-perf', 'Performance'); }
+  catch (e) { L.notify(tr('perf.save_failed', 'Could not save'), e.message || tr('perf.try_again', 'Please try again.'), 'lumina-perf', tr('performance', 'Performance')); }
 }
 document.querySelectorAll('.preset').forEach(b => b.onclick = () => save({ performancePreset: b.dataset.p }));
 $('#p-motion').onchange = e => save({ motionLevel: e.target.value });
@@ -150,12 +151,14 @@ $('#p-shadow').onchange = e => save({ perfShadows: e.target.checked });
 $('#p-task').onclick = () => L.app('taskmgr', ['perf']);
 $('#p-done').onclick = () => LWin.close();
 L.on('settings', render);
-const tr = (k, en) => { const v = L.t(k); return v && v !== k ? v : en; };
+const tr = (k, en, vars) => L.tr(k, en, vars);
 function localize() {
   const t = tr('performance', 'Performance');
   if (document.getElementById('tt')) LWin.setTitle(t);
   const h = document.querySelector('.hero h1'); if (h) h.textContent = t;
+  if (L.settings) render(L.settings);
+  if (L.ready) refresh();
 }
 L.on('i18n', localize);
-LWin.init({ icon: '/ui/img/apps/performance.svg', title: 'Performance' }).then(s => { localize(); render(s || L.settings || {}); refresh(); setInterval(refresh, 2000); });
+LWin.init({ icon: '/ui/img/apps/performance.svg', title: tr('performance', 'Performance') }).then(s => { localize(); render(s || L.settings || {}); refresh(); setInterval(refresh, 2000); });
 </script></body></html>

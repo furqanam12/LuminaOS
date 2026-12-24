@@ -63,6 +63,7 @@
 <script src="/ui/js/lumina.js"></script><script src="/ui/js/window.js"></script>
 <script>
 const L = Lumina, $ = s => document.querySelector(s), esc = L.esc;
+const tr = (k, en, vars) => L.tr(k, en, vars);
 let pending = [], installJob = null, installPoll = null, dataSaver = false;
 function setMsg(t, err) { const m = $('#msg'); m.textContent = t || ''; m.className = 'msg' + (err ? ' err' : ''); }
 async function finishJob(message, err) {
@@ -76,50 +77,50 @@ function onJob(j) {
   if (!installJob || !j || j.id !== installJob) return;
   if (j.state === 'running') {
     $('#bar').style.display = ''; $('#bar-fill').style.setProperty('--p', (Math.max(8, Math.min(100, j.progress || 8)) / 100).toFixed(3));
-    setMsg('Installing updates…' + (j.last ? ' ' + j.last : ''));
+    setMsg(tr('updates.installing', 'Installing updates…') + (j.last ? ' ' + j.last : ''));
   } else if (j.state === 'done') {
     $('#bar-fill').style.setProperty('--p', '1');
-    finishJob('Update finished.');
+    finishJob(tr('updates.finished', 'Update finished.'));
   } else if (j.state === 'failed') {
     $('#bar-fill').style.setProperty('--p', '1');
-    finishJob('Update failed: ' + (j.last || 'check Update history for details.'), true);
+    finishJob(tr('updates.failed', 'Update failed: {detail}', { detail: j.last || tr('updates.failed_hint', 'check Update history for details.') }), true);
   }
 }
 function renderUpdates(r) {
   pending = (r && r.updates) || [];
   const n = pending.length, sec = (r && r.securityCount) || 0;
-  $('#sub').textContent = r && r.ok ? (n ? n + ' update(s) available' + (sec ? ', ' + sec + ' security' : '') : 'You are up to date') : 'Status unavailable';
+  $('#sub').textContent = r && r.ok ? (n ? tr('updates.available_n', '{n} update(s) available', { n }) + (sec ? tr('updates.available_sec', ', {n} security', { n: sec }) : '') : tr('updates.up_to_date', 'You are up to date')) : tr('rescue.status_unavailable', 'Status unavailable');
   $('#ins').style.display = n ? '' : 'none';
-  const size = r && r.downloadSize ? `<div class="d">Download size: ${esc(r.downloadSize)}${(r.dataSaver || dataSaver) ? ' · Data Saver reduces optional downloads; security updates remain visible' : ''}</div>` : '';
-  $('#pending').innerHTML = n ? `<div class="item"><span><b>${n} package(s)</b>${size}</span></div>` + pending.map(u =>
-    `<div class="item"><span><b>${esc(u.name)}</b><div class="d">${esc(u.from || '?')} → ${esc(u.to)}${u.security ? ' · security' : ''}</div></span>
-      ${u.security ? '<span class="pill sec">Security</span>' : '<span class="pill">Update</span>'}</div>`).join('')
-    : `<div class="item"><span class="d">${r && r.ok ? 'No pending updates.' : esc((r && r.error) || 'Could not check for updates while offline.')}</span></div>`;
+  const size = r && r.downloadSize ? `<div class="d">${esc(tr('updates.download_size', 'Download size: {size}', { size: r.downloadSize }))}${(r.dataSaver || dataSaver) ? esc(tr('updates.datasaver_note', ' · Data Saver reduces optional downloads; security updates remain visible')) : ''}</div>` : '';
+  $('#pending').innerHTML = n ? `<div class="item"><span><b>${esc(tr('updates.packages_n', '{n} package(s)', { n }))}</b>${size}</span></div>` + pending.map(u =>
+    `<div class="item"><span><b>${esc(u.name)}</b><div class="d">${esc(u.from || '?')} → ${esc(u.to)}${u.security ? esc(tr('updates.sec_tag', ' · security')) : ''}</div></span>
+      ${u.security ? `<span class="pill sec">${esc(tr('updates.pill_security', 'Security'))}</span>` : `<span class="pill">${esc(tr('updates.pill_update', 'Update'))}</span>`}</div>`).join('')
+    : `<div class="item"><span class="d">${r && r.ok ? esc(tr('updates.none_pending', 'No pending updates.')) : esc((r && r.error) || tr('updates.offline', 'Could not check for updates while offline.'))}</span></div>`;
 }
 async function check() {
-  setMsg('Checking for updates (simulation only)…');
+  setMsg(tr('updates.checking', 'Checking for updates (simulation only)…'));
   try {
     const r = await L.get('/api/updates/check', { refresh: '1' });
     renderUpdates(r);
-    setMsg(r && r.ok ? 'Checked ' + new Date().toLocaleTimeString() + '. Nothing has been installed yet.' : ((r && r.error) || 'Update check failed.'), !(r && r.ok));
+    setMsg(r && r.ok ? tr('updates.checked_at', 'Checked {time}. Nothing has been installed yet.', { time: L.time() }) : ((r && r.error) || tr('updates.check_failed', 'Update check failed.')), !(r && r.ok));
   } catch (e) {
-    renderUpdates({ ok: false, error: 'Could not reach the update service.' });
-    setMsg((e && e.message) || 'Update check failed. Check your connection and try again.', true);
+    renderUpdates({ ok: false, error: tr('updates.unreachable', 'Could not reach the update service.') });
+    setMsg((e && e.message) || tr('updates.check_failed_hint', 'Update check failed. Check your connection and try again.'), true);
   }
 }
 async function installAll() {
   if (!pending.length) return;
-  const ok = await L.dialog({ title: 'Install all updates?', text: pending.length + ' package(s) will be installed. ' + ($('#prebak').checked ? 'A personal backup will be created first.' : 'No backup will be created (not recommended).') + ' Security updates are never hidden by Data Saver.', buttons: ['Install', 'Cancel'] });
+  const ok = await L.dialog({ title: tr('updates.install_title', 'Install all updates?'), text: tr('updates.install_text', '{n} package(s) will be installed. {backup} Security updates are never hidden by Data Saver.', { n: pending.length, backup: $('#prebak').checked ? tr('updates.backup_yes', 'A personal backup will be created first.') : tr('updates.backup_no', 'No backup will be created (not recommended).') }), buttons: [tr('install', 'Install'), tr('cancel', 'Cancel')] });
   if (ok !== true) return;
   if ($('#prebak').checked) {
-    setMsg('Creating a personal backup first…');
+    setMsg(tr('updates.creating_backup', 'Creating a personal backup first…'));
     const b = await L.runOp('/api/backup/create', { dest: '~/lumina-backup-before-update.tar.gz', scopes: ['settings'] });
-    if (!b.ok) { setMsg('Backup failed: ' + (b.error || 'unknown') + '. Updates were not started.', true); return; }
+    if (!b.ok) { setMsg(tr('updates.backup_failed', 'Backup failed: {err}. Updates were not started.', { err: b.error || tr('updates.unknown', 'unknown') }), true); return; }
   }
-  setMsg('Installing updates…');
+  setMsg(tr('updates.installing', 'Installing updates…'));
   $('#bar').style.display = ''; $('#bar-fill').style.setProperty('--p', '0.08');
   const r = await L.post('/api/update/install', {});
-  if (!r || !r.id) { setMsg((r && (r.error || r.msg)) || 'Update could not be started.', true); return; }
+  if (!r || !r.id) { setMsg((r && (r.error || r.msg)) || tr('updates.start_failed', 'Update could not be started.'), true); return; }
   installJob = r.id;
   onJob(r);
   installPoll = setInterval(async () => {
@@ -133,48 +134,51 @@ async function loadHistory() {
   const h = await L.get('/api/update/history').catch(() => ({}));
   const items = (h && h.history) || [];
   $('#history').innerHTML = items.length ? items.slice(0, 12).map(x =>
-    `<div class="item"><span><b>${esc(x.kind || 'update')} — ${esc(x.state || '')}</b><div class="d">${new Date((x.time || 0) * 1000).toLocaleString()}${x.detail ? ' · ' + esc(x.detail) : ''}</div></span></div>`).join('')
-    : '<div class="item"><span class="d">No update history yet.</span></div>';
+    `<div class="item"><span><b>${esc(x.kind || tr('updates.kind_update', 'update'))} — ${esc(x.state || '')}</b><div class="d">${new Date((x.time || 0) * 1000).toLocaleString(L.locale())}${x.detail ? ' · ' + esc(x.detail) : ''}</div></span></div>`).join('')
+    : `<div class="item"><span class="d">${esc(tr('updates.no_history', 'No update history yet.'))}</span></div>`;
   if (h && h.recoveryNeeded) { $('#rec').style.display = ''; $('#rec-h').style.display = ''; }
 }
 async function loadAuto() {
   const r = await L.get('/api/update/auto/get').catch(() => ({}));
   $('#au').checked = !!r.enabled;
-  $('#au-mech').textContent = (r.enabled ? 'Enabled' : 'Disabled') + ' — ' + (r.mechanism || 'lumina-auto-updates.timer');
+  $('#au-mech').textContent = (r.enabled ? tr('updates.enabled', 'Enabled') : tr('updates.disabled', 'Disabled')) + ' — ' + (r.mechanism || 'lumina-auto-updates.timer');
+}
+function paintButtons() {
+  $('#chk').innerHTML = L.icon('refresh') + ' ' + L.esc(tr('about.check_for_updates', 'Check for updates'));
+  $('#ins').innerHTML = L.icon('update') + ' ' + L.esc(tr('updates.install_all', 'Install all'));
 }
 async function init() {
-  $('#chk').innerHTML = L.icon('refresh') + ' Check for updates';
-  $('#ins').innerHTML = L.icon('update') + ' Install all';
+  paintButtons();
   $('#chk').onclick = check;
   $('#ins').onclick = installAll;
   L.on('job', onJob);
   $('#repair').onclick = async () => {
-    setMsg('Repairing package database…');
+    setMsg(tr('updates.repairing', 'Repairing package database…'));
     const r = await L.post('/api/update/recover', {});
-    setMsg(r.ok ? (r.msg || 'Repaired.') : (r.msg || r.error || 'Repair failed.'), !r.ok);
+    setMsg(r.ok ? (r.msg || tr('updates.repaired', 'Repaired.')) : (r.msg || r.error || tr('rescue.repair_failed', 'Repair failed.')), !r.ok);
     if (r.ok) { $('#rec').style.display = 'none'; $('#rec-h').style.display = 'none'; }
     loadHistory();
   };
   $('#au').onchange = async e => {
     const want = e.target.checked;
     const r = await L.post('/api/update/auto', { enable: want });
-    if (!r || !r.ok) { e.target.checked = !want; setMsg((r && (r.error || r.msg)) || 'Could not change auto-updates.', true); }
-    else setMsg('Automatic security updates ' + (want ? 'enabled.' : 'disabled.'));
+    if (!r || !r.ok) { e.target.checked = !want; setMsg((r && (r.error || r.msg)) || tr('updates.auto_failed', 'Could not change auto-updates.'), true); }
+    else setMsg(want ? tr('updates.auto_on', 'Automatic security updates enabled.') : tr('updates.auto_off', 'Automatic security updates disabled.'));
     loadAuto();
   };
   const info = await L.get('/api/updates/info').catch(() => ({}));
   dataSaver = !!info.dataSaver;
   const cur = (info.channels || []).find(c => c.id === info.current) || {};
-  $('#channel-note').innerHTML = '<b>Channel: ' + esc(cur.label || 'Stable') + '</b> — ' + esc(cur.description || '') + ' Security updates are always visible, including in Data Saver mode.';
+  $('#channel-note').innerHTML = tr('updates.channel_note', '<b>Channel: {label}</b> — {desc} Security updates are always visible, including in Data Saver mode.', { label: esc(cur.label || tr('updates.stable', 'Stable')), desc: esc(cur.description || '') });
   await Promise.all([check(), loadHistory(), loadAuto()]);
 }
-const tr = (k, en) => { const v = L.t(k); return v && v !== k ? v : en; };
 function localize() {
   const t = tr('updates', 'Update Centre');
   if (document.getElementById('tt')) LWin.setTitle(t);
   const h = document.querySelector('.hero h1'); if (h) h.textContent = t;
+  if (L.ready) { paintButtons(); check(); loadHistory(); loadAuto(); }
 }
 L.on('i18n', localize);
-LWin.init({ icon: '/ui/img/apps/updates.svg', title: 'Update Centre' }).then(() => { localize(); init(); });
+LWin.init({ icon: '/ui/img/apps/updates.svg', title: tr('updates', 'Update Centre') }).then(() => { localize(); init(); });
 </script>
 </body></html>

@@ -43,39 +43,42 @@
 <script>
 const L = Lumina, $ = s => document.querySelector(s);
 const esc = L.esc;
+const tr = (k, en, vars) => L.tr(k, en, vars);
+let lastData = null;
 function render(data) {
+  lastData = data;
   const checks = Array.isArray(data.checks) ? data.checks : [];
   const passed = checks.filter(c => c.ok).length;
   const warn = checks.filter(c => !c.ok && c.level === 'warn').length;
   const issue = checks.length - passed - warn;
   $('#summary').innerHTML = `
-    <div class="stat"><div class="n">${passed}/${checks.length}</div><div class="l">Conditions met</div></div>
-    <div class="stat"><div class="n">${warn}</div><div class="l">Need attention</div></div>
-    <div class="stat"><div class="n">${issue}</div><div class="l">Issues</div></div>`;
+    <div class="stat"><div class="n">${passed}/${checks.length}</div><div class="l">${esc(tr('security.conditions_met', 'Conditions met'))}</div></div>
+    <div class="stat"><div class="n">${warn}</div><div class="l">${esc(tr('security.need_attention', 'Need attention'))}</div></div>
+    <div class="stat"><div class="n">${issue}</div><div class="l">${esc(tr('security.issues', 'Issues'))}</div></div>`;
   $('#checks').innerHTML = checks.length ? checks.map(c => `<div class="check">
-    <span><b>${esc(c.name)}</b><div class="d">${esc(c.detail || '')}</div>${c.meaning ? `<div class="d">${esc(c.meaning)}</div>` : ''}${c.why ? `<div class="d"><b>Why it matters:</b> ${esc(c.why)}</div>` : ''}${c.how && c.how !== c.detail ? `<div class="d"><b>How it was checked:</b> ${esc(c.how)}</div>` : ''}${c.action ? `<div class="d">Next: ${esc(c.action)}${c.admin ? ' (needs administrator permission)' : ''}</div>` : ''}</span>
-    <span class="pill ${c.ok ? 'ok' : (c.level === 'warn' ? 'warn' : 'no')}">${esc(c.status || (c.ok ? 'OK' : (c.level === 'warn' ? 'Attention' : 'Issue')))}</span>
-  </div>`).join('') : '<div class="check"><span class="d">No security data available.</span></div>';
-  $('#sub').textContent = data.live ? 'Live session: changes are temporary and demo sign-in is allowed' : 'Installed system security posture';
+    <span><b>${esc(c.name)}</b><div class="d">${esc(c.detail || '')}</div>${c.meaning ? `<div class="d">${esc(c.meaning)}</div>` : ''}${c.why ? `<div class="d"><b>${esc(tr('security.why_matters', 'Why it matters:'))}</b> ${esc(c.why)}</div>` : ''}${c.how && c.how !== c.detail ? `<div class="d"><b>${esc(tr('security.how_checked', 'How it was checked:'))}</b> ${esc(c.how)}</div>` : ''}${c.action ? `<div class="d">${esc(tr('security.next', 'Next: {a}', { a: c.action }))}${c.admin ? esc(tr('security.needs_admin', ' (needs administrator permission)')) : ''}</div>` : ''}</span>
+    <span class="pill ${c.ok ? 'ok' : (c.level === 'warn' ? 'warn' : 'no')}">${esc(c.status || (c.ok ? tr('ok', 'OK') : (c.level === 'warn' ? tr('security.attention', 'Attention') : tr('security.issue', 'Issue'))))}</span>
+  </div>`).join('') : `<div class="check"><span class="d">${esc(tr('security.no_data', 'No security data available.'))}</span></div>`;
+  $('#sub').textContent = data.live ? tr('security.live_sub', 'Live session: changes are temporary and demo sign-in is allowed') : tr('security.installed_sub', 'Installed system security posture');
 }
 async function load() {
   try { render(await L.get('/api/security/status') || {}); }
-  catch (e) { $('#checks').innerHTML = '<div class="check"><span class="d">Could not load security status.</span></div>'; }
+  catch (e) { $('#checks').innerHTML = `<div class="check"><span class="d">${esc(tr('security.load_failed', 'Could not load security status.'))}</span></div>`; }
 }
 document.getElementById('refresh').onclick = load;
 document.getElementById('updates').onclick = () => { L.app('settings', ['--page', 'update']); };
 document.getElementById('privacy').onclick = () => { L.app('settings', ['--page', 'privacy']); };
 document.getElementById('diag').onclick = async () => {
   const r = await L.post('/api/diagnostics/export', {});
-  $('#msg').textContent = r.ok ? ('Diagnostics saved to ' + (r.path || '')) : (r.error || 'Could not export diagnostics.');
+  $('#msg').textContent = r.ok ? tr('security.diag_saved', 'Diagnostics saved to {path}', { path: r.path || '' }) : (r.error || tr('security.diag_failed', 'Could not export diagnostics.'));
 };
-const tr = (k, en) => { const v = L.t(k); return v && v !== k ? v : en; };
 function localize() {
   const t = tr('security', 'Security Centre');
   if (document.getElementById('tt')) LWin.setTitle(t);
   const h = document.querySelector('.hero h1'); if (h) h.textContent = t;
+  if (lastData) render(lastData);
 }
 L.on('i18n', localize);
-LWin.init({ icon: '/ui/img/apps/security.svg', title: 'Security Centre' }).then(() => { localize(); load(); });
+LWin.init({ icon: '/ui/img/apps/security.svg', title: tr('security', 'Security Centre') }).then(() => { localize(); load(); });
 </script>
 </body></html>
