@@ -305,6 +305,8 @@ class Shell:
         self.icon_cache = {}
         self.overlay_visible = False
         self.overlay_full = False
+        self._overlay_rect = None
+        self._overlay_full = False
         self.startup_lock = False
         self._lock_ready = False
         self._booted = False
@@ -492,7 +494,7 @@ class Shell:
         self.topbar.move(x, y); self.topbar.set_size_request(W, TB); self.topbar.resize(W, TB)
         self.dock.move(x, y + H - DH); self.dock.set_size_request(W, DH); self.dock.resize(W, DH)
         self.toasts.move(x + W - 400, y + TB); self.toasts.set_size_request(400, H - TB - DOCK_STRUT); self.toasts.resize(400, H - TB - DOCK_STRUT)
-        self.overlay.move(x, y); self.overlay.set_size_request(W, H); self.overlay.resize(W, H)
+        self._place_overlay(self._overlay_rect, self._overlay_full)
         self.geo = {"x": x, "y": y, "w": W, "h": H, "topbar": TB, "dockH": DH, "dockStrut": DOCK_STRUT}
 
         def struts():
@@ -542,7 +544,7 @@ class Shell:
             # remember it so the boot reveal cannot map the top bar and dock
             # above it, and so unlocking brings them back.
             self.overlay_full = bool(show and m.get("full"))
-            self.show_overlay(show)
+            self.show_overlay(show, m.get("rect"), self.overlay_full)
             self.set_chrome(not self.overlay_full)
         elif cmd == "focus":
             win.present()
@@ -608,17 +610,55 @@ class Shell:
             pass
         return True
 
-    def show_overlay(self, show):
-        if show and not self.overlay_visible:
-            self.overlay_visible = True
-            self.overlay.show_all()
-            self.overlay.fullscreen()
-            self.overlay.present_with_time(Gdk.CURRENT_TIME)
-            for delay in (80, 350, 900, 1600):
-                GLib.timeout_add(delay, self._focus_overlay, delay)
-        elif not show and self.overlay_visible:
+    def show_overlay(self, show, rect=None, full=False):
+        if show:
+            if not self.overlay_visible:
+                self.overlay_visible = True
+                self._place_overlay(rect, full)
+                self.overlay.show_all()
+                self.overlay.present_with_time(Gdk.CURRENT_TIME)
+                for delay in (80, 350, 900, 1600):
+                    GLib.timeout_add(delay, self._focus_overlay, delay)
+            elif self._overlay_rect != rect or self._overlay_full != full:
+                self._place_overlay(rect, full)
+        elif self.overlay_visible:
             self.overlay_visible = False
+            self._overlay_rect = None
+            self._overlay_full = False
             self.overlay.hide()
+
+    def _place_overlay(self, rect=None, full=False):
+        """Size the overlay window to the popup area it actually paints.
+
+        A full-screen transparent (ARGB) window made the compositor blend the
+        whole screen on every frame of anything animating underneath it: the
+        desktop widget slide ran at ~25 fps while the notification panel was
+        open.  A right-hand panel only needs a strip of the screen, so the page
+        keeps its full-screen layout and is translated into that strip.  The
+        power screen hides the top bar and dock, so it still covers everything.
+        """
+        self._overlay_rect = rect
+        self._overlay_full = bool(full)
+        x, y, W, H = self.geom()
+        try:
+            if full:
+                # Only a fullscreen window ignores the top bar's strut.
+                self.overlay.fullscreen()
+                return
+            self.overlay.unfullscreen()
+            if rect:
+                rx, ry, rw, rh = [int(v) for v in rect]
+            else:
+                # The top bar is its own window with a 30px strut; the overlay
+                # covers the rest of the screen.
+                rx, ry, rw, rh = x, y + 30, W, H - 30
+            rw = max(1, min(rw, W)); rh = max(1, min(rh, H))
+            rx = max(x, min(rx, x + W - rw)); ry = max(y, min(ry, y + H - rh))
+            self.overlay.set_size_request(rw, rh)
+            self.overlay.resize(rw, rh)
+            self.overlay.move(rx, ry)
+        except Exception:
+            pass
 
     def set_chrome(self, visible):
         for w in (self.topbar, self.dock, self.toasts):

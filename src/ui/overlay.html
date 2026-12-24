@@ -104,13 +104,38 @@ function glassPos() {
     g.style.setProperty('--gx', x + 'px'); g.style.setProperty('--gy', y + 'px');
   });
 }
+function screenBox() {
+  const g = L.geom || {};
+  return { w: g.w || screen.width, h: g.h || screen.height };
+}
+/* The overlay window is only as large as the popup it paints, and the page
+   keeps its full-screen layout: windowRect() is where that window sits on the
+   screen, applyStrip() translates the page into it, and inputRegion() shapes
+   the window in its own coordinates.  Right-hand panels need a 400px strip;
+   everything else covers the screen below the 30px top bar (a separate window,
+   so the overlay never has to sit under it). */
+function windowRect(m) {
+  const s = screenBox();
+  if (m === 'notifications' || m === 'cc') return [s.w - 400, 30, 400, s.h - 30];
+  // The power screen hides the top bar and dock, so it covers everything.
+  if (m === 'power') return [0, 0, s.w, s.h];
+  return [0, 30, s.w, s.h - 30];
+}
+function applyStrip(rect) {
+  const s = screenBox(), b = document.body;
+  b.style.width = s.w + 'px'; b.style.height = s.h + 'px';
+  b.style.transform = 'translate(' + (-rect[0]) + 'px,' + (-rect[1]) + 'px)';
+  document.documentElement.style.overflow = 'hidden';
+}
 function inputRegion() {
   if (!POPUPS.includes(mode)) return L.native('input', { rects: null });
-  const W = innerWidth, H = innerHeight, top = 30;
-  const ex = dockRects.map(r => r.map(Math.round));
-  const dt = ex.length ? Math.min(...ex.map(r => r[1])) : H;
-  const rects = [[0, top, W, dt - top]];
-  const xs = ex.map(r => [r[0], r[0] + r[2]]).sort((a, b) => a[0] - b[0]);
+  const [ox, oy, W, H] = windowRect(mode);
+  // Dock rects arrive in screen coordinates; the overlay window starts at (ox, oy).
+  const ex = dockRects.map(d => [Math.round(d[0] - ox), Math.round(d[1] - oy), Math.round(d[2]), Math.round(d[3])])
+    .filter(d => d[0] < W && d[0] + d[2] > 0 && d[1] < H && d[1] + d[3] > 0);
+  const dt = ex.length ? Math.max(0, Math.min(H, Math.min(...ex.map(d => d[1])))) : H;
+  const rects = [[0, 0, W, dt]];
+  const xs = ex.map(d => [d[0], d[0] + d[2]]).sort((a, b) => a[0] - b[0]);
   let x = 0; xs.forEach(([a, b]) => { if (a > x) rects.push([x, dt, a - x, H - dt]); x = Math.max(x, b); });
   if (x < W) rects.push([x, dt, W - x, H - dt]);
   L.native('input', { rects });
@@ -122,7 +147,13 @@ function open(m, arg) {
   const prev = mode;
   if (prev) { const p = el(prev); if (p) { p.classList.remove('show'); if (p.classList.contains('layer')) p.classList.remove('vis'); } if (prev === 'menu') L.closeMenu(); }
   mode = m;
-  L.native('overlay', { show: true, full: m === 'power' });
+  // Right-hand panels only need a strip of the screen: a full-screen transparent
+  // overlay window made the compositor blend the whole screen every frame, which
+  // made the desktop widgets slide at ~25 fps.  The page keeps its full-screen
+  // layout and is translated into the window the shell sizes it to.
+  const rect = windowRect(m);
+  applyStrip(rect);
+  L.native('overlay', { show: true, full: m === 'power', rect });
   const e = el(m);
   prepare(m, arg);
   if (e) { if (e.classList.contains('layer')) e.classList.add('vis'); glassPos(); requestAnimationFrame(() => requestAnimationFrame(() => e.classList.add('show'))); }
@@ -136,7 +167,7 @@ function close(cb) {
   if (e) e.classList.remove('show');
   if (m === 'menu') L.closeMenu();
   L.ui('overlay-state', { mode: null });
-  hideT = setTimeout(() => { closingEl = null; if (e && e.classList.contains('layer')) e.classList.remove('vis'); if (!mode) L.native('overlay', { show: false }); else L.native('overlay', { show: true, full: mode === 'power' }); if (typeof cb === 'function') cb(); }, 180);
+  hideT = setTimeout(() => { closingEl = null; if (e && e.classList.contains('layer')) e.classList.remove('vis'); if (!mode) L.native('overlay', { show: false }); else L.native('overlay', { show: true, full: mode === 'power', rect: windowRect(mode) }); if (typeof cb === 'function') cb(); }, 180);
 }
 function focusFor(m) {
   if (m === 'start') { $('sq').value = ''; showPane('p-home'); $('sq').focus(); }
@@ -154,7 +185,7 @@ function prepare(m, arg) {
   if (m === 'search') {
     const q = arg && typeof arg.q === 'string' ? arg.q : '', s = $('search');
     // Opened from the top-bar search field: drop the panel right under it.
-    if (arg && typeof arg.x === 'number') { s.style.left = Math.max(8, Math.min(arg.x, innerWidth - 668)) + 'px'; s.style.top = '40px'; }
+    if (arg && typeof arg.x === 'number') { s.style.left = Math.max(8, Math.min(arg.x, screenBox().w - 668)) + 'px'; s.style.top = '40px'; }
     else { s.style.left = ''; s.style.top = ''; }
     $('sq2').value = q; $('sres2').classList.remove('has'); if (q) ds2();
   }
@@ -224,7 +255,7 @@ function showPane(id) {
 function fitStart(kind) {
   const st = $('start');
   if (!st) return;
-  const max = Math.min(660, innerHeight - 140);
+  const max = Math.min(660, screenBox().h - 140);
   if (kind === 'full') { st.style.height = Math.round(max) + 'px'; return; }
   /* Collapse first so the pane can report its natural height, then apply the
      clamped value.  Both writes land in the same frame. */
@@ -613,7 +644,7 @@ L.on('notification', () => { if (mode === 'notifications') renderNotifs(); });
 L.on('settings', () => { if (mode === 'cc') renderCC(); });
 L.on('sys', s => sys = s);
 L.on('geom', () => glassPos());
-addEventListener('resize', glassPos);
+addEventListener('resize', () => { glassPos(); if (mode && POPUPS.includes(mode)) inputRegion(); });
 async function loadApps() { apps = await L.get('/api/apps'); byId = {}; apps.forEach(a => byId[a.id] = a); }
 /* Re-render whichever surface is open once the app list arrives: opening
    Launchpad / Start in the first second after login used to show an empty

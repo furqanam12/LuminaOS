@@ -2726,7 +2726,7 @@ class Handler(BaseHTTPRequestHandler):
     OPEN_GET = frozenset((
         "/api/health", "/api/auth/token",
         "/api/icon", "/api/fs/thumb", "/api/winicon", "/api/winthumb",
-        "/api/wallpaper/blur", "/api/wallpaper/file", "/api/wallpaper/preview",
+        "/api/wallpaper/blur", "/api/wallpaper/file", "/api/wallpaper/preview", "/api/wallpaper/sized",
     ))
 
     # Prefixes served from the "asset" rate-limit bucket (see RATE_LIMITS).
@@ -2975,14 +2975,44 @@ class Handler(BaseHTTPRequestHandler):
             name = q.get("name") or get_settings()["wallpaper"]
             src = self.wall_path(name)
             key = re.sub(r"[^A-Za-z0-9]", "_", name)
-            dst = os.path.join(CACHE, "blur-%s.jpg" % key)
+            # Glass surfaces paint this image at screen size; a 640px source was
+            # upscaled 3x on every repaint (slow on software rendering), so
+            # render it at the requested screen size instead.  The blur radius
+            # scales with the width to keep the same look.
+            try:
+                bw = max(320, min(3840, int(q.get("w", 640))))
+                bh = max(180, min(2160, int(q.get("h", 360))))
+            except Exception:
+                bw, bh = 640, 360
+            dst = os.path.join(CACHE, "blur-%s-%dx%d.jpg" % (key, bw, bh))
             if not os.path.exists(dst) or os.path.getmtime(dst) < os.path.getmtime(src):
-                sh(["convert", src, "-resize", "640x", "-blur", "0x14", "-modulate", "100,125", "-quality", "85", dst], 20)
+                radius = max(1, round(14 * bw / 640))
+                sh(["convert", src, "-resize", "%dx%d^" % (bw, bh), "-gravity", "center",
+                    "-extent", "%dx%d" % (bw, bh), "-blur", "0x%d" % radius,
+                    "-modulate", "100,125", "-quality", "85", dst], 30)
             # no-store: a changed wallpaper must show up on the next paint, not
             # an hour later from the image cache (that was "set wallpaper, nothing happened")
             return self._file(dst if os.path.exists(dst) else src, cache=False)
         if p == "/api/wallpaper/file":
             return self._file(self.wall_path(q.get("name") or get_settings()["wallpaper"]), cache=False)
+        if p == "/api/wallpaper/sized":
+            # Screen-sized copy of the wallpaper: the originals are 2560x1440 or
+            # larger, and scaling one down on every repaint (software rendering)
+            # made every animation that touches the desktop crawl.  Cached per
+            # size and regenerated when the source changes.
+            name = q.get("name") or get_settings()["wallpaper"]
+            src = self.wall_path(name)
+            try:
+                w = max(320, min(3840, int(q.get("w", 1920))))
+                h = max(240, min(2160, int(q.get("h", 1080))))
+            except Exception:
+                w, h = 1920, 1080
+            key = re.sub(r"[^A-Za-z0-9]", "_", name)
+            dst = os.path.join(CACHE, "wall-%s-%dx%d.jpg" % (key, w, h))
+            if not os.path.exists(dst) or os.path.getmtime(dst) < os.path.getmtime(src):
+                sh(["convert", src, "-resize", "%dx%d^" % (w, h), "-gravity", "center",
+                    "-extent", "%dx%d" % (w, h), "-quality", "90", dst], 20)
+            return self._file(dst if os.path.exists(dst) else src, cache=False)
         if p == "/api/store":
             return self._send(200, _catalog.enrich_catalog(store_catalog(), CONF_DIR, is_live_session()))
         if p == "/api/store/owner":

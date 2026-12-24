@@ -318,7 +318,8 @@
       h.style.setProperty('--accent-2', `rgb(${rgb.map(c => Math.min(255, c + 40)).join(',')})`);
       const wv = encodeURIComponent(s.wallpaper);
       const wurl = this.tokenUrl("/api/wallpaper/file?name=" + wv);
-      const burl = this.tokenUrl(`/api/wallpaper/blur?name=${wv}&theme=${encodeURIComponent(s.theme || "dark")}`);
+      const sw = (this.geom && this.geom.w) || screen.width, sh = (this.geom && this.geom.h) || screen.height;
+      const burl = this.tokenUrl(`/api/wallpaper/blur?name=${wv}&theme=${encodeURIComponent(s.theme || "dark")}&w=${sw}&h=${sh}`);
       h.style.setProperty('--wall-blur', s.transparency === false ? 'none' : `url("${burl}")`);
       h.style.setProperty('--wall', `url("${wurl}")`);
       const themeKey = s.theme + '|' + s.accent;

@@ -136,7 +136,9 @@ function bootFinished() {
 setTimeout(bootFinished, 2200);
 function setWall(name) {
   if (name === cur) return; cur = name;
-  const url = '/api/wallpaper/file?name=' + encodeURIComponent(name);
+  // Screen-sized copy: the original is 2560x1440+, and scaling it on every
+  // repaint made animations over the desktop slow on software rendering.
+  const url = '/api/wallpaper/sized?name=' + encodeURIComponent(name) + '&w=' + innerWidth + '&h=' + innerHeight;
   let tries = 0, settled = false, hangs = 0;
   const img = new Image();
   const giveUp = () => {
@@ -236,6 +238,9 @@ async function loadIcons(force = false) {
 }
 document.addEventListener('mousedown', (e) => {
   if (e.button !== 0) return;
+  // A right-hand panel (notifications, control centre) is a strip of the screen,
+  // so a click on the desktop lands here instead of on the overlay page.
+  L.ui('close');
   document.querySelectorAll('.di.sel').forEach(x => x.classList.remove('sel'));
   const r = document.getElementById('rubber'); const sx = e.clientX, sy = e.clientY;
   const mv = (ev) => {
