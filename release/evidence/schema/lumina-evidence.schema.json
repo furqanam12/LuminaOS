@@ -1,0 +1,126 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://luminaos.local/schemas/lumina-evidence.schema.json",
+  "title": "LuminaOS release evidence record",
+  "description": "A single validation run or measurement that supports one or more release-gate checks. Read by tools/evidence.py and tools/release-gate.py; see release/EVIDENCE_SCHEMA.md.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "id", "generated", "source", "results"],
+  "properties": {
+    "format": {
+      "const": "lumina-evidence",
+      "description": "Record format marker."
+    },
+    "version": {
+      "const": 1,
+      "description": "Schema version."
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{0,79}$",
+      "description": "Unique slug for this record; the filename stem is recommended."
+    },
+    "generated": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO-8601 timestamp with timezone (UTC recommended), e.g. 2026-12-24T18:30:00Z."
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["gitRevision"],
+      "properties": {
+        "gitRevision": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{7,40}$",
+          "description": "Git revision the validated source/artifact was built from."
+        },
+        "treeDirty": {
+          "type": "boolean",
+          "description": "True when uncommitted changes outside release/evidence/ existed at record time."
+        },
+        "host": {
+          "type": "string",
+          "description": "Hostname of the validating machine."
+        },
+        "platform": {
+          "type": "string",
+          "description": "OS/platform string of the validating machine."
+        },
+        "kernel": {
+          "type": "string",
+          "description": "Kernel release of the validating machine."
+        },
+        "buildHost": {
+          "type": "string",
+          "description": "Optional build-host identifier when different from host."
+        }
+      }
+    },
+    "artifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Optional artifact this record validates (ISO, manifest, package set).",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Artifact path, relative to the repository root when inside it."
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "Lowercase SHA-256 of the artifact; verified when the file is present."
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Artifact size in bytes; verified when the file is present."
+        }
+      }
+    },
+    "results": {
+      "type": "array",
+      "minItems": 1,
+      "description": "One entry per release-gate check covered by this record.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["check", "status"],
+        "properties": {
+          "check": {
+            "type": "string",
+            "pattern": "^[A-F]-[0-9]{2}$",
+            "description": "Release-gate check id (A-01..A-14, B-01..B-12, C-01..C-12, D-01..D-12, E-01..E-09, F-01..F-12)."
+          },
+          "status": {
+            "enum": ["pass", "fail", "inconclusive"],
+            "description": "Outcome of this check in this run. A fail overrides any pass; inconclusive never counts as a pass."
+          },
+          "detail": {
+            "type": "string",
+            "description": "Short human-readable evidence summary."
+          },
+          "measurements": {
+            "type": "object",
+            "description": "Optional structured measurements (numbers, timings, hashes)."
+          },
+          "attachments": {
+            "type": "array",
+            "items": {"type": "string"},
+            "description": "Optional supporting files for this result."
+          }
+        }
+      }
+    },
+    "attachments": {
+      "type": "array",
+      "items": {"type": "string"},
+      "description": "Optional supporting files (logs, screenshots, JSON reports)."
+    },
+    "notes": {
+      "type": "string",
+      "description": "Optional free-form notes or limitations."
+    }
+  }
+}

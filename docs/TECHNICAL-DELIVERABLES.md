@@ -19,17 +19,17 @@
 
 | Environment | Result |
 |---|---|
-| Windows host (`bash tools/run-tests.sh`) | **474 checks passed across 17 suites** (Python syntax, shell syntax, 68 security, 24 security policy, 39 features, 42 platform, 17 stage 2, 12 stage 3, 10 stage 4, 12 stage 5, 39 stage 6, 4 QA pyramid, 23 AI, 9 installer, 8 release, 23 motion, 109 Python perf, 25 JS perf, 10 built-in app pages, import smoke) |
+| Windows host (`bash tools/run-tests.sh`) | **641 checks passed across 23 suites** (Python syntax, shell syntax, 68 security, 24 security policy, 48 features, 52 platform, 7 systemd units, 10 swap setup, 17 stage 2, 12 stage 3, 10 stage 4, 12 stage 5, 39 stage 6, 17 QA pyramid, 23 AI, 9 installer, 8 release, 23 motion, 136 Python perf, 30 JS perf, 10 built-in app pages, 21 hardware, 15 a11y, 31 stability, 19 i18n, import smoke) |
 | Debian 13 guest (`Linux luminaos-pc 6.12.117+deb13-amd64`, Python 3.13.5, Node v22.14.0) | **Full `tools/run-tests.sh` passed (389 checks, 16 suites, at the time of the guest run; re-run on the new ISO pending)**; `systemd-analyze verify` clean on all 3 units; all shell scripts pass `bash -n`/`sh -n`; 6 versioned `.deb` packages built with dpkg-deb 1.22.22; unsigned repository prototype built via `dpkg-deb -f` fallback |
 | Real `/proc` LuminaBench (quick, 1.1 Balanced) | Idle CPU median **3.8%**, p95 **7.6%**, idle disk write **0.0 B/s**; RAM 39.2% of 4 GiB; FileBench 200 files create 24.5 ms, list 0.13 ms; other 10 families honestly `Pending` |
 | Endurance smoke (3 s, real `/proc`) | 4 samples, verdict `inconclusive` (2 h/8 h/24 h/72 h milestones pending) |
 | Installed-system check on the **older** installed VM | Detected 4 real live-only leftovers (`etc/sudoers.d/lumina`, `etc/live`, `usr/lib/live/config/2000-lumina`, autologin in `50-lumina.conf` + `60-lumina-autologin.conf`) — confirms the older installed image needs the new ISO build |
-| Release gate (`tools/release-gate.py`) | 71 checks: **41 evidenced, 30 pending, 0 failed** — `NOT READY FOR STABLE` |
+| Release gate (`tools/release-gate.py`) | 71 checks: **41 evidenced, 30 pending, 0 failed** (59 `runtimePending`) — `NOT READY FOR STABLE`; runtime checks resolved only from validated evidence records in `release/evidence/records/` (`release/EVIDENCE_SCHEMA.md`) |
 
 Evidence files: `release/evidence/linux-integration*.log`, `package-build.log`,
 `package-sha256.txt`, `repo-build.log`, `installed-check.json`, `luminabench.json`,
 `luminabench.md`, `endurance.json`, `journeys.json`, `release-gate.json`,
-`release-gate.md`.
+`release-gate.md`, `schema/lumina-evidence.schema.json`, `records/` (evidence records).
 
 ## The 15 technical deliverables (Master Plan section 57.3)
 
@@ -44,11 +44,11 @@ Evidence files: `release/evidence/linux-integration*.log`, `package-build.log`,
 | 7 | Settings synchronization review | Done | `src/lib/lumina/api.py` (`write_json` atomic, `_record_revision`, `_effective_motion`, `/api/settings/state`), Settings → Backup → Settings history |
 | 8 | Desktop lifecycle review | Done | `src/lib/lumina/lifecycle.py`, `/api/policy`, `/api/accessibility/status`, `tools/test-stage2.py` |
 | 9 | Installation configuration assessment | Done | `src/lib/lumina/live_policy.py`, `src/libexec/lumina-live-cleanup`, `system/etc/calamares/modules/users.conf`, `tools/verify-installed-system.py`, `release/evidence/installed-check.json` |
-| 10 | Automated test coverage assessment | Done | `tools/run-tests.sh` (474 checks across 17 suites), `tools/test-pyramid.py`, `tools/test-journeys.py` |
+| 10 | Automated test coverage assessment | Done | `tools/run-tests.sh` (641 checks across 23 suites), `tools/test-pyramid.py`, `tools/test-journeys.py`, `tools/evidence.py` |
 | 11 | Prioritized engineering backlog | Done | `KNOWN-ISSUES.md` (P0 gates first), `ROADMAP.md`, `docs/security/SUPPORTED-RELEASES.md` |
 | 12 | Proposed source-level improvements | Done (implemented) | 15 new platform modules (`ai_service`, `backup`, `catalog`, `data_saver`, `display_backend`, `i18n`, `lens`, `lifecycle`, `live_policy`, `luminabench`, `ops`, `privacy`, `rescue`, `spaces`, `updates`) + hardened `api.py` + UI/Activity Centre/Rescue/Lens/Spaces/Data Saver |
-| 13 | Runtime validation plan | Done | `tools/validate-guest.py`, `tools/test-journeys.py`, `tools/endurance.py`, `tools/release-gate.py`, `.github/workflows/ci.yml` |
-| 14 | Release readiness assessment | Done | `tools/release-gate.py`, `release/evidence/release-gate.md`, `KNOWN-ISSUES.md`, `FINAL_SYSTEM_REPORT.md` |
+| 13 | Runtime validation plan | Done | `tools/validate-guest.py`, `tools/test-journeys.py`, `tools/endurance.py`, `tools/release-gate.py`, `tools/evidence.py`, `release/EVIDENCE_SCHEMA.md`, `.github/workflows/ci.yml` |
+| 14 | Release readiness assessment | Done | `tools/release-gate.py`, `tools/evidence.py`, `release/EVIDENCE_SCHEMA.md`, `release/evidence/release-gate.md`, `KNOWN-ISSUES.md`, `FINAL_SYSTEM_REPORT.md` |
 | 15 | Revised technical documentation | Done | `README.md`, `docs/` (29 files: 8 top-level + 10 security + 11 architecture), `docs/USER-GUIDE*.md` |
 
 ## Master Plan section traceability (1–57)
@@ -79,13 +79,13 @@ Evidence files: `release/evidence/linux-integration*.log`, `package-build.log`,
 | 36 | Task Manager | Honest unknown states, Lumina Desktop grouping, diagnostics export | Implemented |
 | 37–38 | Compatibility order & Centre | `catalog.py` `compat_overview`, Android gating, profiles, file associations | Implemented + tested |
 | 39–40 | Laptop support & hardware certification | `catalog.py` 18 fields/5 levels, `tools/hw-cert.py`, accessibility backends | Implemented; DB empty (no verified hardware yet) |
-| 41–42 | Urdu/English RTL & Data Saver | `i18n.py`, `en.json`/`ur.json` (77-key English/Urdu catalogue), RTL/Nastaliq CSS, `Name[ur]` desktop entries (UI strings not yet wired to `L.t()`), `data_saver.py`, Settings Data Saver | Implemented + tested (catalogue/RTL only) |
+| 41–42 | Urdu/English RTL & Data Saver | `i18n.py`, `en.json`/`ur.json` (2374-key English/Urdu catalogue), RTL/Nastaliq CSS, `Name[ur]` desktop entries (data-i18n wired across all 26 pages; backend strings localized), `data_saver.py`, Settings Data Saver | Implemented + tested (UI + backend localization, RTL) |
 | 43–45 | Testing pyramid, journeys, endurance | `tools/run-tests.sh`, `test-journeys.py`, `endurance.py`, `test-pyramid.py` | Implemented + run on Windows & Linux |
 | 46–48 | Ownership, ADRs, repo organization | `docs/OWNERSHIP.md`, `CODEOWNERS`, `docs/architecture/ADR-001..011`, `packaging/` | Implemented |
 | 49–50 | Roadmap & 2.0 specification | `ROADMAP.md` (1.0→3.0), `README.md`, `docs/USER-GUIDE.md` | Implemented |
 | 51 | 90-day / 6-stage plan | `ROADMAP.md`, `docs/TECHNICAL-DELIVERABLES.md`, `KNOWN-ISSUES.md` | Mapped |
 | 52 | Avoid list (14 projects) | No custom kernel/browser/compositor/package manager/AI-first desktop; AI optional | Honoured |
-| 53 | 71-check stable release gate | `tools/release-gate.py`, `release/evidence/release-gate.md` | 41 evidenced / 30 pending / 0 failed |
+| 53 | 71-check stable release gate | `tools/release-gate.py`, `tools/evidence.py`, `release/EVIDENCE_SCHEMA.md`, `release/evidence/release-gate.md` | 41 evidenced / 30 pending / 0 failed (59 runtimePending) |
 | 54–57 | Value, effort allocation, Ten Principles, next steps | `README.md`, `FINAL_SYSTEM_REPORT.md`, this document | Implemented |
 
 ## Technical Assessment section traceability (1–25)
@@ -102,7 +102,7 @@ Evidence files: `release/evidence/linux-integration*.log`, `package-build.log`,
 | 11–12 | Built-in apps & new apps | Settings/Store/Taskmgr/Files/Notepad/Update Centre/Rescue | Implemented; runtime QA pending |
 | 13–14 | Store & compatibility | `catalog.py` verification records, Compatibility Centre, Android gating | Implemented + tested |
 | 15 | Hardware & drivers | `catalog.py` 18-field DB, `tools/hw-cert.py`, `packages.list` firmware | Implemented; DB pending physical tests |
-| 16 | Accessibility & i18n | `api.py` accessibility backends, `i18n.py`, 77-key English/Urdu catalogue, RTL/Nastaliq CSS, `Name[ur]` desktop entries (UI strings not yet wired to `L.t()`) | Implemented + tested (catalogue/RTL only) |
+| 16 | Accessibility & i18n | `api.py` accessibility backends, `i18n.py`, 2374-key English/Urdu catalogue, RTL/Nastaliq CSS, `Name[ur]` desktop entries (data-i18n wired across all 26 pages; backend strings localized) | Implemented + tested (UI + backend localization, RTL) |
 | 17 | Privacy & optional AI | `privacy.py`, `ai_service.py` fixed allowlist, in-process `/api/ai/*` | Implemented + tested |
 | 18 | Unique LuminaOS features | Spaces, Lens, Rescue, Activity Centre | Implemented + tested |
 | 19–20 | Engineering improvements & report fixes | `tools/run-tests.sh`, CI, honest labels and Pending cells | Implemented |
@@ -113,7 +113,8 @@ Evidence files: `release/evidence/linux-integration*.log`, `package-build.log`,
 ## What still prevents a stable release
 
 1. Rebuild the ISO from this source tree on Debian/Ubuntu (`sudo bash build.sh`)
-   and verify BIOS + UEFI boot, live session, installation and reboot.
+   and verify BIOS + UEFI boot, live session, installation and reboot; record
+   each run with `tools/evidence.py record` (see `release/EVIDENCE_SCHEMA.md`).
 2. Run `tools/validate-guest.py` and `tools/verify-installed-system.py --root /`
    on the **newly** installed image (the older installed VM still has live
    leftovers — see `release/evidence/installed-check.json`).

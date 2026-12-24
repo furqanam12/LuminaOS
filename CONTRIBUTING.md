@@ -120,7 +120,7 @@ Run the complete local matrix with one command (Windows or Linux):
 bash tools/run-tests.sh
 ```
 
-It runs 474 checks across 17 suites: Python/shell/JS syntax checks, the security regression suite, security policy suite, module import smoke test, feature tests, platform module tests, stage 2–6 tests, QA pyramid tools, AI Assistant tests, installer tests, release tests, motion contract tests, Python performance tests, JavaScript performance tests and the built-in app page tests.
+It runs 641 checks across 23 suites: Python/shell/JS syntax checks, the security regression suite, security policy suite, module import smoke test, feature tests, platform module tests, systemd/swap tests, stage 2–6 tests, QA pyramid tools (journeys, endurance, release gate, evidence reader), AI Assistant tests, installer tests, release tests, motion contract tests, Python performance tests, JavaScript performance tests, built-in app page tests, hardware/i18n tests, accessibility audit, stability tests and backend i18n tests.
 
 Useful individual commands:
 
@@ -129,6 +129,7 @@ python3 tools/test-security.py            # one suite
 python3 tools/test-release.py
 node tools/test-performance.js
 python3 tools/release-gate.py             # 71-check stable release gate
+python3 tools/evidence.py validate        # validate release evidence records
 python3 -m py_compile src/lib/lumina/api.py
 sh -n src/libexec/lumina-pkg
 node --check src/ui/js/lumina.js
@@ -141,7 +142,7 @@ The full ISO build is a separate, heavier check: `sudo bash build.sh` on Debian/
 - Commit your work on a branch with a clear message describing what changed and why.
 - Run `bash tools/run-tests.sh` before submitting and include the result in your description.
 - When a remote or fork is available, push the branch and open a pull request. Otherwise share the branch as a patch series (`git format-patch`) or a unified diff (`git diff master...HEAD`) with a description of what changed and why.
-- Do not include build artifacts, ISO files, `__pycache__` or local evidence logs in commits.
+- Do not include build artifacts, ISO files, `__pycache__` or large local evidence logs in commits; schema-valid evidence records in `release/evidence/records/` are small and may be committed.
 
 ## Where Help Is Useful
 
@@ -149,7 +150,7 @@ These are the genuine open items from `KNOWN-ISSUES.md` and `ROADMAP.md`:
 
 - **ISO build and guest validation** — build a fresh ISO on Debian/Ubuntu, boot it (BIOS + UEFI), run `tools/validate-guest.py`, install and run `tools/verify-installed-system.py --root /`.
 - **Physical hardware validation** — Wi-Fi, Bluetooth, suspend/resume, battery, printers and audio on real laptops; populate the hardware certification database (`tools/hw-cert.py`).
-- **UI translation wiring** — the 77-key English/Urdu catalogue (`src/data/i18n/`) and RTL/Nastaliq styling exist, but UI strings are not yet wired to `L.t()`.
+- **Native-app and external text** — native GTK apps, package names, command output, file names and external D-Bus notifications stay English; the LuminaOS UI and backend-generated strings are localized (2374-key catalogue).
 - **Native Wayland / GTK4 / WebKitGTK 6.0 session** — the shell currently targets X11 + GTK3 + WebKitGTK 4.1.
 - **Documentation** — keep the user guides, troubleshooting and release docs in step with the code.
 

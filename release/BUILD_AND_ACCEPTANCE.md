@@ -41,7 +41,7 @@ chmod +x tools/build-release.sh
 ```
 
 The wrapper checks dependencies and disk space, runs `tools/run-tests.sh`
-(syntax checks and all 16 test suites), starts the build, verifies the ISO
+(syntax checks and all 23 test suites), starts the build, verifies the ISO
 checksum, verifies the GPG signature when signing is enabled, and writes
 `release/build-manifest.json`.
 
@@ -114,6 +114,37 @@ python3 tools/benchmark-performance.py --label low-power --seconds 60
 ```
 
 Record both JSON outputs in the release record. Do not publish a performance percentage unless the benchmark was actually run on the target VM.
+
+## Evidence records
+
+The release gate resolves runtime checks only from validated evidence records in
+`release/evidence/records/` (format: `release/EVIDENCE_SCHEMA.md`). After each
+validation step, record what was actually exercised:
+
+```bash
+# Build: revision, ISO hash and size are filled in automatically
+python3 tools/evidence.py record --id iso-build-2026-12-24   --result "A-01=pass:build.sh completed"   --result "A-02=pass:release/build-manifest.json written"   --artifact LuminaOS-1.1-amd64.iso   --attachment release/evidence/iso-build.log
+
+# Boot / install / guest checks (one record per run)
+python3 tools/evidence.py record --id live-boot-bios-2026-12-24   --result "A-04=pass:BIOS boot reached the live desktop"   --result "A-06=pass:desktop, dock, top bar and Control Centre rendered"
+
+python3 tools/evidence.py validate
+python3 tools/release-gate.py --json release/evidence/release-gate.json   --markdown release/evidence/release-gate.md
+```
+
+Rules that keep the gate honest:
+
+- Record only checks that were actually exercised; use `inconclusive` when a
+  run cannot prove the requirement and `fail` when it did not hold.
+- `source.gitRevision` is filled from the current `git HEAD`; a record stays
+  fresh across later commits that touch only `release/**`, `docs/**`,
+  `.github/**`, top-level docs and the evidence tooling. Any change to
+  `build.sh`, `src/`, `system/`, `packaging/` or `virtualbox/` makes older
+  evidence stale.
+- When `--artifact` points at a file that is present, the gate verifies its
+  SHA-256 and size; a mismatch rejects the record.
+- A `fail` result overrides any `pass`; rejected or stale records are listed
+  in the gate output and never count.
 
 ## Manual acceptance
 

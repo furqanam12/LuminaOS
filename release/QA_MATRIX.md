@@ -6,11 +6,12 @@ Status legend: **Source-pass** = automated source validation passed. **Guest-pen
 |---|---|---|---|---|
 | BUILD-01 | Build | Build source on Debian/Ubuntu x86-64 | `LuminaOS-1.1-amd64.iso` created | Guest-pending |
 | BUILD-02 | Build | Verify ISO checksum | `sha256sum -c` passes | Guest-pending |
-| TEST-00 | Automation | `tools/run-tests.sh` | 474 checks pass across 17 suites | Source-pass |
-| TEST-01 | Automation | `tools/test-features.py` | 32/32 pass | Source-pass |
+| TEST-00 | Automation | `tools/run-tests.sh` | 641 checks pass across 23 suites | Source-pass |
+| TEST-01 | Automation | `tools/test-features.py` | 48/48 pass | Source-pass |
 | TEST-02 | Automation | `tools/test-installer.py` | 9/9 pass | Source-pass |
-| TEST-03 | Automation | `tools/test-performance.py` | 109/109 pass | Source-pass |
-| TEST-04 | Automation | `tools/test-performance.js` | 25/25 pass | Source-pass |
+| TEST-03 | Automation | `tools/test-performance.py` | 136/136 pass | Source-pass |
+| TEST-04 | Automation | `tools/test-performance.js` | 30/30 pass | Source-pass |
+| TEST-05 | Automation | `tools/test-pyramid.py` (journeys, endurance, gate, evidence reader) | 17/17 pass | Source-pass |
 | BOOT-01 | Live ISO | Standard GRUB entry | Boots to usable desktop | Guest-pending |
 | BOOT-02 | Live ISO | Safe-graphics GRUB entry | Boots to usable desktop with `nomodeset` | Guest-pending |
 | BOOT-03 | Live ISO | Automatic sign-in | User `lumina` signed in | Guest-pending |

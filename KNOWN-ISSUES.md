@@ -5,7 +5,7 @@ never hidden behind a "stable" label (Master Plan section 53, Assessment section
 
 ## Release status
 LuminaOS 1.1 is **not a stable release**. The canonical source tree passes
-`tools/run-tests.sh` (627 local checks across 23 suites), but no ISO has been rebuilt or booted
+`tools/run-tests.sh` (641 local checks across 23 suites), but no ISO has been rebuilt or booted
 from this tree in this pass.
 
 ## P0 / release-blocking work still pending
@@ -87,14 +87,22 @@ from this tree in this pass.
 - **Time sync:** `systemd-timesyncd` is installed and enabled by `build.sh`;
   the old Nov-20 VM image predates it.
 
-## Minor wording / tooling notes
-- `tools/release-gate.py` labels some source-only checks as "evidenced" while
-  their notes say "runtime check pending", and `release/evidence/release-gate.md`
-  still says "build pending Linux host" for the package check even though 6
-  `.deb` packages were built on Debian 13 (`release/evidence/package-sha256.txt`).
-  These are wording items only; the gate itself remains honest (`NOT READY FOR
-  STABLE`).
+## Release gate and evidence tooling
+- `tools/release-gate.py` now labels every check with an `evidenceLevel`
+  (`source`, `runtime`, `source+runtime`, `none`) and a `runtimePending` flag, so
+  source-verified checks are no longer presented as runtime passes. Runtime
+  checks are resolved only from validated, fresh evidence records in
+  `release/evidence/records/` (schema: `release/EVIDENCE_SCHEMA.md`); a `fail`
+  overrides a `pass`, and stale or invalid records are rejected and listed.
+- `tools/evidence.py validate` checks every record; `tools/evidence.py record`
+  writes a schema-valid record with the current revision, host facts and
+  artifact hash. No evidence records exist yet, so the gate remains `NOT READY
+  FOR STABLE` (41 evidenced, 30 pending, 0 failed, 59 runtimePending).
+- The package check note now records that 6 `.deb` packages were built on
+  Debian 13 (`release/evidence/package-sha256.txt`); runtime install evidence is
+  still pending.
 
 ## Verification approach
-Run `python3 tools/release-gate.py` to see the full 71-check status with
-evidence paths; pending items are listed explicitly.
+Run `python3 tools/release-gate.py` to see the full 71-check status with check
+IDs, evidence levels and evidence paths; pending items are listed explicitly.
+Run `python3 tools/evidence.py validate` to validate evidence records.

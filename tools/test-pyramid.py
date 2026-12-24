@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Tests for the QA pyramid tooling (journeys, endurance, 71-check release gate)."""
+"""Tests for the QA pyramid tooling (journeys, endurance, release gate, evidence reader)."""
 import importlib.util
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -87,6 +89,290 @@ class ReleaseGateTests(unittest.TestCase):
         failed = [i["requirement"] for i in items if i["status"] == "failed"]
         self.assertEqual(failed, [], "All source-verifiable checks should pass")
         self.assertGreater(sum(1 for i in items if i["status"] == "evidenced"), 25)
+
+    def test_check_ids_are_stable_unique_and_documented(self):
+        tool = load_tool("release-gate")
+        ids = tool.check_ids()
+        self.assertEqual(len(ids), 71)
+        self.assertEqual(len(set(ids)), 71)
+        self.assertEqual(ids[0], "A-01")
+        self.assertEqual(ids[-1], "F-12")
+        for cid in ids:
+            self.assertRegex(cid, r"^[A-F]-[0-9]{2}$")
+        self.assertTrue(tool.SOURCE_ONLY.issubset(set(ids)))
+        doc = (ROOT / "release/EVIDENCE_SCHEMA.md").read_text(encoding="utf-8")
+        for cid in ids:
+            self.assertIn("| %s |" % cid, doc, cid)
+        self.assertIn("tools/evidence.py", doc)
+        schema = json.loads((ROOT / "release/evidence/schema/lumina-evidence.schema.json")
+                            .read_text(encoding="utf-8"))
+        self.assertEqual(schema["properties"]["format"]["const"], "lumina-evidence")
+        self.assertEqual(schema["properties"]["version"]["const"], 1)
+        self.assertEqual(schema["properties"]["results"]["items"]["properties"]["status"]["enum"],
+                         ["pass", "fail", "inconclusive"])
+        self.assertFalse(schema["additionalProperties"])
+
+    def test_baseline_without_evidence_is_unchanged(self):
+        tool = load_tool("release-gate")
+        with tempfile.TemporaryDirectory() as tmp:
+            items, ev = tool.evaluate_with_evidence(evidence_dir=tmp, check_freshness=False)
+        self.assertEqual(len(items), 71)
+        self.assertEqual(sum(1 for i in items if i["status"] == "evidenced"), 41)
+        self.assertEqual(sum(1 for i in items if i["status"] == "pending"), 30)
+        self.assertEqual(sum(1 for i in items if i["status"] == "failed"), 0)
+        self.assertEqual(sum(1 for i in items if i["runtimePending"]), 59)
+        self.assertEqual(ev["records"], [])
+        for item in items:
+            self.assertIn("id", item)
+            self.assertIn(item["evidenceLevel"], ("source", "runtime", "source+runtime", "none"))
+
+
+class EvidenceTests(unittest.TestCase):
+    def setUp(self):
+        self.gate = load_tool("release-gate")
+        self.evidence = self.gate.evidence_reader
+        self.valid = set(self.gate.check_ids())
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.dir = Path(self.tmp.name) / "evidence"
+        (self.dir / "records").mkdir(parents=True)
+        self.head = self.evidence.git_head(ROOT)
+
+    def base_record(self, **over):
+        data = {
+            "format": "lumina-evidence",
+            "version": 1,
+            "id": "test-record",
+            "generated": "2026-12-24T18:30:00Z",
+            "source": {"gitRevision": self.head or "d19a201", "treeDirty": False},
+            "results": [{"check": "A-01", "status": "pass", "detail": "built"}],
+        }
+        data.update(over)
+        return data
+
+    def write_record(self, name, data):
+        path = self.dir / "records" / name
+        path.write_text(json.dumps(data), encoding="utf-8")
+        return path
+
+    def test_valid_record_and_invalid_variants(self):
+        self.assertEqual(self.evidence.validate_record(self.base_record(), self.valid), [])
+        bad_cases = [
+            self.base_record(format="other"),
+            self.base_record(version=2),
+            self.base_record(version=True),
+            self.base_record(id="Bad ID"),
+            self.base_record(generated="2026-12-24 18:30:00"),
+            self.base_record(source={"gitRevision": "xyz"}),
+            self.base_record(source={"gitRevision": "d19a201", "extra": 1}),
+            self.base_record(artifact={"path": "x", "sha256": "abc"}),
+            self.base_record(artifact={"path": "x", "bytes": -1}),
+            self.base_record(results=[]),
+            self.base_record(results=[{"check": "Z-99", "status": "pass"}]),
+            self.base_record(results=[{"check": "A-01", "status": "ok"}]),
+            self.base_record(results=[{"check": "A-01", "status": "pass", "stat": "x"}]),
+            self.base_record(extra="x"),
+        ]
+        for data in bad_cases:
+            self.assertTrue(self.evidence.validate_record(data, self.valid),
+                            "expected invalid: %r" % (data,))
+        unknown_check = self.base_record(results=[{"check": "A-99", "status": "pass"}])
+        self.assertTrue(self.evidence.validate_record(unknown_check, self.valid))
+
+    def test_reader_ignores_producer_outputs_and_reads_top_level_evidence(self):
+        (self.dir / "endurance.json").write_text(json.dumps({
+            "format": "lumina-endurance-report", "verdict": "inconclusive"}), encoding="utf-8")
+        (self.dir / "top.json").write_text(json.dumps(self.base_record(
+            id="top-record", results=[{"check": "A-04", "status": "pass"}])), encoding="utf-8")
+        self.write_record("rec.json", self.base_record())
+        ev = self.evidence.read_evidence(ROOT, evidence_dir=self.dir, valid_checks=self.valid,
+                                         check_freshness=False)
+        files = sorted(r["file"] for r in ev["records"])
+        self.assertEqual(len(files), 2)
+        self.assertTrue(any(f.endswith("records/rec.json") for f in files))
+        self.assertTrue(any(f.endswith("top.json") for f in files))
+        self.assertIn("A-01", ev["results"])
+        self.assertIn("A-04", ev["results"])
+        self.assertEqual(ev["problems"], [])
+
+    def test_reader_reports_invalid_json_and_schema_problems(self):
+        (self.dir / "records" / "broken.json").write_text("{not json", encoding="utf-8")
+        self.write_record("bad.json", self.base_record(results=[{"check": "A-99", "status": "pass"}]))
+        ev = self.evidence.read_evidence(ROOT, evidence_dir=self.dir, valid_checks=self.valid,
+                                         check_freshness=False)
+        self.assertEqual(ev["records"], [])
+        self.assertEqual(len(ev["problems"]), 2)
+        reasons = " ".join(p["reason"] for p in ev["problems"])
+        self.assertIn("invalid JSON", reasons)
+        self.assertIn("not a release-gate check id", reasons)
+
+    def test_freshness_current_stale_and_non_build_commits(self):
+        if not self.head:
+            self.skipTest("git checkout required")
+        self.write_record("current.json", self.base_record())
+        ev = self.evidence.read_evidence(ROOT, evidence_dir=self.dir, valid_checks=self.valid,
+                                         check_freshness=True)
+        self.assertEqual(len(ev["records"]), 1)
+        self.assertEqual(ev["records"][0]["freshness"], "current")
+        self.write_record("stale.json", self.base_record(
+            id="stale-record", source={"gitRevision": "0000000"}))
+        ev = self.evidence.read_evidence(ROOT, evidence_dir=self.dir, valid_checks=self.valid,
+                                         check_freshness=True)
+        self.assertEqual(len(ev["records"]), 1)
+        self.assertEqual(len(ev["problems"]), 1)
+        self.assertIn("stale", ev["problems"][0]["reason"])
+        with unittest.mock.patch.object(self.evidence, "git_is_ancestor", return_value=True), \
+                unittest.mock.patch.object(self.evidence, "git_changed_paths",
+                                           return_value=["release/evidence/records/x.json"]):
+            self.assertEqual(self.evidence.freshness(ROOT, "abcdef1", self.head),
+                             "non-build-commits")
+        with unittest.mock.patch.object(self.evidence, "git_is_ancestor", return_value=True), \
+                unittest.mock.patch.object(self.evidence, "git_changed_paths",
+                                           return_value=["src/lib/lumina/api.py"]):
+            self.assertEqual(self.evidence.freshness(ROOT, "abcdef1", self.head), "stale")
+
+    def test_artifact_verification(self):
+        art = Path(self.tmp.name) / "artifact.bin"
+        art.write_bytes(b"lumina-artifact")
+        digest = self.evidence.sha256_file(art)
+        good = self.base_record(artifact={"path": str(art), "sha256": digest, "bytes": 15})
+        self.write_record("good.json", good)
+        ev = self.evidence.read_evidence(ROOT, evidence_dir=self.dir, valid_checks=self.valid,
+                                         check_freshness=False)
+        self.assertEqual(ev["records"][0]["artifact"], "verified")
+        art.write_bytes(b"tampered-artifact")
+        ev = self.evidence.read_evidence(ROOT, evidence_dir=self.dir, valid_checks=self.valid,
+                                         check_freshness=False)
+        self.assertEqual(ev["records"], [])
+        self.assertIn("artifact mismatch", ev["problems"][0]["reason"])
+        self.write_record("good.json", self.base_record(
+            artifact={"path": str(Path(self.tmp.name) / "missing.iso"), "sha256": digest}))
+        ev = self.evidence.read_evidence(ROOT, evidence_dir=self.dir, valid_checks=self.valid,
+                                         check_freshness=False)
+        self.assertEqual(ev["records"][0]["artifact"], "not-present")
+        self.write_record("good.json", self.base_record(artifact={"path": str(art)}))
+        ev = self.evidence.read_evidence(ROOT, evidence_dir=self.dir, valid_checks=self.valid,
+                                         check_freshness=False)
+        self.assertEqual(ev["records"][0]["artifact"], "unhashed")
+
+    def test_resolve_check_fail_wins_and_inconclusive(self):
+        results = {
+            "A-01": [{"status": "pass", "generated": "2026-12-24T18:00:00Z"},
+                     {"status": "fail", "generated": "2026-12-24T18:05:00Z"}],
+            "A-04": [{"status": "pass", "generated": "2026-12-24T18:00:00Z"}],
+            "A-05": [{"status": "inconclusive", "generated": "2026-12-24T18:00:00Z"}],
+        }
+        self.assertEqual(self.evidence.resolve_check(results, "A-01")[0], "fail")
+        self.assertEqual(self.evidence.resolve_check(results, "A-04")[0], "pass")
+        self.assertEqual(self.evidence.resolve_check(results, "A-05")[0], "inconclusive")
+        self.assertEqual(self.evidence.resolve_check(results, "A-06")[0], "missing")
+
+    def test_gate_resolves_runtime_checks_from_evidence(self):
+        self.write_record("run.json", self.base_record(results=[
+            {"check": "A-01", "status": "pass", "detail": "build.sh completed"},
+            {"check": "A-02", "status": "pass", "detail": "manifest written"},
+            {"check": "A-04", "status": "pass", "detail": "BIOS boot reached desktop"},
+            {"check": "A-05", "status": "fail", "detail": "UEFI boot hung at GRUB"},
+            {"check": "A-06", "status": "inconclusive", "detail": "desktop painted late"},
+            {"check": "B-02", "status": "pass", "detail": "polkit prompt shown"},
+        ]))
+        items, ev = self.gate.evaluate_with_evidence(evidence_dir=self.dir, check_freshness=False)
+        by_id = {i["id"]: i for i in items}
+        self.assertEqual(by_id["A-01"]["status"], "evidenced")
+        self.assertEqual(by_id["A-01"]["evidenceLevel"], "runtime")
+        self.assertFalse(by_id["A-01"]["runtimePending"])
+        self.assertIn("build.sh completed", by_id["A-01"]["evidence"])
+        self.assertEqual(by_id["A-02"]["status"], "evidenced")
+        self.assertEqual(by_id["A-02"]["evidenceLevel"], "source+runtime")
+        self.assertFalse(by_id["A-02"]["runtimePending"])
+        self.assertEqual(by_id["A-04"]["status"], "evidenced")
+        self.assertEqual(by_id["A-05"]["status"], "failed")
+        self.assertIn("FAILED", by_id["A-05"]["evidence"])
+        self.assertEqual(by_id["A-06"]["status"], "pending")
+        self.assertIn("inconclusive", by_id["A-06"]["evidence"])
+        self.assertTrue(by_id["A-06"]["runtimePending"])
+        self.assertEqual(by_id["B-02"]["status"], "evidenced")
+        self.assertEqual(by_id["B-02"]["evidenceLevel"], "source+runtime")
+        self.assertEqual(sum(1 for i in items if i["status"] == "evidenced"), 43)
+        self.assertEqual(sum(1 for i in items if i["status"] == "pending"), 27)
+        self.assertEqual(sum(1 for i in items if i["status"] == "failed"), 1)
+        self.assertEqual(len(ev["records"]), 1)
+
+    def test_gate_fail_overrides_source_check_and_stale_is_ignored(self):
+        self.write_record("fail.json", self.base_record(results=[
+            {"check": "B-01", "status": "fail", "detail": "policy missing"}]))
+        items, _ev = self.gate.evaluate_with_evidence(evidence_dir=self.dir, check_freshness=False)
+        by_id = {i["id"]: i for i in items}
+        self.assertEqual(by_id["B-01"]["status"], "failed")
+        self.assertEqual(by_id["B-01"]["evidenceLevel"], "none")
+        if not self.head:
+            self.skipTest("git checkout required")
+        self.write_record("stale.json", self.base_record(
+            id="stale-record", source={"gitRevision": "0000000"},
+            results=[{"check": "A-01", "status": "pass"}]))
+        items, ev = self.gate.evaluate_with_evidence(evidence_dir=self.dir, check_freshness=True)
+        by_id = {i["id"]: i for i in items}
+        self.assertEqual(by_id["A-01"]["status"], "pending")
+        self.assertEqual(len(ev["problems"]), 1)
+
+    def test_record_cli_and_result_parsing(self):
+        parsed = self.evidence.parse_result_args(["A-01=pass:built in 12:30", "A-04=fail"])
+        self.assertEqual(parsed[0], {"check": "A-01", "status": "pass", "detail": "built in 12:30"})
+        self.assertEqual(parsed[1], {"check": "A-04", "status": "fail"})
+        out = Path(self.tmp.name) / "cli-record.json"
+        art = Path(self.tmp.name) / "artifact.bin"
+        art.write_bytes(b"abc")
+        rc = self.evidence.main(["--root", str(ROOT), "record", "--id", "cli-test",
+                                 "--result", "A-01=pass:built", "--artifact", str(art),
+                                 "--out", str(out)])
+        self.assertEqual(rc, 0)
+        data = json.loads(out.read_text(encoding="utf-8"))
+        self.assertEqual(data["format"], "lumina-evidence")
+        self.assertEqual(data["artifact"]["bytes"], 3)
+        self.assertEqual(self.evidence.validate_record(data, self.valid), [])
+        bad = self.evidence.main(["--root", str(ROOT), "record", "--id", "bad",
+                                  "--result", "A-99=pass", "--out", str(out)])
+        self.assertEqual(bad, 2)
+
+    def test_gate_cli_json_markdown_and_strict(self):
+        json_out = Path(self.tmp.name) / "gate.json"
+        md_out = Path(self.tmp.name) / "gate.md"
+        self.write_record("run.json", self.base_record(results=[
+            {"check": "A-01", "status": "pass", "detail": "built"}]))
+        result = subprocess.run(
+            [sys.executable, str(ROOT / "tools/release-gate.py"), "--json", str(json_out),
+             "--markdown", str(md_out), "--evidence-dir", str(self.dir), "--no-freshness"],
+            capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        data = json.loads(json_out.read_text(encoding="utf-8"))
+        self.assertEqual(data["total"], 71)
+        self.assertEqual(data["evidenced"], 42)
+        self.assertEqual(data["evidence"]["records"][0]["id"], "test-record")
+        self.assertEqual(data["evidence"]["schema"],
+                         "release/evidence/schema/lumina-evidence.schema.json")
+        self.assertTrue(all("id" in c and "evidenceLevel" in c for c in data["checks"]))
+        md = md_out.read_text(encoding="utf-8")
+        self.assertIn("| Done | ID | Requirement | Evidence | Level |", md)
+        self.assertIn("## Evidence records", md)
+        self.assertIn("run.json", md)
+        strict = subprocess.run(
+            [sys.executable, str(ROOT / "tools/release-gate.py"), "--strict",
+             "--evidence-dir", str(self.dir), "--no-freshness"],
+            capture_output=True, text=True)
+        self.assertEqual(strict.returncode, 1)
+
+    def test_evidence_cli_validate_exit_codes(self):
+        good = Path(self.tmp.name) / "good.json"
+        good.write_text(json.dumps(self.base_record()), encoding="utf-8")
+        ok = subprocess.run([sys.executable, str(ROOT / "tools/evidence.py"), "validate",
+                             str(good)], capture_output=True, text=True)
+        self.assertEqual(ok.returncode, 0, ok.stdout + ok.stderr)
+        bad = Path(self.tmp.name) / "bad.json"
+        bad.write_text(json.dumps(self.base_record(results=[{"check": "A-01", "status": "ok"}])),
+                       encoding="utf-8")
+        fail = subprocess.run([sys.executable, str(ROOT / "tools/evidence.py"), "validate",
+                               str(bad)], capture_output=True, text=True)
+        self.assertEqual(fail.returncode, 1)
 
 
 if __name__ == "__main__":

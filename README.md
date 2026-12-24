@@ -176,12 +176,12 @@ asking them to install basics first:
 
 ```
 Implementation:               In progress (all 7 implementation stages complete in source)
-Automated source tests:       Passed — 474 checks on Windows (last Debian 13 guest run: 389; re-run pending)
+Automated source tests:       Passed — 641 checks on Windows (last Debian 13 guest run: 389; re-run pending)
 Linux runtime verification:   Partial — 6 .deb packages built, systemd units verified,
                               /proc benchmarks + installed-system check run; no ISO rebuilt yet
 VM validation:                Partial — older installed VM booted over SSH; new ISO not built/booted
 Physical hardware validation: Pending
-Release approval:             Pending (71-check gate: 41 evidenced, 30 pending, 0 failed)
+Release approval:             Pending (71-check gate: 41 evidenced, 30 pending, 0 failed; 59 runtimePending)
 ```
 
 See `KNOWN-ISSUES.md` for honest disclosure of every open gate.
@@ -217,6 +217,7 @@ See `KNOWN-ISSUES.md` for honest disclosure of every open gate.
 ```sh
 bash tools/run-tests.sh                       # full local test pyramid (Windows or Linux)
 python3 tools/release-gate.py                 # 71-check release gate with honest Pending status
+python3 tools/evidence.py validate            # validate release evidence records (release/EVIDENCE_SCHEMA.md)
 python3 tools/endurance.py --duration 5       # short endurance smoke (Linux)
 python3 tools/luminabench.py --quick          # LuminaBench independent /proc measurement
 packaging/build-packages.sh                   # versioned .deb packages (Debian host)

@@ -2,472 +2,984 @@
  "ok": true,
  "format": "lumina-release-gate",
  "version": 1,
- "generated": "2026-12-24T00:20:03+0500",
+ "generated": "2026-12-24T23:20:20+0500",
  "total": 71,
  "evidenced": 41,
  "pending": 30,
  "failed": 0,
+ "runtimePending": 59,
  "groups": {
   "A. Build and installation": {
    "evidenced": 5,
    "pending": 9,
-   "failed": 0
+   "failed": 0,
+   "runtimePending": 13
   },
   "B. Security": {
    "evidenced": 12,
    "pending": 0,
-   "failed": 0
+   "failed": 0,
+   "runtimePending": 7
   },
   "C. Performance": {
    "evidenced": 3,
    "pending": 9,
-   "failed": 0
+   "failed": 0,
+   "runtimePending": 11
   },
   "D. Reliability": {
    "evidenced": 8,
    "pending": 4,
-   "failed": 0
+   "failed": 0,
+   "runtimePending": 12
   },
   "E. Updates and maintenance": {
    "evidenced": 7,
    "pending": 2,
-   "failed": 0
+   "failed": 0,
+   "runtimePending": 6
   },
   "F. User experience": {
    "evidenced": 6,
    "pending": 6,
-   "failed": 0
+   "failed": 0,
+   "runtimePending": 10
   }
  },
  "readyForStable": false,
  "verdict": "NOT READY FOR STABLE (see pending/failed checks)",
+ "evidence": {
+  "dir": "release/evidence",
+  "schema": "release/evidence/schema/lumina-evidence.schema.json",
+  "head": "5ff53c861cd462b335cab9b430981cf08b42392e",
+  "freshnessChecked": true,
+  "records": [],
+  "problems": []
+ },
  "checks": [
   {
+   "id": "A-01",
    "group": "A. Build and installation",
    "requirement": "Clean build succeeds",
    "status": "pending",
-   "evidence": "Requires sudo bash build.sh on a Debian/Ubuntu host"
+   "evidence": "Requires sudo bash build.sh on a Debian/Ubuntu host",
+   "sourceOk": null,
+   "runtime": "missing",
+   "runtimeRequired": true,
+   "runtimePending": true,
+   "evidenceLevel": "none",
+   "evidenceRefs": []
   },
   {
+   "id": "A-02",
    "group": "A. Build and installation",
    "requirement": "Build manifest recorded",
    "status": "evidenced",
-   "evidence": "tools/build-manifest.py wired into build.sh; no completed build manifest yet"
+   "evidence": "tools/build-manifest.py wired into build.sh; no completed build manifest yet",
+   "sourceOk": true,
+   "runtime": "missing",
+   "runtimeRequired": true,
+   "runtimePending": true,
+   "evidenceLevel": "source",
+   "evidenceRefs": []
   },
   {
+   "id": "A-03",
    "group": "A. Build and installation",
    "requirement": "Release artifacts authenticated",
    "status": "evidenced",
-   "evidence": "Signing/verification tooling present; no signed ISO built yet"
+   "evidence": "Signing/verification tooling present; no signed ISO built yet",
+   "sourceOk": true,
+   "runtime": "missing",
+   "runtimeRequired": true,
+   "runtimePending": true,
+   "evidenceLevel": "source",
+   "evidenceRefs": []
   },
   {
+   "id": "A-04",
    "group": "A. Build and installation",
    "requirement": "BIOS boot verified",
    "status": "pending",
-   "evidence": "Requires boot test of a freshly built ISO"
+   "evidence": "Requires boot test of a freshly built ISO",
+   "sourceOk": null,
+   "runtime": "missing",
+   "runtimeRequired": true,
+   "runtimePending": true,
+   "evidenceLevel": "none",
+   "evidenceRefs": []
   },
   {
+   "id": "A-05",
    "group": "A. Build and installation",
    "requirement": "UEFI boot verified",
    "status": "pending",
-   "evidence": "Requires boot test of a freshly built ISO"
+   "evidence": "Requires boot test of a freshly built ISO",
+   "sourceOk": null,
+   "runtime": "missing",
+   "runtimeRequired": true,
+   "runtimePending": true,
+   "evidenceLevel": "none",
+   "evidenceRefs": []
   },
   {
+   "id": "A-06",
    "group": "A. Build and installation",
    "requirement": "Live desktop functional",
    "status": "pending",
-   "evidence": "Requires live ISO boot and interaction"
+   "evidence": "Requires live ISO boot and interaction",
+   "sourceOk": null,
+   "runtime": "missing",
+   "runtimeRequired": true,
+   "runtimePending": true,
+   "evidenceLevel": "none",
+   "evidenceRefs": []
   },
   {
+   "id": "A-07",
    "group": "A. Build and installation",
    "requirement": "Installation to disposable disk verified",
    "status": "pending",
-   "evidence": "Requires Calamares install test"
+   "evidence": "Requires Calamares install test",
+   "sourceOk": null,
+   "runtime": "missing",
+   "runtimeRequired": true,
+   "runtimePending": true,
+   "evidenceLevel": "none",
+   "evidenceRefs": []
   },
   {
+   "id": "A-08",
    "group": "A. Build and installation",
    "requirement": "Physical installation verified",
    "status": "pending",
-   "evidence": "Requires physical hardware test"
+   "evidence": "Requires physical hardware test",
+   "sourceOk": null,
+   "runtime": "missing",
+   "runtimeRequired": true,
+   "runtimePending": true,
+   "evidenceLevel": "none",
+   "evidenceRefs": []
   },
   {
+   "id": "A-09",
    "group": "A. Build and installation",
    "requirement": "Offline installation verified",
    "status": "pending",
-   "evidence": "Requires offline ISO install test"
+   "evidence": "Requires offline ISO install test",
+   "sourceOk": null,
+   "runtime": "missing",
+   "runtimeRequired": true,
+   "runtimePending": true,
+   "evidenceLevel": "none",
+   "evidenceRefs": []
   },
   {
+   "id": "A-10",
    "group": "A. Build and installation",
    "requirement": "Post-installation boot verified",
    "status": "pending",
-   "evidence": "Requires reboot after installation"
+   "evidence": "Requires reboot after installation",
+   "sourceOk": null,
+   "runtime": "missing",
+   "runtimeRequired": true,
+   "runtimePending": true,
+   "evidenceLevel": "none",
+   "evidenceRefs": []
   },
   {
+   "id": "A-11",
    "group": "A. Build and installation",
    "requirement": "Live-session defaults absent from installed system",
    "status": "evidenced",
-   "evidence": "Cleanup specification + Calamares shellprocess implemented; runtime check pending"
+   "evidence": "Cleanup specification + Calamares shellprocess implemented; runtime check pending",
+   "sourceOk": true,
+   "runtime": "missing",
+   "runtimeRequired": true,
+   "runtimePending": true,
+   "evidenceLevel": "source",
+   "evidenceRefs": []
   },
   {
+   "id": "A-12",
    "group": "A. Build and installation",
    "requirement": "Correct personal account created",
    "status": "evidenced",
-   "evidence": "Calamares users.conf sets doAutologin: false; runtime install pending"
+   "evidence": "Calamares users.conf sets doAutologin: false; runtime install pending",
+   "sourceOk": true,
+   "runtime": "missing",
+   "runtimeRequired": true,
+   "runtimePending": true,
+   "evidenceLevel": "source",
+   "evidenceRefs": []
   },
   {
+   "id": "A-13",
    "group": "A. Build and installation",
    "requirement": "Installation media removal verified",
    "status": "pending",
-   "evidence": "Requires installation test"
+   "evidence": "Requires installation test",
+   "sourceOk": null,
+   "runtime": "missing",
+   "runtimeRequired": true,
+   "runtimePending": true,
+   "evidenceLevel": "none",
+   "evidenceRefs": []
   },
   {
+   "id": "A-14",
    "group": "A. Build and installation",
    "requirement": "Unsupported installation scenarios documented",
    "status": "evidenced",
-   "evidence": "KNOWN-ISSUES.md"
+   "evidence": "KNOWN-ISSUES.md",
+   "sourceOk": true,
+   "runtime": "missing",
+   "runtimeRequired": false,
+   "runtimePending": false,
+   "evidenceLevel": "source",
+   "evidenceRefs": []
   },
   {
+   "id": "B-01",
    "group": "B. Security",
    "requirement": "Authorization model documented",
    "status": "evidenced",
-   "evidence": "docs/security/SECURITY-ARCHITECTURE.md"
+   "evidence": "docs/security/SECURITY-ARCHITECTURE.md",
+   "sourceOk": true,
+   "runtime": "missing",
+   "runtimeRequired": false,
+   "runtimePending": false,
+   "evidenceLevel": "source",
+   "evidenceRefs": []
   },
   {
+   "id": "B-02",
    "group": "B. Security",
    "requirement": "Sensitive system operations appropriately authorized",
    "status": "evidenced",
-   "evidence": "polkit auth_admin + manage-units removed; runtime verification pending"
+   "evidence": "polkit auth_admin + manage-units removed; runtime verification pending",
+   "sourceOk": true,
+   "runtime": "missing",
+   "runtimeRequired": true,
+   "runtimePending": true,
+   "evidenceLevel": "source",
+   "evidenceRefs": []
   },
   {
+   "id": "B-03",
    "group": "B. Security",
    "requirement": "Privileged Store operations reviewed",
    "status": "evidenced",
-   "evidence": "lumina-pkg argument validation + core package protection"
+   "evidence": "lumina-pkg argument validation + core package protection",
+   "sourceOk": true,
+   "runtime": "missing",
+   "runtimeRequired": false,
+   "runtimePending": false,
+   "evidenceLevel": "source",
+   "evidenceRefs": []
   },
   {
+   "id": "B-04",
    "group": "B. Security",
    "requirement": "Session isolation reviewed",
    "status": "evidenced",
-   "evidence": "Per-session port/token isolation documented; two-session runtime test pending"
+   "evidence": "Per-session port/token isolation documented; two-session runtime test pending",
+   "sourceOk": true,
+   "runtime": "missing",
+   "runtimeRequired": true,
+   "runtimePending": true,
+   "evidenceLevel": "source",
+   "evidenceRefs": []
   },
   {
+   "id": "B-05",
    "group": "B. Security",
    "requirement": "WebKit security configuration verified",
    "status": "evidenced",
-   "evidence": "CSP + Referrer-Policy on HTML; runtime WebKit audit pending"
+   "evidence": "CSP + Referrer-Policy on HTML; runtime WebKit audit pending",
+   "sourceOk": true,
+   "runtime": "missing",
+   "runtimeRequired": true,
+   "runtimePending": true,
+   "evidenceLevel": "source",
+   "evidenceRefs": []
   },
   {
+   "id": "B-06",
    "group": "B. Security",
    "requirement": "Login protection verified",
    "status": "evidenced",
-   "evidence": "LightDM greeter configured; runtime PAM test pending"
+   "evidence": "LightDM greeter configured; runtime PAM test pending",
+   "sourceOk": true,
+   "runtime": "missing",
+   "runtimeRequired": true,
+   "runtimePending": true,
+   "evidenceLevel": "source",
+   "evidenceRefs": []
   },
   {
+   "id": "B-07",
    "group": "B. Security",
    "requirement": "Screen locking verified",
    "status": "evidenced",
-   "evidence": "light-locker/LightDM lock implemented; crash/VT-switch test pending"
+   "evidence": "light-locker/LightDM lock implemented; crash/VT-switch test pending",
+   "sourceOk": true,
+   "runtime": "missing",
+   "runtimeRequired": true,
+   "runtimePending": true,
+   "evidenceLevel": "source",
+   "evidenceRefs": []
   },
   {
+   "id": "B-08",
    "group": "B. Security",
    "requirement": "Installed credentials protected",
    "status": "evidenced",
-   "evidence": "Keyring or 0600 file, token 0600; runtime permission audit pending"
+   "evidence": "Keyring or 0600 file, token 0600; runtime permission audit pending",
+   "sourceOk": true,
+   "runtime": "missing",
+   "runtimeRequired": true,
+   "runtimePending": true,
+   "evidenceLevel": "source",
+   "evidenceRefs": []
   },
   {
+   "id": "B-09",
    "group": "B. Security",
    "requirement": "Software sources documented",
    "status": "evidenced",
-   "evidence": "Security Centre checks APT sources for insecure options"
+   "evidence": "Security Centre checks APT sources for insecure options",
+   "sourceOk": true,
+   "runtime": "missing",
+   "runtimeRequired": false,
+   "runtimePending": false,
+   "evidenceLevel": "source",
+   "evidenceRefs": []
   },
   {
+   "id": "B-10",
    "group": "B. Security",
    "requirement": "Security update delivery established",
    "status": "evidenced",
-   "evidence": "Daily timer enabled in build; delivery test pending"
+   "evidence": "Daily timer enabled in build; delivery test pending",
+   "sourceOk": true,
+   "runtime": "missing",
+   "runtimeRequired": true,
+   "runtimePending": true,
+   "evidenceLevel": "source",
+   "evidenceRefs": []
   },
   {
+   "id": "B-11",
    "group": "B. Security",
    "requirement": "Security reporting process established",
    "status": "evidenced",
-   "evidence": "docs/security/INCIDENT-RESPONSE.md"
+   "evidence": "docs/security/INCIDENT-RESPONSE.md",
+   "sourceOk": true,
+   "runtime": "missing",
+   "runtimeRequired": false,
+   "runtimePending": false,
+   "evidenceLevel": "source",
+   "evidenceRefs": []
   },
   {
+   "id": "B-12",
    "group": "B. Security",
    "requirement": "Private information excluded from routine diagnostics",
    "status": "evidenced",
-   "evidence": "Diagnostics omit audit/shell logs by default"
+   "evidence": "Diagnostics omit audit/shell logs by default",
+   "sourceOk": true,
+   "runtime": "missing",
+   "runtimeRequired": false,
+   "runtimePending": false,
+   "evidenceLevel": "source",
+   "evidenceRefs": []
   },
   {
+   "id": "C-01",
    "group": "C. Performance",
    "requirement": "1.0 baseline recorded",
    "status": "pending",
-   "evidence": "Pending independent 1.0 measurement"
+   "evidence": "Pending independent 1.0 measurement",
+   "sourceOk": null,
+   "runtime": "missing",
+   "runtimeRequired": true,
+   "runtimePending": true,
+   "evidenceLevel": "none",
+   "evidenceRefs": []
   },
   {
+   "id": "C-02",
    "group": "C. Performance",
    "requirement": "1.1 Balanced benchmark recorded",
    "status": "pending",
-   "evidence": "Pending LuminaBench run on reference hardware"
+   "evidence": "Pending LuminaBench run on reference hardware",
+   "sourceOk": null,
+   "runtime": "missing",
+   "runtimeRequired": true,
+   "runtimePending": true,
+   "evidenceLevel": "none",
+   "evidenceRefs": []
   },
   {
+   "id": "C-03",
    "group": "C. Performance",
    "requirement": "1.1 Low-power benchmark recorded",
    "status": "pending",
-   "evidence": "Pending LuminaBench run on reference hardware"
+   "evidence": "Pending LuminaBench run on reference hardware",
+   "sourceOk": null,
+   "runtime": "missing",
+   "runtimeRequired": true,
+   "runtimePending": true,
+   "evidenceLevel": "none",
+   "evidenceRefs": []
   },
   {
+   "id": "C-04",
    "group": "C. Performance",
    "requirement": "Independent measurement corroborates results",
    "status": "evidenced",
-   "evidence": "LuminaBench reads /proc independently; no measured report yet"
+   "evidence": "LuminaBench reads /proc independently; no measured report yet",
+   "sourceOk": true,
+   "runtime": "missing",
+   "runtimeRequired": true,
+   "runtimePending": true,
+   "evidenceLevel": "source",
+   "evidenceRefs": []
   },
   {
+   "id": "C-05",
    "group": "C. Performance",
    "requirement": "Idle CPU documented",
    "status": "pending",
-   "evidence": "Pending measured result"
+   "evidence": "Pending measured result",
+   "sourceOk": null,
+   "runtime": "missing",
+   "runtimeRequired": true,
+   "runtimePending": true,
+   "evidenceLevel": "none",
+   "evidenceRefs": []
   },
   {
+   "id": "C-06",
    "group": "C. Performance",
    "requirement": "Memory documented",
    "status": "pending",
-   "evidence": "Pending measured result"
+   "evidence": "Pending measured result",
+   "sourceOk": null,
+   "runtime": "missing",
+   "runtimeRequired": true,
+   "runtimePending": true,
+   "evidenceLevel": "none",
+   "evidenceRefs": []
   },
   {
+   "id": "C-07",
    "group": "C. Performance",
    "requirement": "Application launch times measured",
    "status": "pending",
-   "evidence": "Pending measured result"
+   "evidence": "Pending measured result",
+   "sourceOk": null,
+   "runtime": "missing",
+   "runtimeRequired": true,
+   "runtimePending": true,
+   "evidenceLevel": "none",
+   "evidenceRefs": []
   },
   {
+   "id": "C-08",
    "group": "C. Performance",
    "requirement": "Frame consistency measured",
    "status": "pending",
-   "evidence": "Pending measured result"
+   "evidence": "Pending measured result",
+   "sourceOk": null,
+   "runtime": "missing",
+   "runtimeRequired": true,
+   "runtimePending": true,
+   "evidenceLevel": "none",
+   "evidenceRefs": []
   },
   {
+   "id": "C-09",
    "group": "C. Performance",
    "requirement": "Wallpaper memory evaluated",
    "status": "evidenced",
-   "evidence": "Arithmetic estimates in LuminaBench; actual pipeline profiling pending"
+   "evidence": "Arithmetic estimates in LuminaBench; actual pipeline profiling pending",
+   "sourceOk": true,
+   "runtime": "missing",
+   "runtimeRequired": true,
+   "runtimePending": true,
+   "evidenceLevel": "source",
+   "evidenceRefs": []
   },
   {
+   "id": "C-10",
    "group": "C. Performance",
    "requirement": "Long-duration memory behavior evaluated",
    "status": "pending",
-   "evidence": "Pending endurance run (2h/8h/24h/72h)"
+   "evidence": "Pending endurance run (2h/8h/24h/72h)",
+   "sourceOk": null,
+   "runtime": "missing",
+   "runtimeRequired": true,
+   "runtimePending": true,
+   "evidenceLevel": "none",
+   "evidenceRefs": []
   },
   {
+   "id": "C-11",
    "group": "C. Performance",
    "requirement": "Battery behavior tested",
    "status": "pending",
-   "evidence": "Pending physical laptop test"
+   "evidence": "Pending physical laptop test",
+   "sourceOk": null,
+   "runtime": "missing",
+   "runtimeRequired": true,
+   "runtimePending": true,
+   "evidenceLevel": "none",
+   "evidenceRefs": []
   },
   {
+   "id": "C-12",
    "group": "C. Performance",
    "requirement": "Performance claims supported by evidence",
    "status": "evidenced",
-   "evidence": "Compatibility matrix uses Pending rather than fabricated results"
+   "evidence": "Compatibility matrix uses Pending rather than fabricated results",
+   "sourceOk": true,
+   "runtime": "missing",
+   "runtimeRequired": false,
+   "runtimePending": false,
+   "evidenceLevel": "source",
+   "evidenceRefs": []
   },
   {
+   "id": "D-01",
    "group": "D. Reliability",
    "requirement": "Application failure handling verified",
    "status": "evidenced",
-   "evidence": "Five-state design + escaped errors; runtime failure injection pending"
+   "evidence": "Five-state design + escaped errors; runtime failure injection pending",
+   "sourceOk": true,
+   "runtime": "missing",
+   "runtimeRequired": true,
+   "runtimePending": true,
+   "evidenceLevel": "source",
+   "evidenceRefs": []
   },
   {
+   "id": "D-02",
    "group": "D. Reliability",
    "requirement": "Shell recovery tested",
    "status": "evidenced",
-   "evidence": "Bounded supervisor implemented; runtime crash injection pending"
+   "evidence": "Bounded supervisor implemented; runtime crash injection pending",
+   "sourceOk": true,
+   "runtime": "missing",
+   "runtimeRequired": true,
+   "runtimePending": true,
+   "evidenceLevel": "source",
+   "evidenceRefs": []
   },
   {
+   "id": "D-03",
    "group": "D. Reliability",
    "requirement": "Settings recovery tested",
    "status": "evidenced",
-   "evidence": "Atomic writes, corrupt backup, reversible revisions; restore test pending"
+   "evidence": "Atomic writes, corrupt backup, reversible revisions; restore test pending",
+   "sourceOk": true,
+   "runtime": "missing",
+   "runtimeRequired": true,
+   "runtimePending": true,
+   "evidenceLevel": "source",
+   "evidenceRefs": []
   },
   {
+   "id": "D-04",
    "group": "D. Reliability",
    "requirement": "Unsaved document recovery tested",
    "status": "evidenced",
-   "evidence": "Notepad draft autosave/recovery implemented; runtime test pending"
+   "evidence": "Notepad draft autosave/recovery implemented; runtime test pending",
+   "sourceOk": true,
+   "runtime": "missing",
+   "runtimeRequired": true,
+   "runtimePending": true,
+   "evidenceLevel": "source",
+   "evidenceRefs": []
   },
   {
+   "id": "D-05",
    "group": "D. Reliability",
    "requirement": "Interrupted file operation behavior tested",
    "status": "evidenced",
-   "evidence": "Atomic .part finalisation + operation cancellation; runtime test pending"
+   "evidence": "Atomic .part finalisation + operation cancellation; runtime test pending",
+   "sourceOk": true,
+   "runtime": "missing",
+   "runtimeRequired": true,
+   "runtimePending": true,
+   "evidenceLevel": "source",
+   "evidenceRefs": []
   },
   {
+   "id": "D-06",
    "group": "D. Reliability",
    "requirement": "Low storage tested",
    "status": "evidenced",
-   "evidence": "Pre-check implemented; low-storage runtime test pending"
+   "evidence": "Pre-check implemented; low-storage runtime test pending",
+   "sourceOk": true,
+   "runtime": "missing",
+   "runtimeRequired": true,
+   "runtimePending": true,
+   "evidenceLevel": "source",
+   "evidenceRefs": []
   },
   {
+   "id": "D-07",
    "group": "D. Reliability",
    "requirement": "Low memory tested",
    "status": "pending",
-   "evidence": "Pending low-memory VM/hardware test"
+   "evidence": "Pending low-memory VM/hardware test",
+   "sourceOk": null,
+   "runtime": "missing",
+   "runtimeRequired": true,
+   "runtimePending": true,
+   "evidenceLevel": "none",
+   "evidenceRefs": []
   },
   {
+   "id": "D-08",
    "group": "D. Reliability",
    "requirement": "Sleep and resume tested",
    "status": "pending",
-   "evidence": "Pending physical/VM suspend test"
+   "evidence": "Pending physical/VM suspend test",
+   "sourceOk": null,
+   "runtime": "missing",
+   "runtimeRequired": true,
+   "runtimePending": true,
+   "evidenceLevel": "none",
+   "evidenceRefs": []
   },
   {
+   "id": "D-09",
    "group": "D. Reliability",
    "requirement": "Network disconnection tested",
    "status": "pending",
-   "evidence": "Pending runtime test"
+   "evidence": "Pending runtime test",
+   "sourceOk": null,
+   "runtime": "missing",
+   "runtimeRequired": true,
+   "runtimePending": true,
+   "evidenceLevel": "none",
+   "evidenceRefs": []
   },
   {
+   "id": "D-10",
    "group": "D. Reliability",
    "requirement": "Safe graphics tested",
    "status": "evidenced",
-   "evidence": "GRUB safe-graphics entry implemented; boot test pending"
+   "evidence": "GRUB safe-graphics entry implemented; boot test pending",
+   "sourceOk": true,
+   "runtime": "missing",
+   "runtimeRequired": true,
+   "runtimePending": true,
+   "evidenceLevel": "source",
+   "evidenceRefs": []
   },
   {
+   "id": "D-11",
    "group": "D. Reliability",
    "requirement": "Minimal desktop tested",
    "status": "evidenced",
-   "evidence": "Minimal session implemented; boot test pending"
+   "evidence": "Minimal session implemented; boot test pending",
+   "sourceOk": true,
+   "runtime": "missing",
+   "runtimeRequired": true,
+   "runtimePending": true,
+   "evidenceLevel": "source",
+   "evidenceRefs": []
   },
   {
+   "id": "D-12",
    "group": "D. Reliability",
    "requirement": "Extended endurance test passed",
    "status": "pending",
-   "evidence": "Pending 2h/8h/24h/72h endurance run"
+   "evidence": "Pending 2h/8h/24h/72h endurance run",
+   "sourceOk": null,
+   "runtime": "missing",
+   "runtimeRequired": true,
+   "runtimePending": true,
+   "evidenceLevel": "none",
+   "evidenceRefs": []
   },
   {
+   "id": "E-01",
    "group": "E. Updates and maintenance",
    "requirement": "Desktop packages versioned",
    "status": "evidenced",
-   "evidence": "packaging/build-packages.sh defines versioned .deb set; build pending Linux host"
+   "evidence": "packaging/build-packages.sh defines versioned .deb set; 6 packages built on Debian 13 (release/evidence/package-sha256.txt); runtime install evidence pending",
+   "sourceOk": true,
+   "runtime": "missing",
+   "runtimeRequired": true,
+   "runtimePending": true,
+   "evidenceLevel": "source",
+   "evidenceRefs": []
   },
   {
+   "id": "E-02",
    "group": "E. Updates and maintenance",
    "requirement": "Upgrade workflow tested",
    "status": "pending",
-   "evidence": "Pending package upgrade test"
+   "evidence": "Pending package upgrade test",
+   "sourceOk": null,
+   "runtime": "missing",
+   "runtimeRequired": true,
+   "runtimePending": true,
+   "evidenceLevel": "none",
+   "evidenceRefs": []
   },
   {
+   "id": "E-03",
    "group": "E. Updates and maintenance",
    "requirement": "Update history available",
    "status": "evidenced",
-   "evidence": "api.py update history"
+   "evidence": "api.py update history",
+   "sourceOk": true,
+   "runtime": "missing",
+   "runtimeRequired": false,
+   "runtimePending": false,
+   "evidenceLevel": "source",
+   "evidenceRefs": []
   },
   {
+   "id": "E-04",
    "group": "E. Updates and maintenance",
    "requirement": "Failed update recovery tested",
    "status": "evidenced",
-   "evidence": "Journal + repair UI implemented; runtime interrupted-update test pending"
+   "evidence": "Journal + repair UI implemented; runtime interrupted-update test pending",
+   "sourceOk": true,
+   "runtime": "missing",
+   "runtimeRequired": true,
+   "runtimePending": true,
+   "evidenceLevel": "source",
+   "evidenceRefs": []
   },
   {
+   "id": "E-05",
    "group": "E. Updates and maintenance",
    "requirement": "Release channels documented",
    "status": "evidenced",
-   "evidence": "ROADMAP.md + Update Centre channel info"
+   "evidence": "ROADMAP.md + Update Centre channel info",
+   "sourceOk": true,
+   "runtime": "missing",
+   "runtimeRequired": false,
+   "runtimePending": false,
+   "evidenceLevel": "source",
+   "evidenceRefs": []
   },
   {
+   "id": "E-06",
    "group": "E. Updates and maintenance",
    "requirement": "Previous release artifacts archived",
    "status": "pending",
-   "evidence": "Requires release archive verification"
+   "evidence": "Requires release archive verification",
+   "sourceOk": null,
+   "runtime": "missing",
+   "runtimeRequired": true,
+   "runtimePending": true,
+   "evidenceLevel": "none",
+   "evidenceRefs": []
   },
   {
+   "id": "E-07",
    "group": "E. Updates and maintenance",
    "requirement": "Support lifecycle documented",
    "status": "evidenced",
-   "evidence": "docs/security/SUPPORTED-RELEASES.md"
+   "evidence": "docs/security/SUPPORTED-RELEASES.md",
+   "sourceOk": true,
+   "runtime": "missing",
+   "runtimeRequired": false,
+   "runtimePending": false,
+   "evidenceLevel": "source",
+   "evidenceRefs": []
   },
   {
+   "id": "E-08",
    "group": "E. Updates and maintenance",
    "requirement": "Backup restoration verified",
    "status": "evidenced",
-   "evidence": "Unit-tested staging/rollback; full restore on built ISO pending"
+   "evidence": "Unit-tested staging/rollback; full restore on built ISO pending",
+   "sourceOk": true,
+   "runtime": "missing",
+   "runtimeRequired": true,
+   "runtimePending": true,
+   "evidenceLevel": "source",
+   "evidenceRefs": []
   },
   {
+   "id": "E-09",
    "group": "E. Updates and maintenance",
    "requirement": "Software inventory recorded",
    "status": "evidenced",
-   "evidence": "SBOM generator wired into build; no built image inventory yet"
+   "evidence": "SBOM generator wired into build; no built image inventory yet",
+   "sourceOk": true,
+   "runtime": "missing",
+   "runtimeRequired": true,
+   "runtimePending": true,
+   "evidenceLevel": "source",
+   "evidenceRefs": []
   },
   {
+   "id": "F-01",
    "group": "F. User experience",
    "requirement": "No misleading placeholder features",
    "status": "evidenced",
-   "evidence": "Unknown/0 distinction + honest errors; full UI audit pending"
+   "evidence": "Unknown/0 distinction + honest errors; full UI audit pending",
+   "sourceOk": true,
+   "runtime": "missing",
+   "runtimeRequired": true,
+   "runtimePending": true,
+   "evidenceLevel": "source",
+   "evidenceRefs": []
   },
   {
+   "id": "F-02",
    "group": "F. User experience",
    "requirement": "Desktop shortcuts function correctly",
    "status": "pending",
-   "evidence": "Runtime .desktop launch test pending"
+   "evidence": "Runtime .desktop launch test pending",
+   "sourceOk": null,
+   "runtime": "missing",
+   "runtimeRequired": true,
+   "runtimePending": true,
+   "evidenceLevel": "none",
+   "evidenceRefs": []
   },
   {
+   "id": "F-03",
    "group": "F. User experience",
    "requirement": "Files operations reliable",
    "status": "evidenced",
-   "evidence": "Incremental large-directory rendering + tests; runtime 50k-item test pending"
+   "evidence": "Incremental large-directory rendering + tests; runtime 50k-item test pending",
+   "sourceOk": true,
+   "runtime": "missing",
+   "runtimeRequired": true,
+   "runtimePending": true,
+   "evidenceLevel": "source",
+   "evidenceRefs": []
   },
   {
+   "id": "F-04",
    "group": "F. User experience",
    "requirement": "Settings reflect actual system state",
    "status": "evidenced",
-   "evidence": "Requested/saved/effective state + reversible revisions"
+   "evidence": "Requested/saved/effective state + reversible revisions",
+   "sourceOk": true,
+   "runtime": "missing",
+   "runtimeRequired": false,
+   "runtimePending": false,
+   "evidenceLevel": "source",
+   "evidenceRefs": []
   },
   {
+   "id": "F-05",
    "group": "F. User experience",
    "requirement": "Store installation and removal verified",
    "status": "pending",
-   "evidence": "Runtime install/remove test pending"
+   "evidence": "Runtime install/remove test pending",
+   "sourceOk": null,
+   "runtime": "missing",
+   "runtimeRequired": true,
+   "runtimePending": true,
+   "evidenceLevel": "none",
+   "evidenceRefs": []
   },
   {
+   "id": "F-06",
    "group": "F. User experience",
    "requirement": "Task Manager accurately reports supported statistics",
    "status": "evidenced",
-   "evidence": "First sample unknown, guest exclusion, iowait idle; runtime comparison pending"
+   "evidence": "First sample unknown, guest exclusion, iowait idle; runtime comparison pending",
+   "sourceOk": true,
+   "runtime": "missing",
+   "runtimeRequired": true,
+   "runtimePending": true,
+   "evidenceLevel": "source",
+   "evidenceRefs": []
   },
   {
+   "id": "F-07",
    "group": "F. User experience",
    "requirement": "Accessibility basics verified",
    "status": "evidenced",
-   "evidence": "Real backend checks + Orca focus bridge; runtime keyboard/screen-reader test pending"
+   "evidence": "Real backend checks + Orca focus bridge; runtime keyboard/screen-reader test pending",
+   "sourceOk": true,
+   "runtime": "missing",
+   "runtimeRequired": true,
+   "runtimePending": true,
+   "evidenceLevel": "source",
+   "evidenceRefs": []
   },
   {
+   "id": "F-08",
    "group": "F. User experience",
    "requirement": "Keyboard navigation verified",
    "status": "pending",
-   "evidence": "Runtime full keyboard traversal test pending"
+   "evidence": "Runtime full keyboard traversal test pending",
+   "sourceOk": null,
+   "runtime": "missing",
+   "runtimeRequired": true,
+   "runtimePending": true,
+   "evidenceLevel": "none",
+   "evidenceRefs": []
   },
   {
+   "id": "F-09",
    "group": "F. User experience",
    "requirement": "Light and dark themes verified",
    "status": "pending",
-   "evidence": "Runtime visual check pending"
+   "evidence": "Runtime visual check pending",
+   "sourceOk": null,
+   "runtime": "missing",
+   "runtimeRequired": true,
+   "runtimePending": true,
+   "evidenceLevel": "none",
+   "evidenceRefs": []
   },
   {
+   "id": "F-10",
    "group": "F. User experience",
    "requirement": "Small-screen layouts verified",
    "status": "pending",
-   "evidence": "Runtime 1366x768 check pending"
+   "evidence": "Runtime 1366x768 check pending",
+   "sourceOk": null,
+   "runtime": "missing",
+   "runtimeRequired": true,
+   "runtimePending": true,
+   "evidenceLevel": "none",
+   "evidenceRefs": []
   },
   {
+   "id": "F-11",
    "group": "F. User experience",
    "requirement": "High-resolution display behavior verified",
    "status": "pending",
-   "evidence": "Runtime HiDPI check pending"
+   "evidence": "Runtime HiDPI check pending",
+   "sourceOk": null,
+   "runtime": "missing",
+   "runtimeRequired": true,
+   "runtimePending": true,
+   "evidenceLevel": "none",
+   "evidenceRefs": []
   },
   {
+   "id": "F-12",
    "group": "F. User experience",
    "requirement": "Known limitations documented",
    "status": "evidenced",
-   "evidence": "KNOWN-ISSUES.md"
+   "evidence": "KNOWN-ISSUES.md",
+   "sourceOk": true,
+   "runtime": "missing",
+   "runtimeRequired": false,
+   "runtimePending": false,
+   "evidenceLevel": "source",
+   "evidenceRefs": []
   }
  ],
- "note": "Pending runtime/installation/hardware checks are not failures; they mean the evidence does not yet exist and the release must be labelled honestly."
+ "note": "Pending runtime/installation/hardware checks are not failures; they mean the evidence does not yet exist and the release must be labelled honestly. Runtime checks are resolved only from valid, fresh evidence records in release/evidence/ (see release/EVIDENCE_SCHEMA.md)."
 }

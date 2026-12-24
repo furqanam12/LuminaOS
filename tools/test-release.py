@@ -101,7 +101,10 @@ class ReleaseTests(unittest.TestCase):
 
         stale_counts = ("389 checks on Windows", "389 local checks", "389 checks passed across",
                         "389 checks across 16", "391 checks", "400 checks on Windows",
-                        "400 local checks", "400 checks passed", "400 checks across")
+                        "400 local checks", "400 checks passed", "400 checks across",
+                        "474 checks on Windows", "474 local checks", "474 checks passed across",
+                        "474 checks across 17", "627 checks on Windows", "627 local checks",
+                        "627 checks passed across", "627 checks across 23")
         for rel in ("README.md", "KNOWN-ISSUES.md", "FINAL_SYSTEM_REPORT.md",
                     "docs/TECHNICAL-DELIVERABLES.md", "release/QA_MATRIX.md",
                     "release/README.md", "release/RELEASE_CHECKLIST.md",
