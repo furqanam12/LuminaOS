@@ -195,6 +195,39 @@ sequence:
         self.assertFalse(changed2)
         self.assertEqual(out2, out)
 
+    def test_calamares_patcher_handles_debian13_column0_exec(self):
+        spec = importlib.util.spec_from_file_location("cal_add", ROOT / "tools" / "calamares-add-cleanup.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        fixture = read("tools/fixtures/calamares-settings-debian-13.0.13.conf")
+        self.assertIn("\n- exec:\n", fixture)
+        out, changed = mod.patch_settings(fixture)
+        self.assertTrue(changed)
+        self.assertNotIn("/n", out)
+        self.assertIn("  - id: lumina-cleanup\n    module: shellprocess\n    config: lumina-cleanup.conf\n", out)
+        cleanup_at = out.index("  - id: lumina-cleanup")
+        self.assertLess(out.index("  - umount\n"), cleanup_at)
+        self.assertLess(cleanup_at, out.index("\n- show:\n", cleanup_at))
+        try:
+            import yaml
+        except ImportError:
+            self.skipTest("PyYAML is not installed; cannot parse the patched settings.conf")
+        doc = yaml.safe_load(out)
+        seq = doc["sequence"]
+        exec_items = [item["exec"] for item in seq if isinstance(item, dict) and "exec" in item]
+        self.assertEqual(len(exec_items), 1)
+        self.assertEqual(exec_items[0][-2:],
+                         ["umount", {"id": "lumina-cleanup", "module": "shellprocess",
+                                     "config": "lumina-cleanup.conf"}])
+        self.assertEqual([item["show"] for item in seq if isinstance(item, dict) and "show" in item],
+                         [["welcome", "locale", "keyboard", "partition", "users", "summary"], ["finished"]])
+        self.assertEqual(doc["branding"], "debian")
+        out2, changed2 = mod.patch_settings(out)
+        self.assertFalse(changed2)
+        self.assertEqual(out2, out)
+        with self.assertRaises(SystemExit):
+            mod.patch_settings("sequence:\n  show:\n    - welcome\n")
+
 
 class PolkitPrivilegeTests(unittest.TestCase):
     def test_polkit_rules_do_not_grant_manage_units(self):

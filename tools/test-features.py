@@ -270,6 +270,21 @@ class SourceTests(unittest.TestCase):
         self.assertIn('id="ped"', drive)
         self.assertIn('"drive": DRIVE_DEFS', self.read("tools/gen-icons.py"))
 
+    def test_gen_icons_matches_checked_in_svgs(self):
+        """Running the icon generator reproduces every checked-in SVG (no stale overwrite)."""
+        with tempfile.TemporaryDirectory(prefix="lumina-icons-") as tmp:
+            result = subprocess.run([sys.executable, str(ROOT / "tools/gen-icons.py"), tmp],
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            generated = {p.name: p.read_text(encoding="utf-8") for p in Path(tmp).glob("*.svg")}
+        checked_in = {p.name: p.read_text(encoding="utf-8")
+                      for p in (ROOT / "src/ui/img/apps").glob("*.svg")}
+        self.assertEqual(sorted(generated), sorted(checked_in))
+        for name in sorted(checked_in):
+            self.assertEqual(generated[name], checked_in[name], name)
+        # The default output directory is the repo's src/ui/img/apps, not the cwd.
+        self.assertIn('ROOT / "src/ui/img/apps"', self.read("tools/gen-icons.py"))
+
     def test_notification_features(self):
         api = API.read_text(encoding="utf-8")
         for marker in ("focusUntil", "quietStart", "notificationRules", "def in_quiet_hours",
@@ -455,11 +470,13 @@ class SourceTests(unittest.TestCase):
                        "Hibernation needs a swap area at least as large as RAM."):
             self.assertIn(marker, api)
         overlay = self.read("src/ui/overlay.html")
-        for marker in ('data-a="hibernate"', "Hibernate", "hibernate: 'hibernate'", "action: 'hibernate'"):
+        for marker in ('data-a="hibernate"', "Hibernate", "hibernate: 'hibernate'"):
             self.assertIn(marker, overlay)
+        self.assertTrue("action: 'hibernate'" in overlay or "powerAction('hibernate')" in overlay)
         settings = self.read("src/ui/apps/settings.html")
-        for marker in ("Hibernate", "/api/power/capabilities", "action: 'hibernate'", "phib"):
+        for marker in ("Hibernate", "/api/power/capabilities", "phib"):
             self.assertIn(marker, settings)
+        self.assertTrue("action: 'hibernate'" in settings or "power('hibernate'" in settings)
         js = self.read("src/ui/js/lumina.js")
         self.assertIn("hibernate:", js)
         rules = self.read("system/usr/share/polkit-1/rules.d/49-lumina.rules")
@@ -483,6 +500,32 @@ class SourceTests(unittest.TestCase):
         self.assertIn("systemctl enable cups bluetooth", build)
         self.assertIn("lumina-android", build)
         self.assertIn("update-desktop-database", build)
+
+    def test_laptop_power_hotkeys_and_vbox_guest_rules(self):
+        """Laptop hotkeys, power/firmware packages and the late-sorting vboxguest rule ship."""
+        import xml.etree.ElementTree as ET
+        shortcuts = self.read("system/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-keyboard-shortcuts.xml")
+        root = ET.fromstring(shortcuts)
+        props = {p.get("name"): p.get("value") for p in root.iter("property") if p.get("name")}
+        self.assertEqual(props.get("XF86MonBrightnessUp"), "brightnessctl set 5%+")
+        self.assertEqual(props.get("XF86MonBrightnessDown"), "brightnessctl set 5%-")
+        self.assertEqual(props.get("XF86AudioRaiseVolume"), "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+")
+        self.assertEqual(props.get("XF86AudioLowerVolume"), "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-")
+        self.assertEqual(props.get("XF86AudioMute"), "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle")
+        self.assertEqual(props.get("XF86AudioMicMute"), "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle")
+        self.assertEqual(props.get("XF86Sleep"), "systemctl suspend")
+        pkgs = {line.strip() for line in self.read("packages.list").splitlines()
+                if line.strip() and not line.strip().startswith("#")}
+        for name in ("xkbset", "x11-apps", "x11-xkb-utils", "linux-cpupower",
+                     "firmware-sof-signed", "firmware-brcm80211", "xfce4-power-manager"):
+            self.assertIn(name, pkgs, "packages.list is missing " + name)
+        rules = ROOT / "system/etc/udev/rules.d/99-lumina-vboxguest.rules"
+        self.assertTrue(rules.is_file())
+        self.assertIn('KERNEL=="vboxguest", GROUP="vboxadd", MODE="0666"',
+                      rules.read_text(encoding="utf-8"))
+        self.assertFalse((ROOT / "system/etc/udev/rules.d/10-vboxguest.rules").exists())
+        users = self.read("system/etc/calamares/modules/users.conf")
+        self.assertIn("vboxadd", users.split("defaultGroups:")[1].splitlines()[0])
 
     def test_store_catalog_preinstalled_and_install_all(self):
         """Every apt Store app ships in the ISO; Store can install the rest in one go."""

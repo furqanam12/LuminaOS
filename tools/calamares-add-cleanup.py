@@ -7,11 +7,18 @@ Pure stdlib text manipulation (Calamares settings.conf is simple YAML). Adds:
     module: shellprocess
     config: lumina-cleanup.conf
 
-to the end of the `exec:` sequence (which is usually indented under
-`sequence:`). Idempotent.
+to the end of the `exec:` sequence. Handles both the indented mapping form
+(`  exec:` under `sequence:`) and the column-0 sequence-item form shipped by
+Debian 13's calamares-settings-debian (`- exec:` with `  - partition` items).
+Idempotent; exits non-zero when no exec sequence can be found instead of
+writing a broken file.
 """
 import re
 import sys
+
+
+def _indent_of(raw):
+    return len(raw) - len(raw.lstrip(" \t"))
 
 
 def patch_settings(text):
@@ -21,45 +28,53 @@ def patch_settings(text):
     start = None
     exec_indent = 0
     for i, line in enumerate(lines):
-        m = re.match(r"^(\s*)exec\s*:\s*(#.*)?$", line.rstrip("\n"))
+        stripped = line.rstrip("\r\n")
+        m = re.match(r"^(\s*)exec\s*:\s*(#.*)?$", stripped)
+        if not m:
+            m = re.match(r"^(\s*)-\s+exec\s*:\s*(#.*)?$", stripped)
         if m:
             start = i
             exec_indent = len(m.group(1))
             break
     if start is None:
-        if re.search(r"^\s*exec\s*:", text, re.M):
-            raise SystemExit("Unsupported inline exec: syntax in settings.conf")
-        addition = "\nexec:/n  - id: lumina-cleanup\n    module: shellprocess\n    config: lumina-cleanup.conf\n"
-        return text + addition, True
-
-    def indent_of(raw):
-        return len(raw) - len(raw.lstrip(" \t"))
+        if re.search(r"^\s*(?:-\s+)?exec\s*:", text, re.M):
+            raise SystemExit("calamares-add-cleanup: unsupported inline exec: syntax in settings.conf")
+        raise SystemExit("calamares-add-cleanup: no exec: sequence found in settings.conf")
 
     # End of the exec list: next non-empty, non-comment line whose indentation
-    # is <= exec_indent (a sibling key such as `branding:`) or EOF.
+    # is <= exec_indent (a sibling key such as `branding:` or the next
+    # sequence item `- show:`) or EOF.
     end = len(lines)
     for j in range(start + 1, len(lines)):
-        raw = lines[j].rstrip("\n")
+        raw = lines[j].rstrip("\r\n")
         if not raw.strip() or raw.lstrip().startswith("#"):
             continue
-        if indent_of(raw) <= exec_indent:
+        if _indent_of(raw) <= exec_indent:
             end = j
             break
 
-    # Detect indentation used by existing list items (default exec indent + 2).
+    # Detect indentation used by existing list items (default exec indent + 2)
+    # and the last content line of the block (the end of the last item, which
+    # may be a multi-line mapping).
     item_indent = " " * (exec_indent + 2)
+    last_item = None
     for k in range(start + 1, end):
-        m = re.match(r"^(\s*)-\s", lines[k])
-        if m:
+        raw = lines[k].rstrip("\r\n")
+        if not raw.strip() or raw.lstrip().startswith("#"):
+            continue
+        m = re.match(r"^(\s*)-\s", raw)
+        if m and last_item is None:
             item_indent = m.group(1)
-            break
+        last_item = k
+    if last_item is None:
+        raise SystemExit("calamares-add-cleanup: exec: sequence is empty in settings.conf")
+
     block = (f"{item_indent}- id: lumina-cleanup\n"
              f"{item_indent}  module: shellprocess\n"
              f"{item_indent}  config: lumina-cleanup.conf\n")
-    insert_at = end
-    while insert_at > start + 1 and not lines[insert_at - 1].strip():
-        insert_at -= 1
-    lines.insert(insert_at, block)
+    if not lines[last_item].endswith("\n"):
+        lines[last_item] += "\n"
+    lines.insert(last_item + 1, block)
     return "".join(lines), True
 
 
@@ -69,8 +84,8 @@ def main():
         with open(path, encoding="utf-8") as f:
             text = f.read()
     except OSError as e:
-        print("calamares-add-cleanup: %s not readable (%s); skipping" % (path, e))
-        return 0
+        print("calamares-add-cleanup: %s not readable (%s)" % (path, e), file=sys.stderr)
+        return 1
     new_text, changed = patch_settings(text)
     if changed:
         with open(path, "w", encoding="utf-8") as f:

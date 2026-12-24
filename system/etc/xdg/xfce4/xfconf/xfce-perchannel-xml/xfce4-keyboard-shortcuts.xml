@@ -21,6 +21,13 @@
       <property name="&lt;Super&gt;p" type="string" value="lumina-ctl perf"/>
       <property name="&lt;Primary&gt;&lt;Alt&gt;Delete" type="string" value="lumina-ctl power"/>
       <property name="XF86PowerOff" type="string" value="lumina-ctl power"/>
+      <property name="XF86MonBrightnessUp" type="string" value="brightnessctl set 5%+"/>
+      <property name="XF86MonBrightnessDown" type="string" value="brightnessctl set 5%-"/>
+      <property name="XF86AudioRaiseVolume" type="string" value="wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%+"/>
+      <property name="XF86AudioLowerVolume" type="string" value="wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"/>
+      <property name="XF86AudioMute" type="string" value="wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"/>
+      <property name="XF86AudioMicMute" type="string" value="wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"/>
+      <property name="XF86Sleep" type="string" value="systemctl suspend"/>
       <property name="override" type="bool" value="true"/>
     </property>
   </property>

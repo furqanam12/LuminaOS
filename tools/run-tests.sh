@@ -36,23 +36,30 @@ echo "==> Python syntax"
 "$PY" -m py_compile src/lib/lumina/api.py src/lib/lumina/ops.py src/lib/lumina/ai_service.py \
   src/lib/lumina/backup.py src/lib/lumina/privacy.py src/lib/lumina/live_policy.py \
   src/lib/lumina/lifecycle.py src/lib/lumina/display_backend.py src/lib/lumina/luminabench.py \
-  src/bin/lumina-shell src/bin/lumina-app \
+  src/bin/lumina-shell src/bin/lumina-app src/libexec/lumina-ai-service \
   tools/validate-guest.py tools/benchmark-performance.py tools/calamares-add-cleanup.py \
   tools/luminabench.py tools/build-manifest.py tools/verify-installed-system.py tools/test-journeys.py tools/endurance.py tools/release-gate.py src/lib/lumina/rescue.py src/lib/lumina/updates.py src/lib/lumina/catalog.py src/lib/lumina/spaces.py src/lib/lumina/lens.py src/lib/lumina/data_saver.py src/lib/lumina/i18n.py
 
 echo "==> Shell syntax"
 bash -n build.sh
+bash -n packaging/build-packages.sh
 bash -n tools/build-release.sh
+bash -n tools/build-repo.sh
+bash -n tools/gen-brand.sh
 bash -n tools/sign-iso.sh
+bash -n tools/verify-release.sh
 bash -n tools/run-tests.sh
 sh -n src/bin/lumina-ctl
 sh -n src/bin/lumina-session
 sh -n src/bin/lumina-install
+sh -n src/bin/lumina-android
 sh -n src/libexec/lumina-pkg
+sh -n src/libexec/lumina-live-cleanup
 sh -n src/bin/lumina-snapshot
 sh -n system/usr/lib/live/config/2000-lumina
 sh -n system/etc/grub.d/45_lumina_recovery
 sh -n system/usr/libexec/lumina/lumina-autologin
+sh -n system/usr/libexec/lumina/lumina-display-setup
 sh -n system/usr/libexec/lumina/lumina-vbox-setup
 
 echo "==> JavaScript syntax"

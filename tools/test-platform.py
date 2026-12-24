@@ -375,8 +375,11 @@ class OpsTests(unittest.TestCase):
         self.assertNotIn("api_key", op["params"])
         self.assertNotIn("password", op["params"])
         self.assertEqual(op["params"]["src"], "/a")
-        time.sleep(0.05)
+        deadline = time.time() + 3
         rec = self.mgr.get(op["id"])
+        while time.time() < deadline and (not rec or rec.get("progress") != 10.0):
+            time.sleep(0.01)
+            rec = self.mgr.get(op["id"])
         self.assertEqual(rec["status"], "running")
         self.assertEqual(rec["progress"], 10.0)
         self.assertFalse(rec["indeterminate"])
@@ -406,7 +409,11 @@ class OpsTests(unittest.TestCase):
 
         op = self.mgr.start("maintenance", "restore", "Restoring", runner=runner, can_cancel=True)
         started.wait(2)
-        time.sleep(0.05)
+        deadline = time.time() + 3
+        rec = self.mgr.get(op["id"])
+        while time.time() < deadline and (not rec or rec.get("canCancel")):
+            time.sleep(0.01)
+            rec = self.mgr.get(op["id"])
         res = self.mgr.cancel(op["id"])
         self.assertFalse(res["ok"])
         self.assertIn("cannot stop safely", res["error"])

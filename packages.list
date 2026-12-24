@@ -162,6 +162,8 @@ firmware-linux-nonfree
 firmware-iwlwifi
 firmware-realtek
 firmware-atheros
+firmware-sof-signed
+firmware-brcm80211
 intel-microcode
 amd64-microcode
 # Windows applications work out of the box (Wine + binfmt for double-click)
@@ -182,5 +184,12 @@ tesseract-ocr
 tesseract-ocr-eng
 tesseract-ocr-urd
 
-# Accessibility: sticky keys (xkbset)
+# Power management: laptop battery/AC events and CPU frequency profiles
+xfce4-power-manager
+linux-cpupower
+
+# Accessibility: sticky keys (xkbset), keyboard layout tools (x11-xkb-utils)
+# and the screen magnifier (xmag from x11-apps)
 x11-xkb-utils
+xkbset
+x11-apps

@@ -114,6 +114,7 @@ class PackagingContracts(unittest.TestCase):
         conf = (ROOT / "system/etc/calamares/modules/users.conf").read_text(encoding="utf-8")
         self.assertIn("doAutologin: false", conf)
         self.assertIn("sudoersGroup: sudo", conf)
+        self.assertIn("vboxadd", conf)
         build = (ROOT / "build.sh").read_text(encoding="utf-8")
         self.assertIn("users.conf", build)
         self.assertIn("lumina-cleanup.conf", build)
