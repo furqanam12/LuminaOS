@@ -99,7 +99,7 @@
 <script>
 const L = Lumina, $ = (s) => document.getElementById(s);
 const tr = (k, en, vars) => L.tr(k, en, vars);
-let apps = [], appsById = {}, windows = [], launching = {}, overlayMode = null, nCount = 0;
+let apps = [], appsById = {}, windows = [], launching = {}, overlayMode = null, nCount = 0, dockH = 0, menuOpen = false;
 $('bell').insertAdjacentHTML('afterbegin', L.icon('bell'));
 
 function sysItems() {
@@ -273,14 +273,21 @@ function ctx(e, it) {
     if (ws.length) items.push({ label: ws.length > 1 ? tr('common.close_all_windows', 'Close all windows') : tr('common.close_window', 'Close window'), icon: 'x', danger: true,
       action: () => ws.forEach(w => L.post('/api/window', { xid: w.xid, action: 'close' })) });
   }
-  const r = e.currentTarget.getBoundingClientRect();
-  const m = L.menu(r.left + r.width / 2 - 100, r.top - 12, items, () => setTimeout(() => L.hit(), 20));
-  m.setAttribute('data-hit', ''); m.style.transformOrigin = 'bottom center';
-  const mr = m.getBoundingClientRect();
-  // The dock window is only 340px tall: clamp the menu inside it so a long
-  // window list is never clipped at the top edge.
-  m.style.top = Math.max(6, Math.min(r.top - mr.height - 14, innerHeight - mr.height - 6)) + 'px';
-  L.hit();
+  const target = e.currentTarget;
+  const openMenu = () => {
+    const r = target.getBoundingClientRect();
+    const m = L.menu(r.left + r.width / 2 - 100, r.top - 12, items, () => { menuOpen = false; syncDockHeight(); setTimeout(() => L.hit(), 20); });
+    m.setAttribute('data-hit', ''); m.style.transformOrigin = 'bottom center';
+    const mr = m.getBoundingClientRect();
+    // The dock window is only 340px tall: clamp the menu inside it so a long
+    // window list is never clipped at the top edge.
+    m.style.top = Math.max(6, Math.min(r.top - mr.height - 14, innerHeight - mr.height - 6)) + 'px';
+    L.hit();
+  };
+  // The window is pill-sized while magnification is off; grow it to 340px
+  // first so the menu is never clipped, then position it after the resize.
+  if (dockH < 340) { menuOpen = true; syncDockHeight(true); setTimeout(openMenu, 90); }
+  else openMenu();
 }
 
 /* macOS-style magnification.
@@ -290,6 +297,17 @@ function ctx(e, it) {
    hit-testing is published on a short debounce rather than every frame. */
 let mx = null, magnifyFrame = null, glassTimer = null, centers = [], baseS = 44, lastGeomKey = '';
 function magnifyEnabled() { return L.settings.dockMagnify !== false && (L.motionOn ? L.motionOn() : !L.settings.reduceMotion); }
+/* With magnification off the dock window only needs room for the pill and
+   its tooltip (~140-190px) instead of the full 340px, so Xorg blends far
+   fewer transparent pixels on every hover repaint.  It grows back to 340px
+   whenever magnification is on or a context menu is open. */
+function desiredDockH() { return magnifyEnabled() ? 340 : Math.max(140, Math.round(baseS * 2) + 60); }
+function syncDockHeight(force) {
+  const want = menuOpen ? 340 : desiredDockH();
+  if (!force && want === dockH) return;
+  dockH = want;
+  L.native('dockh', { h: want });
+}
 function measureIcons() {
   centers = [...$('dock').children].filter(el => el.classList.contains('it')).map(el => {
     const r = el.getBoundingClientRect();
@@ -384,6 +402,7 @@ function applySize() {
   const sc = Math.max(0.8, Math.min(1.5, (Number(L.settings.uiScale) || 100) / 100));
   baseS = Math.round((L.settings.dockSize || 44) * sc);
   document.documentElement.style.setProperty('--s', baseS + 'px');
+  syncDockHeight();
   setTimeout(updateGlass, 50); requestAnimationFrame(() => { fitDock(); measureIcons(); });
 }
 L.on('windows', ws => { windows = ws || []; build(); });
@@ -396,7 +415,7 @@ L.on('notifications-changed', loadNotifs);
 // The shell lifts its boot curtain, then asks the dock to rise into place.
 L.on('reveal', () => { const d = $('dock'); if (d) { d.style.animation = 'none'; void d.offsetWidth; d.style.animation = ''; } });
 L.on('geom', () => {
-  const g = L.geom || {}, k = [g.x, g.y, g.w, g.h].join(',');
+  const g = L.geom || {}, k = [g.x, g.y, g.w, g.h, g.dockH].join(',');
   if (k === lastGeomKey) return;
   lastGeomKey = k; setTimeout(updateGlass, 50);
 });

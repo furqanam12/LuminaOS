@@ -74,7 +74,7 @@
 <script>
 const L = Lumina, $ = (s) => document.getElementById(s), I = L.icon;
 const tr = (k, en, vars) => L.tr(k, en, vars);
-let closingEl = null, HOMEDIR = '', apps = [], byId = {}, mode = null, hideT = null, closeSeq = 0, dockRects = [], windows = [], ws = { count: 4, active: 0 }, sys = {}, net = null, audio = null, tvToken = 0, allListDirty = true, lastGeomKey = '';
+let closingEl = null, HOMEDIR = '', apps = [], byId = {}, mode = null, hideT = null, closeSeq = 0, dockRects = [], windows = [], ws = { count: 4, active: 0 }, sys = {}, net = null, audio = null, tvToken = 0, tvSig = '', allListDirty = true, lastGeomKey = '';
 const POPUPS = ['start', 'cc', 'notifications', 'search', 'command', 'menu'];
 const SETTINGS_PAGES = [
   ['system', 'system', 'monitor', 'System'], ['display', 'display', 'monitor', 'Display'], ['sound', 'sound', 'volume', 'Sound'], ['notifications', 'notifications', 'bell', 'Notifications'],
@@ -744,6 +744,7 @@ $('lpq').onkeydown = (e) => { if (e.key === 'Enter') { const f = $('lpgrid').que
 async function renderTaskview() {
   const [wl, w] = await Promise.all([L.get('/api/windows'), L.get('/api/workspaces')]);
   ws = w; windows = wl;
+  tvSig = JSON.stringify(wl.map(x => [x.xid, x.title, x.minimized, x.active, x.workspace, x.geom]));
   const cur = wl.filter(x => x.workspace === w.active || x.workspace < 0);
   const box = $('tvwins');
   const prev = new Map([...box.querySelectorAll('.tw')].map(el => [el.dataset.xid, el.getBoundingClientRect()]));
@@ -752,7 +753,7 @@ async function renderTaskview() {
     const d = document.createElement('div'); d.className = 'tw'; d.dataset.xid = String(x.xid); d.style.animationDelay = i * 40 + 'ms';
     const icon = x.appId ? L.appIcon(byId[x.appId] || x.appId) : x.icon;
     d.innerHTML = `<div class="h"><img src="${icon}" onerror="Lumina.imgFail(this,'img/app-generic.svg')"><span>${L.esc(x.title)}</span><button class="x" type="button" aria-label="${L.esc(tr('tv.close_window', 'Close window'))}">${I('x')}</button></div>
-      <div class="th">${x.minimized ? `<img class="big" src="${icon}">` : `<img class="shot" src="${L.tokenUrl('/api/winthumb?xid=' + x.xid + '&w=520&t=' + tvToken)}" onerror="this.className='big';this.src='${L.esc(icon)}'">`}</div>`;
+      <div class="th">${x.minimized ? `<img class="big" src="${icon}">` : `<img class="shot" src="${L.tokenUrl('/api/winthumb?xid=' + x.xid + '&w=520&g=' + encodeURIComponent(x.geom || '') + '&t=' + tvToken)}" onerror="this.className='big';this.src='${L.esc(icon)}'">`}</div>`;
     d.onclick = (e) => { if (e.target.closest('.x')) return; close(); L.post('/api/window', { xid: x.xid, action: 'activate' }); };
     d.querySelector('.x').onclick = (e) => { e.stopPropagation(); L.post('/api/window', { xid: x.xid, action: 'close' }); d.classList.add('out'); setTimeout(() => d.remove(), 220); };
     box.appendChild(d);
@@ -809,7 +810,15 @@ L.on('ui', m => {
   else if (c === 'menu') open('menu', m);
   else if (c === 'close') close();
 });
-L.on('windows', w => { windows = w; if (mode === 'taskview') renderTaskview(); });
+L.on('windows', w => {
+  windows = w;
+  if (mode !== 'taskview') return;
+  // The shell pushes the window list every 150ms while task view is open;
+  // only rebuild the cards when something visible actually changed.
+  const sig = JSON.stringify((w || []).map(x => [x.xid, x.title, x.minimized, x.active, x.workspace, x.geom]));
+  if (sig === tvSig) return;
+  tvSig = sig; renderTaskview();
+});
 L.on('apps-changed', () => setTimeout(loadApps, 400));
 L.on('audio', a => { audio = a; if (mode === 'cc') setAudio(a); });
 L.on('notifications-changed', () => { if (mode === 'notifications' && !activityOpen) renderNotifs(); });

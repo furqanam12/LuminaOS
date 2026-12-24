@@ -59,7 +59,7 @@ function render() {
     const icon = w.appId ? L.appIcon(w.appId) : (w.icon || '/ui/img/app-generic.svg');
     const shot = w.minimized
       ? `<img class="big" src="${L.esc(icon)}">`
-      : `<img class="shot" src="${L.tokenUrl('/api/winthumb?xid=' + w.xid + '&w=520&t=' + tvToken)}" onerror="this.className='big';this.src='${L.esc(icon)}'">`;
+      : `<img class="shot" src="${L.tokenUrl('/api/winthumb?xid=' + w.xid + '&w=520&g=' + encodeURIComponent(w.geom || '') + '&t=' + tvToken)}" onerror="this.className='big';this.src='${L.esc(icon)}'">`;
     return `<div class="tw" data-i="${i}" data-xid="${w.xid}" style="animation-delay:${Math.min(i, 6) * 20}ms">
       <div class="h"><img src="${L.esc(icon)}" onerror="Lumina.imgFail(this,'img/app-generic.svg')"><span>${L.esc(w.title || w.app || tr('common.window', 'Window'))}</span>
       <button class="x" type="button" data-x="${i}" title="${L.esc(tr('close', 'Close'))}" aria-label="${L.esc(tr('tv.close_window', 'Close window'))}">${L.icon('x')}</button></div>
@@ -92,7 +92,7 @@ L.on('i18n', () => { winsSig = ''; render(); });
 L.on('windows', ws => {
   if (Date.now() - closeAt > 500) closing = false;
   wins = ws || [];
-  const sig = JSON.stringify(wins.map(w => [w.xid, w.title, w.minimized, w.active]));
+  const sig = JSON.stringify(wins.map(w => [w.xid, w.title, w.minimized, w.active, w.geom]));
   if (sig === winsSig) return;
   winsSig = sig; render();
 });

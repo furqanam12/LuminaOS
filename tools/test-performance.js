@@ -414,6 +414,23 @@ test('dock ignores repeated geometry events and refreshes on change', DOCK, "L.o
   assert.equal(env.timers.withDelay(50).length, 1);
 });
 
+test('dock window shrinks to pill height when magnification is off', DOCK, 'function desiredDockH()', () => {
+  const env = fixtureDock(), posts = [];
+  env.context.webkit = { messageHandlers: { lumina: { postMessage: s => posts.push(JSON.parse(s)) } } };
+  env.eval('baseS = 44; dockH = 340');
+  assert.equal(env.eval('desiredDockH()'), 340);
+  env.L.settings.dockMagnify = false;
+  assert.equal(env.eval('desiredDockH()'), 148);
+  env.eval('syncDockHeight()');
+  assert.deepEqual(posts.pop(), { cmd: 'dockh', h: 148 });
+  env.eval('syncDockHeight()');
+  assert.equal(posts.length, 0, 'unchanged height is not re-sent');
+  env.eval('menuOpen = true; syncDockHeight()');
+  assert.deepEqual(posts.pop(), { cmd: 'dockh', h: 340 });
+  env.eval('menuOpen = false; syncDockHeight()');
+  assert.deepEqual(posts.pop(), { cmd: 'dockh', h: 148 });
+});
+
 test('dock coalesces 100 mousemoves into exactly one animation frame using latest position', DOCK, "addEventListener('mousemove'", () => {
   const env = fixtureDock(), dock = env.elements.get('dock');
   // Isolate the magnification phase; full-frame ordering is checked separately.

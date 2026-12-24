@@ -784,6 +784,7 @@ class Shell:
         self._toast_ready = False
         self._last_audio = None
         self._last_bri = None
+        self._dock_h = 340
         self._chrome_visible = True
         self.layout()
         # With the startup lock the top bar and dock must stay unmapped: the
@@ -960,6 +961,7 @@ class Shell:
         if getattr(self, "_revealed", False):
             return False
         self._revealed = True
+        self._revealed_at = time.monotonic()
         self._make_chrome()
         # The startup lock owns the screen; revealing the top bar and dock
         # while it is open would map them above the full-screen lock layer.
@@ -998,6 +1000,11 @@ class Shell:
         # H-400 -- exactly the middle of a 1280x800 display, which showed up as
         # a hard horizontal seam across every window.  The JS message still
         # wakes a view that missed its first paint.
+        # Self-heal only around the boot handoff: once the chrome has been
+        # revealed and settled, geometry changes are pushed by layout() and
+        # the 1.2s wake-up stops instead of running for the whole session.
+        if getattr(self, "_revealed", False) and time.monotonic() - getattr(self, "_revealed_at", 0) > 8.0:
+            return False
         for w in (self.desktop, self.topbar, self.dock, self.toasts, self.overlay):
             if w is None:
                 continue
@@ -1010,7 +1017,7 @@ class Shell:
                 w.send("geom", self.geo)
             except Exception:
                 pass
-        return True  # keep the views alive/painting for the whole session
+        return True
 
     def apply_initial(self):
         s = api.get_settings()
@@ -1037,7 +1044,7 @@ class Shell:
         # Files window made it obvious).  lumina-session forces
         # show_dock_shadow=false for old profiles too; the dock's glass look is
         # drawn in CSS.
-        DH = 340  # dock window height (room for magnification, labels and menus; input-shaped)
+        DH = getattr(self, "_dock_h", 340)  # dock window height (340 with magnification/menus, pill-sized otherwise)
         DOCK_STRUT = 76
         self.desktop.move(x, y); self.desktop.resize(W, H); self.desktop.set_size_request(W, H)
         if self.topbar is not None:
@@ -1065,6 +1072,32 @@ class Shell:
             if w is not None:
                 w.send("geom", self.geo)
         return False
+
+    def _set_dock_height(self, h):
+        """Resize the dock window between pill height and the full 340px.
+
+        With magnification off the dock only needs room for the pill and its
+        tooltip; a 340px-tall transparent window made Xorg blend ~3x more
+        pixels on every hover repaint.  The page asks for 340 while a context
+        menu is open and whenever magnification is enabled.
+        """
+        try:
+            h = max(100, min(340, int(h)))
+        except (TypeError, ValueError):
+            return
+        if self.dock is None or h == getattr(self, "_dock_h", 340):
+            return
+        self._dock_h = h
+        x, y, W, H = self.geom()
+        self.dock.move(x, y + H - h)
+        self.dock.set_size_request(W, h)
+        self.dock.resize(W, h)
+        if getattr(self, "geo", None):
+            self.geo["dockH"] = h
+        try:
+            self.dock.send("geom", self.geo)
+        except Exception:
+            pass
 
     def _set_strut(self, gw, vals):
         """Set _NET_WM_STRUT(_PARTIAL) without spawning xprop.
@@ -1111,6 +1144,8 @@ class Shell:
             except Exception:
                 self._toast_count = 0
             self._sync_toasts()
+        elif cmd == "dockh":
+            self._set_dock_height(m.get("h"))
         elif cmd == "booted":
             self.booted()
         elif cmd == "boot-lifted":
@@ -1468,8 +1503,13 @@ class Shell:
                 continue
             a = self._app_for(w)
             ws = w.get_workspace()
+            try:
+                gx, gy, gw, gh = w.get_geometry()
+            except Exception:
+                gx = gy = gw = gh = 0
             res.append({
                 "xid": w.get_xid(), "title": w.get_name(), "appId": a["id"] if a else None,
+                "geom": "%d,%d,%d,%d" % (gx, gy, gw, gh),
                 "app": a["name"] if a else (w.get_class_group_name() or w.get_name()),
                 "icon": ("/api/icon?name=" + a["icon"]) if a and a["icon"] else "/api/winicon?xid=%d" % w.get_xid(),
                 "active": active is not None and active.get_xid() == w.get_xid(),

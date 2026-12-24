@@ -50,7 +50,7 @@ body { color: var(--fg); }
 .ri2 b { display: block; font-weight: 500; font-size: calc(12.5px * var(--ui-scale, 1)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ri2 small { color: var(--fg-3); font-size: calc(11px * var(--ui-scale, 1)); }
 .alist .letter { font-size: calc(12px * var(--ui-scale, 1)); font-weight: 600; color: var(--accent-solid, var(--accent)); margin: 12px 8px 4px; }
-.alist .ai { display: flex; align-items: center; gap: 12px; height: calc(40px * var(--ui-scale, 1)); padding: 0 10px; border-radius: 8px; transition: background var(--t-fast); }
+.alist .ai { display: flex; align-items: center; gap: 12px; height: calc(40px * var(--ui-scale, 1)); padding: 0 10px; border-radius: 8px; transition: background var(--t-fast); content-visibility: auto; contain-intrinsic-size: auto calc(40px * var(--ui-scale, 1)); }
 .alist .ai:hover, .sres .ai.sel { background: var(--hover); }
 .alist .ai img { width: 26px; height: 26px; object-fit: contain; }
 #start .foot { height: calc(62px * var(--ui-scale, 1)); display: flex; align-items: center; padding: 0 22px 0 18px; gap: 10px; border-top: 1px solid var(--line);

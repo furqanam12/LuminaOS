@@ -338,6 +338,7 @@ class ShellHotPathTests(unittest.TestCase):
         self.assertIn("change_property", strut)
         self.assertIn("_NET_WM_STRUT_PARTIAL", strut)
         self.assertIn("for delay in (80, 400):", shell)
+        self.assertIn('if getattr(self, "_revealed", False) and time.monotonic() - getattr(self, "_revealed_at", 0) > 8.0:', nudge)
 
     def test_overlay_lazy_all_apps_independent_cc_tiles_and_thumbnail_session(self):
         overlay = self.read("src/ui/overlay.html")
@@ -352,6 +353,9 @@ class ShellHotPathTests(unittest.TestCase):
         self.assertIn("e.addEventListener('transitionend', onEnd)", overlay)
         self.assertIn("hideT = setTimeout(finish, 140);", overlay)
         self.assertIn("if (k === lastGeomKey) return;", overlay)
+        self.assertIn("tvSig", overlay)
+        self.assertIn("encodeURIComponent(x.geom || '')", overlay)
+        self.assertIn("content-visibility: auto", self.read("src/ui/css/overlay.css"))
 
     def test_desktop_widgets_refresh_less_and_skip_unchanged_writes(self):
         desktop = self.read("src/ui/desktop.html")
@@ -368,7 +372,15 @@ class ShellHotPathTests(unittest.TestCase):
         self.assertIn("if (mx != null && magnifyEnabled()) { scheduleGlass(); return; }", dock)
         self.assertIn("if (k === lastGeomKey) return;", dock)
         self.assertIn("updateGlass(); }, 200);", dock)
-        self.assertIn('<body data-blur-scale="0.5">', self.read("src/ui/topbar.html"))
+        self.assertIn("function desiredDockH()", dock)
+        self.assertIn("function syncDockHeight(force)", dock)
+        self.assertIn("L.native('dockh', { h: want });", dock)
+        self.assertIn("if (dockH < 340) { menuOpen = true; syncDockHeight(true); setTimeout(openMenu, 90); }", dock)
+        shell = self.read("src/bin/lumina-shell")
+        self.assertIn("def _set_dock_height(self, h):", shell)
+        self.assertIn('elif cmd == "dockh":', shell)
+        self.assertIn('DH = getattr(self, "_dock_h", 340)', shell)
+        self.assertIn('<body data-blur-scale="0.25">', self.read("src/ui/topbar.html"))
         js = self.read("src/ui/js/lumina.js")
         self.assertIn("const bs = Number((document.body && document.body.dataset && document.body.dataset.blurScale) || 1);", js)
 
@@ -376,6 +388,8 @@ class ShellHotPathTests(unittest.TestCase):
         task = self.read("src/ui/taskview.html")
         self.assertIn("tvToken = Date.now();", task)
         self.assertIn("&t=' + tvToken", task)
+        self.assertIn("encodeURIComponent(w.geom || '')", task)
+        self.assertIn("w.geom]", task)
         self.assertNotIn("t=' + Date.now()", task)
         toasts = self.read("src/ui/toasts.html")
         self.assertIn("seenNotifs", toasts)
@@ -385,6 +399,13 @@ class ShellHotPathTests(unittest.TestCase):
         self.assertIn("if (lastBar[id] === s) return;", perf)
         api = self.read("src/lib/lumina/api.py")
         self.assertIn("def hook(self, fn):", api)
+        self.assertIn('g = str(q.get("g", ""))[:40]', api)
+        self.assertIn("key = (xid, w, g)", api)
+        self.assertIn("if cached and now - cached[0] < 5.0:", api)
+        self.assertIn('if action == "close":', api)
+        self.assertIn("_WINTHUMB_CACHE.pop(k, None)", api)
+        shell = self.read("src/bin/lumina-shell")
+        self.assertIn('"geom": "%d,%d,%d,%d" % (gx, gy, gw, gh),', shell)
 
 
 class StatsTests(unittest.TestCase):
