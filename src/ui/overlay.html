@@ -10,13 +10,13 @@
   <div class="top"><label class="search"><span id="s-ic"></span><input id="sq" placeholder="Search apps, files and the web" aria-label="Search apps, files and the web" autocomplete="off" data-i18n-placeholder="overlay.search_apps_files_and_the_web_ph" data-i18n-aria="overlay.search_apps_files_and_the_web_ph"></label></div>
   <div class="body">
     <div class="pane" id="p-home">
-      <div class="sec"><b data-i18n="overlay.pinned">Pinned</b><div class="pill" id="allbtn" role="button" tabindex="0">All Apps <span id="chev1"></span></div></div>
+      <div class="sec"><b data-i18n="overlay.pinned">Pinned</b><div class="pill" id="allbtn" role="button" tabindex="0"><span data-i18n="overlay.all_apps">All Apps</span> <span id="chev1"></span></div></div>
       <div class="grid6" id="pinned"></div>
-      <div class="sec"><b data-i18n="overlay.recommended">Recommended</b><div class="pill" id="morebtn" role="button" tabindex="0">More <span id="chev2"></span></div></div>
+      <div class="sec"><b data-i18n="overlay.recommended">Recommended</b><div class="pill" id="morebtn" role="button" tabindex="0"><span data-i18n="overlay.more">More</span> <span id="chev2"></span></div></div>
       <div class="rec" id="recent"></div>
     </div>
     <div class="pane off-r" id="p-all">
-      <div class="sec"><b data-i18n="overlay.all_apps">All Apps</b><div class="pill" id="backbtn" role="button" tabindex="0"><span id="chev3"></span> Back</div></div>
+      <div class="sec"><b data-i18n="overlay.all_apps">All Apps</b><div class="pill" id="backbtn" role="button" tabindex="0"><span id="chev3"></span> <span data-i18n="overlay.back">Back</span></div></div>
       <div class="alist" id="alllist"></div>
     </div>
     <div class="pane off-r" id="p-search"><div class="sres has" id="sres1" style="border:0;padding:0"></div></div>
@@ -33,9 +33,9 @@
     <div class="tile" id="t-bt"><div class="tc"></div><div><b data-i18n="bluetooth">Bluetooth</b><small id="t-bt-s" data-i18n="overlay.not_available">Not available</small></div></div>
     <div class="tile" id="t-focus"><div class="tc"></div><div><b data-i18n="focus">Focus</b><small id="t-focus-s" data-i18n="overlay.off">Off</small></div></div>
   </div>
-  <div class="ccard"><div class="hd">Sound<span id="volv">0%</span></div>
+  <div class="ccard"><div class="hd"><b data-i18n="sound">Sound</b><span id="volv">0%</span></div>
     <div class="fat-slider"><div class="fill" id="volf"></div><span id="voli"></span><input type="range" id="vol" min="0" max="100" aria-label="Volume" data-i18n-aria="volume"></div></div>
-  <div class="ccard"><div class="hd">Display<span><label style="cursor:pointer" id="nl" data-i18n="overlay.night_light">Night light</label></span></div>
+  <div class="ccard"><div class="hd"><b data-i18n="display">Display</b><span><label style="cursor:pointer" id="nl" data-i18n="overlay.night_light">Night light</label></span></div>
     <div class="fat-slider"><div class="fill" id="brf"></div><span id="bri"></span><input type="range" id="br" min="30" max="100" aria-label="Brightness" data-i18n-aria="brightness"></div></div>
   <div class="ccb stg">
     <div class="tile" id="t-task"></div><div class="tile" id="b-snip"></div><div class="tile" id="b-set"></div><div class="tile" id="b-lock"></div><div class="tile" id="b-pow"></div>
@@ -67,8 +67,8 @@
 
 <!-- Power -->
 <div id="power" class="layer" role="dialog" aria-label="Power" data-i18n-aria="power"><div class="pc">
-  <div class="pb" data-a="lock"><i></i>Lock</div><div class="pb" data-a="suspend"><i></i>Sleep</div><div class="pb" data-a="hibernate"><i></i>Hibernate</div><div class="pb" data-a="logout"><i></i>Sign out</div>
-  <div class="pb" data-a="reboot"><i></i>Restart</div><div class="pb" data-a="shutdown"><i></i>Shut down</div></div><div class="note" data-i18n="overlay.press_esc_to_cancel">Press Esc to cancel</div></div>
+  <div class="pb" data-a="lock"><i></i><span data-i18n="lock">Lock</span></div><div class="pb" data-a="suspend"><i></i><span data-i18n="sleep">Sleep</span></div><div class="pb" data-a="hibernate"><i></i><span data-i18n="settings.hibernate">Hibernate</span></div><div class="pb" data-a="logout"><i></i><span data-i18n="sign_out">Sign out</span></div>
+  <div class="pb" data-a="reboot"><i></i><span data-i18n="restart">Restart</span></div><div class="pb" data-a="shutdown"><i></i><span data-i18n="shutdown">Shut down</span></div></div><div class="note" data-i18n="overlay.press_esc_to_cancel">Press Esc to cancel</div></div>
 
 <script src="js/lumina.js"></script>
 <script>
@@ -121,14 +121,15 @@ function screenBox() {
    so the overlay never has to sit under it). */
 function windowRect(m) {
   const s = screenBox();
-  if (m === 'notifications' || m === 'cc') return [s.w - 400, 30, 400, s.h - 30];
+  if (m === 'notifications' || m === 'cc') return L.isRTL() ? [0, 30, 400, s.h - 30] : [s.w - 400, 30, 400, s.h - 30];
   // The power screen hides the top bar and dock, so it covers everything.
   if (m === 'power') return [0, 0, s.w, s.h];
   return [0, 30, s.w, s.h - 30];
 }
 function applyStrip(rect) {
   const s = screenBox(), b = document.body;
-  b.style.width = s.w + 'px'; b.style.height = s.h + 'px';
+  const bw = (L.isRTL() && rect[2] < s.w) ? rect[2] : s.w;
+  b.style.width = bw + 'px'; b.style.height = s.h + 'px';
   b.style.transform = 'translate(' + (-rect[0]) + 'px,' + (-rect[1]) + 'px)';
   document.documentElement.style.overflow = 'hidden';
 }
@@ -238,7 +239,7 @@ L.on('blur', () => { if (POPUPS.includes(mode) || mode === 'launchpad' || mode =
 let launchLock = 0;
 function gi(a) {
   const d = document.createElement('div'); d.className = 'gi';
-  d.innerHTML = `<img alt="" src="${L.appIcon(a)}" onerror="Lumina.imgFail(this,'img/app-generic.svg')"><span>${L.esc(a.name)}</span>`;
+  d.innerHTML = `<img alt="" src="${L.appIcon(a)}" onerror="Lumina.imgFail(this,'img/app-generic.svg')"><span>${L.esc(L.appName(a))}</span>`;
   d.onclick = (e) => {
     if (Date.now() - launchLock < 220) return;
     launchLock = Date.now();

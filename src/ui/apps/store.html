@@ -205,7 +205,7 @@ function drawHome() {
   const hero = HERO.map(h => ({ ...h, a: byId(h.id) })).filter(h => h.a);
   pane.innerHTML = `<div class="page"><div class="hero" id="hero">${hero.map((h, k) => `<div class="slide ${k === heroI % hero.length ? 'on' : ''}" style="background:${h.g}" data-id="${h.id}"><img src="${ico(h.a)}" alt=""><div class="tx"><small>${L.esc(tr(h.k[0], h.k[1]))}</small><h1>${L.esc(tr(h.t[0], h.t[1]))}</h1><p>${L.esc(tr(h.d[0], h.d[1]))}</p><button class="btn">${h.a.installed ? L.esc(tr('open', 'Open')) : L.esc(tr('store.get_name', 'Get {name}', { name: h.a.name }))}</button></div></div>`).join('')}
     <div class="hdots">${hero.map((_, k) => `<i data-k="${k}" class="${k === heroI % hero.length ? 'on' : ''}"></i>`).join('')}</div></div>
-    <div class="cats">${CAT.categories.map(c => `<div class="chip" data-c="${c.id}">${L.icon(c.icon)}${L.esc(c.name)}</div>`).join('')}</div>
+    <div class="cats">${CAT.categories.map(c => `<div class="chip" data-c="${c.id}">${L.icon(c.icon)}${L.esc(tr('store.cat_' + c.id, c.name))}</div>`).join('')}</div>
     <h3>${L.esc(tr('store.essentials_h', 'Essentials for your new PC'))} <a id="seeEss">${L.esc(tr('store.pick_several', 'Pick several ›'))}</a></h3><div class="grid" id="g1">${CAT.apps.filter(a => a.essential).map(card).join('')}</div>
     <h3>${L.esc(tr('store.top_free', 'Top free apps'))} <a id="seeAll">${L.esc(tr('store.see_all', 'See all ›'))}</a></h3><div class="grid" id="g2">${CAT.apps.filter(a => !a.essential && a.category !== 'games').slice(0, 9).map(card).join('')}</div>
     <h3>${L.esc(tr('store.games', 'Games'))} <a id="seeG">${L.esc(tr('store.see_all', 'See all ›'))}</a></h3><div class="grid" id="g3">${CAT.apps.filter(a => a.category === 'games').map(card).join('')}</div></div>`;
@@ -222,7 +222,7 @@ function drawList(cat, sel) {
   const q = ($('#q').value || '').trim().toLowerCase();
   const list = CAT.apps.filter(a => (!sel || a.category === sel) && (!q || (a.name + ' ' + a.desc + ' ' + a.pkg).toLowerCase().includes(q)));
   $('#pane').innerHTML = `<div class="page"><h2>${q ? L.esc(tr('store.results_for', 'Results for “{q}”', { q })) : cat === 'games' ? L.esc(tr('store.games', 'Games')) : L.esc(tr('search.g_apps', 'Apps'))}</h2>
-    ${cat !== 'games' ? `<div class="cats" style="margin:0 0 16px"><div class="chip ${!sel ? 'on' : ''}" data-c="">${L.icon('apps')}${L.esc(tr('check.all', 'All'))}</div>${CAT.categories.map(c => `<div class="chip ${sel === c.id ? 'on' : ''}" data-c="${c.id}">${L.icon(c.icon)}${L.esc(c.name)}</div>`).join('')}</div>` : ''}
+    ${cat !== 'games' ? `<div class="cats" style="margin:0 0 16px"><div class="chip ${!sel ? 'on' : ''}" data-c="">${L.icon('apps')}${L.esc(tr('check.all', 'All'))}</div>${CAT.categories.map(c => `<div class="chip ${sel === c.id ? 'on' : ''}" data-c="${c.id}">${L.icon(c.icon)}${L.esc(tr('store.cat_' + c.id, c.name))}</div>`).join('')}</div>` : ''}
     <div class="grid">${list.map(card).join('') || `<div class="empty">${L.esc(tr('store.no_apps', 'No apps found.'))}</div>`}</div></div>`;
   bindCards($('#pane'));
   $('#pane').querySelectorAll('.chip').forEach(c => c.onclick = () => { $('#q').value = ''; drawList(null, c.dataset.c || null); });
@@ -235,7 +235,7 @@ function detail(id) {
   $('#pane').innerHTML = `<div class="page"><button class="btn ghost small" id="back" style="margin-bottom:10px">${L.icon('left')} ${L.esc(tr('store.back', 'Back'))}</button>
     <div class="det"><img src="${ico(a)}" alt=""><div style="flex:1;min-width:0"><h1>${L.esc(a.name)}</h1><p>${L.esc(a.desc)}</p><div class="acts" id="dacts"></div><div class="prog" id="dprog"><i></i></div><div class="last" id="dlast"></div></div></div>
     <div class="facts">${[
-      [tr('store.f_category', 'Category'), c ? c.name : null], [tr('store.f_publisher', 'Publisher'), v.publisher], [tr('store.f_source', 'Source'), v.source],
+      [tr('store.f_category', 'Category'), c ? tr('store.cat_' + c.id, c.name) : null], [tr('store.f_publisher', 'Publisher'), v.publisher], [tr('store.f_source', 'Source'), v.source],
       [tr('store.f_pkgtype', 'Package type'), v.packageType], [tr('store.f_arch', 'Architecture'), v.architecture], [tr('store.f_pkgid', 'Package ID'), a.pkg],
       [tr('store.f_size', 'Installed size'), v.installedSize], [tr('store.f_license', 'Licence'), v.license], [tr('store.f_compat', 'Compatibility'), v.compatibility],
       [tr('store.f_verified', 'Verified on LuminaOS'), v.verificationDate || tr('store.not_tested', 'Not tested yet')]

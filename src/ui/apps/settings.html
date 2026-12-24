@@ -760,7 +760,7 @@ const PAGES = {
     on('lang', 'change', e => {
       const newLang = e.target.value;
       L.setSettings({ language: newLang }).then(() => {
-        L.notify(tr('settings.language_changed', 'Language changed'), newLang === 'ur' ? 'زبان تبدیل ہو گئی۔ کچھ ایپس کو دوبارہ کھولنے کی ضرورت ہو سکتی ہے۔' : tr('settings.language_changed_text', 'Language changed. Some apps may need to be reopened.'), 'language', tr('settings', 'Settings'));
+        L.notify(tr('settings.language_changed', 'Language changed'), tr('settings.language_changed_text', 'Some apps may need to be reopened.'), 'language', tr('settings', 'Settings'));
       });
     });
   },

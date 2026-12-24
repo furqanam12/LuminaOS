@@ -1615,7 +1615,7 @@
   "settings.rtl_note": "اردو دائیں سے بائیں (RTL) لے آؤٹ، نوٹو نستعلیق اردو فونٹ اور الگ تھلگ LTR تکنیکی راستے استعمال کرتی ہے۔ تبدیلیاں لاگو ہونے کے لیے کچھ ایپس دوبارہ کھولنی پڑ سکتی ہیں۔",
   "settings.native_apps_note": "نیٹو ایپس (ٹرمینل، ٹیکسٹ ایڈیٹرز اور دیگر GTK پروگرام) اپنا انگریزی انٹرفیس رکھتی ہیں؛ لومینا او ایس ایپس، شیل اور ڈیسک ٹاپ انٹریز اردو میں بدل جاتی ہیں۔",
   "settings.language_changed": "زبان تبدیل ہو گئی",
-  "settings.language_changed_text": "زبان تبدیل ہو گئی۔ کچھ ایپس دوبارہ کھولنی پڑ سکتی ہیں۔",
+  "settings.language_changed_text": "کچھ ایپس دوبارہ کھولنی پڑ سکتی ہیں۔",
   "settings.tz_failed": "ٹائم زون مقرر نہیں ہو سکا",
   "settings.compat_intro": "لومینا او ایس بہت سے ونڈوز پروگرام (.exe, .msi) Wine کے ذریعے اور اینڈرائیڈ ایپس (.apk) Waydroid کے ذریعے چلاتا ہے۔ مطابقت ایپ کے حساب سے مختلف ہوتی ہے۔",
   "settings.open_compat_wizard": "کمپیٹیبلٹی وزرڈ کھولیں",
@@ -1873,5 +1873,15 @@
   "sc.tile": "ونڈو بائیں / دائیں ٹائل کریں",
   "sc.esc": "مینو اور ڈائیلاگ بند کریں",
   "win.controls": "ونڈو کنٹرولز",
-  "tm.restart": "دوبارہ شروع کریں"
+  "tm.restart": "دوبارہ شروع کریں",
+  "overlay.back": "واپس",
+  "overlay.more": "مزید",
+  "store.cat_internet": "انٹرنیٹ",
+  "store.cat_office": "پیداواریت",
+  "store.cat_media": "موسیقی اور ویڈیو",
+  "store.cat_graphics": "گرافکس",
+  "store.cat_dev": "ڈویلپر",
+  "store.cat_games": "گیمز",
+  "store.cat_system": "سسٹم",
+  "store.cat_security": "سیکیورٹی اور کالی"
 }

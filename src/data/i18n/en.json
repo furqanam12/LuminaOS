@@ -1615,7 +1615,7 @@
   "settings.rtl_note": "Urdu uses right-to-left (RTL) layout, Noto Nastaliq Urdu font and isolated LTR technical paths. Some apps may need to be reopened for changes to apply.",
   "settings.native_apps_note": "Native apps (Terminal, text editors and other GTK programs) keep their own English interface; LuminaOS apps, the shell and desktop entries switch to Urdu.",
   "settings.language_changed": "Language changed",
-  "settings.language_changed_text": "Language changed. Some apps may need to be reopened.",
+  "settings.language_changed_text": "Some apps may need to be reopened.",
   "settings.tz_failed": "Couldn't set time zone",
   "settings.compat_intro": "LuminaOS runs many Windows programs (.exe, .msi) through Wine, and Android apps (.apk) through Waydroid. Compatibility varies from app to app.",
   "settings.open_compat_wizard": "Open compatibility wizard",
@@ -1873,5 +1873,15 @@
   "sc.tile": "Tile window left / right",
   "sc.esc": "Close menus and dialogs",
   "win.controls": "Window controls",
-  "tm.restart": "Restart"
+  "tm.restart": "Restart",
+  "overlay.back": "Back",
+  "overlay.more": "More",
+  "store.cat_internet": "Internet",
+  "store.cat_office": "Productivity",
+  "store.cat_media": "Music & Video",
+  "store.cat_graphics": "Graphics",
+  "store.cat_dev": "Developer",
+  "store.cat_games": "Games",
+  "store.cat_system": "System",
+  "store.cat_security": "Security & Kali"
 }

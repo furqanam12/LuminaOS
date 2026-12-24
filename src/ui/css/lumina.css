@@ -601,9 +601,7 @@ bdi, code, .ltr, input[type="text"][dir="ltr"], [data-ltr] { direction: ltr; uni
 [dir="rtl"] #widgets { right: auto; left: 24px; }
 [dir="rtl"] body.widgets-on #icons { right: 14px; left: 360px; }
 [dir="rtl"] #bell { right: auto; left: 10px; }
-[dir="rtl"] #stack { right: auto; left: 10px; }
 [dir="rtl"] .toast .x { right: auto; left: 8px; }
-[dir="rtl"] .toast.out { transform: translateX(-110%) scale(.98); }
 [dir="rtl"] .rail .r.on::before { left: auto; right: 0; }
 [dir="rtl"] .rail .badge { right: auto; left: 12px; }
 [dir="rtl"] #q { padding-left: 12px; padding-right: 32px; }
@@ -626,3 +624,4 @@ bdi, code, .ltr, input[type="text"][dir="ltr"], [data-ltr] { direction: ltr; uni
 [dir="rtl"] .statusbar span[style*="margin-left:auto"] { margin-left: 0 !important; margin-right: auto; }
 [dir="rtl"] .recent .r span[style*="text-align:right"] { text-align: left !important; }
 [dir="rtl"] .morebar { direction: rtl; }
+[dir="rtl"] #chev1 svg, [dir="rtl"] #chev2 svg, [dir="rtl"] #chev3 svg { transform: scaleX(-1); }
