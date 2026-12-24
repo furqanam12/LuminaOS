@@ -18,11 +18,56 @@ display_of() {
   tr '\0' '\n' < "/proc/$1/environ" 2>/dev/null | sed -n 's/^DISPLAY=//p' | head -1
 }
 
+# RandR helpers.  A connected output that is actually scanned out carries a
+# geometry ("1024x768+0+0") and shows up in `xrandr --listmonitors`; a bare
+# "connected" line means its CRTC is off.  Headless VirtualBox (no host
+# window) makes VBoxClient --vmsvga turn the CRTC off, which breaks gamma /
+# brightness ("Need crtc to set gamma on") and leaves no monitor, so every
+# path below ends by making sure the output has a CRTC again.
+ensure_crtc() {
+  q=$(xrandr --query 2>/dev/null)
+  out=$(printf '%s\n' "$q" | sed -n 's/^\([A-Za-z0-9._-]*\) connected.*/\1/p' | head -1)
+  [ -n "$out" ] || return 0
+  printf '%s\n' "$q" | grep -q "^$out connected.*[0-9][0-9]*x[0-9][0-9]*+[0-9][0-9]*+[0-9][0-9]*" && return 0
+  # Preferred mode (marked +), else the current mode (*), else the first one.
+  pref=$(printf '%s\n' "$q" | awk -v o="$out" '
+    $1 == o && $2 == "connected" { inout = 1; next }
+    inout && $1 !~ /^[0-9]+x[0-9]+$/ { inout = 0 }
+    inout {
+      if (!first) first = $1
+      for (i = 2; i <= NF; i++) {
+        if ($i ~ /\+/ && !plus) plus = $1
+        if ($i ~ /\*/ && !star) star = $1
+      }
+    }
+    END { print (plus ? plus : (star ? star : first)) }')
+  [ -n "$pref" ] || return 0
+  xrandr --output "$out" --mode "$pref" >/dev/null 2>&1 || true
+}
+
+# VBoxClient --vmsvga turns the CRTC off asynchronously when the host has no
+# window size (headless).  It can happen several seconds after the helper
+# starts, so keep watching in the background for a while and restore the
+# CRTC whenever it goes away; the greeter must never run with the output
+# disabled (no monitor, gamma/brightness fail).
+if [ "${1:-}" = "--crtc-watch" ]; then
+  i=0
+  while [ "$i" -lt 20 ]; do
+    sleep 1
+    ensure_crtc
+    i=$((i + 1))
+  done
+  exit 0
+fi
+
 # A helper already attached to THIS X display (the greeter's X server is
 # reused for the user session) needs no second copy.  A helper left over from
 # a previous X server must not count: it is not watching the new display.
 for p in $(pgrep -f 'VBoxClient --vmsvga' 2>/dev/null); do
-  [ "$(display_of "$p")" = "$DISPLAY" ] && exit 0
+  if [ "$(display_of "$p")" = "$DISPLAY" ]; then
+    ensure_crtc
+    exit 0
+  fi
 done
 
 # Another display already has the helper: the lock screen (dm-tool lock,
@@ -57,6 +102,7 @@ if [ -n "$other" ]; then
     fi
     xrandr --output "$out" --mode "$mode" >/dev/null 2>&1 || true
   fi
+  ensure_crtc
   exit 0
 fi
 
@@ -65,15 +111,18 @@ setsid VBoxClient --vmsvga </dev/null >/dev/null 2>&1 &
 # Wait for the mode to change (normally ~0.2 s) so the greeter's first frame
 # is already at the host size; never block LightDM for long.  Each xrandr
 # call costs ~50-100 ms on a loaded VM, so 8 ticks cap the wait near 1 s.
-mode() {
-  xrandr --query 2>/dev/null | sed -n 's/^Screen 0:.*current \([0-9]* x [0-9]*\).*/\1/p'
-}
-before=$(mode)
+# Headless VBoxClient turns the CRTC off instead of resizing: stop waiting
+# as soon as that happens and restore the CRTC right away.
+before=$(xrandr --query 2>/dev/null | sed -n 's/^Screen 0:.*current \([0-9]* x [0-9]*\).*/\1/p')
 i=0
 while [ "$i" -lt 8 ]; do
   sleep 0.1
-  now=$(mode)
+  q=$(xrandr --query 2>/dev/null)
+  now=$(printf '%s\n' "$q" | sed -n 's/^Screen 0:.*current \([0-9]* x [0-9]*\).*/\1/p')
   [ -n "$now" ] && [ "$now" != "$before" ] && break
+  printf '%s\n' "$q" | grep -q "^[A-Za-z0-9._-]* connected.*[0-9][0-9]*x[0-9][0-9]*+[0-9][0-9]*+[0-9][0-9]*" || break
   i=$((i + 1))
 done
+ensure_crtc
+setsid sh "$0" --crtc-watch </dev/null >/dev/null 2>&1 &
 exit 0

@@ -63,7 +63,11 @@
   instead of polling for the WM (the splash maps ~1.3 s later and is adopted
   if xfwm4 is late); the splash draws at ~12 fps once its entrance settles so
   the desktop page load and the API server get the CPU; `lumina-display-setup`
-  caps its mode-change wait near 1 s. On the boot side `systemd-user-sessions`
+  caps its mode-change wait near 1 s and restores the CRTC when headless
+  VirtualBox makes VBoxClient --vmsvga turn it off (preferred mode, re-checked
+  in the background for ~20 s after the helper starts, so
+  `xrandr --listmonitors` stays 1 and gamma/brightness keep working). On
+  the boot side `systemd-user-sessions`
   and `ssh.service` are overridden without `After=network.target` (sshd
   listens on a wildcard socket) and `accounts-daemon` is left to D-Bus
   activation again, so NetworkManager no longer holds the session/greeter
