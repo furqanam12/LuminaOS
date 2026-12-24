@@ -93,25 +93,25 @@ const SUB = { display: ['system', 'Display'], sound: ['system', 'Sound'], notifi
   spaces: ['spaces', 'Spaces'], lens: ['lens', 'Lumina Lens'], dataSaver: ['dataSaver', 'Data Saver mode'],
   maintenance: ['maintenance', 'Maintenance & Recovery'] };
 const ACCENTS = ['#ff375f', '#ff453a', '#ff9f0a', '#ffd60a', '#30d158', '#00c7be', '#0a84ff', '#5e5ce6', '#bf5af2', '#ff2d92', '#8e8e93', '#ac8e68'];
-const INDEX = [ // searchable settings
-  ['Display', 'brightness resolution night light screen', 'display'], ['Sound', 'volume speaker mute audio', 'sound'], ['Notifications', 'do not disturb focus alerts', 'notifications'],
-  ['Performance', 'performance vm low power preset animations transparency shadows cpu', 'performance'],
-  ['Power & battery', 'shutdown restart sleep hibernate lock', 'power'], ['Storage', 'disk space drives', 'storage'], ['About', 'device name processor memory version hostname rename', 'about'],
-  ['Bluetooth & devices', 'bluetooth mouse keyboard printer', 'bluetooth'], ['Network & internet', 'wifi ethernet airplane ip', 'network'],
-  ['Theme', 'dark light mode colours', 'personalisation'], ['Accent colour', 'accent colour color', 'personalisation'], ['Background', 'wallpaper picture desktop', 'walls'],
-  ['Transparency effects', 'blur glass transparency', 'personalisation'], ['Animation effects', 'reduce motion animation', 'personalisation'],
-  ['Accessibility', 'scale text focus keyboard contrast', 'accessibility'], ['UI scaling', 'text size scale display', 'accessibility'],
-  ['High contrast', 'contrast readability accessibility', 'accessibility'], ['Strong focus', 'keyboard focus outline', 'accessibility'],
-  ['Screen reader', 'orca speak voice speech accessibility', 'accessibility'],
-  ['Command palette', 'commands search shortcut ctrl k', 'accessibility'],
-  ['Dock & taskbar', 'dock size magnification taskbar pinned', 'dock'], ['Installed apps', 'apps uninstall programs', 'apps'], ['Startup apps', 'autostart startup login', 'startup'],
-  ['Your info', 'account user name', 'accounts'], ['Password', 'password sign-in security', 'accounts'], ['Date & time', 'time zone clock 24-hour', 'time'],
-  ['Windows programs', 'wine exe msi windows', 'compat'], ['Android apps', 'android apk waydroid', 'compat'], ['Updates', 'update upgrade drivers', 'update'],
-  ['Security Centre', 'security firewall updates status', 'security'], ['Privacy Centre', 'privacy permissions clipboard thumbnails history clear traces', 'privacy'],
-  ['Spaces', 'spaces work study development creative gaming presentation workspace', 'spaces'],
-  ['Lumina Lens', 'search calculator convert units actions local privacy', 'lens'],
-  ['Data Saver', 'bandwidth metered low bandwidth offline downloads', 'dataSaver'],
-  ['Maintenance', 'backup restore recovery system', 'maintenance'],
+const INDEX = [ // searchable settings: [title key, English title, English keywords, page]
+  ['settings.idx.display.title', 'Display', 'brightness resolution night light screen', 'display'], ['settings.idx.sound.title', 'Sound', 'volume speaker mute audio', 'sound'], ['settings.idx.notifications.title', 'Notifications', 'do not disturb focus alerts', 'notifications'],
+  ['settings.idx.performance.title', 'Performance', 'performance vm low power preset animations transparency shadows cpu', 'performance'],
+  ['settings.idx.power.title', 'Power & battery', 'shutdown restart sleep hibernate lock', 'power'], ['settings.idx.storage.title', 'Storage', 'disk space drives', 'storage'], ['settings.idx.about.title', 'About', 'device name processor memory version hostname rename', 'about'],
+  ['settings.idx.bluetooth.title', 'Bluetooth & devices', 'bluetooth mouse keyboard printer', 'bluetooth'], ['settings.idx.network.title', 'Network & internet', 'wifi ethernet airplane ip', 'network'],
+  ['settings.idx.theme.title', 'Theme', 'dark light mode colours', 'personalisation'], ['settings.idx.accent.title', 'Accent colour', 'accent colour color', 'personalisation'], ['settings.idx.background.title', 'Background', 'wallpaper picture desktop', 'walls'],
+  ['settings.idx.transparency.title', 'Transparency effects', 'blur glass transparency', 'personalisation'], ['settings.idx.animation.title', 'Animation effects', 'reduce motion animation', 'personalisation'],
+  ['settings.idx.accessibility.title', 'Accessibility', 'scale text focus keyboard contrast', 'accessibility'], ['settings.idx.ui_scale.title', 'UI scaling', 'text size scale display', 'accessibility'],
+  ['settings.idx.high_contrast.title', 'High contrast', 'contrast readability accessibility', 'accessibility'], ['settings.idx.strong_focus.title', 'Strong focus', 'keyboard focus outline', 'accessibility'],
+  ['settings.idx.screen_reader.title', 'Screen reader', 'orca speak voice speech accessibility', 'accessibility'],
+  ['settings.idx.command_palette.title', 'Command palette', 'commands search shortcut ctrl k', 'accessibility'],
+  ['settings.idx.dock.title', 'Dock & taskbar', 'dock size magnification taskbar pinned', 'dock'], ['settings.idx.installed_apps.title', 'Installed apps', 'apps uninstall programs', 'apps'], ['settings.idx.startup_apps.title', 'Startup apps', 'autostart startup login', 'startup'],
+  ['settings.idx.your_info.title', 'Your info', 'account user name', 'accounts'], ['settings.idx.password.title', 'Password', 'password sign-in security', 'accounts'], ['settings.idx.date_time.title', 'Date & time', 'time zone clock 24-hour', 'time'],
+  ['settings.idx.windows_programs.title', 'Windows programs', 'wine exe msi windows', 'compat'], ['settings.idx.android_apps.title', 'Android apps', 'android apk waydroid', 'compat'], ['settings.idx.updates.title', 'Updates', 'update upgrade drivers', 'update'],
+  ['settings.idx.security_centre.title', 'Security Centre', 'security firewall updates status', 'security'], ['settings.idx.privacy_centre.title', 'Privacy Centre', 'privacy permissions clipboard thumbnails history clear traces', 'privacy'],
+  ['settings.idx.spaces.title', 'Spaces', 'spaces work study development creative gaming presentation workspace', 'spaces'],
+  ['settings.idx.lens.title', 'Lumina Lens', 'search calculator convert units actions local privacy', 'lens'],
+  ['settings.idx.data_saver.title', 'Data Saver', 'bandwidth metered low bandwidth offline downloads', 'dataSaver'],
+  ['settings.idx.maintenance.title', 'Maintenance', 'backup restore recovery system', 'maintenance'],
 ];
 let page = 'system', SYS = {}, timers = [], updMode = null;
 const S = () => L.settings;
@@ -751,7 +751,8 @@ const PAGES = {
       ${row('language', tr('settings.language', 'Language'), s.language === 'ur' ? tr('settings.urdu', 'اردو (Urdu)') : tr('settings.english_uk', 'English (United Kingdom)'), `<select class="input" id="lang" style="width:240px" aria-label="${L.esc(tr('settings.language', 'Language'))}"><option value="en" ${s.language === 'ur' ? '' : 'selected'}>${L.esc(tr('settings.english', 'English'))}</option><option value="ur" ${s.language === 'ur' ? 'selected' : ''}>${L.esc(tr('settings.urdu', 'اردو (Urdu)'))}</option></select>`)}
       ${row('keyboard', tr('settings.keyboard_layout', 'Keyboard layout'), tr('settings.kbd_desc_time', 'Switch between English and Urdu with Alt+Shift'), `<select class="input" id="kbl" style="width:240px" aria-label="${L.esc(tr('settings.keyboard_layout', 'Keyboard layout'))}"><option value="us">${L.esc(tr('settings.kbd_en_us', 'English (US)'))}</option><option value="us,pk">${L.esc(tr('settings.kbd_en_ur_alt', 'English + Urdu (Alt+Shift)'))}</option><option value="pk">${L.esc(tr('settings.kbd_ur_pk', 'Urdu (PK)'))}</option></select>`)}
       <div class="muted" style="padding:0 20px 10px;font-size:12px">${L.esc(tr('settings.rtl_note', 'Urdu uses right-to-left (RTL) layout, Noto Nastaliq Urdu font and isolated LTR technical paths. Some apps may need to be reopened for changes to apply.'))}</div>
-      <div class="muted" style="padding:0 20px 14px;font-size:12px" id="native-apps-note">${L.esc(tr('settings.native_apps_note', 'Native apps (Terminal, text editors and other GTK programs) keep their own English interface; LuminaOS apps, the shell and desktop entries switch to Urdu.'))}</div>`;
+      <div class="muted" style="padding:0 20px 14px;font-size:12px" id="native-apps-note">${L.esc(tr('settings.native_apps_note', 'Native apps (Terminal, text editors and other GTK programs) keep their own English interface; LuminaOS apps, the shell and desktop entries switch to Urdu.'))}</div>
+      <div class="muted" style="padding:0 20px 14px;font-size:12px" id="backend-i18n-note">${L.esc(tr('settings.backend_i18n_note', 'Localized in Urdu: LuminaOS apps, the shell, Store descriptions and compatibility labels, Security Centre checks, notifications, Privacy Centre and settings search. Not localized: native apps, package names, command output and file names.'))}</div>`;
     L.get('/api/accessibility/status').then(a => { if ($('#kbl') && a.keyboard.layout) $('#kbl').value = a.keyboard.layout.includes('pk') ? 'us,pk' : 'us'; }).catch(() => {});
     on('kbl', 'change', async e => { const r = await L.post('/api/accessibility/keyboard', { layout: e.target.value }); if (!r.ok) L.dialog({ title: tr('settings.keyboard_layout', 'Keyboard layout'), text: r.error }); });
     timers.push(setInterval(() => { const c = $('#clk'); if (c) c.textContent = L.time(new Date(), true); }, 1000));
@@ -910,7 +911,7 @@ const PAGES = {
     const controls = (rep.controls || []).map(c => row(c.key === 'privacyClipboard' ? 'copy' : c.key === 'privacyThumbnails' ? 'image' : 'filetext', L.esc(c.label), L.esc(c.description), sw(c.key, s[c.key] !== undefined ? s[c.key] : c.default))).join('');
     const items = (rep.items || []).map(it => {
       const size = it.size ? (L.bytes ? L.bytes(it.size) : it.size + ' B') : '';
-      const state = it.exists ? `${it.count} item(s)${size ? ' · ' + size : ''}` : (it.note && it.note.startsWith('Not stored') ? tr('settings.not_stored', 'Not stored') : tr('settings.nothing_stored', 'Nothing stored'));
+      const state = it.exists ? `${it.count} item(s)${size ? ' · ' + size : ''}` : (it.notStored ? tr('settings.not_stored', 'Not stored') : tr('settings.nothing_stored', 'Nothing stored'));
       const where = it.where ? `<div class="muted" style="font-size:11.5px">${L.esc(it.where)}${it.note ? ' — ' + L.esc(it.note) : ''}</div>` : '';
       const btn = it.clearable ? `<button class="btn small" data-clear="${L.esc(it.key)}">${L.esc(tr('settings.clear', 'Clear'))}</button>` : '';
       return `<div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--line)"><span><b style="font-weight:500">${L.esc(it.label)}</b><div class="muted" style="font-size:11.5px">${L.esc(state)} — ${L.esc(it.description)}</div>${where}</span><span style="display:flex;gap:8px;align-items:center">${it.enabled === false ? `<span class="pill warn">${L.esc(tr('settings.recording_off', 'Recording off'))}</span>` : ''}${btn}</span></div>`;
@@ -1109,10 +1110,15 @@ async function rename() {
   const r = await L.post('/api/hostname', { name: n.replace(/[^A-Za-z0-9-]/g, '-') });
   if (r.ok) { SYS = await L.get('/api/sys'); render(); } else L.dialog({ title: tr('settings.couldnt_rename', "Couldn't rename"), text: r.msg });
 }
+function idxTitle(e) { return tr(e[0], e[1]); }
+function idxKeywords(e) { return tr(e[0].replace(/\.title$/, '.kw'), e[2]); }
 function search(q) {
   q = q.trim().toLowerCase(); if (!q) return go(page);
-  const res = INDEX.filter(([t, k]) => (t + ' ' + k).toLowerCase().includes(q));
-  $('#main').innerHTML = `<div class="page-in"><div class="crumbs">${L.esc(tr('settings.search_results', 'Search results'))}</div>${res.map(([t, k, p]) => link('search', t, k, p)).join('') || `<div class="card empty">${L.esc(tr('settings.no_results', 'No results for "{q}"', { q }))}</div>`}</div>`;
+  const res = INDEX.filter(e => (e[1] + ' ' + e[2] + ' ' + idxTitle(e) + ' ' + idxKeywords(e)).toLowerCase().includes(q));
+  $('#main').innerHTML = `<div class="page-in"><div class="crumbs">${L.esc(tr('settings.search_results', 'Search results'))}</div>${res.map(e => {
+    const p = e[3], parent = SUB[p] ? SUB[p][0] : p;
+    return link('search', L.esc(idxTitle(e)), L.esc(sectionLabel(parent, parent)), p);
+  }).join('') || `<div class="card empty">${L.esc(tr('settings.no_results', 'No results for "{q}"', { q }))}</div>`}</div>`;
   wire($('#main'));
 }
 const PAGE_ARG = { system: 'system', display: 'display', sound: 'sound', notifications: 'notifications', bluetooth: 'bluetooth', network: 'network', personalisation: 'personalisation',
@@ -1127,12 +1133,16 @@ function resolvePage(args) {
   if (first === 'page') return PAGE_ARG[String(a[1] || '').replace(/^--/, '')] || '';
   return PAGE_ARG[first] || '';
 }
-const localizeSettings = () => { if (document.getElementById('tt')) LWin.setTitle(tr('settings', 'Settings')); renderNav(); if (SYS && SYS.hostname && page) render(); };
+const localizeSettings = () => { if (document.getElementById('tt')) LWin.setTitle(tr('settings', 'Settings')); renderNav(); const q = (($('#find') && $('#find').value) || '').trim(); if (q) search(q); else if (SYS && SYS.hostname && page) render(); };
 L.on('i18n', localizeSettings);
 LWin.init({ icon: '/ui/img/apps/settings.svg', onArgs: a => { const p = resolvePage(a); if (p) go(p); } }).then(async () => {
   SYS = await L.get('/api/sys');
   $('#av').textContent = (SYS.fullname || 'U')[0].toUpperCase(); $('#uname').textContent = SYS.fullname; $('#fic').innerHTML = I('search');
   $('#find').oninput = L.debounce(e => search(e.target.value), 120);
+  $('#find').onkeydown = e => {
+    if (e.key === 'Enter') { const first = $('#main .row.click'); if (first) { e.preventDefault(); first.click(); } }
+    else if (e.key === 'Escape') { e.target.value = ''; go(page); }
+  };
   L.on('settings', () => {
     if (page === 'performance') syncPerformance();
     if (['personalisation', 'walls'].includes(page)) { document.querySelectorAll('.prev,.tp').forEach(p => p.style.backgroundImage = 'var(--wall)'); }

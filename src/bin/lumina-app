@@ -57,6 +57,24 @@ def _valid_aid(aid):
     return isinstance(aid, str) and bool(re.fullmatch(r"[a-z][a-z0-9-]{0,30}", aid))
 
 
+def _notify(title, body, icon="lumina-logo", app="LuminaOS"):
+    """Post a notification to the running API (best effort, never raises)."""
+    try:
+        import urllib.request
+        tok = ""
+        try:
+            with open(os.path.join(os.path.expanduser("~"), ".cache", "lumina", "api-token"), "r") as f:
+                tok = f.read().strip()
+        except OSError:
+            pass
+        data = json.dumps({"title": title, "body": body, "icon": icon, "app": app}).encode()
+        req = urllib.request.Request("http://127.0.0.1:%d/api/notify" % _api_port(), data=data,
+                                     headers={"Content-Type": "application/json", "X-Lumina-Token": tok})
+        urllib.request.urlopen(req, timeout=2).read()
+    except Exception:
+        pass
+
+
 def _log_exception(aid):
     try:
         d = os.path.join(os.path.expanduser("~"), ".cache", "lumina")
@@ -372,6 +390,8 @@ def _load_gui():
             q = urllib.parse.urlencode({"args": json.dumps(args), "m": M})
             self._url = _base() + aid + ".html?" + q
             self._crash_retries = 0
+            self._crash_count = 0
+            self._notify_recovery = False
             self._crash_source = None
             # A crashed/OOM-killed WebKit web process used to leave the window
             # transparent for the rest of the session; reload with backoff and
@@ -413,7 +433,9 @@ def _load_gui():
 
         def on_web_crash(self, view, reason):
             try:
-                self._schedule_reload("web process terminated (%s)" % reason)
+                self._crash_count = int(getattr(self, "_crash_count", 0)) + 1
+                self._notify_recovery = True
+                self._schedule_reload("web process terminated (%s), crash #%d" % (reason, self._crash_count))
             except Exception:
                 pass
 
@@ -437,6 +459,10 @@ def _load_gui():
             try:
                 if event == WebKit2.LoadEvent.FINISHED:
                     self._crash_retries = 0
+                    if getattr(self, "_notify_recovery", False):
+                        self._notify_recovery = False
+                        _notify("A view crashed and was restored",
+                                "The %s window was reloaded after a WebKit crash." % TITLES.get(self.aid, self.aid))
             except Exception:
                 pass
 

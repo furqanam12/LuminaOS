@@ -789,18 +789,26 @@ async function powerAction(a) {
     });
     if (!ok) return;
   }
-  close();
   try {
     const r = await L.post('/api/power', { action: a });
     if (!r || !r.ok) {
       const label = { reboot: tr('restart', 'Restart'), shutdown: tr('shutdown', 'Shut down'), logout: tr('sign_out', 'Sign out'), suspend: tr('settings.sleep', 'Sleep'), hibernate: tr('settings.hibernate', 'Hibernate') }[a] || a;
-      L.notify(tr('power.action_failed', 'Could not {action}', { action: String(label).toLowerCase() }),
-        (r && r.error) || tr('power.action_failed_text', 'The system did not accept the request.'), 'power', 'LuminaOS');
+      await L.dialog({
+        title: tr('power.action_failed', 'Could not {action}', { action: String(label).toLowerCase() }),
+        text: (r && r.error) || tr('power.action_failed_text', 'The system did not accept the request.'),
+        buttons: [tr('ok', 'OK')], parent: document.body,
+      });
+      return;
     }
   } catch (e) {
-    L.notify(tr('power.action_failed', 'Could not {action}', { action: a }),
-      (e && e.message) || tr('power.no_response', 'The system did not respond.'), 'power', 'LuminaOS');
+    await L.dialog({
+      title: tr('power.action_failed', 'Could not {action}', { action: a }),
+      text: (e && e.message) || tr('power.no_response', 'The system did not respond.'),
+      buttons: [tr('ok', 'OK')], parent: document.body,
+    });
+    return;
   }
+  close();
 }
 document.querySelectorAll('.pb').forEach(b => b.onclick = () => powerAction(b.dataset.a));
 
