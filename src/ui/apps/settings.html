@@ -510,7 +510,7 @@ const PAGES = {
     const s = S();
     pg.innerHTML = head() + row('apps', 'Icon size', 'Size of the icons in the dock', slider('ds', s.dockSize || 44, 32, 64))
       + row('zoomin', 'Magnification', 'Icons grow under the pointer, like macOS', sw('dm', s.dockMagnify !== false))
-      + row('layout', 'Desktop widgets', 'Show clock and weather widgets on the desktop', sw('wd', s.widgets))
+      + row('layout', 'Desktop widgets', 'Show the clock, system, calendar and quick-notes widgets on the desktop', sw('wd', s.widgets))
       + `<div class="h2">Pinned apps</div><div class="card applist" id="pins"></div>`;
     on('ds', 'change', e => L.setSettings({ dockSize: +e.target.value }));
     on('dm', 'change', e => L.setSettings({ dockMagnify: e.target.checked }));

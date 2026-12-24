@@ -47,7 +47,7 @@ DEFAULTS = {
     "quietStart": "",
     "quietEnd": "",
     "notificationRules": {},
-    "widgets": False,
+    "widgets": True,            # desktop widgets: clock, system, calendar, quick notes
     "pinned": ["lumina-files.desktop", "firefox-esr.desktop", "lumina-store.desktop", "lumina-notepad.desktop",
                "lumina-calculator.desktop", "lumina-taskmgr.desktop", "lumina-settings.desktop"],
     "startPinned": ["lumina-files.desktop", "lumina-store.desktop", "lumina-notepad.desktop",
