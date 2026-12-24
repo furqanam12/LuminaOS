@@ -5,7 +5,7 @@ never hidden behind a "stable" label (Master Plan section 53, Assessment section
 
 ## Release status
 LuminaOS 1.1 is **not a stable release**. The canonical source tree passes
-`tools/run-tests.sh` (400 local checks), but no ISO has been rebuilt or booted
+`tools/run-tests.sh` (444 local checks), but no ISO has been rebuilt or booted
 from this tree in this pass.
 
 ## P0 / release-blocking work still pending

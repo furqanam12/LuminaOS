@@ -99,13 +99,16 @@ class ReleaseTests(unittest.TestCase):
         for stale in ("___ / 10", "___ / 8", "___ / 46"):
             self.assertNotIn(stale, signoff)
 
+        stale_counts = ("389 checks on Windows", "389 local checks", "389 checks passed across",
+                        "389 checks across 16", "391 checks", "400 checks on Windows",
+                        "400 local checks", "400 checks passed", "400 checks across")
         for rel in ("README.md", "KNOWN-ISSUES.md", "FINAL_SYSTEM_REPORT.md",
                     "docs/TECHNICAL-DELIVERABLES.md", "release/QA_MATRIX.md",
                     "release/README.md", "release/RELEASE_CHECKLIST.md",
                     "release/RELEASE_STATUS.md"):
             text = (ROOT / rel).read_text(encoding="utf-8")
-            self.assertNotIn("389", text, rel)
-            self.assertNotIn("391", text, rel)
+            for stale in stale_counts:
+                self.assertNotIn(stale, text, rel + ": " + stale)
 
     def test_release_scripts_exist_and_parse(self):
         for rel in REQUIRED_SCRIPTS:

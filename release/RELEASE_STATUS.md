@@ -23,8 +23,10 @@
 - Documentation: 11 ADRs, 10 security policies, ownership/CODEOWNERS, roadmap,
   known issues, Prism design system, motion system, graphics compatibility
   matrix, English and Urdu user guides, technical deliverables traceability.
-- Automated source validation: `bash tools/run-tests.sh` passes **400 checks**
-  across 16 suites on Windows and on Debian 13 (`Linux luminaos-pc 6.12.117+deb13-amd64`).
+- Automated source validation: `bash tools/run-tests.sh` passes **444 checks**
+  across 17 suites on Windows; the last Debian 13 guest run
+  (`Linux luminaos-pc 6.12.117+deb13-amd64`) passed 389 checks and is due a
+  re-run on the new ISO.
 - Release gate (`tools/release-gate.py`): 71 checks — **41 evidenced, 30
   pending, 0 failed** (`NOT READY FOR STABLE`).
 - Evidence logs and JSON are in `release/evidence/`.
