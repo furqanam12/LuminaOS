@@ -1669,8 +1669,16 @@ def _autostart_procs(names):
         try:
             if pr.info["pid"] == me:
                 continue
-            cmd = " ".join(pr.info["cmdline"] or [])
-            if any(n and n in cmd for n in names):
+            argv = pr.info["cmdline"] or []
+            if not argv:
+                continue
+            # Match executable / script basenames only (never a substring of
+            # a shell command line, which would kill unrelated terminals).
+            bases = [os.path.basename(a) for a in argv[:3]]
+            hit = any(b in names for b in bases)
+            if not hit and "snap userd" in names:
+                hit = os.path.basename(argv[0]) == "snap" and "userd" in argv
+            if hit:
                 out.append(pr)
         except (psutil.NoSuchProcess, psutil.AccessDenied):
             pass
