@@ -233,7 +233,11 @@ EOF
     echo "Terminal alternatives, wrappers, and permissions restored." ;;
 
   check)
-    apt-get update -o APT::Status-Fd=1 >/dev/null 2>&1 || true
+    if ! online; then
+      echo "WARN: You appear to be offline; showing cached package information." >&2
+    elif ! apt-get update -o APT::Status-Fd=1 >/dev/null 2>&1; then
+      echo "WARN: Package lists could not be refreshed; showing cached information." >&2
+    fi
     apt-get -s upgrade ;;
     
   upgrade)

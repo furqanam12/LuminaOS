@@ -2879,6 +2879,19 @@ def _stream_command(argv, log_fp, job, total_timeout=1800, idle_timeout=600):
     return rc, last, ""
 
 
+def _prune_store_jobs(keep=50):
+    """Keep STORE_JOBS bounded (in-memory, returned by /api/store/jobs)."""
+    try:
+        if len(STORE_JOBS) <= keep:
+            return
+        done = [j for j in STORE_JOBS.values() if isinstance(j, dict) and j.get("state") != "running"]
+        done.sort(key=lambda j: j.get("started", 0))
+        for j in done[:max(0, len(STORE_JOBS) - keep)]:
+            STORE_JOBS.pop(j.get("id"), None)
+    except Exception:
+        pass
+
+
 def store_install(ids, remove=False, file=None, pkgs=None):
     ids = ids if isinstance(ids, list) else []
     pkgs = pkgs if isinstance(pkgs, list) else []
@@ -2986,6 +2999,10 @@ def store_install(ids, remove=False, file=None, pkgs=None):
                        "lumina-store", "Lumina Store")
         except Exception:
             pass
+    try:
+        _prune_store_jobs()
+    except Exception:
+        pass
     threading.Thread(target=run, daemon=True).start()
     return job
 
@@ -3015,13 +3032,21 @@ def updates_check():
                     pass
                 HUB.emit("job", job)
                 return
+            warn = ""
+            for line in out.splitlines():
+                if line.startswith("WARN:"):
+                    warn = line[5:].strip()
             ups = [l for l in out.splitlines() if l.startswith("Inst ")]
             job["state"] = "done" if p.returncode == 0 else "failed"
             job["updates"] = [l.split()[1] for l in ups if len(l.split()) > 1]
             job["progress"] = 100
+            if warn:
+                job["offline"] = "offline" in warn.lower()
+                job["warning"] = warn
             if p.returncode == 0:
                 try:
-                    update_history_add("checked", "check", "%d update(s) available" % len(job["updates"]),
+                    update_history_add("checked", "check",
+                                       ("%d update(s) available" % len(job["updates"])) + (" (cached)" if warn else ""),
                                        updates=len(job["updates"]))
                 except Exception:
                     pass
@@ -3042,6 +3067,10 @@ def updates_check():
             except Exception:
                 pass
         HUB.emit("job", job)
+    try:
+        _prune_store_jobs()
+    except Exception:
+        pass
     threading.Thread(target=run, daemon=True).start()
     return job
 
@@ -3084,6 +3113,10 @@ def updates_install():
                    "" if rc == 0 else last, "lumina-settings", "Update & drivers")
         except Exception:
             pass
+    try:
+        _prune_store_jobs()
+    except Exception:
+        pass
     threading.Thread(target=run, daemon=True).start()
     return job
 

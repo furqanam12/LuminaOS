@@ -1100,14 +1100,20 @@ class Shell:
         return False
 
     def _request_real_lock(self):
-        """Ask the trusted session locker (never the shell overlay) to lock."""
-        for cmd in (["light-locker-command", "--lock"], ["dm-tool", "lock"]):
-            if shutil.which(cmd[0]):
-                try:
-                    subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=8)
-                    break
-                except Exception:
-                    pass
+        """Ask the trusted session locker (never the shell overlay) to lock.
+
+        Runs in a worker thread: subprocess.run can wait up to 8 s and the GTK
+        main thread must stay responsive (run_main callers time out at 5 s).
+        """
+        def _do():
+            for cmd in (["light-locker-command", "--lock"], ["dm-tool", "lock"]):
+                if shutil.which(cmd[0]):
+                    try:
+                        subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=8)
+                        break
+                    except Exception:
+                        pass
+        threading.Thread(target=_do, daemon=True).start()
         return False
 
     def _boot_safety(self):
