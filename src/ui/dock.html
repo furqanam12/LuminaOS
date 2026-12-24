@@ -104,7 +104,7 @@ $('bell').insertAdjacentHTML('afterbegin', L.icon('bell'));
 
 function sysItems() {
   return [
-    { key: 'start', sys: true, name: tr('start', 'Start'), html: '<div class="ic logo"><img src="img/apps/logo.svg"></div>', click: () => L.ui('start') },
+    { key: 'start', sys: true, name: tr('start', 'Start'), html: '<div class="ic logo"><img alt="" src="img/apps/logo.svg"></div>', click: () => L.ui('start') },
     { key: 'search', sys: true, name: tr('search', 'Search'), html: `<div class="ic">${L.icon('search')}</div>`, click: () => L.ui('search') },
     { key: 'taskview', sys: true, name: tr('taskview', 'Task view'), html: `<div class="ic">${L.icon('taskview')}</div>`, click: () => L.ui('taskview') },
     { key: 'launchpad', sys: true, name: tr('dock.launchpad', 'Launchpad'), html: `<div class="ic">${L.icon('apps')}</div>`, click: () => L.ui('launchpad') },
@@ -134,7 +134,7 @@ function build() {
     else items.push({ key: id, app: appsById[id] || { id, name: id } });
   });
   items.push({ key: 'sep2', sep: true });
-  items.push({ key: 'trash', sys: false, name: tr('common.trash', 'Trash'), html: '<div class="ic"><img src="img/apps/trash.svg"></div>', click: () => L.app('files', ['trash:']) });
+  items.push({ key: 'trash', sys: false, name: tr('common.trash', 'Trash'), html: '<div class="ic"><img alt="" src="img/apps/trash.svg"></div>', click: () => L.app('files', ['trash:']) });
 
   const dock = $('dock');
   const existing = {}; [...dock.children].forEach(c => existing[c.dataset.key] = c);
@@ -149,8 +149,8 @@ function build() {
       else {
         el.className = 'it' + (it.sys ? ' sys' : '');
         const name = it.name || (it.app ? L.appName(it.app) : '') || '';
-        const img = it.app ? `<div class="ic"><img src="${L.appIcon(it.app)}" onerror="Lumina.imgFail(this,'img/app-generic.svg')"></div>`
-                  : it.xwin ? `<div class="ic"><img src="/api/winicon?xid=${it.xwin.xid}" onerror="Lumina.imgFail(this,'img/app-generic.svg')"></div>` : it.html;
+        const img = it.app ? `<div class="ic"><img alt="" src="${L.appIcon(it.app)}" onerror="Lumina.imgFail(this,'img/app-generic.svg')"></div>`
+                  : it.xwin ? `<div class="ic"><img alt="" src="/api/winicon?xid=${it.xwin.xid}" onerror="Lumina.imgFail(this,'img/app-generic.svg')"></div>` : it.html;
         el.innerHTML = img + `<div class="dot"></div><div class="tip">${L.esc(name)}</div>`;
         el.setAttribute('role', 'button');
         el.setAttribute('aria-label', name);

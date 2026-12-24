@@ -56,6 +56,11 @@
      control centre) is open, so it sits beside the panel instead of under it. */
   #widgets.shift { transform: translateX(var(--wg-shift, -372px)); }
   .wg { border-radius: 22px; padding: 15px 18px 17px; color: var(--fg); animation: riseIn 360ms var(--ease-enter) backwards; }
+  /* Widget text must stay readable over any wallpaper: stronger glass + a
+     soft shadow on dark, near-opaque light glass on light. */
+  .wg.glass { --glass: rgba(14,14,20,.86); text-shadow: 0 1px 2px rgba(0,0,0,.45); }
+  .light .wg.glass { --glass: rgba(250,250,252,.9); text-shadow: 0 1px 0 rgba(255,255,255,.6); }
+  .light .cal-grid span.o { color: var(--fg-3); opacity: .8; }
   .wg:nth-child(2) { animation-delay: 40ms; }
   .wg:nth-child(3) { animation-delay: 80ms; }
   .wg:nth-child(4) { animation-delay: 120ms; }
@@ -381,7 +386,7 @@ async function loadIcons(force = false) {
     items.forEach((it, i) => {
       const el = document.createElement('div');
       el.className = 'di'; el.style.animationDelay = (iconsPainted ? 0 : Math.min(i, 6) * 24) + 'ms';
-      el.innerHTML = `<img src="${L.esc(it.icon)}" onerror="Lumina.imgFail(this,'/ui/img/apps/files.svg')"><span>${L.esc(it.name)}</span>`;
+      el.innerHTML = `<img alt="" src="${L.esc(it.icon)}" onerror="Lumina.imgFail(this,'/ui/img/apps/files.svg')"><span>${L.esc(it.name)}</span>`;
       el.onmousedown = (e) => { e.stopPropagation(); if (!e.ctrlKey) { document.querySelectorAll('.di.sel').forEach(x => x.classList.remove('sel')); } el.classList.add('sel'); };
       el.addEventListener('pointerdown', (e) => {
         if (e.button !== 0) return;

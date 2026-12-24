@@ -60,7 +60,9 @@ html.maximized #win { animation: none; }
 .caps button:active { transform: scale(.9); }
 /* macOS shows the glyphs only while the pointer is over the group */
 .caps button svg { width: 6px; height: 6px; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; opacity: 0; transition: opacity 120ms; }
-.caps:hover button svg { opacity: .75; }
+.caps:hover button svg, .caps:focus-within button svg { opacity: .75; }
+.caps button:focus-visible { outline: 2px solid var(--focus-ring, var(--accent)); outline-offset: 2px; transform: scale(1.18); }
+.caps button:focus-visible::after { opacity: 1; }
 .inactive .caps { opacity: .85; }
 /* dim unfocused windows slightly (macOS) */
 .inactive #win { opacity: .96; }
@@ -73,7 +75,8 @@ html.maximized #win { animation: none; }
 .snapfly.on .lay:nth-child(6) { animation-delay: 70ms }
 .snapfly .lay { display: grid; gap: 3px; width: 66px; height: 44px; }
 .snapfly .lay i { background: var(--card-a); border: 1px solid var(--line-2); border-radius: 4px; transition: background var(--t-fast), border-color var(--t-fast), transform var(--m-feedback) var(--spring-control); }
-.snapfly .lay i:hover { background: var(--accent); border-color: var(--accent); transform: scale(1.04); }
+.snapfly .lay i:hover, .snapfly .lay i:focus-visible { background: var(--accent-solid, var(--accent)); border-color: var(--accent-solid, var(--accent)); transform: scale(1.04); }
+.snapfly .lay i:focus-visible { outline: 2px solid var(--focus-ring, var(--accent)); outline-offset: 2px; }
 .win-body { flex: 1; min-height: 0; display: flex; position: relative; }
 .rz { position: absolute; z-index: 50; }
 .rz.n { top: calc(var(--m) * -1 + 10px); left: 10px; right: 10px; height: 10px; cursor: ns-resize; }
@@ -94,10 +97,10 @@ html.maximized #win { animation: none; }
   transition: background var(--t-fast); flex: none; }
 .nav:hover { background: var(--hover); }
 .nav.on { background: var(--sel); }
-.nav.on::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 3px; background: var(--accent);
+.nav.on::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 3px; background: var(--accent-solid, var(--accent));
   animation: navBar 220ms var(--spring); }
 @keyframes navBar { from { transform: scaleY(0); } to { transform: none; } }
-.nav .ni { width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; background: var(--accent); color: #fff; flex: none; }
+.nav .ni { width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; background: var(--accent-solid, var(--accent)); color: #fff; flex: none; }
 .nav .ni svg { width: 13px; height: 13px; }
 .nav > svg { width: 16px; height: 16px; color: var(--fg-2); }
 .main { flex: 1; min-width: 0; overflow-y: auto; padding: 8px 28px 28px; }

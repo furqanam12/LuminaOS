@@ -238,7 +238,7 @@ L.on('blur', () => { if (POPUPS.includes(mode) || mode === 'launchpad' || mode =
 let launchLock = 0;
 function gi(a) {
   const d = document.createElement('div'); d.className = 'gi';
-  d.innerHTML = `<img src="${L.appIcon(a)}" onerror="Lumina.imgFail(this,'img/app-generic.svg')"><span>${L.esc(a.name)}</span>`;
+  d.innerHTML = `<img alt="" src="${L.appIcon(a)}" onerror="Lumina.imgFail(this,'img/app-generic.svg')"><span>${L.esc(a.name)}</span>`;
   d.onclick = (e) => {
     if (Date.now() - launchLock < 220) return;
     launchLock = Date.now();
@@ -326,7 +326,7 @@ function renderAllApps() {
     const l = (a.name[0] || '#').toUpperCase();
     if (l !== letter) { letter = l; al.insertAdjacentHTML('beforeend', `<div class="letter">${L.esc(/[A-Z]/.test(l) ? l : '#')}</div>`); }
     const d = document.createElement('div'); d.className = 'ai';
-    d.innerHTML = `<img src="${L.appIcon(a)}" onerror="Lumina.imgFail(this,'img/app-generic.svg')"><span>${L.esc(L.appName(a))}</span>`;
+    d.innerHTML = `<img alt="" src="${L.appIcon(a)}" onerror="Lumina.imgFail(this,'img/app-generic.svg')"><span>${L.esc(L.appName(a))}</span>`;
     d.onclick = () => launch(a.id); d.oncontextmenu = (e) => { e.preventDefault(); appCtx(e, a); };
     al.appendChild(d);
   });
@@ -343,7 +343,7 @@ async function renderStart() {
   rb.innerHTML = rec.length ? '' : `<div class="empty" style="grid-column:1/-1">${L.esc(tr('start.recent_hint', 'Files you open will show up here.'))}</div>`;
   rec.forEach(f => {
     const d = document.createElement('div'); d.className = 'ri2';
-    d.innerHTML = `<img src="${fileThumb(f)}" onerror="Lumina.imgFail(this,'img/app-generic.svg')"><div><b>${L.esc(f.name)}</b><small>${L.rel(Date.parse(f.modified) / 1000)}</small></div>`;
+    d.innerHTML = `<img alt="" src="${fileThumb(f)}" onerror="Lumina.imgFail(this,'img/app-generic.svg')"><div><b>${L.esc(f.name)}</b><small>${L.rel(Date.parse(f.modified) / 1000)}</small></div>`;
     d.onclick = () => { close(); L.post('/api/fs/open', { path: f.path }); };
     rb.appendChild(d);
   });
@@ -421,7 +421,7 @@ function render(box, q) {
     if (r.g !== g) { g = r.g; box.insertAdjacentHTML('beforeend', `<div class="g">${L.esc(i === 0 && g === tr('search.g_apps', 'Apps') ? tr('search.best_match', 'Best match') : g)}</div>`); }
     const d = document.createElement('div'); d.className = 'ai' + (i === sel ? ' sel' : '');
     if (r.calc !== undefined) { d.classList.add('calc'); d.innerHTML = `= ${r.calc}<span class="sub">${L.esc(tr('search.enter_copy', 'Enter to copy'))}</span>`; }
-    else d.innerHTML = (r.img ? `<img src="${r.img}" onerror="Lumina.imgFail(this,'img/app-generic.svg')">` : `<span class="gl">${I(r.gl)}</span>`) + `<span>${L.esc(r.name)}</span><span class="sub">${L.esc(r.sub || '')}</span>`;
+    else d.innerHTML = (r.img ? `<img alt="" src="${r.img}" onerror="Lumina.imgFail(this,'img/app-generic.svg')">` : `<span class="gl">${I(r.gl)}</span>`) + `<span>${L.esc(r.name)}</span><span class="sub">${L.esc(r.sub || '')}</span>`;
     d.onmouseenter = () => { sel = i; box.querySelectorAll('.ai').forEach((x, j) => x.classList.toggle('sel', j === i)); };
     d.onclick = () => r.act(d);
     box.appendChild(d);
@@ -468,7 +468,7 @@ function renderCommands(q) {
   cmdResults.forEach((c, i) => {
     if (c.g !== group) { group = c.g; box.insertAdjacentHTML('beforeend', `<div class="g">${group}</div>`); }
     const d = document.createElement('div'); d.className = 'ai' + (i === cmdSel ? ' sel' : '');
-    d.innerHTML = (c.img ? `<img src="${c.img}" onerror="Lumina.imgFail(this,'img/app-generic.svg')">` : `<span class="gl">${I(c.gl || 'bolt')}</span>`)
+    d.innerHTML = (c.img ? `<img alt="" src="${c.img}" onerror="Lumina.imgFail(this,'img/app-generic.svg')">` : `<span class="gl">${I(c.gl || 'bolt')}</span>`)
       + `<span>${L.esc(c.name)}</span><span class="sub">${L.esc(c.sub || '')}</span>`;
     d.onmouseenter = () => { cmdSel = i; box.querySelectorAll('.ai').forEach((x, j) => x.classList.toggle('sel', j === i)); };
     d.onclick = () => c.act(); box.appendChild(d);
@@ -588,7 +588,7 @@ async function renderNotifs() {
     const d = document.createElement('div'); d.className = 'nitem' + (n.silent ? ' silent' : ''); d.dataset.id = String(n.id); d.style.animationDelay = Math.min(i, 6) * 18 + 'ms';
     d.setAttribute('role', 'group');
     const actions = (n.actions || []).slice(0, 3).map((a, j) => `<button class="btn small" data-a="${j}">${L.esc(a.label || a)}</button>`).join('');
-    d.innerHTML = `<img src="${nIcon(n)}" onerror="Lumina.imgFail(this,'img/apps/logo.svg')"><div style="flex:1;min-width:0"><div class="a"><span>${L.esc(n.app)}</span><span>${L.rel(n.time)}</span></div>
+    d.innerHTML = `<img alt="" src="${nIcon(n)}" onerror="Lumina.imgFail(this,'img/apps/logo.svg')"><div style="flex:1;min-width:0"><div class="a"><span>${L.esc(n.app)}</span><span>${L.rel(n.time)}</span></div>
       <b>${L.esc(n.title)}</b>${n.body ? `<p>${L.esc(n.body)}</p>` : ''}${actions ? `<div class="acts">${actions}</div>` : ''}</div><button class="x" type="button" aria-label="${L.esc(tr('notif.dismiss', 'Dismiss notification'))}">${I('x')}</button>`;
     const dismiss = () => { d.classList.add('gone'); setTimeout(() => L.post('/api/notifications/clear', { id: n.id }), 250); };
     d.querySelector('.x').onclick = (e) => { e.stopPropagation(); dismiss(); };
@@ -731,7 +731,7 @@ function renderLaunchpad(q) {
   list.forEach((a, i) => {
     const d = document.createElement('div'); d.className = 'lpi';
     d.style.animationDelay = (q ? 0 : Math.min(i, 24) * 16) + 'ms';
-    d.innerHTML = `<img src="${L.appIcon(a)}" onerror="Lumina.imgFail(this,'img/app-generic.svg')"><span>${L.esc(L.appName(a))}</span>`;
+    d.innerHTML = `<img alt="" src="${L.appIcon(a)}" onerror="Lumina.imgFail(this,'img/app-generic.svg')"><span>${L.esc(L.appName(a))}</span>`;
     d.onclick = () => { if (d.classList.contains('launch')) return; d.classList.add('launch'); setTimeout(() => launch(a.id, d), 160); };
     d.oncontextmenu = (e) => { e.preventDefault(); appCtx(e, a); };
     g.appendChild(d);
@@ -752,8 +752,8 @@ async function renderTaskview() {
   cur.forEach((x, i) => {
     const d = document.createElement('div'); d.className = 'tw'; d.dataset.xid = String(x.xid); d.style.animationDelay = i * 40 + 'ms';
     const icon = x.appId ? L.appIcon(byId[x.appId] || x.appId) : x.icon;
-    d.innerHTML = `<div class="h"><img src="${icon}" onerror="Lumina.imgFail(this,'img/app-generic.svg')"><span>${L.esc(x.title)}</span><button class="x" type="button" aria-label="${L.esc(tr('tv.close_window', 'Close window'))}">${I('x')}</button></div>
-      <div class="th">${x.minimized ? `<img class="big" src="${icon}">` : `<img class="shot" src="${L.tokenUrl('/api/winthumb?xid=' + x.xid + '&w=520&g=' + encodeURIComponent(x.geom || '') + '&t=' + tvToken)}" onerror="this.className='big';this.src='${L.esc(icon)}'">`}</div>`;
+    d.innerHTML = `<div class="h"><img alt="" src="${icon}" onerror="Lumina.imgFail(this,'img/app-generic.svg')"><span>${L.esc(x.title)}</span><button class="x" type="button" aria-label="${L.esc(tr('tv.close_window', 'Close window'))}">${I('x')}</button></div>
+      <div class="th">${x.minimized ? `<img alt="" class="big" src="${icon}">` : `<img alt="" class="shot" src="${L.tokenUrl('/api/winthumb?xid=' + x.xid + '&w=520&g=' + encodeURIComponent(x.geom || '') + '&t=' + tvToken)}" onerror="this.className='big';this.src='${L.esc(icon)}'">`}</div>`;
     d.onclick = (e) => { if (e.target.closest('.x')) return; close(); L.post('/api/window', { xid: x.xid, action: 'activate' }); };
     d.querySelector('.x').onclick = (e) => { e.stopPropagation(); L.post('/api/window', { xid: x.xid, action: 'close' }); d.classList.add('out'); setTimeout(() => d.remove(), 220); };
     box.appendChild(d);

@@ -1025,7 +1025,49 @@
   /* Keyboard accessibility: expose common clickable surfaces to Tab and
      activate them with Enter or Space. Native controls keep their own behavior. */
   const KEY_CLASSES = ['nav', 'tile', 'opt', 'swatch', 'wall', 'gi', 'pitem', 'it', 'di', 'ai', 'tab', 'lpi', 'ri2', 'tw', 'pb', 'tvd', 'q', 'switch-item',
-    'row', 'click', 'r', 'ac', 'chip', 'crumb', 'nitem', 'x', 'pill', 'user', 'dchip'];
+    'row', 'click', 'r', 'ac', 'chip', 'crumb', 'nitem', 'x', 'pill', 'user', 'dchip', 'theme', 'preset'];
+  const ROVING_GROUPS = '[role="tablist"], .tabs, #nav, #rail, .grid, #strip, .applist';
+  const EXTRA_CONTROLS = [
+    ['.tab .tx', el => 'Close tab'],
+    ['.hdots i', el => 'Slide ' + (Number(el.dataset.k) + 1)],
+    ['#strip img', el => 'Photo ' + (Number(el.dataset.k) + 1)],
+    ['#gal [data-g]', el => (el.dataset.g === 'm' ? 'Open photo ' : 'Open wallpaper ') + (Number(el.dataset.i) + 1)],
+    ['.sw div[data-a]', el => 'Accent colour ' + el.dataset.a],
+    ['.walls img[data-n]', el => 'Wallpaper ' + String(el.dataset.n || '').replace(/\.[a-z0-9]+$/i, '')],
+    ['#addr', () => 'Edit location'],
+    ['#saddr', () => 'Edit location'],
+    ['th[data-k]', el => 'Sort by ' + (el.textContent || '').replace(/[↑↓]/g, '').trim()],
+  ];
+  function controlLabel(el, cls) {
+    if (el.getAttribute('aria-label')) return;
+    if (cls === 'nav' && !(el.textContent || '').trim()) { el.setAttribute('aria-label', el.getAttribute('title') || 'Toggle navigation'); return; }
+    if (cls === 'swatch' && el.dataset.a) { el.setAttribute('aria-label', 'Accent colour ' + el.dataset.a); return; }
+    if (cls === 'wall') {
+      const im = el.querySelector('img'); const n = el.dataset.n || (im && (im.alt || im.dataset.n)) || '';
+      if (n) el.setAttribute('aria-label', 'Wallpaper ' + String(n).replace(/\.[a-z0-9]+$/i, ''));
+      return;
+    }
+    if (cls === 'theme' && el.dataset.t) { el.setAttribute('aria-label', el.dataset.t === 'light' ? 'Light theme' : 'Dark theme'); return; }
+    if (['opt', 'gi', 'tile', 'pitem', 'it', 'di', 'ai', 'lpi', 'ri2', 'q', 'dchip', 'preset'].indexOf(cls) >= 0) {
+      const t = (el.textContent || '').trim();
+      if (t) el.setAttribute('aria-label', t.slice(0, 80));
+    }
+  }
+  function syncState(el) {
+    const role = el.getAttribute('role');
+    const on = el.classList.contains('on') || el.classList.contains('cur') || el.classList.contains('active');
+    if (role === 'tab') el.setAttribute('aria-selected', on ? 'true' : 'false');
+    else if (role === 'button' && el.matches('.swatch,.wall,.theme,.opt,.tile,.gi,.pitem,.it,.di,.ai,.lpi,.ri2,.q,.dchip,.preset,.chip')) el.setAttribute('aria-pressed', on ? 'true' : 'false');
+    if (el.matches('tr[data-pid], tr[data-n]')) el.setAttribute('aria-selected', el.classList.contains('sel') ? 'true' : 'false');
+    if (el.classList.contains('nav') || el.classList.contains('r')) { if (on) el.setAttribute('aria-current', 'page'); else el.removeAttribute('aria-current'); }
+  }
+  function syncRoving(group) {
+    const items = Array.from(group.querySelectorAll('[data-roving]')).filter(x => x.offsetParent !== null);
+    if (!items.length) return;
+    let active = items.find(x => x.classList.contains('on') || x.classList.contains('cur') || x.classList.contains('active') || x.getAttribute('aria-selected') === 'true' || x.getAttribute('aria-current'));
+    if (!active) active = items[0];
+    items.forEach(x => x.setAttribute('tabindex', x === active ? '0' : '-1'));
+  }
   function enhanceKeyboard(root) {
     if (!root || !root.querySelectorAll) return;
     KEY_CLASSES.forEach(cls => {
@@ -1036,23 +1078,108 @@
         if (cls === 'pill' && typeof el.onclick !== 'function') return;
         if (cls === 'row' && !el.classList.contains('click') && typeof el.onclick !== 'function') return;
         el.setAttribute('tabindex', '0');
-        if (!el.hasAttribute('role')) el.setAttribute('role', 'button');
+        if (!el.hasAttribute('role')) el.setAttribute('role', cls === 'tab' ? 'tab' : 'button');
+        controlLabel(el, cls);
+        syncState(el);
+        if (el.closest(ROVING_GROUPS)) el.setAttribute('data-roving', '1');
       });
     });
+    EXTRA_CONTROLS.forEach(([sel, label]) => {
+      root.querySelectorAll(sel).forEach(el => {
+        if (el.hasAttribute('tabindex') || el.hasAttribute('data-kbd')) return;
+        el.setAttribute('data-kbd', '1');
+        el.setAttribute('tabindex', '0');
+        if (!el.hasAttribute('role')) el.setAttribute('role', 'button');
+        if (!el.getAttribute('aria-label')) el.setAttribute('aria-label', label(el));
+        if (el.closest(ROVING_GROUPS)) el.setAttribute('data-roving', '1');
+      });
+    });
+    root.querySelectorAll('.slide[data-id]').forEach(el => {
+      if (el.hasAttribute('tabindex')) return;
+      el.setAttribute('tabindex', '0');
+      el.setAttribute('role', 'group');
+      const h = el.querySelector('h1');
+      if (!el.getAttribute('aria-label')) el.setAttribute('aria-label', 'Featured: ' + (h ? h.textContent.trim() : 'app'));
+      el.onkeydown = e => { if (e.target === el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); el.click(); } };
+    });
+    root.querySelectorAll('tr[data-pid], tr[data-n]').forEach(el => {
+      if (el.hasAttribute('tabindex')) return;
+      el.setAttribute('tabindex', '0');
+      el.setAttribute('aria-selected', el.classList.contains('sel') ? 'true' : 'false');
+      if (!el.getAttribute('aria-label')) el.setAttribute('aria-label', 'Select ' + (el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 60));
+      el.onkeydown = e => { if (e.target === el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); el.click(); } };
+    });
+    document.querySelectorAll(ROVING_GROUPS).forEach(syncRoving);
+  }
+  function arrowNav(e) {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    const el = document.activeElement;
+    if (!el || !el.closest || el.matches('input,textarea,select,[contenteditable]')) return;
+    const group = el.closest(ROVING_GROUPS);
+    if (!group) return;
+    const items = Array.from(group.querySelectorAll('[data-roving]')).filter(x => x.offsetParent !== null);
+    const idx = items.indexOf(el);
+    if (idx < 0) return;
+    let next = idx;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = idx + 1;
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = idx - 1;
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = items.length - 1;
+    else return;
+    if (next < 0 || next >= items.length) return;
+    e.preventDefault();
+    items[next].focus();
+    if (group.matches('.tabs, [role="tablist"]')) items[next].click();
+  }
+  function addSkipLink() {
+    if (document.querySelector('.skip-link')) return;
+    const main = document.querySelector('#main, #pane, #ct, .main, main');
+    const nav = document.querySelector('.side, #rail, #nav, .nav');
+    if (!main || !nav) return;
+    if (!main.id) main.id = 'main';
+    if (!main.hasAttribute('tabindex')) main.setAttribute('tabindex', '-1');
+    const a = document.createElement('a');
+    a.className = 'skip-link';
+    a.href = '#' + main.id;
+    a.textContent = 'Skip to main content';
+    a.addEventListener('click', e => { e.preventDefault(); main.focus(); if (main.scrollIntoView) main.scrollIntoView({ block: 'start' }); });
+    document.body.insertBefore(a, document.body.firstChild);
   }
   function initKeyboardNav() {
+    addSkipLink();
     enhanceKeyboard(document);
     document.addEventListener('keydown', e => {
-      if (e.key !== 'Enter' && e.key !== ' ') return;
-      const el = document.activeElement;
-      if (!el || ['INPUT', 'BUTTON', 'SELECT', 'TEXTAREA', 'A'].indexOf(el.tagName) >= 0) return;
-      if (!el.hasAttribute || el.getAttribute('role') !== 'button') return;
-      e.preventDefault();
-      if (typeof el.onclick === 'function') el.click();
-      else if (typeof el.onmousedown === 'function') el.onmousedown(e);
-      else if (typeof el.ondblclick === 'function') el.ondblclick(e);
-      else if (typeof el.click === 'function') el.click();
+      if (e.key === 'Enter' || e.key === ' ') {
+        const el = document.activeElement;
+        if (!el || ['INPUT', 'BUTTON', 'SELECT', 'TEXTAREA', 'A'].indexOf(el.tagName) >= 0) return;
+        const role = el.getAttribute && el.getAttribute('role');
+        if (role !== 'button' && role !== 'tab') return;
+        e.preventDefault();
+        if (typeof el.onclick === 'function') el.click();
+        else if (e.key === 'Enter' && typeof el.ondblclick === 'function') el.ondblclick(e);
+        else if (typeof el.onmousedown === 'function') el.onmousedown(e);
+        else if (typeof el.ondblclick === 'function') el.ondblclick(e);
+        else if (typeof el.click === 'function') el.click();
+        return;
+      }
+      arrowNav(e);
     });
+    document.addEventListener('focusin', e => {
+      const el = e.target;
+      if (!el || !el.hasAttribute || !el.hasAttribute('data-roving')) return;
+      const group = el.closest(ROVING_GROUPS);
+      if (!group) return;
+      group.querySelectorAll('[data-roving]').forEach(x => x.setAttribute('tabindex', x === el ? '0' : '-1'));
+    });
+    document.addEventListener('click', e => {
+      const el = e.target && e.target.closest && e.target.closest('[role="button"], [role="tab"], .nav, tr[data-pid], tr[data-n]');
+      if (!el) return;
+      setTimeout(() => {
+        const group = el.closest(ROVING_GROUPS);
+        if (group) { group.querySelectorAll('[data-roving]').forEach(syncState); syncRoving(group); }
+        syncState(el);
+      }, 0);
+    }, true);
     if (typeof MutationObserver !== 'undefined' && document.body) {
       let pending = null;
       new MutationObserver(() => {

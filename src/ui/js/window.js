@@ -18,6 +18,7 @@
   // so a cached copy captured at load time would stay stale.
   const motionOn = () => !!(L.settings && (L.motionOn ? L.motionOn() : !L.settings.reduceMotion));
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const tr = (k, en) => { const v = L.t ? L.t(k) : k; return v && v !== k ? v : en; };
   let winAnim = null;
   const stopWinAnim = () => { try { if (winAnim) winAnim.cancel(); } catch (e) { } winAnim = null; };
   // The current visual pose of the window, so a close that interrupts a
@@ -83,7 +84,7 @@
       body.innerHTML = `<div id="win"><div class="titlebar" id="tb">
           ${opts.icon ? `<img class="ti" src="${opts.icon}">` : ''}<span class="tt" id="tt">${L.esc(opts.title || document.title)}</span>
           <div id="tbslot" style="display:contents"></div><div class="drag"></div>
-          <div class="caps"><button class="mn" title="Minimise">${L.icon('minus')}</button><button class="mx" title="Maximise">${L.icon('max')}</button><button class="cl" title="Close">${L.icon('x')}</button></div>
+          <div class="caps" role="group" aria-label="${tr('win.controls', 'Window controls')}"><button type="button" class="mn" title="${tr('win.minimise', 'Minimise')}" aria-label="${tr('win.minimise', 'Minimise')}">${L.icon('minus')}</button><button type="button" class="mx" title="${tr('win.maximise', 'Maximise')}" aria-label="${tr('win.maximise', 'Maximise')}">${L.icon('max')}</button><button type="button" class="cl" title="${tr('win.close', 'Close')}" aria-label="${tr('win.close', 'Close')}">${L.icon('x')}</button></div>
           <div class="snapfly" id="snapfly"></div>
         </div><div class="win-body" id="wb"></div></div>
         <div id="rzwrap">${['n', 's', 'e', 'w', 'nw', 'ne', 'sw', 'se'].map(e => `<div class="rz ${e}" data-e="${e}"></div>`).join('')}</div>`;
@@ -121,8 +122,12 @@
 
       // snap layouts flyout (Win11)
       const fly = document.getElementById('snapfly');
-      fly.innerHTML = SNAP.map(s => `<div class="lay" style="grid-template-columns:${s.cols};grid-template-rows:${s.rows}">${s.cells.map(c => `<i data-z="${c[0]}" style="grid-column:${c[1]};grid-row:${c[2]}"></i>`).join('')}</div>`).join('');
-      fly.querySelectorAll('i').forEach(i => i.onclick = () => { fly.classList.remove('on'); L.native('snap', { zone: i.dataset.z }); });
+      const ZONE_NAMES = { left: 'Snap left', right: 'Snap right', left3: 'Snap left third', center3: 'Snap centre third', right3: 'Snap right third', tl: 'Snap top left', tr: 'Snap top right', bl: 'Snap bottom left', br: 'Snap bottom right', max: 'Maximise' };
+      fly.innerHTML = SNAP.map(s => `<div class="lay" style="grid-template-columns:${s.cols};grid-template-rows:${s.rows}">${s.cells.map(c => `<i data-z="${c[0]}" role="button" tabindex="0" aria-label="${ZONE_NAMES[c[0]] || 'Snap window'}" style="grid-column:${c[1]};grid-row:${c[2]}"></i>`).join('')}</div>`).join('');
+      fly.querySelectorAll('i').forEach(i => {
+        i.onclick = () => { fly.classList.remove('on'); L.native('snap', { zone: i.dataset.z }); };
+        i.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); i.click(); } };
+      });
       let ht, ot;
       const mx = tb.querySelector('.mx');
       const show = () => { clearTimeout(ot); ht = setTimeout(() => !W.maximized && fly.classList.add('on'), 450); };
@@ -137,7 +142,8 @@
         document.documentElement.classList.toggle('maximized', W.maximized);
         document.documentElement.classList.toggle('inactive', !W.focused);
         mx.innerHTML = L.icon(W.maximized ? 'restore' : 'max');
-        mx.title = W.maximized ? 'Restore down' : 'Maximise';
+        mx.title = W.maximized ? tr('win.restore', 'Restore down') : tr('win.maximise', 'Maximise');
+        mx.setAttribute('aria-label', mx.title);
         if (stateReady && wasMax !== W.maximized && motionOn()) {
           // Native geometry snaps instantly; a short content settle hides the
           // seam without pretending the window itself was morphed.  The origin
