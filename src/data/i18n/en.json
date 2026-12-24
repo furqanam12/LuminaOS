@@ -2363,5 +2363,6 @@
   "settings.backend_i18n_note": "Localized in Urdu: LuminaOS apps, the shell, Store descriptions and compatibility labels, Security Centre checks, notifications, Privacy Centre and settings search. Not localized: native apps, package names, command output and file names.",
   "settings.active_layout": "Active layout: {layout}",
   "settings.keyboard_layout_applied": "Applied keyboard layout",
-  "settings.urdu_keyboard_note": "Urdu uses the Pakistan (pk) xkb layout with the urd-phonetic keymap; Alt+Shift switches between English and Urdu."
+  "settings.urdu_keyboard_note": "Urdu uses the Pakistan (pk) xkb layout with the urd-phonetic keymap; Alt+Shift switches between English and Urdu.",
+  "notif.backend.screenshot_failed.title": "Screenshot failed"
 }
