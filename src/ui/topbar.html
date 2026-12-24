@@ -52,7 +52,7 @@
   <div class="tb" id="app"><span>Desktop</span></div>
   <div class="tb" id="tsearch"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg><span class="ph">Search apps, files and the web</span></div>
   <div class="sp"></div>
-  <div class="tb" id="tray-more" title="Hidden apps"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg><span class="cnt" id="tray-cnt"></span></div>
+  <div class="tb" id="tray-more"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg><span class="cnt" id="tray-cnt"></span></div>
   <div class="tb" id="tray" title="Quick settings"><span id="focusdot"></span><span id="net"></span><span id="vol"></span><span id="disp"></span></div>
   <div class="tb" id="clock"><span id="date"></span><span id="time"></span></div>
   <div class="tb qbtn" id="qs-btn" title="Quick settings"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 0 1-4 0v-.1A1.7 1.7 0 0 0 7 19.4a1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 1.2 14H1a2 2 0 0 1 0-4h.1A1.7 1.7 0 0 0 2.6 7a1.6 1.6 0 0 0-.3-1.8l-.1-.1A2 2 0 1 1 5 2.3l.1.1a1.6 1.6 0 0 0 1.8.3H7a1.7 1.7 0 0 0 1-1.5V1a2 2 0 0 1 4 0v.1A1.7 1.7 0 0 0 16.9 2.6a1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V7a1.7 1.7 0 0 0 1.5 1H23a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></div>
@@ -95,7 +95,6 @@ function updateHidden() {
   const c = $('tray-cnt'), b = $('tray-more'); if (!c || !b) return;
   const n = windows.filter(w => w.minimized).length;
   c.textContent = n ? String(n) : '';
-  b.title = n ? n + ' hidden app' + (n > 1 ? 's' : '') : 'Hidden apps';
 }
 let pendingTray = null;
 $('tray-more').onclick = (e) => {
