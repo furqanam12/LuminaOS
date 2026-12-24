@@ -37,6 +37,7 @@ gvfs-backends
 udisks2
 libglib2.0-bin
 gnome-disk-utility
+gparted
 file-roller
 plymouth
 plymouth-label
@@ -46,6 +47,7 @@ light-locker
 calamares
 calamares-settings-debian
 firefox-esr
+chromium
 librsvg2-common
 gstreamer1.0-plugins-good
 gstreamer1.0-libav
@@ -87,13 +89,26 @@ thunderbird
 thunderbird-l10n-en-gb
 vlc
 vlc-plugin-qt
+audacity
+obs-studio
+kdenlive
+shotcut
+rhythmbox
 evince
 simple-scan
 sane-utils
 sane-airscan
 gimp
+inkscape
+krita
+blender
+darktable
 transmission-gtk
 filezilla
+# Games
+gnome-mines
+aisleriot
+supertux
 # Remote desktop (connect to Windows / Linux machines) and SSH
 remmina
 remmina-plugin-rdp
@@ -136,6 +151,12 @@ openvpn
 wireguard-tools
 network-manager-openvpn-gnome
 ufw
+nmap
+wireshark
+john
+aircrack-ng
+sqlmap
+hydra
 # Hardware firmware and CPU microcode (non-free-firmware is enabled in build.sh)
 firmware-linux-nonfree
 firmware-iwlwifi

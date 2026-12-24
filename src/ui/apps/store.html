@@ -3,9 +3,11 @@
 <link rel="stylesheet" href="/ui/css/lumina.css"><link rel="stylesheet" href="/ui/css/window.css">
 <style>
 .titlebar .tt { min-width: 90px; }
-#tbslot { position: absolute; left: 50%; top: 4px; transform: translateX(-50%); width: 420px; }
+#tbslot { position: absolute; left: 50%; top: 4px; transform: translateX(-50%); width: 540px; display: flex; align-items: center; gap: 8px; }
+.tbsearch { position: relative; flex: 1; min-width: 0; }
 #q { width: 100%; height: 28px; padding-left: 32px; border-radius: 14px; }
 .qi { position: absolute; left: 11px; top: 7px; width: 14px; height: 14px; color: var(--fg-3); }
+#installAll { height: 28px; flex: none; white-space: nowrap; }
 .rail { width: 72px; flex: none; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px 0 10px; }
 .rail .r { width: 60px; padding: 7px 0 6px; border-radius: 8px; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10.5px; color: var(--fg-2);
   position: relative; transition: background var(--t-fast); }
@@ -123,7 +125,30 @@ function refreshButtons() {
   document.querySelectorAll('.ac').forEach(c => { const a = byId(c.dataset.id); if (a) c.querySelector('.ib').innerHTML = btnFor(a); });
   if (page === 'detail' && cur) drawDetailActs();
   if (page === 'library') drawLibrary();
+  updateInstallAll();
   drawRail();
+}
+function installableIds() {
+  return CAT.apps.filter(a => !a.installed && (a.kind === 'apt' || a.kind === 'flatpak')).map(a => a.id);
+}
+function updateInstallAll() {
+  const b = $('#installAll'); if (!b) return;
+  const n = installableIds().length;
+  b.disabled = !n || Object.values(JOBS).some(j => j.state === 'running');
+  b.textContent = n ? `Install all (${n})` : 'All installed';
+}
+async function installAll() {
+  const ids = installableIds();
+  const android = CAT.apps.filter(a => !a.installed && a.kind === 'android');
+  if (android.length) {
+    try {
+      const c = await L.get('/api/compat');
+      if (c.binder && c.waydroid && !c.waydroidLive) ids.push(...android.map(a => a.id));
+    } catch (e) {}
+  }
+  if (!ids.length) return;
+  await install(ids);
+  go('library');
 }
 async function install(ids, remove) {
   const apps = ids.map(byId).filter(Boolean);
@@ -267,10 +292,12 @@ function handleArgs(a) {
   if (a[0] && byId(a[0])) return detail(a[0]);
   go(page === 'detail' || page === 'file' ? 'home' : page);
 }
-LWin.init({ icon: '/ui/img/apps/store.svg', titlebar: `<div id="tbslot"><svg class="qi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input class="input" id="q" placeholder="Search apps and games"></div>`, onArgs: handleArgs }).then(async () => {
+LWin.init({ icon: '/ui/img/apps/store.svg', titlebar: `<div id="tbslot"><div class="tbsearch"><svg class="qi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input class="input" id="q" placeholder="Search apps and games"></div><button class="btn small" id="installAll">Install all</button></div>`, onArgs: handleArgs }).then(async () => {
   try { [CAT] = await Promise.all([L.get('/api/store')]); }
   catch (e) { document.getElementById('pane').innerHTML = '<div class="empty">Store catalogue unavailable while offline. Installed applications still work.</div>'; return; }
   (await L.get('/api/store/jobs')).forEach(j => JOBS[j.id] = j);
+  $('#installAll').onclick = installAll;
+  updateInstallAll();
   let qt; $('#q').oninput = () => { clearTimeout(qt); qt = setTimeout(() => { page = 'apps'; drawRail(); drawList(); }, 180); };
   L.on('job', j => { const was = JOBS[j.id]; JOBS[j.id] = Object.assign(was || {}, j);
     if (j.state !== 'running') L.get('/api/store').then(c => { CAT = c; if (page === 'detail' && cur) cur = byId(cur.id); refreshButtons(); }); else refreshButtons(); });

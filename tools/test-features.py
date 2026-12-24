@@ -483,6 +483,20 @@ class SourceTests(unittest.TestCase):
         self.assertIn("lumina-android", build)
         self.assertIn("update-desktop-database", build)
 
+    def test_store_catalog_preinstalled_and_install_all(self):
+        """Every apt Store app ships in the ISO; Store can install the rest in one go."""
+        store = json.loads(self.read("src/data/store.json"))
+        pkgs = set(self.read("packages.list").split())
+        skip = {"libreoffice", "virtualbox-guest-x11"}
+        missing = [a["pkg"] for a in store["apps"]
+                   if a.get("kind") == "apt" and a["pkg"] not in skip and a["pkg"] not in pkgs]
+        self.assertEqual(missing, [], "packages.list is missing Store apps: " + ", ".join(missing))
+        self.assertNotIn("virtualbox-guest-x11", pkgs)
+        html = self.read("src/ui/apps/store.html")
+        for marker in ('id="installAll"', "Install all", "/api/store/install", "installableIds",
+                       "kind === 'apt' || a.kind === 'flatpak'", "c.binder && c.waydroid"):
+            self.assertIn(marker, html)
+
     def test_daily_driver_file_associations(self):
         for rel in ("system/etc/xdg/mimeapps.list", "system/usr/share/applications/mimeapps.list"):
             m = self.read(rel)
