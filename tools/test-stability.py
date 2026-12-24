@@ -306,7 +306,8 @@ class UiErrorSurfacingTests(unittest.TestCase):
         self.assertIn("Lumina services are not responding", JS)
 
     def test_set_settings_surfaces_failure_and_launch_notifies(self):
-        self.assertIn("async setSettings(patch, opts)", JS)
+        self.assertIn("async setSettings(patch)", JS)
+        self.assertIn("const opts = arguments[1];", JS)
         self.assertIn("Could not save settings", JS)
         self.assertIn("if (!(opts && opts.silent))", JS)
         self.assertIn("Could not open the app", JS)

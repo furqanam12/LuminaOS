@@ -339,7 +339,8 @@
     },
     ui(cmd, extra) { return this.post('/api/ui', Object.assign({ cmd }, extra || {})); },
     notify(title, body, icon, app) { return this.post('/api/notify', { title, body, icon, app }); },
-    async setSettings(patch, opts) {
+    async setSettings(patch) {
+      const opts = arguments[1];
       const previous = this.settings, optimistic = Object.assign({}, previous, patch);
       this.settings = optimistic; this.applySettings();
       try {
@@ -354,9 +355,10 @@
         // pass {silent: true}.
         if (!(opts && opts.silent)) {
           try {
-            this.notify(this.tr('settings.save_failed', 'Could not save settings'),
+            const p = this.notify(this.tr('settings.save_failed', 'Could not save settings'),
               (e && e.message) || this.tr('settings.save_failed_text', 'Your change was not saved. Check disk space and try again.'),
               'lumina-settings', this.tr('settings', 'Settings'));
+            if (p && typeof p.catch === 'function') p.catch(() => {});
           } catch (_) {}
         }
         throw e;
