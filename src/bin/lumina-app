@@ -43,22 +43,20 @@ EDGES = {
 }
 
 
-def _software_gl():
-    """True when this machine has no GPU render node (llvmpipe/VM).
+def _gpu_policy():
+    """WebKit hardware-acceleration policy, same rule as the shell.
 
-    App windows do not composite the frosted wallpaper, so they can be forced
-    onto the software path safely; the shell cannot (that is what turned the
-    desktop black on llvmpipe), hence the check lives only here.
+    NEVER must not be auto-selected on a GPU-less VM: with vboxvideo/llvmpipe
+    (no DRM render node) the software path left every app window with no
+    painted surface -- the window mapped, took focus and stayed transparent
+    (only the desktop showed through) until a resize forced a redraw.  WebKit
+    falls back to software rendering on its own, so keep ALWAYS and leave
+    LUMINA_GPU=never as an explicit opt-in.
     """
     env = os.environ.get("LUMINA_GPU", "").lower()
-    if env == "always":
-        return False
     if env == "never":
-        return True
-    try:
-        return not any(n.startswith("renderD") for n in os.listdir("/dev/dri"))
-    except Exception:
-        return False
+        return WebKit2.HardwareAccelerationPolicy.NEVER
+    return WebKit2.HardwareAccelerationPolicy.ALWAYS
 
 
 def pointer():
@@ -115,19 +113,7 @@ class AppWindow(Gtk.ApplicationWindow):
         elif hasattr(st, "set_allow_modaldialogs"):  # WebKitGTK < 2.44
             st.set_allow_modaldialogs(False)
         if hasattr(st, "set_hardware_acceleration_policy"):
-            st.set_hardware_acceleration_policy(
-                # 1.0.1 fix #8: NEVER must not be auto-selected for the *shell*
-                # (black-render risk on llvmpipe), but app windows keep no
-                # frosted wallpaper layer, so there it is safe -- and it is the
-                # cure for the seam the software compositor paints across a
-                # window: a 13px, full-width strip where the window's backing
-                # store goes ~14% transparent and the dark desktop bleeds
-                # through as a hard "shadow line" in the middle of the app.
-                # Auto-picked when there is no DRM render node (i.e. llvmpipe);
-                # LUMINA_GPU=always forces acceleration back on.
-                WebKit2.HardwareAccelerationPolicy.NEVER if _software_gl()
-                or os.environ.get("LUMINA_GPU", "").lower() == "never"
-                else WebKit2.HardwareAccelerationPolicy.ALWAYS)
+            st.set_hardware_acceleration_policy(_gpu_policy())
         self.view.set_settings(st)
         self.view.set_background_color(Gdk.RGBA(0, 0, 0, 0))
         self.view.connect("decide-policy", self.on_policy)
