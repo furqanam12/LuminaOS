@@ -525,6 +525,14 @@ def spawn(argv, cwd=None):
     return subprocess.Popen(argv, cwd=cwd or HOME, env=env, stdin=subprocess.DEVNULL,
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
 
+
+def _power_failed(action, err):
+    """Tell the user when a delayed power action could not even be started."""
+    try:
+        notify("Could not %s" % action, str(err), "power", "LuminaOS")
+    except Exception:
+        pass
+
 PKG_HELPER = "/usr/libexec/lumina/lumina-pkg"
 
 
@@ -795,11 +803,34 @@ def get_settings():
         if os.path.isfile(SETTINGS_FILE):
             try:
                 if os.path.getsize(SETTINGS_FILE) > 0:
-                    shutil.copyfile(SETTINGS_FILE, SETTINGS_FILE + ".corrupt-" + time.strftime("%Y%m%d%H%M%S"))
+                    # Move the bad file aside once instead of copying it on
+                    # every get_settings() call (hundreds of copies a day).
+                    os.replace(SETTINGS_FILE, SETTINGS_FILE + ".corrupt-" + time.strftime("%Y%m%d%H%M%S"))
             except OSError:
                 pass
         saved = {}
     s.update(saved)
+    # Saved values are merged over DEFAULTS without type checks; a bad type
+    # (e.g. "notificationRules": "x") used to crash notify() and the dock.
+    if not isinstance(s.get("notificationRules"), dict):
+        s["notificationRules"] = {}
+    for key in ("pinned", "startPinned", "lensExcludedDirs"):
+        if not isinstance(s.get(key), list):
+            s[key] = list(DEFAULTS.get(key) or [])
+    for key in ("focusUntil", "brightness", "dockSize", "uiScale", "blank"):
+        try:
+            s[key] = int(float(s.get(key, DEFAULTS.get(key, 0))))
+        except (TypeError, ValueError):
+            s[key] = DEFAULTS.get(key, 0)
+    for key in ("quietStart", "quietEnd"):
+        if not isinstance(s.get(key), str):
+            s[key] = DEFAULTS.get(key, "")
+    if s.get("language") not in ("en", "ur"):
+        s["language"] = "en"
+    if s.get("theme") not in ("dark", "light"):
+        s["theme"] = "dark"
+    if s.get("powerMotionCap") not in MOTION_LEVELS:
+        s["powerMotionCap"] = "full"
     # Migrate pre-motionLevel profiles instead of silently switching users to
     # full motion.  Invalid manual values fall back to the safe tier.
     if "motionLevel" not in saved:
@@ -2172,10 +2203,10 @@ def audio_get():
     if m:
         res = {"available": True, "volume": round(float(m.group(1)) * 100), "muted": "MUTED" in out}
     else:
-        out = sh(["pactl", "get-sink-volume", "@DEFAULT_SINK@"])
+        out = sh(["pactl", "get-sink-volume", "@DEFAULT_SINK@"], 4)
         m = re.search(r"(\d+)%", out)
         if m:
-            mute = "yes" in sh(["pactl", "get-sink-mute", "@DEFAULT_SINK@"])
+            mute = "yes" in sh(["pactl", "get-sink-mute", "@DEFAULT_SINK@"], 4)
             res = {"available": True, "volume": int(m.group(1)), "muted": mute}
     if cache is not None:
         cache.update(t=now, data=res)
@@ -2185,10 +2216,10 @@ def audio_set(volume=None, muted=None):
     if volume is not None:
         v = max(0, min(100, int(volume)))
         if sh_rc(["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", "%d%%" % v])[0] != 0:
-            sh(["pactl", "set-sink-volume", "@DEFAULT_SINK@", "%d%%" % v])
+            sh(["pactl", "set-sink-volume", "@DEFAULT_SINK@", "%d%%" % v], 4)
     if muted is not None:
         if sh_rc(["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "1" if muted else "0"])[0] != 0:
-            sh(["pactl", "set-sink-mute", "@DEFAULT_SINK@", "1" if muted else "0"])
+            sh(["pactl", "set-sink-mute", "@DEFAULT_SINK@", "1" if muted else "0"], 4)
     globals().get("_AUDIO_CACHE", {}).update(t=0.0, data=None)
     a = audio_get()
     HUB.emit("audio", a)
@@ -3464,7 +3495,7 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         try:
             self.wfile.write(body)
-        except BrokenPipeError:
+        except (BrokenPipeError, ConnectionResetError):
             pass
 
     def _file(self, path, ctype=None, cache=True):
@@ -3488,7 +3519,7 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         try:
             self.wfile.write(data)
-        except BrokenPipeError:
+        except (BrokenPipeError, ConnectionResetError):
             pass
 
     def _body(self):
@@ -3587,7 +3618,7 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as e:
             import traceback; traceback.print_exc()
             audit_log(ip, "GET", p, False, str(e))
-            return self._send(500, {"error": str(e)})
+            return self._send(500, {"ok": False, "error": str(e)})
 
     def do_POST(self):
         self._last_status = 200
@@ -3618,7 +3649,7 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as e:
             import traceback; traceback.print_exc()
             audit_log(ip, "POST", p, False, str(e))
-            return self._send(500, {"error": str(e)})
+            return self._send(500, {"ok": False, "error": str(e)})
 
     # ---- GET routes
     def route_get(self, p, q):
@@ -3672,7 +3703,7 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/api/stats":
             return self._send(200, stats())
         if p == "/api/apps":
-            return self._send(200, S.apps() if S else [])
+            return self._send(200, (S.apps() if S else []) or [])
         if p == "/api/icon":
             name = str(q.get("name", "")).strip()
             try:
@@ -3689,7 +3720,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._file(f)
             return self._file(os.path.join(UI, "img", "app-generic.svg"))
         if p == "/api/windows":
-            return self._send(200, S.windows() if S else [])
+            return self._send(200, (S.windows() if S else []) or [])
         if p == "/api/winicon":
             xid = str(q.get("xid", "0")).strip()
             data = None
@@ -3730,7 +3761,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, out, "image/jpeg")
             return self._send(404, {"error": "no thumb"})
         if p == "/api/workspaces":
-            return self._send(200, S.workspaces() if S else {"count": 1, "active": 0})
+            return self._send(200, (S.workspaces() if S else None) or {"count": 1, "active": 0})
         if p == "/api/procs":
             pids = S.window_pids() if S else set()
             return self._send(200, processes(pids))
@@ -3777,10 +3808,15 @@ class Handler(BaseHTTPRequestHandler):
             return self._file(dst if os.path.exists(dst) else os.path.join(UI, "img", "app-generic.svg"))
         if p == "/api/fs/read":
             path = safe_path(q.get("path"))
-            if os.path.getsize(path) > 8 * 1024 * 1024:
-                return self._send(413, {"error": "File too large"})
-            with open(path, "rb") as f:
-                data = f.read()
+            try:
+                if not os.path.isfile(path):
+                    return self._send(404, {"error": "not found"})
+                if os.path.getsize(path) > 8 * 1024 * 1024:
+                    return self._send(413, {"error": "File too large"})
+                with open(path, "rb") as f:
+                    data = f.read()
+            except OSError:
+                return self._send(404, {"error": "not found"})
             try:
                 text = data.decode("utf-8")
             except UnicodeDecodeError:
@@ -3835,7 +3871,10 @@ class Handler(BaseHTTPRequestHandler):
                 bw, bh = 640, 360
             # no-store: a changed wallpaper must show up on the next paint, not
             # an hour later from the image cache (that was "set wallpaper, nothing happened")
-            return self._file(blur_wallpaper(name, bw, bh), cache=False)
+            bp = blur_wallpaper(name, bw, bh)
+            if not bp or not os.path.isfile(bp):
+                return self._send(404, {"error": "not found"})
+            return self._file(bp, cache=False)
         if p == "/api/wallpaper/file":
             return self._file(self.wall_path(q.get("name") or get_settings()["wallpaper"]), cache=False)
         if p == "/api/wallpaper/sized":
@@ -3849,9 +3888,13 @@ class Handler(BaseHTTPRequestHandler):
                 h = max(240, min(2160, int(q.get("h", 1080))))
             except Exception:
                 w, h = 1920, 1080
-            return self._file(sized_wallpaper(name, w, h), cache=False)
+            sp = sized_wallpaper(name, w, h)
+            if not sp or not os.path.isfile(sp):
+                return self._send(404, {"error": "not found"})
+            return self._file(sp, cache=False)
         if p == "/api/store":
-            return self._send(200, _catalog.enrich_catalog(store_catalog(), CONF_DIR, is_live_session()))
+            return self._send(200, localize_store_catalog(
+                _catalog.enrich_catalog(store_catalog(), CONF_DIR, is_live_session())))
         if p == "/api/store/owner":
             d = os.path.basename(q.get("desktop", "").strip())
             info = {"desktop": d, "pkg": None, "kind": None, "name": d}
@@ -3970,7 +4013,7 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/api/firewall/status":
             try:
                 import subprocess as _sp
-                r = _sp.run(["ufw", "status"], capture_output=True, text=True)
+                r = _sp.run(["ufw", "status"], capture_output=True, text=True, timeout=5)
                 rules = r.stdout if "Status:" in r.stdout else ""
             except Exception:
                 rules = ""
@@ -4074,8 +4117,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, {"ok": False, "error": "Setup is available only after installation."})
             return self._send(200, complete_first_run())
         if p == "/api/launch":
-            ok = S.launch(b.get("id"), b.get("args") or []) if S else False
-            return self._send(200, {"ok": ok})
+            ok = bool(S.launch(b.get("id"), b.get("args") or [])) if S else False
+            if ok:
+                return self._send(200, {"ok": True})
+            return self._send(200, {"ok": False, "error": "App not found or could not be started"})
         if p == "/api/app/open":
             # Launches built-in apps: the id is validated against the known app
             # list and the command is passed to execve directly, so no shell is
@@ -4086,7 +4131,10 @@ class Handler(BaseHTTPRequestHandler):
             if not os.path.isfile(os.path.join(UI, "apps", aid + ".html")):
                 return self._send(404, {"ok": False, "error": "unknown app"})
             args = [str(a) for a in (b.get("args") or [])][:16]
-            spawn(["lumina-app", aid] + args)
+            try:
+                spawn(["lumina-app", aid] + args)
+            except Exception as e:
+                return self._send(503, {"ok": False, "error": "Could not start %s: %s" % (aid, e)})
             return self._send(200, {"ok": True})
         if p == "/api/open-url":
             url = str(b.get("url", "")).strip()
@@ -4379,14 +4427,25 @@ class Handler(BaseHTTPRequestHandler):
                     "ok": ok, "mechanism": mech,
                     "error": None if ok else "No trusted session locker is available (install light-locker)."})
             elif a == "shutdown":
-                spawn(["systemctl", "poweroff"])
+                try:
+                    spawn(["systemctl", "poweroff"])
+                except Exception as e:
+                    return self._send(503, {"ok": False, "error": "Could not shut down: %s" % e})
             elif a == "reboot":
-                spawn(["systemctl", "reboot"])
+                try:
+                    spawn(["systemctl", "reboot"])
+                except Exception as e:
+                    return self._send(503, {"ok": False, "error": "Could not restart: %s" % e})
             elif a == "suspend":
                 ok, mech = real_session_lock()
                 if not ok:
                     return self._send(503, {"ok": False, "error": "Cannot lock the session before suspending (no trusted locker)."})
-                threading.Timer(1.0, lambda: spawn(["systemctl", "suspend"])).start()
+                def _suspend():
+                    try:
+                        spawn(["systemctl", "suspend"])
+                    except Exception as e:
+                        _power_failed("suspend", e)
+                threading.Timer(1.0, _suspend).start()
             elif a == "hibernate":
                 ok, reason = hibernate_capability()
                 if not ok:
@@ -4394,7 +4453,12 @@ class Handler(BaseHTTPRequestHandler):
                 ok, mech = real_session_lock()
                 if not ok:
                     return self._send(503, {"ok": False, "error": "Cannot lock the session before hibernating (no trusted locker)."})
-                threading.Timer(1.0, lambda: spawn(["systemctl", "hibernate"])).start()
+                def _hibernate():
+                    try:
+                        spawn(["systemctl", "hibernate"])
+                    except Exception as e:
+                        _power_failed("hibernate", e)
+                threading.Timer(1.0, _hibernate).start()
             elif a == "logout":
                 sid = os.environ.get("XDG_SESSION_ID", "").strip()
                 if re.fullmatch(r"[A-Za-z0-9._-]{1,64}", sid):
@@ -4451,7 +4515,12 @@ class Handler(BaseHTTPRequestHandler):
             HUB.emit("notifications-changed", None)
             return self._send(200, {"ok": True})
         if p == "/api/snip":
-            return self._send(200, S.snip(b.get("mode", "full"), float(b.get("delay", 0))) if S else {})
+            if not S:
+                return self._send(503, {"ok": False, "error": "The desktop shell is not running."})
+            try:
+                return self._send(200, S.snip(b.get("mode", "full"), float(b.get("delay", 0))))
+            except Exception as e:
+                return self._send(500, {"ok": False, "error": "Could not start the screenshot: %s" % e})
         if p == "/api/wallpaper/upload":
             src = safe_path(str(b.get("path") or ""))
             if not os.path.isfile(src):
@@ -4619,7 +4688,7 @@ class Handler(BaseHTTPRequestHandler):
                 import subprocess as _sp
                 gov = {"powersaver": "powersave", "low-power": "powersave",
                        "performance": "performance", "balanced": "schedutil"}[prof]
-                _sp.run(["cpupower", "frequency-set", "-g", gov], capture_output=True)
+                _sp.run(["cpupower", "frequency-set", "-g", gov], capture_output=True, timeout=5)
             except Exception:
                 pass
             HUB.emit("power-profile", {"profile": prof})
@@ -4799,7 +4868,10 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, {"ok": True, "revision": s.get("revision"), "applied": sorted(patch),
                                     "message": "Interface reset to safe defaults. Restore the previous settings revision if needed."})
         if p == "/api/rescue/session":
-            rep = _rescue.session_recovery(HOME, CONF_DIR, CACHE)
+            if str(b.get("action") or "") == "clear":
+                rep = _rescue.clear_minimal_session(HOME, CONF_DIR, CACHE)
+            else:
+                rep = _rescue.session_recovery(HOME, CONF_DIR, CACHE)
             return self._send(200 if rep.get("ok") else 500, rep)
         if p == "/api/rescue/os":
             act = str(b.get("action") or "")
