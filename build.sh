@@ -112,8 +112,10 @@ sudo mkdir -p "$CH/etc/calamares/modules"
 sudo install -m 644 "$SYS/etc/calamares/modules/lumina-cleanup.conf" "$CH/etc/calamares/modules/lumina-cleanup.conf"
 sudo install -m 644 "$SYS/etc/calamares/modules/users.conf" "$CH/etc/calamares/modules/users.conf"
 sudo install -m 644 "$HERE/tools/calamares-add-cleanup.py" "$CH/tmp/calamares-add-cleanup.py"
+sudo install -m 644 "$HERE/tools/calamares-no-media-sources.py" "$CH/tmp/calamares-no-media-sources.py"
 sudo install -m 644 "$HERE/tools/add-xkb-ur.py" "$CH/tmp/add-xkb-ur.py"
-sudo install -m 644 "$HERE/tools/build-manifest.py" "$CH/tmp/build-manifest.py"
+# Kept outside /tmp: customize.sh cleans /tmp before the SBOM step runs.
+sudo install -m 644 "$HERE/tools/build-manifest.py" "$CH/root/build-manifest.py"
 # 1.0.1 fix-port: make the autologin/VBox helpers executable and the
 # polkit/udev rules readable where the daemons expect them.
 sudo chmod 755 "$CH/usr/libexec/lumina/lumina-autologin" "$CH/usr/libexec/lumina/lumina-vbox-setup" "$CH/usr/libexec/lumina/lumina-display-setup" "$CH/usr/libexec/lumina/lumina-greeter" "$CH/usr/libexec/lumina/lumina-greeter.py" "$CH/usr/libexec/lumina/lumina-swap-setup"
@@ -157,6 +159,9 @@ for s in /usr/share/applications/calamares*.desktop /usr/share/applications/org.
   cp "$s" "$L/$f"
   sed -i '/^NoDisplay=/d; /^\[Desktop Entry\]/a NoDisplay=true' "$L/$f"
 done
+# The generic "Install Debian" desktop icon autostart would re-add a second
+# installer shortcut at login; LuminaOS ships its own "Install LuminaOS".
+rm -f /etc/xdg/autostart/calamares-desktop-icon.desktop
 mkdir -p /etc/skel/Desktop
 install -m 644 /usr/share/applications/lumina-install.desktop /etc/skel/Desktop/Install\ LuminaOS.desktop
 update-alternatives --install /usr/bin/x-terminal-emulator x-terminal-emulator /usr/bin/lumina-terminal 100 2>/dev/null || true
@@ -208,6 +213,11 @@ python3 -m compileall -q /usr/share/lumina/lib >/dev/null 2>&1 || true
 python3 /tmp/calamares-add-cleanup.py /etc/calamares/settings.conf
 grep -q lumina-cleanup /etc/calamares/settings.conf
 rm -f /tmp/calamares-add-cleanup.py
+# No offline apt pool is shipped, so drop Debian's medium-source steps
+# (sources-media* would run apt-get update against a medium without dists/).
+python3 /tmp/calamares-no-media-sources.py /etc/calamares/settings.conf
+! grep -qE '^[[:space:]]*-[[:space:]]+(sources-media|sources-media-unmount|sources-final)[[:space:]]*$' /etc/calamares/settings.conf
+rm -f /tmp/calamares-no-media-sources.py
 # List the Urdu (ur) xkb layout wrapper in evdev.xml for layout choosers.
 python3 /tmp/add-xkb-ur.py || true
 rm -f /tmp/add-xkb-ur.py
@@ -258,6 +268,7 @@ passwd -l root >/dev/null
 update-initramfs -u -k all >/dev/null 2>&1
 chmod 0755 /etc/grub.d/45_lumina_recovery 2>/dev/null || true
 update-grub >/dev/null 2>&1 || true
+chmod 0644 /boot/grub/grub.cfg 2>/dev/null || true
 apt-get clean
 rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/* /root/.cache
 echo "customize: done"
@@ -266,10 +277,11 @@ sudo chroot "$CH" bash /tmp/customize.sh
 # Software bill of materials + build record inside the image (Master Plan section 23)
 GIT_REV="$(git -C "$HERE" rev-parse HEAD 2>/dev/null || echo unknown)"
 sudo mkdir -p "$CH/usr/share/lumina"
-sudo chroot "$CH" python3 /tmp/build-manifest.py sbom /usr/share/lumina/sbom.json >/dev/null 2>&1 || true
+sudo chroot "$CH" python3 /root/build-manifest.py sbom /usr/share/lumina/sbom.json
+sudo test -s "$CH/usr/share/lumina/sbom.json"
 printf '{"format":"lumina-build-info","version":"%s","codename":"%s","built":"%s","gitRevision":"%s","sbom":"/usr/share/lumina/sbom.json"}\n' \
   "$VERSION" "$CODENAME" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$GIT_REV" | sudo tee "$CH/usr/share/lumina/build-info.json" >/dev/null
-sudo rm -f "$CH/tmp/build-manifest.py"
+sudo rm -f "$CH/root/build-manifest.py"
 umnt; trap - EXIT
 sudo rm -f "$CH/etc/resolv.conf"; sudo touch "$CH/etc/resolv.conf"
 
@@ -294,10 +306,10 @@ sudo chown "$USER" "$ISO/live/filesystem.squashfs"
 
 echo "==> Hybrid BIOS + UEFI ISO"
 grub-mkrescue -o "$OUT" "$ISO" -- -volid LUMINAOS
-sha256sum "$OUT" > "$OUT.sha256"
+( cd "$HERE" && sha256sum "$(basename "$OUT")" ) > "$OUT.sha256"
 # Release manifest: ISO digest + source revision + SBOM summary (Master Plan section 23)
 python3 "$HERE/tools/build-manifest.py" iso "$OUT" "$OUT.manifest.json" \
-  --sbom "$CH/usr/share/lumina/sbom.json" --version "$VERSION" --codename "$CODENAME" --repo "$HERE" || true
+  --sbom "$CH/usr/share/lumina/sbom.json" --version "$VERSION" --codename "$CODENAME" --repo "$HERE"
 if [ -n "${LUMINA_GPG_KEY:-}" ]; then
   echo "==> Signing ISO (GPG)"
   bash "$HERE/tools/sign-iso.sh" "$OUT"

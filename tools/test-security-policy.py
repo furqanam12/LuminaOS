@@ -228,6 +228,30 @@ sequence:
         with self.assertRaises(SystemExit):
             mod.patch_settings("sequence:\n  show:\n    - welcome\n")
 
+    def test_calamares_media_sources_stripped_for_offline_install(self):
+        spec = importlib.util.spec_from_file_location(
+            "cal_nomedia", ROOT / "tools" / "calamares-no-media-sources.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        fixture = read("tools/fixtures/calamares-settings-debian-13.0.13.conf")
+        out, changed = mod.strip_settings(fixture)
+        self.assertTrue(changed)
+        for step in ("sources-media", "sources-media-unmount", "sources-final"):
+            self.assertNotIn("  - " + step + "\n", out)
+        self.assertIn("  - unpackfs\n", out)
+        self.assertIn("  - umount\n", out)
+        out2, changed2 = mod.strip_settings(out)
+        self.assertFalse(changed2)
+        self.assertEqual(out2, out)
+        with self.assertRaises(SystemExit):
+            mod.strip_settings("sequence:\n  show:\n    - welcome\n")
+        build = read("build.sh")
+        self.assertIn("calamares-no-media-sources.py", build)
+        self.assertIn("calamares-desktop-icon.desktop", build)
+        self.assertIn("chmod 0644 /boot/grub/grub.cfg", build)
+        self.assertNotIn("build-manifest.py sbom /usr/share/lumina/sbom.json >/dev/null 2>&1 || true", build)
+        self.assertIn('sha256sum "$(basename "$OUT")"', build)
+
 
 class PolkitPrivilegeTests(unittest.TestCase):
     def test_polkit_rules_do_not_grant_manage_units(self):
