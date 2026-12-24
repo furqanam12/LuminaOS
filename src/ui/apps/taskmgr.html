@@ -43,27 +43,28 @@ td.heat { transition: background .6s; }
 <script src="/ui/js/lumina.js"></script><script src="/ui/js/window.js"></script>
 <script>
 const L = Lumina, $ = s => document.querySelector(s), I = n => L.icon(n);
-const PAGES = [['proc', 'Processes', 'grid'], ['perf', 'Performance', 'activity'], ['hist', 'App history', 'clock'], ['start', 'Startup apps', 'rocket'],
-  ['users', 'Users', 'users'], ['det', 'Details', 'list'], ['svc', 'Services', 'puzzle']];
-const FRIENDLY = { 'lumina-shell': 'Lumina desktop', 'lumina-app': 'Lumina app', Xorg: 'Display server', xfwm4: 'Window manager', 'dbus-daemon': 'D-Bus message bus',
-  pipewire: 'Audio service (PipeWire)', wireplumber: 'Audio session manager', NetworkManager: 'Network service', systemd: 'System and service manager', 'firefox-esr': 'Firefox',
-  WebKitWebProcess: 'Web content', WebKitNetworkProcess: 'Web networking', xfsettingsd: 'Settings daemon', lightdm: 'Login manager', 'polkit-mate-authentication-agent-1': 'Authentication agent' };
+const tr = (k, en, vars) => L.tr(k, en, vars);
+const PAGES = [['proc', 'tm.page_proc', 'grid', 'Processes'], ['perf', 'performance', 'activity', 'Performance'], ['hist', 'tm.page_hist', 'clock', 'App history'], ['start', 'tm.page_start', 'rocket', 'Startup apps'],
+  ['users', 'tm.page_users', 'users', 'Users'], ['det', 'tm.page_det', 'list', 'Details'], ['svc', 'tm.page_svc', 'puzzle', 'Services']];
+const pLabel = p => tr(p[1], p[3]);
+const FRIENDLY = { 'lumina-shell': ['tm.f_lumina_desktop', 'Lumina desktop'], 'lumina-app': ['tm.f_lumina_app', 'Lumina app'], Xorg: ['tm.f_display_server', 'Display server'], xfwm4: ['tm.f_window_manager', 'Window manager'], 'dbus-daemon': ['tm.f_dbus', 'D-Bus message bus'],
+  pipewire: ['tm.f_audio_service', 'Audio service (PipeWire)'], wireplumber: ['tm.f_audio_session', 'Audio session manager'], NetworkManager: ['tm.f_network_service', 'Network service'], systemd: ['tm.f_systemd', 'System and service manager'], 'firefox-esr': ['', 'Firefox'],
+  WebKitWebProcess: ['tm.f_web_content', 'Web content'], WebKitNetworkProcess: ['tm.f_web_networking', 'Web networking'], xfsettingsd: ['tm.f_settings_daemon', 'Settings daemon'], lightdm: ['tm.f_login_manager', 'Login manager'], 'polkit-mate-authentication-agent-1': ['tm.f_auth_agent', 'Authentication agent'] };
 let page = 'proc', procs = [], sortK = 'cpu', sortD = -1, sel = null, q = '', hist = { cpu: [], mem: [], disk: [], net: [] }, coreHist = [], last = null, perfSel = 'cpu', tick = 0, appsByPid = {};
 const N = 60;
 function heat(v, max) { const a = Math.min(1, v / max); return a < .02 ? '' : `background:rgba(var(--accent-rgb),${(a * .45 + .06).toFixed(2)})`; }
 function renderSide() {
   const s = $('#side');
-  s.innerHTML = `<div class="nav" id="ham" style="margin-bottom:6px">${I('menu')}</div>` + PAGES.map(([id, t, ic]) => `<div class="nav ${id === page ? 'on' : ''}" data-p="${id}" title="${t}">${I(ic)}<span>${t}</span></div>`).join('')
-    + `<div style="flex:1"></div><div class="nav" id="tset">${I('gear')}<span>Settings</span></div>`;
+  s.innerHTML = `<div class="nav" id="ham" style="margin-bottom:6px">${I('menu')}</div>` + PAGES.map(p => `<div class="nav ${p[0] === page ? 'on' : ''}" data-p="${p[0]}" title="${L.esc(pLabel(p))}">${I(p[2])}<span>${L.esc(pLabel(p))}</span></div>`).join('')
+    + `<div style="flex:1"></div><div class="nav" id="tset">${I('gear')}<span>${L.esc(tr('settings', 'Settings'))}</span></div>`;
   s.querySelectorAll('[data-p]').forEach(n => n.onclick = () => { page = n.dataset.p; sel = null; renderSide(); render(true); });
   $('#ham').onclick = () => s.classList.toggle('mini');
   $('#tset').onclick = () => L.app('settings', ['apps']);
 }
 function header(title, extra) { return `<div class="phead"><h1>${title}</h1>${extra || ''}</div>`; }
 async function refreshProcs() { procs = await L.get('/api/procs'); }
-const TITLES = { files: 'File Explorer', settings: 'Settings', taskmgr: 'Task Manager', notepad: 'Notepad', calculator: 'Calculator', snip: 'Snipping Tool', store: 'Lumina Store', welcome: 'Welcome', about: 'About LuminaOS', photos: 'Photos' };
 const appId = p => { const m = /lumina-app (\w+)/.exec(p.cmd || ''); return m ? m[1] : null; };
-function nameOf(p) { const a = appId(p); if (a) return TITLES[a] || a; return FRIENDLY[p.name] || p.name; }
+function nameOf(p) { const a = appId(p); if (a) return L.appName(a); const f = FRIENDLY[p.name]; return f ? (f[0] ? tr(f[0], f[1]) : f[1]) : p.name; }
 function iconOf(p) { const a = appId(p); if (a) return '/ui/img/apps/' + a + '.svg'; return p.app ? '/api/icon?name=' + encodeURIComponent(p.name) : '/ui/img/app-generic.svg'; }
 function render(fresh) { (R[page] || R.proc)(fresh); }
 const R = {
@@ -76,15 +77,15 @@ const R = {
     const apps = list.filter(p => p.app).sort(cmp), bg = list.filter(p => !p.app).sort(cmp);
     const maxMem = Math.max(...procs.map(p => p.mem), 1);
     const tr = p => `<tr data-pid="${p.pid}" class="${sel === p.pid ? 'sel' : ''}"><td><img alt="" src="${iconOf(p)}" onerror="Lumina.imgFail(this,'/ui/img/app-generic.svg')">${L.esc(nameOf(p))}</td>
-      <td class="muted">${p.nice >= 19 ? 'Efficiency mode' : p.status === 'stopped' ? 'Suspended' : ''}</td><td class="num heat" style="${heat(p.cpu, 25)}">${p.cpu.toFixed(1)}%</td>
+      <td class="muted">${p.nice >= 19 ? L.esc(tr('tm.efficiency', 'Efficiency mode')) : p.status === 'stopped' ? L.esc(tr('tm.suspended', 'Suspended')) : ''}</td><td class="num heat" style="${heat(p.cpu, 25)}">${p.cpu.toFixed(1)}%</td>
       <td class="num heat" style="${heat(p.mem, maxMem)}">${L.bytes(p.mem)}</td><td class="num">${L.bytes(p.io).replace(/ B$/, ' B')}</td></tr>`;
     const th = (k, t, sub) => `<th class="${['cpu', 'mem', 'io'].includes(k) ? 'num' : ''} ${sortK === k ? 'sorted' : ''}" data-k="${k}">${sub != null ? `<b>${sub}</b>` : ''}${t}${sortK === k ? (sortD > 0 ? ' ↑' : ' ↓') : ''}</th>`;
-    const body = `<table class="list"><thead><tr>${th('name', 'Name')}<th style="width:130px">Status</th>${th('cpu', 'CPU', cpuKnown ? tot.cpu.toFixed(1) + '%' : 'Measuring…')}${th('mem', 'Memory', Math.round(tot.mem) + '%')}${th('io', 'Disk', '')}</tr></thead><tbody>
-      <tr><td class="grp" colspan="5">Apps (${apps.length})</td></tr>${apps.map(tr).join('')}<tr><td class="grp" colspan="5">Background processes (${bg.length})</td></tr>${bg.map(tr).join('')}</tbody></table>`;
+    const body = `<table class="list"><thead><tr>${th('name', L.esc(tr('tm.name', 'Name')))}<th style="width:130px">${L.esc(tr('tm.status', 'Status'))}</th>${th('cpu', 'CPU', cpuKnown ? tot.cpu.toFixed(1) + '%' : L.esc(tr('measuring', 'Measuring…')))}${th('mem', L.esc(tr('desktop.memory', 'Memory')), Math.round(tot.mem) + '%')}${th('io', L.esc(tr('perf.disk', 'Disk')), '')}</tr></thead><tbody>
+      <tr><td class="grp" colspan="5">${L.esc(tr('tm.apps_n', 'Apps ({n})', { n: apps.length }))}</td></tr>${apps.map(tr).join('')}<tr><td class="grp" colspan="5">${L.esc(tr('tm.bg_n', 'Background processes ({n})', { n: bg.length }))}</td></tr>${bg.map(tr).join('')}</tbody></table>`;
     let sc = $('.scroll'), st = sc ? sc.scrollTop : 0;
     if (fresh || !$('#ptab')) {
-      $('#main').innerHTML = header('Processes', `<button class="btn ghost" id="run">${I('plus')}Run new task</button><button class="btn ghost" id="end" ${sel ? '' : 'disabled'}>${I('x')}End task</button>
-        <button class="btn ghost" id="eff" ${sel ? '' : 'disabled'}>${I('leaf')}Efficiency mode</button>`) + `<div class="scroll page-in" id="ptab"></div>`;
+      $('#main').innerHTML = header(L.esc(tr('tm.page_proc', 'Processes')), `<button class="btn ghost" id="run">${I('plus')}${L.esc(tr('tm.run_new', 'Run new task'))}</button><button class="btn ghost" id="end" ${sel ? '' : 'disabled'}>${I('x')}${L.esc(tr('tm.end_task', 'End task'))}</button>
+        <button class="btn ghost" id="eff" ${sel ? '' : 'disabled'}>${I('leaf')}${L.esc(tr('tm.efficiency', 'Efficiency mode'))}</button>`) + `<div class="scroll page-in" id="ptab"></div>`;
       $('#run').onclick = runTask; $('#end').onclick = () => endTask(sel); $('#eff').onclick = () => effMode(sel);
     }
     $('#ptab').innerHTML = body; $('#ptab').scrollTop = st;
@@ -92,23 +93,23 @@ const R = {
     $('#ptab').querySelectorAll('tr[data-pid]').forEach(r => {
       r.onclick = () => { sel = +r.dataset.pid; $('#ptab').querySelectorAll('tr.sel').forEach(x => x.classList.remove('sel')); r.classList.add('sel'); $('#end').disabled = $('#eff').disabled = false; };
       r.oncontextmenu = e => { e.preventDefault(); r.onclick(); const p = procs.find(x => x.pid === sel);
-        L.menu(e.clientX, e.clientY, [{ label: 'End task', icon: 'x', action: () => endTask(sel) }, { label: 'End task now (force)', icon: 'x', danger: true, action: () => endTask(sel, true) },
-          { label: (p && p.nice >= 19 ? 'Turn off ' : '') + 'Efficiency mode', icon: 'leaf', action: () => effMode(sel) }, '-',
-          { label: 'Copy command line', icon: 'copy', action: () => navigator.clipboard.writeText(p ? p.cmd : '') }, { label: 'Go to details', icon: 'list', action: () => { page = 'det'; renderSide(); render(true); } }]); };
+        L.menu(e.clientX, e.clientY, [{ label: tr('tm.end_task', 'End task'), icon: 'x', action: () => endTask(sel) }, { label: tr('tm.end_force', 'End task now (force)'), icon: 'x', danger: true, action: () => endTask(sel, true) },
+          { label: (p && p.nice >= 19 ? tr('tm.eff_off', 'Turn off Efficiency mode') : tr('tm.efficiency', 'Efficiency mode')), icon: 'leaf', action: () => effMode(sel) }, '-',
+          { label: tr('tm.copy_cmd', 'Copy command line'), icon: 'copy', action: () => navigator.clipboard.writeText(p ? p.cmd : '') }, { label: tr('tm.go_details', 'Go to details'), icon: 'list', action: () => { page = 'det'; renderSide(); render(true); } }]); };
     });
   },
   perf(fresh) {
-    if (!last) { $('#main').innerHTML = header('Performance') + '<div class="empty">Waiting for a performance sample...</div>'; return; }
+    if (!last) { $('#main').innerHTML = header(L.esc(tr('performance', 'Performance'))) + `<div class="empty">${L.esc(tr('tm.waiting_sample', 'Waiting for a performance sample...'))}</div>`; return; }
     const cpuOk = !!(last.cpuReady && typeof last.cpu === 'number');
     const freqOk = typeof last.freq === 'number' && last.freq > 0;
-    const cpuSub = (cpuOk ? last.cpu.toFixed(0) + '%' : 'Measuring…') + '  ' + (freqOk ? (last.freq / 1000).toFixed(2) + ' GHz' : 'Speed unavailable');
-    const diskRate = (typeof last.diskRead === 'number' && typeof last.diskWrite === 'number') ? L.bytes(last.diskRead + last.diskWrite) + '/s' : 'Measuring…';
+    const cpuSub = (cpuOk ? last.cpu.toFixed(0) + '%' : tr('measuring', 'Measuring…')) + '  ' + (freqOk ? (last.freq / 1000).toFixed(2) + ' GHz' : tr('tm.speed_unavailable', 'Speed unavailable'));
+    const diskRate = (typeof last.diskRead === 'number' && typeof last.diskWrite === 'number') ? L.bytes(last.diskRead + last.diskWrite) + '/s' : tr('measuring', 'Measuring…');
     const netSub = (typeof last.netSent === 'number' && typeof last.netRecv === 'number')
-      ? `S: ${L.bytes(last.netSent * 8).replace('B', 'b')}ps R: ${L.bytes(last.netRecv * 8).replace('B', 'b')}ps` : 'Measuring…';
-    const items = [['cpu', 'CPU', cpuSub, '#ff375f'], ['mem', 'Memory', `${L.bytes(last.mem.used)}/${L.bytes(last.mem.total)} (${Math.round(last.mem.percent)}%)`, '#bf5af2'],
-      ['disk', 'Disk 0', diskRate, '#30d158'], ['net', 'Ethernet', netSub, '#ff9f0a']];
+      ? `S: ${L.bytes(last.netSent * 8).replace('B', 'b')}ps R: ${L.bytes(last.netRecv * 8).replace('B', 'b')}ps` : tr('measuring', 'Measuring…');
+    const items = [['cpu', 'CPU', cpuSub, '#ff375f'], ['mem', tr('desktop.memory', 'Memory'), `${L.bytes(last.mem.used)}/${L.bytes(last.mem.total)} (${Math.round(last.mem.percent)}%)`, '#bf5af2'],
+      ['disk', tr('tm.disk0', 'Disk 0'), diskRate, '#30d158'], ['net', tr('cc.ethernet', 'Ethernet'), netSub, '#ff9f0a']];
     if (fresh || !$('.perf')) {
-      $('#main').innerHTML = header('Performance', `<button class="btn ghost" id="run">${I('plus')}Run new task</button>`) + `<div class="perf page-in"><div class="plist">${items.map(([k, t, s, c]) => `<div class="pitem ${k === perfSel ? 'on' : ''}" data-k="${k}" style="--c:${c}"><canvas width="140" height="88"></canvas><div><b>${t}</b><small>${s}</small></div></div>`).join('')}</div><div class="pview" id="pv"></div></div>`;
+      $('#main').innerHTML = header(L.esc(tr('performance', 'Performance')), `<button class="btn ghost" id="run">${I('plus')}${L.esc(tr('tm.run_new', 'Run new task'))}</button>`) + `<div class="perf page-in"><div class="plist">${items.map(([k, t, s, c]) => `<div class="pitem ${k === perfSel ? 'on' : ''}" data-k="${k}" style="--c:${c}"><canvas width="140" height="88"></canvas><div><b>${t}</b><small>${s}</small></div></div>`).join('')}</div><div class="pview" id="pv"></div></div>`;
       $('#run').onclick = runTask;
       document.querySelectorAll('.pitem').forEach(p => p.onclick = () => { perfSel = p.dataset.k; document.querySelectorAll('.pitem').forEach(x => x.classList.toggle('on', x === p)); drawView(true); });
       drawView(true);
@@ -117,22 +118,23 @@ const R = {
     drawView();
     function drawView(full) {
       const c = items.find(x => x[0] === perfSel)[3], pv = $('#pv'), S = SYS || {};
-      const titles = { cpu: ['CPU', S.cpu || ''], mem: ['Memory', L.bytes(last.mem.total)], disk: ['Disk 0 (/)', L.bytes(last.disk.total)], net: ['Ethernet', 'Network adapter'] };
+      const titles = { cpu: ['CPU', S.cpu || ''], mem: [tr('desktop.memory', 'Memory'), L.bytes(last.mem.total)], disk: [tr('tm.disk0_root', 'Disk 0 (/)'), L.bytes(last.disk.total)], net: [tr('cc.ethernet', 'Ethernet'), tr('tm.net_adapter', 'Network adapter')] };
       if (full) {
         pv.style.setProperty('--c', c);
-        pv.innerHTML = `<h2>${titles[perfSel][0]}<small>${L.esc(titles[perfSel][1])}</small></h2><div class="cap"><span>${perfSel === 'cpu' ? '% Utilisation' : perfSel === 'mem' ? 'Memory usage' : perfSel === 'disk' ? 'Read/write speed' : 'Throughput'} over 60 seconds</span><span id="pmax">100%</span></div>
-          <canvas class="big" id="bigc" width="1400" height="520"></canvas>${perfSel === 'cpu' ? `<div class="cores" id="cores" style="grid-template-columns:repeat(${Math.min(4, last.percpu.length)},1fr)">${last.percpu.map((v, i) => `<div class="corewrap"><canvas width="300" height="120"></canvas><small class="muted">Core ${i + 1}: ${v == null ? 'Measuring…' : v.toFixed(0) + '%'}</small></div>`).join('')}</div>` : ''}<div class="meta" id="meta"></div>`;
+        pv.innerHTML = `<h2>${L.esc(titles[perfSel][0])}<small>${L.esc(titles[perfSel][1])}</small></h2><div class="cap"><span>${L.esc((perfSel === 'cpu' ? tr('tm.utilisation', '% Utilisation') : perfSel === 'mem' ? tr('tm.mem_usage', 'Memory usage') : perfSel === 'disk' ? tr('tm.rw_speed', 'Read/write speed') : tr('tm.throughput', 'Throughput')) + tr('tm.over_60', ' over 60 seconds'))}</span><span id="pmax">100%</span></div>
+          <canvas class="big" id="bigc" width="1400" height="520"></canvas>${perfSel === 'cpu' ? `<div class="cores" id="cores" style="grid-template-columns:repeat(${Math.min(4, last.percpu.length)},1fr)">${last.percpu.map((v, i) => `<div class="corewrap"><canvas width="300" height="120"></canvas><small class="muted">${L.esc(tr('tm.core_n', 'Core {n}: ', { n: i + 1 }))}${v == null ? L.esc(tr('measuring', 'Measuring…')) : v.toFixed(0) + '%'}</small></div>`).join('')}</div>` : ''}<div class="meta" id="meta"></div>`;
       }
       const max = perfSel === 'disk' || perfSel === 'net' ? Math.max(1024, ...hist[perfSel]) : 100;
       $('#pmax').textContent = max === 100 ? '100%' : L.bytes(max) + '/s';
       spark($('#bigc'), hist[perfSel], c, max === 100 ? 100 : null, true);
       if (perfSel === 'cpu') document.querySelectorAll('#cores canvas').forEach((cv, i) => spark(cv, coreHist.map(x => x[i] || 0), c, 100));
       const up = last.uptime, d = Math.floor(up / 86400), h = Math.floor(up % 86400 / 3600), m = Math.floor(up % 3600 / 60), s = Math.floor(up % 60);
-      const meta = { cpu: [['Utilisation', cpuOk ? last.cpu.toFixed(0) + '%' : 'Measuring…'], ['Speed', freqOk ? (last.freq / 1000).toFixed(2) + ' GHz' : 'Unavailable'], ['Processes', last.procs], ['Cores', last.percpu.length], ['Up time', `${d}:${String(h).padStart(2, 0)}:${String(m).padStart(2, 0)}:${String(s).padStart(2, 0)}`]],
-        mem: [['In use', L.bytes(last.mem.used)], ['Available', L.bytes(last.mem.total - last.mem.used)], ['Total', L.bytes(last.mem.total)], ['Swap', `${L.bytes(last.swap.used)} / ${L.bytes(last.swap.total)}`]],
-        disk: [['Read speed', typeof last.diskRead === 'number' ? L.bytes(last.diskRead) + '/s' : 'Measuring…'], ['Write speed', typeof last.diskWrite === 'number' ? L.bytes(last.diskWrite) + '/s' : 'Measuring…'], ['Capacity', L.bytes(last.disk.total)], ['Used', L.bytes(last.disk.used)]],
-        net: [['Send', typeof last.netSent === 'number' ? L.bytes(last.netSent) + '/s' : 'Measuring…'], ['Receive', typeof last.netRecv === 'number' ? L.bytes(last.netRecv) + '/s' : 'Measuring…']] }[perfSel];
-      $('#meta').innerHTML = meta.map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('');
+      const M = (k, en) => tr(k, en);
+      const meta = { cpu: [[M('tm.utilisation_label', 'Utilisation'), cpuOk ? last.cpu.toFixed(0) + '%' : M('measuring', 'Measuring…')], [M('tm.speed', 'Speed'), freqOk ? (last.freq / 1000).toFixed(2) + ' GHz' : M('cc.unavailable', 'Unavailable')], [M('tm.processes', 'Processes'), last.procs], [M('tm.cores', 'Cores'), last.percpu.length], [M('tm.uptime', 'Up time'), `${d}:${String(h).padStart(2, 0)}:${String(m).padStart(2, 0)}:${String(s).padStart(2, 0)}`]],
+        mem: [[M('tm.in_use', 'In use'), L.bytes(last.mem.used)], [M('tm.available', 'Available'), L.bytes(last.mem.total - last.mem.used)], [M('tm.total', 'Total'), L.bytes(last.mem.total)], [M('tm.swap', 'Swap'), `${L.bytes(last.swap.used)} / ${L.bytes(last.swap.total)}`]],
+        disk: [[M('tm.read_speed', 'Read speed'), typeof last.diskRead === 'number' ? L.bytes(last.diskRead) + '/s' : M('measuring', 'Measuring…')], [M('tm.write_speed', 'Write speed'), typeof last.diskWrite === 'number' ? L.bytes(last.diskWrite) + '/s' : M('measuring', 'Measuring…')], [M('tm.capacity', 'Capacity'), L.bytes(last.disk.total)], [M('tm.used', 'Used'), L.bytes(last.disk.used)]],
+        net: [[M('tm.send', 'Send'), typeof last.netSent === 'number' ? L.bytes(last.netSent) + '/s' : M('measuring', 'Measuring…')], [M('tm.receive', 'Receive'), typeof last.netRecv === 'number' ? L.bytes(last.netRecv) + '/s' : M('measuring', 'Measuring…')]] }[perfSel];
+      $('#meta').innerHTML = meta.map(([k, v]) => `<div><small>${L.esc(k)}</small><b>${v}</b></div>`).join('');
     }
   },
   async hist() {
@@ -141,47 +143,47 @@ const R = {
     const l = Object.values(apps).sort((a, b) => b.mem - a.mem);
     const lum = l.filter(a => /^Lumina|WebKit|Web content|firefox/i.test(a.n));
     const oth = l.filter(a => !lum.includes(a));
-    const table = arr => `<table class="list"><thead><tr><th>Name</th><th class="num">Processes</th><th class="num">CPU now</th><th class="num">Memory</th><th class="num">Disk I/O</th></tr></thead>
+    const table = arr => `<table class="list"><thead><tr><th>${L.esc(tr('tm.name', 'Name'))}</th><th class="num">${L.esc(tr('tm.processes', 'Processes'))}</th><th class="num">${L.esc(tr('tm.cpu_now', 'CPU now'))}</th><th class="num">${L.esc(tr('desktop.memory', 'Memory'))}</th><th class="num">${L.esc(tr('tm.disk_io', 'Disk I/O'))}</th></tr></thead>
       <tbody>${arr.map(a => `<tr><td>${L.esc(a.n)}</td><td class="num">${a.c}</td><td class="num">${a.cpu.toFixed(1)}%</td><td class="num">${L.bytes(a.mem)}</td><td class="num">${L.bytes(a.io)}</td></tr>`).join('')}</tbody></table>`;
-    $('#main').innerHTML = header('App history', `<button class="btn ghost" id="expdiag">${I('download')} Export diagnostics</button>`)
-      + `<div class="scroll page-in"><div class="muted" style="padding:0 20px 10px;line-height:1.55">App resource usage in this session. Shared WebKit rendering processes are grouped with Lumina Desktop — their memory is shared, so per-app attribution is approximate, not exact.</div>
-      <div class="h2">Lumina Desktop &amp; web content</div>${table(lum)}
-      <div class="h2">Other applications</div>${table(oth)}</div>`;
+    $('#main').innerHTML = header(L.esc(tr('tm.page_hist', 'App history')), `<button class="btn ghost" id="expdiag">${I('download')} ${L.esc(tr('maint.export_diag', 'Export diagnostics'))}</button>`)
+      + `<div class="scroll page-in"><div class="muted" style="padding:0 20px 10px;line-height:1.55">${L.esc(tr('tm.hist_note', 'App resource usage in this session. Shared WebKit rendering processes are grouped with Lumina Desktop — their memory is shared, so per-app attribution is approximate, not exact.'))}</div>
+      <div class="h2">${L.esc(tr('tm.hist_lumina', 'Lumina Desktop & web content'))}</div>${table(lum)}
+      <div class="h2">${L.esc(tr('tm.hist_other', 'Other applications'))}</div>${table(oth)}</div>`;
     const ex = $('#expdiag'); if (ex) ex.onclick = async () => {
       const r = await L.post('/api/diagnostics/export', {});
-      L.dialog({ title: r && r.ok ? 'Diagnostics exported' : 'Export failed', text: r && r.ok ? (r.path || '') + (r.logsIncluded === false ? ' (logs excluded by Privacy settings)' : '') : ((r && r.error) || 'Could not export diagnostics.') });
+      L.dialog({ title: r && r.ok ? tr('tm.diag_exported', 'Diagnostics exported') : tr('tm.export_failed', 'Export failed'), text: r && r.ok ? (r.path || '') + (r.logsIncluded === false ? tr('rescue.logs_excluded', ' (logs excluded by Privacy settings)') : '') : ((r && r.error) || tr('security.diag_failed', 'Could not export diagnostics.')) });
     };
   },
   async start() {
     const l = await L.get('/api/startup');
-    $('#main').innerHTML = header('Startup apps') + `<div class="scroll page-in"><table class="list"><thead><tr><th>Name</th><th>Description</th><th>Status</th><th style="width:110px"></th></tr></thead><tbody>${l.map((x, i) =>
-      `<tr><td><img alt="" src="/api/icon?name=${encodeURIComponent(x.icon || 'application-x-executable')}">${L.esc(x.name)}</td><td class="muted">${L.esc(x.comment || '')}</td><td>${x.enabled ? 'Enabled' : 'Disabled'}</td><td><button class="btn small" data-i="${i}">${x.enabled ? 'Disable' : 'Enable'}</button></td></tr>`).join('')}</tbody></table></div>`;
+    $('#main').innerHTML = header(L.esc(tr('tm.page_start', 'Startup apps'))) + `<div class="scroll page-in"><table class="list"><thead><tr><th>${L.esc(tr('tm.name', 'Name'))}</th><th>${L.esc(tr('tm.description', 'Description'))}</th><th>${L.esc(tr('tm.status', 'Status'))}</th><th style="width:110px"></th></tr></thead><tbody>${l.map((x, i) =>
+      `<tr><td><img alt="" src="/api/icon?name=${encodeURIComponent(x.icon || 'application-x-executable')}">${L.esc(x.name)}</td><td class="muted">${L.esc(x.comment || '')}</td><td>${L.esc(x.enabled ? tr('updates.enabled', 'Enabled') : tr('updates.disabled', 'Disabled'))}</td><td><button class="btn small" data-i="${i}">${L.esc(x.enabled ? tr('tm.disable', 'Disable') : tr('tm.enable', 'Enable'))}</button></td></tr>`).join('')}</tbody></table></div>`;
     document.querySelectorAll('[data-i]').forEach(b => b.onclick = async () => { const x = l[+b.dataset.i]; await L.post('/api/startup', { id: x.id, enabled: !x.enabled }); R.start(); });
   },
   async users() {
     const u = await L.get('/api/users');
-    $('#main').innerHTML = header('Users') + `<div class="scroll page-in"><table class="list"><thead><tr><th>User</th><th>Session</th><th class="num">Processes</th><th class="num">Memory</th></tr></thead><tbody>${u.map(x =>
+    $('#main').innerHTML = header(L.esc(tr('tm.page_users', 'Users'))) + `<div class="scroll page-in"><table class="list"><thead><tr><th>${L.esc(tr('tm.user', 'User'))}</th><th>${L.esc(tr('tm.session', 'Session'))}</th><th class="num">${L.esc(tr('tm.processes', 'Processes'))}</th><th class="num">${L.esc(tr('desktop.memory', 'Memory'))}</th></tr></thead><tbody>${u.map(x =>
       `<tr><td>${I('user')} ${L.esc(x.name)}</td><td class="muted">${L.esc(x.terminal || '')}</td><td class="num">${x.procs}</td><td class="num">${L.bytes(x.mem)}</td></tr>`).join('')}</tbody></table></div>`;
   },
   async det(fresh) {
     if (fresh || !procs.length) await refreshProcs();
     const list = procs.filter(p => !q || p.name.toLowerCase().includes(q) || String(p.pid).includes(q)).sort((a, b) => sortD * (sortK === 'name' ? a.name.localeCompare(b.name) : (a[sortK] || 0) - (b[sortK] || 0)));
     const st = $('.scroll') ? $('.scroll').scrollTop : 0;
-    $('#main').innerHTML = header('Details', `<button class="btn ghost" id="end" ${sel ? '' : 'disabled'}>${I('x')}End task</button>`) + `<div class="scroll"><table class="list"><thead><tr><th data-k="name">Name</th><th data-k="pid" class="num">PID</th><th>Status</th><th>User name</th><th data-k="cpu" class="num">CPU</th><th data-k="mem" class="num">Memory</th><th>Command line</th></tr></thead><tbody>${list.map(p =>
+    $('#main').innerHTML = header(L.esc(tr('tm.page_det', 'Details')), `<button class="btn ghost" id="end" ${sel ? '' : 'disabled'}>${I('x')}${L.esc(tr('tm.end_task', 'End task'))}</button>`) + `<div class="scroll"><table class="list"><thead><tr><th data-k="name">${L.esc(tr('tm.name', 'Name'))}</th><th data-k="pid" class="num">PID</th><th>${L.esc(tr('tm.status', 'Status'))}</th><th>${L.esc(tr('tm.username', 'User name'))}</th><th data-k="cpu" class="num">CPU</th><th data-k="mem" class="num">${L.esc(tr('desktop.memory', 'Memory'))}</th><th>${L.esc(tr('tm.cmdline', 'Command line'))}</th></tr></thead><tbody>${list.map(p =>
       `<tr data-pid="${p.pid}" class="${sel === p.pid ? 'sel' : ''}"><td>${L.esc(p.name)}</td><td class="num">${p.pid}</td><td>${p.status}</td><td>${L.esc(p.user || '')}</td><td class="num">${p.cpu.toFixed(1)}</td><td class="num">${L.bytes(p.mem)}</td><td class="muted" style="max-width:300px">${L.esc(p.cmd)}</td></tr>`).join('')}</tbody></table></div>`;
     $('.scroll').scrollTop = st; $('#end').onclick = () => endTask(sel);
     document.querySelectorAll('th[data-k]').forEach(h => h.onclick = () => { if (sortK === h.dataset.k) sortD = -sortD; else { sortK = h.dataset.k; sortD = 1; } R.det(); });
     document.querySelectorAll('tr[data-pid]').forEach(r => r.onclick = () => { sel = +r.dataset.pid; document.querySelectorAll('tr.sel').forEach(x => x.classList.remove('sel')); r.classList.add('sel'); $('#end').disabled = false; });
   },
   async svc() {
-    $('#main').innerHTML = header('Services') + '<div class="empty"><div class="spinner" style="margin:auto"></div></div>';
+    $('#main').innerHTML = header(L.esc(tr('tm.page_svc', 'Services'))) + '<div class="empty"><div class="spinner" style="margin:auto"></div></div>';
     const l = (await L.get('/api/services')).filter(s => !q || (s.name + s.desc).toLowerCase().includes(q));
-    $('#main').innerHTML = header('Services', `<button class="btn ghost" id="sstart" disabled>${I('play')}Start</button><button class="btn ghost" id="sstop" disabled>${I('pause')}Stop</button><button class="btn ghost" id="sre" disabled>${I('restart')}Restart</button>`)
-      + `<div class="scroll page-in"><table class="list"><thead><tr><th>Name</th><th>Description</th><th>Status</th></tr></thead><tbody>${l.map(s =>
-      `<tr data-n="${L.esc(s.name)}"><td>${L.esc(s.name.replace(/\.service$/, ''))}</td><td class="muted">${L.esc(s.desc)}</td><td><span class="stat" style="--c:${s.sub === 'running' ? '#30d158' : s.active === 'failed' ? '#ff453a' : 'var(--fg-4)'}">${s.sub}</span></td></tr>`).join('') || '<tr><td colspan="3" class="empty">Services are not available</td></tr>'}</tbody></table></div>`;
+    $('#main').innerHTML = header(L.esc(tr('tm.page_svc', 'Services')), `<button class="btn ghost" id="sstart" disabled>${I('play')}${L.esc(tr('tm.start', 'Start'))}</button><button class="btn ghost" id="sstop" disabled>${I('pause')}${L.esc(tr('tm.stop', 'Stop'))}</button><button class="btn ghost" id="sre" disabled>${I('restart')}${L.esc(tr('restart', 'Restart'))}</button>`)
+      + `<div class="scroll page-in"><table class="list"><thead><tr><th>${L.esc(tr('tm.name', 'Name'))}</th><th>${L.esc(tr('tm.description', 'Description'))}</th><th>${L.esc(tr('tm.status', 'Status'))}</th></tr></thead><tbody>${l.map(s =>
+      `<tr data-n="${L.esc(s.name)}"><td>${L.esc(s.name.replace(/\.service$/, ''))}</td><td class="muted">${L.esc(s.desc)}</td><td><span class="stat" style="--c:${s.sub === 'running' ? '#30d158' : s.active === 'failed' ? '#ff453a' : 'var(--fg-4)'}">${s.sub}</span></td></tr>`).join('') || `<tr><td colspan="3" class="empty">${L.esc(tr('tm.svc_unavailable', 'Services are not available'))}</td></tr>`}</tbody></table></div>`;
     let ss = null;
     document.querySelectorAll('tr[data-n]').forEach(r => r.onclick = () => { ss = r.dataset.n; document.querySelectorAll('tr.sel').forEach(x => x.classList.remove('sel')); r.classList.add('sel'); ['sstart', 'sstop', 'sre'].forEach(i => $('#' + i).disabled = false); });
-    const act = async a => { const r = await L.post('/api/service', { name: ss, action: a }); if (!r.ok) L.dialog({ title: "Couldn't " + a + ' ' + ss, text: r.msg || 'Permission denied' }); R.svc(); };
+    const act = async a => { const r = await L.post('/api/service', { name: ss, action: a }); if (!r.ok) L.dialog({ title: tr('tm.svc_action_failed', "Couldn't {action} {name}", { action: tr('tm.' + a, a), name: ss }), text: r.msg || tr('tm.permission_denied', 'Permission denied') }); R.svc(); };
     $('#sstart').onclick = () => act('start'); $('#sstop').onclick = () => act('stop'); $('#sre').onclick = () => act('restart');
   },
 };
@@ -216,18 +218,18 @@ L.on('state', s => { if (!s.minimized) poll(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
 async function endTask(pid, force) {
   if (!pid) return; const p = procs.find(x => x.pid === pid);
-  if (p && /lumina-shell|Xorg|systemd|lightdm/.test(p.name + p.cmd) && !(await L.dialog({ title: `End ${nameOf(p)}?`, text: 'This is a system process. Ending it may make LuminaOS unstable or restart the desktop.', buttons: ['End process', 'Cancel'] }))) return;
-  const r = await L.post('/api/proc/kill', { pid, force }); if (!r.ok) L.dialog({ title: "Couldn't end task", text: r.error });
+  if (p && /lumina-shell|Xorg|systemd|lightdm/.test(p.name + p.cmd) && !(await L.dialog({ title: tr('tm.end_title', 'End {name}?', { name: nameOf(p) }), text: tr('tm.end_system_text', 'This is a system process. Ending it may make LuminaOS unstable or restart the desktop.'), buttons: [tr('tm.end_process', 'End process'), tr('cancel', 'Cancel')] }))) return;
+  const r = await L.post('/api/proc/kill', { pid, force }); if (!r.ok) L.dialog({ title: tr('tm.end_failed', "Couldn't end task"), text: r.error });
   sel = null; setTimeout(() => render(true), 400);
 }
 async function effMode(pid) { const p = procs.find(x => x.pid === pid); if (!p) return; await L.post('/api/proc/efficiency', { pid, on: p.nice < 19 }); render(true); }
 async function runTask() {
-  const c = await L.dialog({ title: 'Create new task', text: 'Type the name of a program, folder or document and LuminaOS will open it.', input: 'text', buttons: ['OK', 'Cancel'] });
+  const c = await L.dialog({ title: tr('tm.create_task', 'Create new task'), text: tr('tm.create_task_text', 'Type the name of a program, folder or document and LuminaOS will open it.'), input: 'text', buttons: [tr('ok', 'OK'), tr('cancel', 'Cancel')] });
   if (!c) return;
   const v = String(c).trim(); if (!v) return;
   if (v.startsWith('/') || v.startsWith('~')) {
     const r = await L.post('/api/fs/open', { path: v });
-    if (!r || !r.ok) L.dialog({ title: "Couldn't open that path", text: (r && r.error) || 'Check the path and try again.' });
+    if (!r || !r.ok) L.dialog({ title: tr('tm.open_path_failed', "Couldn't open that path"), text: (r && r.error) || tr('tm.check_path', 'Check the path and try again.') });
     return;
   }
   try {
@@ -236,21 +238,23 @@ async function runTask() {
     const m = apps.find(a => (a.name || '').toLowerCase() === q || (a.id || '').toLowerCase() === q) || apps.find(a => (a.name || '').toLowerCase().includes(q) || (a.id || '').toLowerCase().includes(q));
     if (m) {
       const r = await L.post('/api/launch', { id: m.id });
-      if (!r || !r.ok) L.dialog({ title: "Couldn't start " + m.name, text: 'The application could not be launched.' });
+      if (!r || !r.ok) L.dialog({ title: tr('tm.start_failed', "Couldn't start {name}", { name: L.appName(m) }), text: tr('tm.launch_failed', 'The application could not be launched.') });
       return;
     }
   } catch (e) {}
-  const term = await L.dialog({ title: 'Run in Terminal?', text: '"' + v + '" is not an installed app. Open a terminal to run it as a command?', buttons: ['Open Terminal', 'Cancel'] });
+  const term = await L.dialog({ title: tr('tm.run_terminal_title', 'Run in Terminal?'), text: tr('tm.run_terminal_text', '"{v}" is not an installed app. Open a terminal to run it as a command?', { v }), buttons: [tr('cmd.open_terminal', 'Open Terminal'), tr('cancel', 'Cancel')] });
   if (term === true) {
     const r = await L.post('/api/terminal', { mode: 'standard' });
-    if (!r || !r.ok) L.dialog({ title: "Couldn't open Terminal", text: (r && r.error) || 'No terminal emulator was found.' });
+    if (!r || !r.ok) L.dialog({ title: tr('tm.terminal_failed', "Couldn't open Terminal"), text: (r && r.error) || tr('tm.no_terminal', 'No terminal emulator was found.') });
   }
 }
 let SYS = null;
-const tr = (k, en) => { const v = L.t(k); return v && v !== k ? v : en; };
-function localize() { if (document.getElementById('tt')) LWin.setTitle(tr('taskmgr', 'Task Manager')); }
+function localize() {
+  if (document.getElementById('tt')) LWin.setTitle(tr('taskmgr', 'Task Manager'));
+  if (L.ready) { renderSide(); render(true); }
+}
 L.on('i18n', localize);
-LWin.init({ icon: '/ui/img/apps/taskmgr.svg', titlebar: `<div class="search tsearch nodrag"><span>${'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>'}</span><input id="tq" placeholder="Type a name, publisher, or PID to search"></div>`,
+LWin.init({ icon: '/ui/img/apps/taskmgr.svg', titlebar: `<div class="search tsearch nodrag"><span>${'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>'}</span><input id="tq" placeholder="${L.esc(tr('tm.search_ph', 'Type a name, publisher, or PID to search'))}"></div>`,
   onArgs: a => { if (a[0]) { page = a[0]; renderSide(); render(true); } } }).then(async () => {
   localize();
   SYS = await L.get('/api/sys');

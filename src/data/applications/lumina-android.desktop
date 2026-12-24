@@ -10,3 +10,5 @@ Keywords=android;waydroid;apk;apps;
 StartupWMClass=lumina-android
 StartupNotify=true
 Terminal=false
+Name[ur]=Android ایپس
+Comment[ur]=Waydroid کے ساتھ Android ایپس چلائیں (X11 پر نیسٹڈ ویسٹن استعمال کرتا ہے)

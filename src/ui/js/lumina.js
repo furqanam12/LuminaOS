@@ -689,7 +689,7 @@
         /* Let callers dismiss a dialog they opened on a timer without touching
            the DOM directly (which would leave the key listener behind). */
         bg.close = close;
-        (buttons || ['OK']).forEach((b, i) => {
+        (buttons || [this.tr('ok', 'OK')]).forEach((b, i) => {
           const btn = document.createElement('button');
           btn.className = 'btn' + (i === 0 ? ' primary' : '');
           btn.textContent = b;
@@ -721,43 +721,43 @@
       d.className = 'shortcuts';
       d.setAttribute('role', 'dialog');
       d.setAttribute('aria-modal', 'true');
-      d.setAttribute('aria-label', 'Keyboard shortcuts');
+      d.setAttribute('aria-label', this.tr('sc.title', 'Keyboard shortcuts'));
       const rows = [
-        [['Super'], 'Start menu'],
-        [['Super', 'A'], 'Control Centre'],
-        [['Super', 'G'], 'Launchpad'],
-        [['Super', 'S'], 'Search'],
-        [['Super', 'Space'], 'Search'],
-        [['Super', 'Tab'], 'Task view'],
-        [['Super', 'E'], 'File Explorer'],
-        [['Super', 'I'], 'Settings'],
-        [['Super', 'N'], 'Notifications'],
-        [['Super', 'P'], 'Performance overlay'],
-        [['Super', 'L'], 'Lock screen'],
-        [['Super', 'D'], 'Show desktop'],
-        [['Super', '1…4'], 'Switch workspace'],
-        [['Ctrl', 'Super', '← / →'], 'Previous / next workspace'],
-        [['Ctrl', 'K'], 'Command palette'],
-        [['Ctrl', '/'], 'Keyboard shortcuts'],
-        [['Ctrl', 'Alt', 'T'], 'Terminal'],
-        [['Ctrl', 'Shift', 'Esc'], 'Task Manager'],
-        [['Ctrl', 'Alt', 'Delete'], 'Power menu'],
-        [['Print'], 'Snip a region'],
-        [['Super', 'Shift', 'S'], 'Snip a region'],
-        [['Shift', 'Print'], 'Snip full screen'],
-        [['Alt', 'Tab'], 'Switch windows'],
-        [['Alt', 'F4'], 'Close window'],
-        [['Super', '↑ / ↓'], 'Maximise / minimise window'],
-        [['Super', '← / →'], 'Tile window left / right'],
-        [['Esc'], 'Close menus and dialogs'],
+        [['Super'], ['sc.start', 'Start menu']],
+        [['Super', 'A'], ['sc.cc', 'Control Centre']],
+        [['Super', 'G'], ['sc.launchpad', 'Launchpad']],
+        [['Super', 'S'], ['sc.search', 'Search']],
+        [['Super', 'Space'], ['sc.search', 'Search']],
+        [['Super', 'Tab'], ['sc.taskview', 'Task view']],
+        [['Super', 'E'], ['sc.files', 'File Explorer']],
+        [['Super', 'I'], ['sc.settings', 'Settings']],
+        [['Super', 'N'], ['sc.notifications', 'Notifications']],
+        [['Super', 'P'], ['sc.perf', 'Performance overlay']],
+        [['Super', 'L'], ['sc.lock', 'Lock screen']],
+        [['Super', 'D'], ['sc.show_desktop', 'Show desktop']],
+        [['Super', '1…4'], ['sc.switch_ws', 'Switch workspace']],
+        [['Ctrl', 'Super', '← / →'], ['sc.prev_next_ws', 'Previous / next workspace']],
+        [['Ctrl', 'K'], ['sc.cmd', 'Command palette']],
+        [['Ctrl', '/'], ['sc.shortcuts', 'Keyboard shortcuts']],
+        [['Ctrl', 'Alt', 'T'], ['sc.terminal', 'Terminal']],
+        [['Ctrl', 'Shift', 'Esc'], ['sc.taskmgr', 'Task Manager']],
+        [['Ctrl', 'Alt', 'Delete'], ['sc.power', 'Power menu']],
+        [['Print'], ['sc.snip_region', 'Snip a region']],
+        [['Super', 'Shift', 'S'], ['sc.snip_region', 'Snip a region']],
+        [['Shift', 'Print'], ['sc.snip_full', 'Snip full screen']],
+        [['Alt', 'Tab'], ['sc.switch_win', 'Switch windows']],
+        [['Alt', 'F4'], ['sc.close_win', 'Close window']],
+        [['Super', '↑ / ↓'], ['sc.max_min', 'Maximise / minimise window']],
+        [['Super', '← / →'], ['sc.tile', 'Tile window left / right']],
+        [['Esc'], ['sc.esc', 'Close menus and dialogs']],
       ];
       d.innerHTML = `
         <div class="sc-panel">
-          <h3>Keyboard shortcuts</h3>
+          <h3>${L.esc(this.tr('sc.title', 'Keyboard shortcuts'))}</h3>
           <table>
-            ${rows.map(([keys, label]) => `<tr><td>${keys.map(k => `<kbd>${L.esc(k)}</kbd>`).join(' + ')}</td><td>${L.esc(label)}</td></tr>`).join('')}
+            ${rows.map(([keys, label]) => `<tr><td>${keys.map(k => `<kbd>${L.esc(k)}</kbd>`).join(' + ')}</td><td>${L.esc(this.tr(label[0], label[1]))}</td></tr>`).join('')}
           </table>
-          <button class="btn primary" type="button">Got it</button>
+          <button class="btn primary" type="button">${L.esc(this.tr('sc.got_it', 'Got it'))}</button>
         </div>`;
       const close = () => {
         if (!d.parentNode) return;

@@ -10,3 +10,5 @@ Keywords=performance;cpu;memory;speed;effects;preset;
 StartupWMClass=lumina-performance
 StartupNotify=false
 Terminal=false
+Name[ur]=کارکردگی
+Comment[ur]=لائیو سسٹم لوڈ اور بصری اثرات کی ترتیبات

@@ -101,9 +101,12 @@ class SourceTests(unittest.TestCase):
         self.assertIn('"setup": "LuminaOS Setup"', app)
         import ast as _ast
         singles = set()
-        for _n in _ast.parse(app).body:
+        for _n in _ast.walk(_ast.parse(app)):
             if isinstance(_n, _ast.Assign) and any(isinstance(t, _ast.Name) and t.id == 'SINGLE' for t in _n.targets):
-                singles = set(_ast.literal_eval(_n.value))
+                try:
+                    singles = set(_ast.literal_eval(_n.value))
+                except ValueError:
+                    pass
         self.assertTrue({"snip", "setup", "compat", "check"}.issubset(singles), singles)
         ctl = self.read("src/bin/lumina-ctl")
         self.assertIn("exec lumina-app", ctl)
@@ -119,7 +122,7 @@ class SourceTests(unittest.TestCase):
         self.assertNotIn("/api/auth", setup)
         self.assertIn("/api/password", setup)
         self.assertIn("{ old: $('#cur').value, new: $('#pw1').value }", setup)
-        self.assertIn("changed.error || 'The password could not be changed.'", setup)
+        self.assertIn("changed.error || tr('setup.err_pw_change', 'The password could not be changed.')", setup)
 
     def test_installed_recovery_is_built_and_validated(self):
         grub = self.read("system/etc/grub.d/45_lumina_recovery")

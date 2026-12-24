@@ -42,8 +42,8 @@ class AppPageAuditTests(unittest.TestCase):
                        "Device specifications copied to the clipboard.", "Could not load this page.",
                        "updMode === 'install'", "slider('br', s.brightness ?? 100, 5, 100)",
                        "slider('brt', s.brightness||100, 5, 100)", "Brightness not changed",
-                       "Couldn't open network settings", "power('lock', 'Lock')",
-                       "power('suspend', 'Sleep')", "power('hibernate', 'Hibernate')",
+                       "Couldn't open network settings", "power('lock', tr('settings.lock', 'Lock'))",
+                       "power('suspend', tr('settings.sleep', 'Sleep'))", "power('hibernate', tr('settings.hibernate', 'Hibernate'))",
                        "Could not save that Data Saver setting.", "Could not change this startup app.",
                        "id=\"uinfo\"", "Default settings restored. Your previous configuration was saved as a revision."):
             self.assertIn(marker, settings, "settings.html missing " + marker)
@@ -70,7 +70,7 @@ class AppPageAuditTests(unittest.TestCase):
                   "const ks = " + m.group(1) + ";console.log(JSON.stringify(ks));")
         out = subprocess.run([node, "-e", script], capture_output=True, text=True, check=True).stdout
         self.assertEqual(json.loads(out)[0]["version"], "6.12")
-        for marker in ("failPills('Status unavailable')", "r.note || r.message"):
+        for marker in ("failPills(tr('rescue.status_unavailable', 'Status unavailable'))", "r.note || r.message"):
             self.assertIn(marker, rescue)
 
     def test_compat_wizard_handles_open_path_arguments(self):
@@ -80,8 +80,8 @@ class AppPageAuditTests(unittest.TestCase):
             self.assertIn(flag, api)
             self.assertIn(flag, compat)
         for marker in ("inspectMac(", "onArgs: handleArgs", "handleArgs(LWin.args)",
-                       "if (!r || !r.ok) return error((r && r.error) || 'Could not open a terminal.')",
-                       "if (!r || !r.ok) return error((r && r.error) || 'Could not open the Kali terminal.')"):
+                       "if (!r || !r.ok) return error((r && r.error) || tr('compat.term_open_failed', 'Could not open a terminal.'))",
+                       "if (!r || !r.ok) return error((r && r.error) || tr('compat.kali_open_failed', 'Could not open the Kali terminal.'))"):
             self.assertIn(marker, compat)
 
     def test_store_detail_install_and_errors(self):
@@ -95,7 +95,7 @@ class AppPageAuditTests(unittest.TestCase):
     def test_files_performance_updates_welcome_photos_fixes(self):
         files = self.read("src/ui/apps/files.html")
         self.assertNotIn("e.key.length > 8", files)
-        for marker in ("e.key === 'ArrowLeft' || e.key === 'ArrowRight'", "L.esc(q.name) + ' folder'",
+        for marker in ("e.key === 'ArrowLeft' || e.key === 'ArrowRight'", "L.esc(tr('files.folder_suffix', '{name} folder', { name: q.name }))",
                        "if (!e) return; redoStack.push(e)"):
             self.assertIn(marker, files)
         self.assertIn("s.cpu == null ? NaN : Number(s.cpu)", self.read("src/ui/apps/performance.html"))
@@ -127,7 +127,7 @@ class AppPageAuditTests(unittest.TestCase):
                     "src/ui/apps/snip.html", "src/ui/apps/taskmgr.html", "src/ui/apps/performance.html",
                     "src/ui/apps/ai-assistant.html"):
             src = self.read(rel)
-            self.assertIn("L.t(k)", src, rel)
+            self.assertTrue("L.t(k)" in src or "L.tr(k" in src, rel)
             self.assertIn("L.on('i18n'", src, rel)
 
 

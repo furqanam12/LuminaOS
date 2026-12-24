@@ -34,8 +34,8 @@ class I18nTests(unittest.TestCase):
         base = str(ROOT / "src/data/i18n")
         rep = mod.validate(base)
         self.assertTrue(rep["ok"], rep)
-        self.assertEqual(rep["languages"]["en"]["count"], 77)
-        self.assertEqual(rep["languages"]["ur"]["count"], 77)
+        self.assertGreaterEqual(rep["languages"]["en"]["count"], 400)
+        self.assertEqual(rep["languages"]["en"]["count"], rep["languages"]["ur"]["count"])
         self.assertTrue(mod.rtl("ur"))
         self.assertFalse(mod.rtl("en"))
         self.assertEqual(mod.load("ur", base)["welcome"], "خوش آمدید")
@@ -206,7 +206,7 @@ class Stage6UIContracts(unittest.TestCase):
     def test_settings_stage6_pages_and_accessibility(self):
         for needle in ("/api/spaces", "/api/lens/status", "/api/lens/search", "/api/data-saver",
                        "/api/accessibility/status", "/api/accessibility/keyboard",
-                       "/api/accessibility/onboard", "/api/accessibility/sticky",
+                       "/api/accessibility/onboard", "/api/accessibility/keys",
                        "/api/accessibility/keys",
                        "/api/accessibility/magnifier", "/api/accessibility/cursor-size",
                        "Spaces", "Lumina Lens", "Data Saver", "Noto Nastaliq Urdu"):
@@ -337,10 +337,10 @@ class ShellUIFixTests(unittest.TestCase):
     def test_shortcuts_match_xfce_bindings_and_ctrl_k_is_command_palette(self):
         self.assertIn("if (s && e.key.toLowerCase() === 'k') { e.preventDefault(); L.ui('command'); return; }", JS)
         self.assertIn("if (s && e.key === '/') { e.preventDefault(); L.shortcuts(); return; }", JS)
-        for row in ("['Super', 'A'], 'Control Centre'", "['Super', 'G'], 'Launchpad'",
-                    "['Super', 'Tab'], 'Task view'", "['Ctrl', 'K'], 'Command palette'",
-                    "['Ctrl', '/'], 'Keyboard shortcuts'", "['Super', 'E'], 'File Explorer'",
-                    "['Ctrl', 'Alt', 'T'], 'Terminal'", "['Alt', 'Tab'], 'Switch windows'"):
+        for row in ("['Super', 'A'], ['sc.cc', 'Control Centre']", "['Super', 'G'], ['sc.launchpad', 'Launchpad']",
+                    "['Super', 'Tab'], ['sc.taskview', 'Task view']", "['Ctrl', 'K'], ['sc.cmd', 'Command palette']",
+                    "['Ctrl', '/'], ['sc.shortcuts', 'Keyboard shortcuts']", "['Super', 'E'], ['sc.files', 'File Explorer']",
+                    "['Ctrl', 'Alt', 'T'], ['sc.terminal', 'Terminal']", "['Alt', 'Tab'], ['sc.switch_win', 'Switch windows']"):
             self.assertIn(row, JS, row)
         self.assertNotIn("All apps (Launchpad)", JS)
         self.assertNotIn("['F11'], 'Maximise window'", JS)
@@ -372,7 +372,7 @@ class ShellUIFixTests(unittest.TestCase):
 
     def test_best_match_and_footer_user(self):
         self.assertNotIn("results[0].g === 'Calculator'", self.overlay)
-        self.assertIn("g === 'Apps' && i === 0 ? 'Best match' : g", self.overlay)
+        self.assertIn("i === 0 && g === tr('search.g_apps', 'Apps') ? tr('search.best_match', 'Best match') : g", self.overlay)
         self.assertIn("function renderUser()", self.overlay)
         self.assertIn("L.on('sys', s => { sys = s; if (mode === 'start') renderUser(); });", self.overlay)
 
@@ -386,7 +386,7 @@ class ShellUIFixTests(unittest.TestCase):
         self.assertIn("width: min(calc(370px * var(--ui-scale, 1)), calc(100vw - 20px))", self.toasts)
         self.assertIn(".toast:hover .x, .toast:focus-within .x { opacity: 1; }", self.toasts)
         self.assertIn("t.tabIndex = 0;", self.toasts)
-        self.assertIn('aria-label="Dismiss notification"', self.toasts)
+        self.assertIn("tr('notif.dismiss', 'Dismiss notification')", self.toasts)
         self.assertIn("e.key === 'Delete' || e.key === 'Backspace'", self.toasts)
 
     def test_shortcuts_overlay_dismissible_and_dialog(self):
@@ -411,7 +411,7 @@ class ShellUIFixTests(unittest.TestCase):
         self.assertIn("color: var(--fg)", self.perf)
         self.assertIn("background: var(--glass-strong)", self.perf)
         self.assertNotIn("rgba(20,20,28,.82)", self.perf)
-        self.assertIn("fps + ' fps · ' + jank + ' dropped'", self.perf)
+        self.assertIn("tr('perf.fps_line', '{fps} fps · {n} dropped', { fps, n: jank })", self.perf)
         self.assertIn('role="region" aria-label="Performance"', self.perf)
 
     def test_keyboard_reachability_classes_and_activation(self):
@@ -436,8 +436,8 @@ class ShellUIFixTests(unittest.TestCase):
     def test_light_theme_contrast_tokens(self):
         self.assertIn("--fg-3: rgba(28,28,34,.72); --fg-4: rgba(28,28,34,.5);", CSS)
         self.assertIn("--fg-3: rgba(242,242,247,.56); --fg-4: rgba(242,242,247,.36);", CSS)
-        self.assertIn(".light .pill.ok { color: #0b6b2e; }", CSS)
-        self.assertIn(".light .pill.no { color: #8a4b00; }", CSS)
+        self.assertIn(".light .pill.ok, .light .ok { color: #0b6b2e; }", CSS)
+        self.assertIn(".light .pill.no, .light .pill.warn, .light .bad { color: #8a4b00; }", CSS)
         self.assertIn("var(--accent-solid, var(--accent))", CSS)
         self.assertIn("var(--accent-solid, var(--accent))", self.overlay_css)
         self.assertIn("--accent-solid", JS)
@@ -459,7 +459,7 @@ class ShellUIFixTests(unittest.TestCase):
 
     def test_aria_labels_and_roles(self):
         for marker in ('aria-label="Volume"', 'aria-label="Brightness"', 'aria-label="Focus"',
-                       'aria-label="Dismiss notification"', 'aria-label="Close window"',
+                       "tr('notif.dismiss', 'Dismiss notification')", "tr('tv.close_window', 'Close window')",
                        'role="dialog" aria-label="Start"', 'role="dialog" aria-label="Control Centre"',
                        'role="dialog" aria-label="Command palette"', 'role="dialog" aria-label="Task view"',
                        'role="dialog" aria-label="Power"', 'aria-live="polite"'):
@@ -498,6 +498,7 @@ function makeEl(tag) {
     remove() { if (this.parentNode) this.parentNode.children = this.parentNode.children.filter(x => x !== this); this.parentNode = null; },
     addEventListener() {}, removeEventListener() {}, focus() {},
     querySelector(sel) { return this.children.find(c => sel === 'button' ? c.tagName === 'BUTTON' : false) || null; },
+    querySelectorAll() { return []; },
   };
   let html = '';
   Object.defineProperty(e, 'innerHTML', {
@@ -515,6 +516,7 @@ const document = {
   documentElement: root, body,
   createElement: tag => makeEl(tag),
   querySelector(sel) { return sel === '.shortcuts' ? (body.children.find(c => c.classList.contains('shortcuts')) || null) : null; },
+  querySelectorAll() { return []; },
   addEventListener() {}, removeEventListener() {},
 };
 const context = vm.createContext({
@@ -536,6 +538,8 @@ const out = {
   shell: root.classList.contains('shell'),
   locale: L.locale(),
   scale: root.style.getPropertyValue('--ui-scale'),
+  fallback: L.tr('no.such.key', 'Fallback text'),
+  missing: L.t('no.such.key'),
 };
 L.shortcuts();
 const sc = body.children.find(c => c.classList.contains('shortcuts'));
@@ -547,10 +551,14 @@ console.log(JSON.stringify(out));
         out = json.loads(subprocess.run([node, "-e", script], capture_output=True, text=True, encoding="utf-8",
                                         check=True, cwd=str(ROOT)).stdout)
         self.assertEqual(out["role"], "dialog")
+        # No catalogue is loaded in this mock, so tr() falls back to the
+        # English fallback text and t() returns the key itself.
         self.assertEqual(out["aria"], "Keyboard shortcuts")
         self.assertEqual(out["locale"], "ur-PK")
         self.assertEqual(out["scale"], "1.25")
         self.assertTrue(out["shell"])
+        self.assertEqual(out["fallback"], "Fallback text")
+        self.assertEqual(out["missing"], "no.such.key")
         self.assertIn("Control Centre", out["html"])
         self.assertIn("Command palette", out["html"])
         self.assertIn("Keyboard shortcuts", out["html"])

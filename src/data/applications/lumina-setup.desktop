@@ -10,3 +10,5 @@ Keywords=setup;first run;account;timezone;
 StartupWMClass=lumina-setup
 StartupNotify=true
 Terminal=false
+Name[ur]=پہلی بار سیٹ اپ
+Comment[ur]=سیکیورٹی، ڈیوائس، علاقہ اور ظاہری شکل کی ترتیبات جانچیں

@@ -10,3 +10,5 @@ Keywords=processes;cpu;memory;kill;performance;
 StartupWMClass=lumina-taskmgr
 StartupNotify=false
 Terminal=false
+Name[ur]=ٹاسک مینیجر
+Comment[ur]=پروسیسز، کارکردگی اور اسٹارٹ اپ ایپس دیکھیں

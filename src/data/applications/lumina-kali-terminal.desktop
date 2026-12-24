@@ -10,3 +10,5 @@ Keywords=kali;security;pentest;terminal;hacker;metasploit;nmap;wireshark;
 StartupWMClass=lumina-terminal
 StartupNotify=true
 Terminal=false
+Name[ur]=Kali ٹرمینل
+Comment[ur]=Kali Linux سیکیورٹی اور پینیٹریشن ٹیسٹنگ ٹرمینل

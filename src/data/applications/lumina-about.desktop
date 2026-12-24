@@ -10,3 +10,5 @@ Keywords=info;version;
 StartupWMClass=lumina-about
 StartupNotify=false
 Terminal=false
+Name[ur]=لومینا او ایس کے بارے میں
+Comment[ur]=ورژن اور ڈیوائس کی معلومات

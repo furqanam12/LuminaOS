@@ -105,16 +105,18 @@
 <script>
 const L = Lumina, $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
 const esc = L.esc;
+const tr = (k, en, vars) => L.tr(k, en, vars);
 const LOCAL_ACTIONS = {
-  system_info: { label: 'System summary', cmd: '', icon: 'cpu' },
-  memory_info: { label: 'Memory usage', cmd: 'free -m', icon: 'memory' },
-  disk_usage: { label: 'Disk space', cmd: 'df -h /', icon: 'disk' },
-  top_processes: { label: 'Top processes', cmd: 'ps -eo pid,comm,%cpu,%mem --sort=-%cpu', icon: 'activity' },
-  update_check: { label: 'Pending updates', cmd: 'apt list --upgradable', icon: 'update' },
-  security_scan: { label: 'Security checks', cmd: '', icon: 'shield' },
+  system_info: { label: ['ai.act_system', 'System summary'], cmd: '', icon: 'cpu' },
+  memory_info: { label: ['ai.act_memory', 'Memory usage'], cmd: 'free -m', icon: 'memory' },
+  disk_usage: { label: ['ai.act_disk', 'Disk space'], cmd: 'df -h /', icon: 'disk' },
+  top_processes: { label: ['ai.act_top', 'Top processes'], cmd: 'ps -eo pid,comm,%cpu,%mem --sort=-%cpu', icon: 'activity' },
+  update_check: { label: ['updates.pending_updates', 'Pending updates'], cmd: 'apt list --upgradable', icon: 'update' },
+  security_scan: { label: ['ai.act_security', 'Security checks'], cmd: '', icon: 'shield' },
 };
+const actLabel = a => tr(a.label[0], a.label[1]);
 let conversation = [], models = [], currentModel = '', hasApiKey = false, keyStorage = '';
-let busy = false;
+let busy = false, lastState = 'offline';
 
 function fmt(text) {
   let s = esc(String(text == null ? '' : text));
@@ -141,29 +143,30 @@ function pushMsg(role, content, raw) {
   if (last) last.classList.add('new');
 }
 function updateStatus(state, text) {
+  lastState = state;
   $('#status-dot').className = 'status-dot' + (state === 'offline' ? ' offline' : state === 'busy' ? ' busy' : '');
-  $('#status-text').textContent = text || (state === 'online' ? 'Cloud chat ready' : state === 'busy' ? 'Waiting for response…' : 'Local checks only');
+  $('#status-text').textContent = text || (state === 'online' ? tr('ai.status_ready', 'Cloud chat ready') : state === 'busy' ? tr('ai.status_busy', 'Waiting for response…') : tr('ai.status_local', 'Local checks only'));
 }
 function applyKeyState() {
   $('#api-warning').style.display = hasApiKey ? 'none' : 'block';
   $('#clear-api').style.display = hasApiKey ? '' : 'none';
-  $('#clear-api').innerHTML = L.icon('trash') + ' Remove key';
+  $('#clear-api').innerHTML = L.icon('trash') + ' ' + esc(tr('ai.remove_key', 'Remove key'));
   $('#msg-input').disabled = !hasApiKey || busy;
   $('#send-btn').disabled = !hasApiKey || busy || !$('#msg-input').value.trim();
-  $('#msg-input').placeholder = hasApiKey ? 'Ask the cloud assistant…' : 'Set up an API key to chat (local checks above work offline)';
+  $('#msg-input').placeholder = hasApiKey ? tr('ai.ask_ph', 'Ask the cloud assistant…') : tr('ai.ask_ph_nokey', 'Set up an API key to chat (local checks above work offline)');
   $('#model-select').disabled = !hasApiKey || !models.length;
-  $('#model-note').textContent = hasApiKey && keyStorage ? 'Key storage: ' + (keyStorage === 'libsecret' ? 'system keyring' : keyStorage === 'file-0600' ? 'private 0600 file' : keyStorage) : '';
+  $('#model-note').textContent = hasApiKey && keyStorage ? tr('ai.key_storage', 'Key storage: {s}', { s: keyStorage === 'libsecret' ? tr('ai.storage_keyring', 'system keyring') : keyStorage === 'file-0600' ? tr('ai.storage_file', 'private 0600 file') : keyStorage }) : '';
 }
 async function checkStatus(probe) {
   try {
     const res = await L.get('/api/ai/status', probe ? { probe: '1' } : undefined);
     hasApiKey = !!res.api_key_configured;
     keyStorage = res.storage || '';
-    if (!hasApiKey) updateStatus('offline', 'Local checks only');
-    else if (res.api_working === false) updateStatus('offline', 'Key rejected by provider');
+    if (!hasApiKey) updateStatus('offline', tr('ai.status_local', 'Local checks only'));
+    else if (res.api_working === false) updateStatus('offline', tr('ai.status_rejected', 'Key rejected by provider'));
     else updateStatus('online');
   } catch (e) {
-    hasApiKey = false; updateStatus('offline', 'Status unavailable');
+    hasApiKey = false; updateStatus('offline', tr('rescue.status_unavailable', 'Status unavailable'));
   }
   applyKeyState();
 }
@@ -173,77 +176,78 @@ async function loadModels(force) {
     models = Array.isArray(res.models) ? res.models : [];
     const sel = $('#model-select');
     if (!hasApiKey || res.requires_api_key) {
-      sel.innerHTML = '<option>Set up an API key first</option>';
+      sel.innerHTML = `<option>${esc(tr('ai.set_key_first', 'Set up an API key first'))}</option>`;
       currentModel = '';
     } else if (!models.length) {
-      sel.innerHTML = '<option>' + esc(res.warning || res.error || 'No models available') + '</option>';
+      sel.innerHTML = '<option>' + esc(res.warning || res.error || tr('ai.no_models', 'No models available')) + '</option>';
       currentModel = '';
     } else {
-      sel.innerHTML = models.map(m => `<option value="${esc(m.id)}" ${m.default ? 'selected' : ''}>${esc(m.name)}${m.free === true ? ' · free' : ''}</option>`).join('');
+      sel.innerHTML = models.map(m => `<option value="${esc(m.id)}" ${m.default ? 'selected' : ''}>${esc(m.name)}${m.free === true ? esc(tr('ai.free_tag', ' · free')) : ''}</option>`).join('');
       currentModel = sel.value || models[0].id;
     }
   } catch (e) {
     models = []; currentModel = '';
-    $('#model-select').innerHTML = '<option>Could not load models</option>';
+    $('#model-select').innerHTML = `<option>${esc(tr('ai.models_failed', 'Could not load models'))}</option>`;
   }
   applyKeyState();
 }
 async function runLocal(actionId) {
   const a = LOCAL_ACTIONS[actionId]; if (!a) return;
+  const label = actLabel(a);
   const ok = await L.dialog({
-    title: 'Run local check',
-    text: 'Run "' + a.label + '"?' + (a.cmd ? ' Fixed read-only command: ' + a.cmd + '.' : ' Runs inside LuminaOS without a shell.') + ' Nothing is changed on your system.',
-    buttons: ['Run check', 'Cancel']
+    title: tr('ai.run_check_title', 'Run local check'),
+    text: tr('ai.run_check_text', 'Run "{label}"?{cmd} Nothing is changed on your system.', { label, cmd: a.cmd ? tr('ai.run_check_cmd', ' Fixed read-only command: {cmd}.', { cmd: a.cmd }) : tr('ai.run_check_noshell', ' Runs inside LuminaOS without a shell.') }),
+    buttons: [tr('ai.run_check_btn', 'Run check'), tr('cancel', 'Cancel')]
   });
   if (ok !== true) return;
   try {
     const res = await L.post('/api/ai/execute', { action_id: actionId });
-    if (res && res.error && !res.output) pushMsg('assistant', 'Check failed: ' + res.error);
-    else pushMsg('assistant', (res.ok ? '' : 'Exit code ' + res.exit_code + ' — ') + (res.output || res.error || 'No output'), true);
-  } catch (e) { pushMsg('assistant', 'Could not run the check: ' + e.message, true); }
+    if (res && res.error && !res.output) pushMsg('assistant', tr('ai.check_failed', 'Check failed: {err}', { err: res.error }));
+    else pushMsg('assistant', (res.ok ? '' : tr('ai.exit_code', 'Exit code {code} — ', { code: res.exit_code })) + (res.output || res.error || tr('ai.no_output', 'No output')), true);
+  } catch (e) { pushMsg('assistant', tr('ai.run_failed', 'Could not run the check: {err}', { err: e.message }), true); }
 }
 async function setupKey() {
   const key = await L.dialog({
-    title: 'Set up Nous Portal API key',
-    text: 'Paste your API key from portal.nousresearch.com. It is stored in your system keyring when available, otherwise in a private file readable only by your account, and is never shown again.',
+    title: tr('ai.setup_key_title', 'Set up Nous Portal API key'),
+    text: tr('ai.setup_key_text', 'Paste your API key from portal.nousresearch.com. It is stored in your system keyring when available, otherwise in a private file readable only by your account, and is never shown again.'),
     input: 'password',
-    buttons: ['Save key', 'Cancel']
+    buttons: [tr('ai.save_key', 'Save key'), tr('cancel', 'Cancel')]
   });
   if (!key) return;
-  if (String(key).trim().length < 12) { L.dialog({ title: 'Invalid key', text: 'That does not look like an API key (too short).' }); return; }
+  if (String(key).trim().length < 12) { L.dialog({ title: tr('ai.invalid_key_title', 'Invalid key'), text: tr('ai.invalid_key_text', 'That does not look like an API key (too short).') }); return; }
   const res = await L.post('/api/ai/config', { api_key: String(key).trim() });
   if (res && res.ok) {
-    L.notify('API key saved', res.message || 'You can now use cloud chat', 'sparkle', 'AI Assistant');
-    if (res.warning) L.dialog({ title: 'Saved, not verified', text: res.warning });
+    L.notify(tr('ai.key_saved', 'API key saved'), res.message || tr('ai.key_saved_msg', 'You can now use cloud chat'), 'sparkle', tr('ai', 'AI Assistant'));
+    if (res.warning) L.dialog({ title: tr('ai.saved_unverified', 'Saved, not verified'), text: res.warning });
     await checkStatus(true);
     await loadModels(true);
   } else {
-    L.dialog({ title: 'Could not save key', text: (res && res.error) || 'Unknown error' });
+    L.dialog({ title: tr('ai.save_key_failed', 'Could not save key'), text: (res && res.error) || tr('ai.unknown_error', 'Unknown error') });
   }
 }
 async function clearKey() {
-  const ok = await L.dialog({ title: 'Remove saved API key?', text: 'Cloud chat will stop working until you add a key again. Local diagnostics keep working.', buttons: ['Remove key', 'Cancel'] });
+  const ok = await L.dialog({ title: tr('ai.remove_key_title', 'Remove saved API key?'), text: tr('ai.remove_key_text', 'Cloud chat will stop working until you add a key again. Local diagnostics keep working.'), buttons: [tr('ai.remove_key', 'Remove key'), tr('cancel', 'Cancel')] });
   if (ok !== true) return;
   const res = await L.post('/api/ai/config', { clear: true });
   if (res && res.ok) {
-    L.notify('API key removed', res.message || '', 'trash', 'AI Assistant');
+    L.notify(tr('ai.key_removed', 'API key removed'), res.message || '', 'trash', tr('ai', 'AI Assistant'));
     await checkStatus();
     await loadModels();
-  } else L.dialog({ title: 'Could not remove key', text: (res && res.error) || 'Unknown error' });
+  } else L.dialog({ title: tr('ai.remove_key_failed', 'Could not remove key'), text: (res && res.error) || tr('ai.unknown_error', 'Unknown error') });
 }
 async function handleSuggestedActions(actions) {
   for (const action of actions) {
     const ok = await L.dialog({
-      title: 'Run suggested read-only check?',
-      text: 'Command: ' + action.command + '\nPurpose: ' + action.purpose + '\nRisk: read-only. It runs only if you click Execute.',
-      buttons: ['Execute', 'Skip']
+      title: tr('ai.suggested_title', 'Run suggested read-only check?'),
+      text: tr('ai.suggested_text', 'Command: {cmd}\nPurpose: {purpose}\nRisk: read-only. It runs only if you click Execute.', { cmd: action.command, purpose: action.purpose }),
+      buttons: [tr('ai.execute', 'Execute'), tr('setup.skip', 'Skip')]
     });
     if (ok !== true) continue;
     try {
       const result = await L.post('/api/ai/execute', { action_id: action.action_id, command: action.command });
-      if (result && result.output) pushMsg('assistant', (result.ok ? 'Result of ' + action.command + ':\n\n' : 'Failed: ' + (result.error || 'error') + '\n\n') + result.output, true);
-      else pushMsg('assistant', 'Could not run ' + action.command + ': ' + ((result && (result.error || result.message)) || 'not allowed'));
-    } catch (e) { pushMsg('assistant', 'Action failed: ' + e.message); }
+      if (result && result.output) pushMsg('assistant', (result.ok ? tr('ai.result_of', 'Result of {cmd}:\n\n', { cmd: action.command }) : tr('ai.failed_prefix', 'Failed: {err}\n\n', { err: result.error || tr('ai.error', 'error') })) + result.output, true);
+      else pushMsg('assistant', tr('ai.could_not_run', 'Could not run {cmd}: {err}', { cmd: action.command, err: (result && (result.error || result.message)) || tr('ai.not_allowed', 'not allowed') }));
+    } catch (e) { pushMsg('assistant', tr('ai.action_failed', 'Action failed: {err}', { err: e.message })); }
   }
 }
 async function sendMessage() {
@@ -270,9 +274,9 @@ async function sendMessage() {
       updateStatus('online');
       if (response.actions && response.actions.length) await handleSuggestedActions(response.actions);
     } else {
-      const msg = (response && (response.error || (response.message && response.message.content))) || 'The request failed. Check your connection and API key.';
+      const msg = (response && (response.error || (response.message && response.message.content))) || tr('ai.request_failed', 'The request failed. Check your connection and API key.');
       pushMsg('assistant', msg);
-      updateStatus('offline', response && response.needs_api_key ? 'API key required' : 'Request failed');
+      updateStatus('offline', response && response.needs_api_key ? tr('ai.api_key_required', 'API key required') : tr('ai.request_failed_short', 'Request failed'));
       if (response && (response.needs_api_key || response.upstream_status === 401 || response.upstream_status === 403)) {
         await checkStatus(true);
         if (hasApiKey === false) await loadModels(true);
@@ -280,26 +284,29 @@ async function sendMessage() {
     }
   } catch (e) {
     typing.remove();
-    pushMsg('assistant', 'Network error: ' + e.message);
-    updateStatus('offline', 'Connection failed');
+    pushMsg('assistant', tr('ai.network_error', 'Network error: {err}', { err: e.message }));
+    updateStatus('offline', tr('ai.connection_failed', 'Connection failed'));
   }
   busy = false;
   applyKeyState();
 }
-async function init() {
-  $('#setup-api').innerHTML = L.icon('gear') + ' Set up key';
-  $('#refresh-models').innerHTML = L.icon('refresh');
-  $('#send-btn').innerHTML = L.icon('send');
+function paintLocal() {
+  $('#setup-api').innerHTML = L.icon('gear') + ' ' + esc(tr('ai.set_up_key', 'Set up key'));
   $$('#local-btns [data-action]').forEach(btn => {
     const a = LOCAL_ACTIONS[btn.dataset.action];
-    btn.innerHTML = L.icon(a.icon) + ' ' + esc(a.label);
-    btn.addEventListener('click', () => runLocal(btn.dataset.action));
+    btn.innerHTML = L.icon(a.icon) + ' ' + esc(actLabel(a));
   });
+}
+async function init() {
+  paintLocal();
+  $('#refresh-models').innerHTML = L.icon('refresh');
+  $('#send-btn').innerHTML = L.icon('send');
+  $$('#local-btns [data-action]').forEach(btn => btn.addEventListener('click', () => runLocal(btn.dataset.action)));
   await checkStatus();
   await loadModels();
   pushMsg('assistant', hasApiKey
-    ? "Cloud chat is ready. Ask a question, or run any of the **local diagnostics** above — they work offline and never change your system."
-    : "Welcome. **Local diagnostics** above work right now with no key and no internet. Cloud chat is optional: set up a Nous Portal API key to enable it.");
+    ? tr('ai.welcome_ready', "Cloud chat is ready. Ask a question, or run any of the **local diagnostics** above — they work offline and never change your system.")
+    : tr('ai.welcome_nokey', "Welcome. **Local diagnostics** above work right now with no key and no internet. Cloud chat is optional: set up a Nous Portal API key to enable it."));
   updateStatus(hasApiKey ? 'online' : 'offline');
   $('#setup-api').addEventListener('click', setupKey);
   $('#setup-api-2').addEventListener('click', setupKey);
@@ -317,13 +324,13 @@ async function init() {
     if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if ($('#msg-input').value.trim()) sendMessage(); }
   });
 }
-const tr = (k, en) => { const v = L.t(k); return v && v !== k ? v : en; };
 function localize() {
   const t = tr('ai', 'AI Assistant');
   if (document.getElementById('tt')) LWin.setTitle(t);
   const h = document.querySelector('.hero h1'); if (h) h.textContent = t;
+  if (L.ready) { paintLocal(); applyKeyState(); updateStatus(lastState); }
 }
 L.on('i18n', localize);
-LWin.init({ icon: '/ui/img/apps/ai-assistant.svg', title: 'AI Assistant' }).then(() => { localize(); init(); });
+LWin.init({ icon: '/ui/img/apps/ai-assistant.svg', title: tr('ai', 'AI Assistant') }).then(() => { localize(); init(); });
 </script>
 </body></html>

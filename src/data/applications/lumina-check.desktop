@@ -10,3 +10,5 @@ Keywords=check;system;compatibility;diagnostics;
 StartupWMClass=lumina-check
 StartupNotify=false
 Terminal=false
+Name[ur]=سسٹم چیک
+Comment[ur]=جانچیں کہ یہ کمپیوٹر ہر قسم کا کام چلا سکتا ہے یا نہیں

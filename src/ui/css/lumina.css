@@ -588,3 +588,41 @@ html[lang="ur"] h1, html[lang="ur"] h2, html[lang="ur"] h3, html[lang="ur"] b { 
 /* Technical paths, numbers, URLs, package names and code always stay LTR inside RTL */
 bdi, code, .ltr, input[type="text"][dir="ltr"], [data-ltr] { direction: ltr; unicode-bidi: isolate; }
 [dir="rtl"] .statusbar, [dir="rtl"] .kv, [dir="rtl"] .facts, [dir="rtl"] .op-bar { direction: ltr; }
+
+/* ---------- RTL shell surfaces (Urdu) ----------
+   Mirrors the fixed-position shell chrome and the app layouts that use
+   physical left/right offsets: Start/Control Centre/notifications, desktop
+   widgets, Store rail, Files panes, dock bell and toast stack. */
+[dir="rtl"] #cc { right: auto; left: 8px; transform-origin: top left; }
+[dir="rtl"] #nc { right: auto; left: 10px; }
+[dir="rtl"] .nitem .x { right: auto; left: 8px; }
+[dir="rtl"] .sres .ai .sub { margin-left: 0; margin-right: auto; }
+[dir="rtl"] .tvd .p em { right: auto; left: 6px; }
+[dir="rtl"] #widgets { right: auto; left: 24px; }
+[dir="rtl"] body.widgets-on #icons { right: 14px; left: 360px; }
+[dir="rtl"] #bell { right: auto; left: 10px; }
+[dir="rtl"] #stack { right: auto; left: 10px; }
+[dir="rtl"] .toast .x { right: auto; left: 8px; }
+[dir="rtl"] .toast.out { transform: translateX(-110%) scale(.98); }
+[dir="rtl"] .rail .r.on::before { left: auto; right: 0; }
+[dir="rtl"] .rail .badge { right: auto; left: 12px; }
+[dir="rtl"] #q { padding-left: 12px; padding-right: 32px; }
+[dir="rtl"] .qi { left: auto; right: 11px; }
+[dir="rtl"] h3 a { margin-left: 0; margin-right: auto; }
+[dir="rtl"] .hdots { left: auto; right: 40px; }
+[dir="rtl"] .hdots i { transform-origin: right center; }
+[dir="rtl"] .pane { border-left: none; border-right: 1px solid var(--line); border-top-left-radius: 0; border-top-right-radius: 10px; }
+[dir="rtl"] .side { border-right: none; border-left: 1px solid var(--line); }
+[dir="rtl"] .details { border-left: none; border-right: 1px solid var(--line); }
+[dir="rtl"] .splitpane { border-left: none; border-right: 1px solid var(--line); }
+[dir="rtl"] .drv { padding: 4px 40px 8px 10px; }
+[dir="rtl"] table.list td img { margin-right: 0; margin-left: 8px; }
+[dir="rtl"] .tab { padding: 0 12px 0 8px; }
+[dir="rtl"] .details { animation-name: slideInRtl; }
+[dir="rtl"] .splitpane.on { animation-name: splitInRtl; }
+@keyframes slideInRtl { from { opacity: 0; transform: translateX(-20px); } to { opacity: 1; transform: none; } }
+@keyframes splitInRtl { from { opacity: 0; transform: translateX(-18px); } to { opacity: 1; transform: none; } }
+[dir="rtl"] .statusbar { direction: rtl; }
+[dir="rtl"] .statusbar span[style*="margin-left:auto"] { margin-left: 0 !important; margin-right: auto; }
+[dir="rtl"] .recent .r span[style*="text-align:right"] { text-align: left !important; }
+[dir="rtl"] .morebar { direction: rtl; }

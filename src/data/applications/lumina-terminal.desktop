@@ -10,3 +10,5 @@ Keywords=shell;console;command;terminal;bash;
 StartupWMClass=lumina-terminal
 StartupNotify=true
 Terminal=false
+Name[ur]=ٹرمینل
+Comment[ur]=کمانڈ لائن استعمال کریں

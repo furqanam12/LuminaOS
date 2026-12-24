@@ -127,7 +127,7 @@ const isArchive = it => /\.(zip|tar|tgz|tar\.gz|tbz2|tar\.bz2)$/i.test(it.name |
 function record(label, undo, redo) { undoStack.push({ label, undo, redo }); redoStack = []; renderToolbar(); }
 async function applyHistory(entry, reverse) {
   try { await (reverse ? entry.undo : entry.redo)(); await load(); }
-  catch (e) { L.dialog({ title: reverse ? 'Could not undo' : 'Could not redo', text: e.message || entry.label }); }
+  catch (e) { L.dialog({ title: reverse ? tr('files.could_not_undo', 'Could not undo') : tr('files.could_not_redo', 'Could not redo'), text: e.message || entry.label }); }
 }
 async function undo() { const e = undoStack.pop(); if (!e) return; redoStack.push(e); await applyHistory(e, true); renderToolbar(); }
 async function redo() { const e = redoStack.pop(); if (!e) return; undoStack.push(e); await applyHistory(e, false); renderToolbar(); }
@@ -145,7 +145,7 @@ async function loadSplit() {
 }
 function renderSplit() {
   const ct = $('#ct2');
-  ct.innerHTML = splitItems.length ? `<div class="grid">${splitItems.map((it, i) => `<div class="it" data-i="${i}"><img alt="" src="${iconFor(it)}"><span>${L.esc(it.name)}</span></div>`).join('')}</div>` : '<div class="empty">This folder is empty.</div>';
+  ct.innerHTML = splitItems.length ? `<div class="grid">${splitItems.map((it, i) => `<div class="it" data-i="${i}"><img alt="" src="${iconFor(it)}"><span>${L.esc(it.name)}</span></div>`).join('')}</div>` : `<div class="empty">${L.esc(tr('files.folder_empty', 'This folder is empty.'))}</div>`;
   ct.querySelectorAll('[data-i]').forEach(el => {
     const it = splitItems[+el.dataset.i];
     el.ondblclick = () => { if (it.dir) { splitPath = it.path; loadSplit(); } else L.post('/api/fs/open', { path: it.path }); };
@@ -153,19 +153,19 @@ function renderSplit() {
 }
 async function extractArchive(it) {
   const r = await L.post('/api/fs/archive/extract', { path: it.path, dest: T().path.startsWith('/') ? T().path : HOME });
-  if (!r.ok) L.dialog({ title: 'Could not extract archive', text: r.error }); else load();
+  if (!r.ok) L.dialog({ title: tr('files.extract_failed', 'Could not extract archive'), text: r.error }); else load();
 }
 async function compressSelection() {
   const s = [...selected]; if (!s.length) return;
-  const name = await L.dialog({ title: 'Create archive', text: 'Archive file name', input: 'text', value: 'Archive.zip', buttons: ['Create', 'Cancel'] });
+  const name = await L.dialog({ title: tr('files.create_archive', 'Create archive'), text: tr('files.archive_name', 'Archive file name'), input: 'text', value: 'Archive.zip', buttons: [tr('files.create', 'Create'), tr('cancel', 'Cancel')] });
   if (!name) return;
   const r = await L.post('/api/fs/archive/create', { paths: s, dest: T().path, name });
-  if (!r.ok) L.dialog({ title: 'Could not create archive', text: r.error });
+  if (!r.ok) L.dialog({ title: tr('files.archive_create_failed', 'Could not create archive'), text: r.error });
   else { record('Create archive', () => L.post('/api/fs/delete', { paths: [r.path] }), () => L.post('/api/fs/archive/create', { paths: s, dest: T().path, name })); load(); }
 }
 async function editPermissions(it) {
-  const mode = await L.dialog({ title: 'Permissions', text: 'Unix permission mode (for example 755)', input: 'text', value: '755', buttons: ['Apply', 'Cancel'] });
-  if (!mode || !/^[0-7]{3}$/.test(mode)) return L.dialog({ title: 'Invalid mode', text: 'Use three octal digits, 000–777.' });
+  const mode = await L.dialog({ title: tr('files.permissions', 'Permissions'), text: tr('files.perm_hint', 'Unix permission mode (for example 755)'), input: 'text', value: '755', buttons: [tr('files.apply', 'Apply'), tr('cancel', 'Cancel')] });
+  if (!mode || !/^[0-7]{3}$/.test(mode)) return L.dialog({ title: tr('files.invalid_mode', 'Invalid mode'), text: tr('files.invalid_mode_text', 'Use three octal digits, 000–777.') });
   const before = (await L.post('/api/fs/permissions', { path: it.path })).info;
   const r = await L.post('/api/fs/permissions', { path: it.path, mode });
   if (r.ok) record('Change permissions', () => L.post('/api/fs/permissions', { path: it.path, mode: before.octal }), () => L.post('/api/fs/permissions', { path: it.path, mode }));
@@ -174,15 +174,15 @@ async function editPermissions(it) {
 function newTab(path) { tabs.push({ path: path || 'home:', hist: [], fwd: [] }); cur = tabs.length - 1; renderTabs(); load(); }
 function closeTab(i) { if (tabs.length === 1) return LWin.close(); tabs.splice(i, 1); cur = Math.min(cur, tabs.length - 1); renderTabs(); load(); }
 function nameOf(p) {
-  if (p === 'home:') return 'Home'; if (p === 'computer:') return 'This PC'; if (p === 'recent:') return 'Recent';
-  if (p.startsWith('search:')) return 'Search: ' + p.slice(7);
-  const pl = PLACES.find(x => x.path === p); if (pl) return pl.name === 'Home' ? 'My files' : pl.name;
-  return p.split('/').filter(Boolean).pop() || 'System';
+  if (p === 'home:') return tr('files.home', 'Home'); if (p === 'computer:') return tr('files.this_pc', 'This PC'); if (p === 'recent:') return tr('files.recent', 'Recent');
+  if (p.startsWith('search:')) return tr('files.search_prefix', 'Search: ') + p.slice(7);
+  const pl = PLACES.find(x => x.path === p); if (pl) return pl.name === 'Home' ? tr('files.my_files', 'My files') : pl.name;
+  return p.split('/').filter(Boolean).pop() || tr('files.system', 'System');
 }
 function renderTabs() {
   const el = document.getElementById('tabs');
   el.innerHTML = tabs.map((t, i) => `<div class="tab ${i === cur ? 'on' : ''}" data-i="${i}">${L.icon(t.path === 'home:' ? 'home' : 'folder')}<span>${L.esc(nameOf(t.path))}</span><div class="tx" data-x="${i}">${L.icon('x')}</div></div>`).join('')
-    + `<button class="icon-btn newtab" id="nt" title="New tab (Ctrl+T)">${L.icon('plus')}</button>`;
+    + `<button class="icon-btn newtab" id="nt" title="${L.esc(tr('files.new_tab_title', 'New tab (Ctrl+T)'))}" aria-label="${L.esc(tr('files.new_tab_title', 'New tab (Ctrl+T)'))}">${L.icon('plus')}</button>`;
   el.querySelectorAll('.tab').forEach(t => t.onmousedown = e => { if (e.button === 1) return closeTab(+t.dataset.i); if (!e.target.closest('.tx')) { cur = +t.dataset.i; renderTabs(); load(); } });
   el.querySelectorAll('.tx').forEach(x => x.onclick = e => { e.stopPropagation(); closeTab(+x.dataset.x); });
   document.getElementById('nt').onclick = () => newTab();
@@ -200,14 +200,14 @@ function up() { const p = T().path; if (p.startsWith('/') && p !== '/') { if (p 
 function renderSide() {
   const p = T().path;
   const fav = PLACES.filter(x => x.icon !== 'trash');
-  let h = `<div class="nav ${p === 'home:' ? 'on' : ''}" data-p="home:">${L.icon('home')}<span>Home</span></div>
-    <div class="h">Favourites</div>` + fav.map(f => `<div class="nav ${p === f.path ? 'on' : ''}" data-p="${L.esc(f.path)}"><img alt="" src="${folderIcon(f.icon)}"><span>${f.name === 'Home' ? 'My files' : L.esc(f.name)}</span></div>`).join('')
-    + `<div class="h">Drives</div>` + DRIVES.map(d => {
+  let h = `<div class="nav ${p === 'home:' ? 'on' : ''}" data-p="home:">${L.icon('home')}<span>${L.esc(tr('files.home', 'Home'))}</span></div>
+    <div class="h">${L.esc(tr('files.favourites', 'Favourites'))}</div>` + fav.map(f => `<div class="nav ${p === f.path ? 'on' : ''}" data-p="${L.esc(f.path)}"><img alt="" src="${folderIcon(f.icon)}"><span>${f.name === 'Home' ? L.esc(tr('files.my_files', 'My files')) : L.esc(f.name)}</span></div>`).join('')
+    + `<div class="h">${L.esc(tr('files.drives', 'Drives'))}</div>` + DRIVES.map(d => {
       const pct = d.size ? Math.round((d.used / (d.used + d.free || d.size)) * 100) : 0;
-      return `<div class="nav ${p === d.mount ? 'on' : ''}" data-p="${L.esc(d.mount || '')}" data-dev="${L.esc(d.dev)}">${L.icon(d.removable ? 'usb' : 'drive')}<span>${L.esc(d.mount === '/' ? 'This computer' : d.name)}</span></div>
-        ${d.mount ? `<div class="drv"><div class="progress"><i style="display:block;height:100%;width:${pct}%;background:${pct > 90 ? '#ff453a' : 'var(--accent)'}"></i></div><small>${L.bytes(d.free)} free of ${L.bytes(d.used + d.free)}</small></div>` : ''}`;
+      return `<div class="nav ${p === d.mount ? 'on' : ''}" data-p="${L.esc(d.mount || '')}" data-dev="${L.esc(d.dev)}">${L.icon(d.removable ? 'usb' : 'drive')}<span>${L.esc(d.mount === '/' ? tr('files.this_computer', 'This computer') : d.name)}</span></div>
+        ${d.mount ? `<div class="drv"><div class="progress"><i style="display:block;height:100%;width:${pct}%;background:${pct > 90 ? '#ff453a' : 'var(--accent)'}"></i></div><small>${L.esc(tr('files.free_of', '{free} free of {total}', { free: L.bytes(d.free), total: L.bytes(d.used + d.free) }))}</small></div>` : ''}`;
     }).join('') + `<div style="height:1px;background:var(--line);margin:8px 6px"></div>
-    <div class="nav ${p === TRASH ? 'on' : ''}" data-p="${L.esc(TRASH)}">${L.icon('trash')}<span>Trash</span></div>`;
+    <div class="nav ${p === TRASH ? 'on' : ''}" data-p="${L.esc(TRASH)}">${L.icon('trash')}<span>${L.esc(tr('files.trash', 'Trash'))}</span></div>`;
   const s = $('#side'); s.innerHTML = h;
   s.querySelectorAll('.nav').forEach(n => n.onclick = async () => {
     if (!n.dataset.p && n.dataset.dev) { const r = await L.post('/api/fs/mount', { dev: n.dataset.dev }); await loadPlaces(); if (r.mount) go(r.mount); return; }
@@ -228,7 +228,7 @@ function renderAddr() {
   $('#saddr').onclick = editSplitAddress;
   $('#bk').disabled = !T().hist.length; $('#fw').disabled = !T().fwd.length;
   $('#bk').style.opacity = T().hist.length ? 1 : .4; $('#fw').style.opacity = T().fwd.length ? 1 : .4;
-  $('#q').placeholder = 'Search ' + nameOf(p);
+  $('#q').placeholder = tr('files.search_ph', 'Search {place}', { place: nameOf(p) });
 }
 function editAddress() {
   const a = $('#addr'), p = T().path;
@@ -248,31 +248,31 @@ function editSplitAddress() {
 function renderToolbar() {
   const real = T().path.startsWith('/'), inTrash = T().path === TRASH, n = selected.size;
   const b = (id, ic, label, dis, tip) => `<button class="btn ghost" id="${id}" ${dis ? 'disabled' : ''} title="${tip || label || ''}" aria-label="${tip || label || id}">${L.icon(ic)}${label ? `<span>${label}</span>` : ''}</button>`;
-  $('#tbar').innerHTML = b('tundo', 'undo', '', !undoStack.length, 'Undo (Ctrl+Z)') + b('tredo', 'redo', '', !redoStack.length, 'Redo (Ctrl+Shift+Z)') + '<div class="tsep"></div>'
-    + b('tnew', 'plus', 'New', !real || inTrash) + '<div class="tsep"></div>'
-    + b('tcut', 'cut', '', !n, 'Cut (Ctrl+X)') + b('tcopy', 'copy', '', !n, 'Copy (Ctrl+C)') + b('tpaste', 'paste', '', !clip || !real, 'Paste (Ctrl+V)')
-    + b('tren', 'rename', '', n !== 1, 'Rename (F2)') + b('tdel', 'trash', '', !n, inTrash ? 'Delete permanently' : 'Move to Trash (Del)') + b('tsplit', 'layout', '', !real, 'Toggle split view') + '<div class="tsep"></div>'
-    + b('tsort', 'sort', 'Sort') + b('tview', view === 'grid' ? 'grid' : 'list', 'View') + b('tmore', 'more', '', false, 'More actions')
-    + (inTrash ? b('tempty', 'trash', 'Empty Trash') : '') + '<div style="flex:1"></div>' + b('tdet', 'info', 'Details');
+  $('#tbar').innerHTML = b('tundo', 'undo', '', !undoStack.length, tr('files.undo_tip', 'Undo (Ctrl+Z)')) + b('tredo', 'redo', '', !redoStack.length, tr('files.redo_tip', 'Redo (Ctrl+Shift+Z)')) + '<div class="tsep"></div>'
+    + b('tnew', 'plus', tr('files.new', 'New'), !real || inTrash) + '<div class="tsep"></div>'
+    + b('tcut', 'cut', '', !n, tr('files.cut_tip', 'Cut (Ctrl+X)')) + b('tcopy', 'copy', '', !n, tr('files.copy_tip', 'Copy (Ctrl+C)')) + b('tpaste', 'paste', '', !clip || !real, tr('files.paste_tip', 'Paste (Ctrl+V)'))
+    + b('tren', 'rename', '', n !== 1, tr('files.rename_tip', 'Rename (F2)')) + b('tdel', 'trash', '', !n, inTrash ? tr('files.delete_permanently', 'Delete permanently') : tr('files.move_to_trash_tip', 'Move to Trash (Del)')) + b('tsplit', 'layout', '', !real, tr('files.split_tip', 'Toggle split view')) + '<div class="tsep"></div>'
+    + b('tsort', 'sort', tr('files.sort', 'Sort')) + b('tview', view === 'grid' ? 'grid' : 'list', tr('files.view', 'View')) + b('tmore', 'more', '', false, tr('files.more_actions', 'More actions'))
+    + (inTrash ? b('tempty', 'trash', tr('files.empty_trash', 'Empty Trash')) : '') + '<div style="flex:1"></div>' + b('tdet', 'info', tr('files.details', 'Details'));
   const on = (id, f) => { const e = document.getElementById(id); if (e) e.onclick = f; };
   on('tnew', e => { const r = e.currentTarget.getBoundingClientRect(); L.menu(r.left, r.bottom + 4, [
-    { label: 'Folder', icon: 'folder', action: newFolder }, { label: 'Text document', icon: 'filetext', action: () => newFile('New text document.txt') },
-    { label: 'Markdown document', icon: 'filetext', action: () => newFile('New document.md') }]); });
+    { label: tr('files.menu_folder', 'Folder'), icon: 'folder', action: newFolder }, { label: tr('files.menu_text_doc', 'Text document'), icon: 'filetext', action: () => newFile('New text document.txt') },
+    { label: tr('files.menu_md_doc', 'Markdown document'), icon: 'filetext', action: () => newFile('New document.md') }]); });
   on('tundo', undo); on('tredo', redo); on('tsplit', toggleSplit);
   on('tcut', () => setClip(true)); on('tcopy', () => setClip(false)); on('tpaste', paste); on('tren', rename); on('tdel', del);
   on('tempty', emptyTrash); on('tdet', () => { showDet = !showDet; renderDet(); });
   on('tsort', e => { const r = e.currentTarget.getBoundingClientRect(); L.menu(r.left, r.bottom + 4, ['name', 'mtime', 'size', 'type'].map(k => ({
-    label: { name: 'Name', mtime: 'Date modified', size: 'Size', type: 'Type' }[k] + (sortKey === k ? (sortDir > 0 ? '  ↑' : '  ↓') : ''), icon: sortKey === k ? 'check' : '',
+    label: { name: tr('files.col_name', 'Name'), mtime: tr('files.col_modified', 'Date modified'), size: tr('files.col_size', 'Size'), type: tr('files.col_type', 'Type') }[k] + (sortKey === k ? (sortDir > 0 ? '  ↑' : '  ↓') : ''), icon: sortKey === k ? 'check' : '',
     action: () => { if (sortKey === k) sortDir = -sortDir; else { sortKey = k; sortDir = 1; } localStorage.fsort = k; renderItems(); } }))); });
   on('tview', e => { const r = e.currentTarget.getBoundingClientRect(); L.menu(r.left, r.bottom + 4, [
-    { label: 'Large icons', icon: 'grid', action: () => { view = 'grid'; localStorage.fview = view; renderItems(); renderToolbar(); } },
-    { label: 'Details', icon: 'list', action: () => { view = 'list'; localStorage.fview = view; renderItems(); renderToolbar(); } }]); });
+    { label: tr('files.large_icons', 'Large icons'), icon: 'grid', action: () => { view = 'grid'; localStorage.fview = view; renderItems(); renderToolbar(); } },
+    { label: tr('files.details', 'Details'), icon: 'list', action: () => { view = 'list'; localStorage.fview = view; renderItems(); renderToolbar(); } }]); });
   on('tmore', e => { const r = e.currentTarget.getBoundingClientRect(); L.menu(r.left, r.bottom + 4, [
-    { label: (hidden ? 'Hide' : 'Show') + ' hidden items', icon: 'eye', action: () => { hidden = !hidden; load(); } },
-    { label: 'Select all', icon: 'check', kbd: 'Ctrl+A', action: selectAll },
-    { label: 'Compress selection', icon: 'download', disabled: !n, action: compressSelection },
-    { label: 'Open in Terminal', icon: 'terminal', disabled: !real, action: () => L.post('/api/terminal', { mode: 'standard', cwd: T().path }) },
-    '-', { label: 'Properties', icon: 'info', action: () => { showDet = true; renderDet(); } }]); });
+    { label: hidden ? tr('files.hide_hidden', 'Hide hidden items') : tr('files.show_hidden', 'Show hidden items'), icon: 'eye', action: () => { hidden = !hidden; load(); } },
+    { label: tr('files.select_all', 'Select all'), icon: 'check', kbd: 'Ctrl+A', action: selectAll },
+    { label: tr('files.compress_selection', 'Compress selection'), icon: 'download', disabled: !n, action: compressSelection },
+    { label: tr('files.open_in_terminal', 'Open in Terminal'), icon: 'terminal', disabled: !real, action: () => L.post('/api/terminal', { mode: 'standard', cwd: T().path }) },
+    '-', { label: tr('files.properties', 'Properties'), icon: 'info', action: () => { showDet = true; renderDet(); } }]); });
 }
 function sorted(list) {
   const k = sortKey;
@@ -304,35 +304,35 @@ async function load() {
 async function renderHome() {
   const ct = $('#ct'); const h = new Date().getHours();
   const name = (L.sys && L.sys.fullname) || (await L.get('/api/sys')).fullname;
-  const g = h < 5 ? 'Good night' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+  const g = h < 5 ? tr('files.good_night', 'Good night') : h < 12 ? tr('files.good_morning', 'Good morning') : h < 18 ? tr('files.good_afternoon', 'Good afternoon') : tr('files.good_evening', 'Good evening');
   const qa = PLACES.filter(x => x.icon !== 'trash');
   ct.innerHTML = `<div class="page-in"><div class="greet">${g}, ${L.esc(name.split(' ')[0])}</div>
-    <div class="muted" style="margin-bottom:18px">${new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}</div>
-    <div class="h2" style="display:flex;align-items:center;gap:8px">${L.icon('star')} Quick access</div>
-    <div class="qa">${qa.map((q, i) => `<div class="tile" data-p="${L.esc(q.path)}" style="animation-delay:${Math.min(i, 8) * 20}ms"><img alt="" src="${folderIcon(q.icon)}"><b>${q.name === 'Home' ? 'My files' : L.esc(q.name)}</b><small>${q.name === 'Home' ? 'Your own folder' : L.esc(q.name) + ' folder'}</small></div>`).join('')}
-      <div class="tile" data-p="computer:" style="animation-delay:${Math.min(qa.length, 8) * 20}ms"><img alt="" src="/ui/img/apps/disks.svg"><b>This PC</b><small>Drives and devices</small></div></div>
-    <div class="h2" style="display:flex;align-items:center;gap:8px">${L.icon('clock')} Recent</div><div class="card recent" id="rec"><div class="empty">${L.icon('clock')} Files you open will show up here.</div></div></div>`;
+    <div class="muted" style="margin-bottom:18px">${new Date().toLocaleDateString(L.locale(), { weekday: 'long', day: 'numeric', month: 'long' })}</div>
+    <div class="h2" style="display:flex;align-items:center;gap:8px">${L.icon('star')} ${L.esc(tr('files.quick_access', 'Quick access'))}</div>
+    <div class="qa">${qa.map((q, i) => `<div class="tile" data-p="${L.esc(q.path)}" style="animation-delay:${Math.min(i, 8) * 20}ms"><img alt="" src="${folderIcon(q.icon)}"><b>${q.name === 'Home' ? L.esc(tr('files.my_files', 'My files')) : L.esc(q.name)}</b><small>${q.name === 'Home' ? L.esc(tr('files.your_folder', 'Your own folder')) : L.esc(tr('files.folder_suffix', '{name} folder', { name: q.name }))}</small></div>`).join('')}
+      <div class="tile" data-p="computer:" style="animation-delay:${Math.min(qa.length, 8) * 20}ms"><img alt="" src="/ui/img/apps/disks.svg"><b>${L.esc(tr('files.this_pc', 'This PC'))}</b><small>${L.esc(tr('files.drives_devices', 'Drives and devices'))}</small></div></div>
+    <div class="h2" style="display:flex;align-items:center;gap:8px">${L.icon('clock')} ${L.esc(tr('files.recent', 'Recent'))}</div><div class="card recent" id="rec"><div class="empty">${L.icon('clock')} ${L.esc(tr('files.recent_empty', 'Files you open will show up here.'))}</div></div></div>`;
   ct.querySelectorAll('.tile').forEach(t => t.onclick = () => go(t.dataset.p));
   items = [];
   const rec = await L.get('/api/fs/recent', { limit: 8 });
   if (rec.length) {
-    $('#rec').innerHTML = rec.map(r => `<div class="r" data-p="${L.esc(r.path)}"><img alt="" src="${fileIcon(r)}"><span>${L.esc(r.name)}</span><span class="muted">${L.esc(r.path.replace(HOME, '~').replace(/\/[^/]+$/, ''))}</span><span class="muted" style="width:110px;text-align:right">${new Date(r.modified).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span></div>`).join('');
+    $('#rec').innerHTML = rec.map(r => `<div class="r" data-p="${L.esc(r.path)}"><img alt="" src="${fileIcon(r)}"><span>${L.esc(r.name)}</span><span class="muted">${L.esc(r.path.replace(HOME, '~').replace(/\/[^/]+$/, ''))}</span><span class="muted" style="width:110px;text-align:right">${new Date(r.modified).toLocaleDateString(L.locale(), { day: 'numeric', month: 'short' })}</span></div>`).join('');
     $('#rec').querySelectorAll('.r').forEach(r => r.ondblclick = () => L.post('/api/fs/open', { path: r.dataset.p }));
   }
-  $('#sb').textContent = (qa.length + 1) + ' items in Quick access';
+  $('#sb').textContent = tr('files.items_quick_access', '{n} items in Quick access', { n: qa.length + 1 });
 }
 function renderComputer() {
   const ct = $('#ct');
-  ct.innerHTML = `<div class="page-in"><div class="h2">Devices and drives</div><div class="qa" style="grid-template-columns:repeat(auto-fill,minmax(260px,1fr))">${DRIVES.map((d, i) => {
+  ct.innerHTML = `<div class="page-in"><div class="h2">${L.esc(tr('files.devices_drives', 'Devices and drives'))}</div><div class="qa" style="grid-template-columns:repeat(auto-fill,minmax(260px,1fr))">${DRIVES.map((d, i) => {
     const tot = d.used + d.free || d.size, pct = tot ? Math.round(d.used / tot * 100) : 0;
-    return `<div class="tile" data-i="${i}" style="display:flex;gap:12px;align-items:center;animation-delay:${Math.min(i, 8) * 20}ms"><img alt="" src="/ui/img/apps/drive.svg" style="margin:0"><div style="flex:1"><b>${L.esc(d.mount === '/' ? 'This computer' : d.name)}</b>
-      ${d.mount ? `<div class="progress" style="margin:6px 0"><i style="display:block;height:100%;width:${pct}%;background:var(--accent)"></i></div><small>${L.bytes(d.free)} free of ${L.bytes(tot)} · ${d.fs}</small>` : `<small>${L.bytes(d.size)} · ${d.fs} · Click to mount</small>`}</div></div>`;
-  }).join('') || '<div class="empty">No drives found</div>'}</div></div>`;
+    return `<div class="tile" data-i="${i}" style="display:flex;gap:12px;align-items:center;animation-delay:${Math.min(i, 8) * 20}ms"><img alt="" src="/ui/img/apps/drive.svg" style="margin:0"><div style="flex:1"><b>${L.esc(d.mount === '/' ? tr('files.this_computer', 'This computer') : d.name)}</b>
+      ${d.mount ? `<div class="progress" style="margin:6px 0"><i style="display:block;height:100%;width:${pct}%;background:var(--accent)"></i></div><small>${L.esc(tr('files.free_of_fs', '{free} free of {total} · {fs}', { free: L.bytes(d.free), total: L.bytes(tot), fs: d.fs }))}</small>` : `<small>${L.esc(tr('files.click_to_mount', '{size} · {fs} · Click to mount', { size: L.bytes(d.size), fs: d.fs }))}</small>`}</div></div>`;
+  }).join('') || `<div class="empty">${L.esc(tr('files.no_drives', 'No drives found'))}</div>`}</div></div>`;
   ct.querySelectorAll('.tile').forEach(t => t.onclick = async () => {
     const d = DRIVES[+t.dataset.i];
-    if (d.mount) go(d.mount); else { const r = await L.post('/api/fs/mount', { dev: d.dev }); await loadPlaces(); if (r.mount) go(r.mount); else L.dialog({ title: "Couldn't open drive", text: r.error || '' }); }
+    if (d.mount) go(d.mount); else { const r = await L.post('/api/fs/mount', { dev: d.dev }); await loadPlaces(); if (r.mount) go(r.mount); else L.dialog({ title: tr('files.cant_open_drive', "Couldn't open drive"), text: r.error || '' }); }
   });
-  items = []; $('#sb').textContent = DRIVES.length + ' drives';
+  items = []; $('#sb').textContent = tr('files.n_drives', '{n} drives', { n: DRIVES.length });
 }
 let fileLimit = 200;
 const FILE_STEP = 200;
@@ -342,16 +342,16 @@ function renderItems() {
   const shown = list.slice(0, fileLimit);
   ct._list = shown;
   const more = list.length > shown.length
-    ? `<div class="morebar" style="padding:10px 14px;text-align:center;color:var(--fg-2);font-size:12.5px">Showing ${shown.length} of ${list.length} items — <button class="btn small" id="loadmore">Load ${Math.min(FILE_STEP, list.length - shown.length)} more</button> or use search to narrow this folder.</div>`
+    ? `<div class="morebar" style="padding:10px 14px;text-align:center;color:var(--fg-2);font-size:12.5px">${L.esc(tr('files.showing_n', 'Showing {shown} of {total} items —', { shown: shown.length, total: list.length }))} <button class="btn small" id="loadmore">${L.esc(tr('files.load_more_n', 'Load {n} more', { n: Math.min(FILE_STEP, list.length - shown.length) }))}</button> ${L.esc(tr('files.narrow_hint', 'or use search to narrow this folder.'))}</div>`
     : '';
-  if (!list.length) { ct.innerHTML = `<div class="empty" style="padding-top:80px">${T().path === TRASH ? 'Trash is empty' : q ? 'No items match your search.' : 'This folder is empty.'}</div>`; status(); return; }
+  if (!list.length) { ct.innerHTML = `<div class="empty" style="padding-top:80px">${T().path === TRASH ? L.esc(tr('files.trash_empty', 'Trash is empty')) : q ? L.esc(tr('files.no_match', 'No items match your search.')) : L.esc(tr('files.folder_empty', 'This folder is empty.'))}</div>`; status(); return; }
   if (view === 'grid') {
     ct.innerHTML = `<div class="grid">${shown.map((it, i) => `<div class="it" data-i="${i}" style="animation-delay:${Math.min(i, 8) * 14}ms" draggable="true">
       <img alt="" src="${isImg(it) ? '/api/fs/thumb?path=' + encodeURIComponent(it.path) : iconFor(it)}" class="${isImg(it) ? 'th' : ''}" loading="lazy"><span>${L.esc(it.name)}</span></div>`).join('')}</div>${more}`;
   } else {
-    ct.innerHTML = `<table class="list"><thead><tr><th style="width:45%">Name</th><th>Date modified</th><th>Type</th><th style="text-align:right">Size</th></tr></thead><tbody>${shown.map((it, i) =>
-      `<tr class="it-row" data-i="${i}" draggable="true"><td><img alt="" src="${iconFor(it)}">${L.esc(it.name)}</td><td class="muted">${it.mtime ? new Date(it.mtime * 1000).toLocaleString('en-GB', { dateStyle: 'short', timeStyle: 'short' }) : ''}</td>
-      <td class="muted">${it.dir ? 'File folder' : L.esc((it.mime || '').split('/').pop())}</td><td class="muted" style="text-align:right">${it.dir ? '' : L.bytes(it.size)}</td></tr>`).join('')}</tbody></table>${more}`;
+    ct.innerHTML = `<table class="list"><thead><tr><th style="width:45%">${L.esc(tr('files.col_name', 'Name'))}</th><th>${L.esc(tr('files.col_modified', 'Date modified'))}</th><th>${L.esc(tr('files.col_type', 'Type'))}</th><th style="text-align:right">${L.esc(tr('files.col_size', 'Size'))}</th></tr></thead><tbody>${shown.map((it, i) =>
+      `<tr class="it-row" data-i="${i}" draggable="true"><td><img alt="" src="${iconFor(it)}">${L.esc(it.name)}</td><td class="muted">${it.mtime ? new Date(it.mtime * 1000).toLocaleString(L.locale(), { dateStyle: 'short', timeStyle: 'short' }) : ''}</td>
+      <td class="muted">${it.dir ? L.esc(tr('files.file_folder', 'File folder')) : L.esc((it.mime || '').split('/').pop())}</td><td class="muted" style="text-align:right">${it.dir ? '' : L.bytes(it.size)}</td></tr>`).join('')}</tbody></table>${more}`;
   }
   const lm = $('#loadmore');
   if (lm) lm.onclick = () => { fileLimit += FILE_STEP; renderItems(); };
@@ -383,18 +383,19 @@ function selItems() { return ($('#ct')._list || []).filter(i => selected.has(i.p
 function status() {
   const list = $('#ct')._list || [];
   if (T().path === 'home:' || T().path === 'computer:') return;
-  const s = selItems(); let t = (list.length === (ct._list || []).length ? list.length : (ct._list || []).length + ' of ' + list.length) + ' item' + (list.length === 1 ? '' : 's');
-  if (s.length) t += `   ${s.length} selected` + (s.some(x => !x.dir) ? ` · ${L.bytes(s.reduce((a, b) => a + (b.dir ? 0 : b.size), 0))}` : '');
-  const u = T().usage; $('#sb').innerHTML = `<span>${t}</span>` + (u && T().path.startsWith('/') ? `<span style="margin-left:auto">${L.bytes(u.free)} free</span>` : '');
+  const s = selItems(), shownN = (ct._list || []).length;
+  let t = list.length === shownN ? tr('files.n_items', '{n} items', { n: list.length }) : tr('files.n_of_m_items', '{n} of {total} items', { n: shownN, total: list.length });
+  if (s.length) t += `   ${tr('files.n_selected', '{n} selected', { n: s.length })}` + (s.some(x => !x.dir) ? ` · ${L.bytes(s.reduce((a, b) => a + (b.dir ? 0 : b.size), 0))}` : '');
+  const u = T().usage; $('#sb').innerHTML = `<span>${L.esc(t)}</span>` + (u && T().path.startsWith('/') ? `<span style="margin-left:auto">${L.esc(tr('files.free_space', '{size} free', { size: L.bytes(u.free) }))}</span>` : '');
 }
 function renderDet() {
   const d = $('#det'); d.style.display = showDet ? '' : 'none'; if (!showDet) return;
   const s = selItems();
-  if (s.length !== 1) { d.innerHTML = `<div class="empty">${s.length ? s.length + ' items selected' : 'Select a file to see its details.'}</div>`; return; }
+  if (s.length !== 1) { d.innerHTML = `<div class="empty">${s.length ? L.esc(tr('files.n_items_selected', '{n} items selected', { n: s.length })) : L.esc(tr('files.select_file_details', 'Select a file to see its details.'))}</div>`; return; }
   const it = s[0];
   d.innerHTML = `<img alt="" src="${isImg(it) ? '/api/fs/thumb?path=' + encodeURIComponent(it.path) : iconFor(it)}"><div style="font-weight:600;margin-bottom:12px;word-break:break-all">${L.esc(it.name)}</div>
-    <dl><dt>Type</dt><dd>${it.dir ? 'File folder' : L.esc(it.mime)}</dd>${it.dir ? '' : `<dt>Size</dt><dd>${L.bytes(it.size)}</dd>`}
-    <dt>Modified</dt><dd>${it.mtime ? new Date(it.mtime * 1000).toLocaleString('en-GB') : '-'}</dd><dt>Location</dt><dd>${L.esc(it.path.replace(/\/[^/]+$/, '').replace(HOME, '~'))}</dd></dl>`;
+    <dl><dt>${L.esc(tr('files.col_type', 'Type'))}</dt><dd>${it.dir ? L.esc(tr('files.file_folder', 'File folder')) : L.esc(it.mime)}</dd>${it.dir ? '' : `<dt>${L.esc(tr('files.col_size', 'Size'))}</dt><dd>${L.bytes(it.size)}</dd>`}
+    <dt>${L.esc(tr('files.modified', 'Modified'))}</dt><dd>${it.mtime ? new Date(it.mtime * 1000).toLocaleString(L.locale()) : '-'}</dd><dt>${L.esc(tr('files.location', 'Location'))}</dt><dd>${L.esc(it.path.replace(/\/[^/]+$/, '').replace(HOME, '~'))}</dd></dl>`;
 }
 function openItem(it) {
   if (it.dir) return go(it.path);
@@ -408,14 +409,14 @@ async function paste() {
   const existing = new Set(items.map(i => i.name));
   const conflicts = clip.paths.filter(p => existing.has(p.split('/').pop()));
   if (conflicts.length) {
-    const choice = await L.dialog({ title: 'Files already exist', text: `${conflicts.length} item(s) with the same name already exist. Keep both, replace them, or skip?`, buttons: ['Keep both', 'Replace', 'Skip', 'Cancel'] });
+    const choice = await L.dialog({ title: tr('files.files_exist', 'Files already exist'), text: tr('files.files_exist_text', '{n} item(s) with the same name already exist. Keep both, replace them, or skip?', { n: conflicts.length }), buttons: [tr('files.keep_both', 'Keep both'), tr('files.replace', 'Replace'), tr('files.skip', 'Skip'), tr('cancel', 'Cancel')] });
     if (choice === null || choice === 3) return;
     body.conflict = ['rename', 'replace', 'skip'][choice];
     if (body.conflict === 'skip') return;
   }
   const sources = [...clip.paths], moving = !!clip.move, dest = T().path;
   const r = await L.post('/api/fs/copy', body);
-  if (!r.ok) L.dialog({ title: "Couldn't paste", text: r.error });
+  if (!r.ok) L.dialog({ title: tr('files.cant_paste', "Couldn't paste"), text: r.error });
   else record(moving ? 'Move items' : 'Copy items',
     async () => { if (moving) {
         for (let i = 0; i < r.paths.length && i < sources.length; i++) {
@@ -438,7 +439,7 @@ function rename() {
   let done = false;
   const fin = async ok => { if (done) return; done = true; if (ok && i.value && i.value !== it.name) {
     const r = await L.post('/api/fs/rename', { path: it.path, name: i.value });
-    if (!r.ok) L.dialog({ title: "Couldn't rename", text: r.error });
+    if (!r.ok) L.dialog({ title: tr('files.cant_rename', "Couldn't rename"), text: r.error });
     else { const from = it.path, to = r.path || (it.path.replace(/\/[^/]+$/, '') + '/' + i.value);
       record('Rename', () => L.post('/api/fs/rename', { path: to, name: it.name }), () => L.post('/api/fs/rename', { path: from, name: i.value })); }
     load(); } else span.innerHTML = old; };
@@ -448,7 +449,7 @@ function rename() {
 async function del(perm) {
   const s = [...selected]; if (!s.length) return;
   if (T().path === TRASH || perm === true) {
-    const ok = await L.dialog({ title: 'Delete permanently?', text: `${s.length} item(s) will be deleted. This can't be undone.`, buttons: ['Delete', 'Cancel'] });
+    const ok = await L.dialog({ title: tr('files.delete_perm_title', 'Delete permanently?'), text: tr('files.delete_perm_text', "{n} item(s) will be deleted. This can't be undone.", { n: s.length }), buttons: [tr('files.delete', 'Delete'), tr('cancel', 'Cancel')] });
     if (!ok) return; await L.post('/api/fs/delete', { paths: s });
   } else {
     await L.post('/api/fs/trash', { paths: s });
@@ -457,36 +458,36 @@ async function del(perm) {
   }
   load();
 }
-async function emptyTrash() { const ok = await L.dialog({ title: 'Empty Trash?', text: 'All items in the Trash will be permanently deleted.', buttons: ['Empty Trash', 'Cancel'] }); if (ok) { await L.post('/api/fs/emptytrash'); load(); } }
+async function emptyTrash() { const ok = await L.dialog({ title: tr('files.empty_trash_title', 'Empty Trash?'), text: tr('files.empty_trash_text', 'All items in the Trash will be permanently deleted.'), buttons: [tr('files.empty_trash', 'Empty Trash'), tr('cancel', 'Cancel')] }); if (ok) { await L.post('/api/fs/emptytrash'); load(); } }
 function itemMenu(e, it) {
   if (!selected.has(it.path)) { selected.clear(); selected.add(it.path); paintSel(); renderToolbar(); }
   const multi = selected.size > 1, low = it.name.toLowerCase();
-  const m = [{ label: 'Open', icon: it.dir ? 'folder' : 'file', action: () => openItem(it) }];
-  if (it.dir) m.push({ label: 'Open in new tab', icon: 'plus', action: () => newTab(it.path) });
-  if (/\.(txt|md|json|log|conf|sh|py|js|css|html|ini|cfg|csv)$/.test(low) || (it.mime || '').startsWith('text/')) m.push({ label: 'Edit in Notepad', icon: 'edit', action: () => L.app('notepad', [it.path]) });
-  if (isImg(it)) { m.push({ label: 'View in Photos', icon: 'image', action: () => L.app('photos', [it.path]) }, { label: 'Set as wallpaper', icon: 'desktop', action: async () => { try { await L.wallpaper(it.path); L.notify('Wallpaper changed', it.name, 'lumina-files', 'File Explorer'); } catch (e) { L.notify('Could not set the wallpaper', e.message || '', 'lumina-files', 'File Explorer'); } } }); }
-  if (/\.(exe|msi)$/.test(low)) m.push({ label: 'Run Windows program', icon: 'windows', action: () => openItem(it) });
-  if (low.endsWith('.deb')) m.push({ label: 'Install with Lumina Store', icon: 'download', action: () => L.app('store', ['--install-file', it.path]) });
-  if (low.endsWith('.apk')) m.push({ label: 'Install Android app', icon: 'android', action: () => openItem(it) });
-  if (isArchive(it)) m.push({ label: 'Extract here', icon: 'file', action: () => extractArchive(it) });
-  if (!multi) m.push({ label: 'Permissions', icon: 'shield', action: () => editPermissions(it) });
-  m.push('-', { label: 'Cut', icon: 'cut', kbd: 'Ctrl+X', action: () => setClip(true) }, { label: 'Copy', icon: 'copy', kbd: 'Ctrl+C', action: () => setClip(false) },
-    { label: 'Rename', icon: 'rename', kbd: 'F2', disabled: multi, action: rename },
-    { label: 'Copy path', icon: 'copy', action: () => navigator.clipboard.writeText([...selected].join('\n')) }, '-',
-    { label: T().path === TRASH ? 'Delete permanently' : 'Move to Trash', icon: 'trash', danger: true, kbd: 'Del', action: del },
-    { label: 'Properties', icon: 'info', action: () => { showDet = true; renderDet(); } });
+  const m = [{ label: tr('open', 'Open'), icon: it.dir ? 'folder' : 'file', action: () => openItem(it) }];
+  if (it.dir) m.push({ label: tr('files.open_new_tab', 'Open in new tab'), icon: 'plus', action: () => newTab(it.path) });
+  if (/\.(txt|md|json|log|conf|sh|py|js|css|html|ini|cfg|csv)$/.test(low) || (it.mime || '').startsWith('text/')) m.push({ label: tr('files.edit_notepad', 'Edit in Notepad'), icon: 'edit', action: () => L.app('notepad', [it.path]) });
+  if (isImg(it)) { m.push({ label: tr('files.view_photos', 'View in Photos'), icon: 'image', action: () => L.app('photos', [it.path]) }, { label: tr('files.set_wallpaper', 'Set as wallpaper'), icon: 'desktop', action: async () => { try { await L.wallpaper(it.path); L.notify(tr('files.wallpaper_changed', 'Wallpaper changed'), it.name, 'lumina-files', tr('files', 'File Explorer')); } catch (e) { L.notify(tr('files.wallpaper_failed', 'Could not set the wallpaper'), e.message || '', 'lumina-files', tr('files', 'File Explorer')); } } }); }
+  if (/\.(exe|msi)$/.test(low)) m.push({ label: tr('files.run_windows', 'Run Windows program'), icon: 'windows', action: () => openItem(it) });
+  if (low.endsWith('.deb')) m.push({ label: tr('files.install_store', 'Install with Lumina Store'), icon: 'download', action: () => L.app('store', ['--install-file', it.path]) });
+  if (low.endsWith('.apk')) m.push({ label: tr('files.install_android', 'Install Android app'), icon: 'android', action: () => openItem(it) });
+  if (isArchive(it)) m.push({ label: tr('files.extract_here', 'Extract here'), icon: 'file', action: () => extractArchive(it) });
+  if (!multi) m.push({ label: tr('files.permissions', 'Permissions'), icon: 'shield', action: () => editPermissions(it) });
+  m.push('-', { label: tr('files.cut', 'Cut'), icon: 'cut', kbd: 'Ctrl+X', action: () => setClip(true) }, { label: tr('files.copy', 'Copy'), icon: 'copy', kbd: 'Ctrl+C', action: () => setClip(false) },
+    { label: tr('files.rename', 'Rename'), icon: 'rename', kbd: 'F2', disabled: multi, action: rename },
+    { label: tr('files.copy_path', 'Copy path'), icon: 'copy', action: () => navigator.clipboard.writeText([...selected].join('\n')) }, '-',
+    { label: T().path === TRASH ? tr('files.delete_permanently', 'Delete permanently') : tr('files.move_to_trash', 'Move to Trash'), icon: 'trash', danger: true, kbd: 'Del', action: del },
+    { label: tr('files.properties', 'Properties'), icon: 'info', action: () => { showDet = true; renderDet(); } });
   L.menu(e.clientX, e.clientY, m);
 }
 function bgMenu(e) {
   const real = T().path.startsWith('/'); if (!real) return;
   selected.clear(); paintSel(); renderToolbar();
   L.menu(e.clientX, e.clientY, [
-    { label: 'View', icon: view === 'grid' ? 'grid' : 'list', action: () => { view = view === 'grid' ? 'list' : 'grid'; localStorage.fview = view; renderItems(); } },
-    { label: 'Refresh', icon: 'refresh', kbd: 'F5', action: load }, '-',
-    { label: 'Paste', icon: 'paste', kbd: 'Ctrl+V', disabled: !clip, action: paste },
-    { label: 'New folder', icon: 'folder', kbd: 'Ctrl+Shift+N', action: newFolder }, { label: 'New text document', icon: 'filetext', action: () => newFile('New text document.txt') }, '-',
-    { label: 'Open in Terminal', icon: 'terminal', action: () => L.post('/api/terminal', { mode: 'standard', cwd: T().path }) },
-    { label: (hidden ? 'Hide' : 'Show') + ' hidden items', icon: 'eye', action: () => { hidden = !hidden; load(); } }]);
+    { label: tr('files.view', 'View'), icon: view === 'grid' ? 'grid' : 'list', action: () => { view = view === 'grid' ? 'list' : 'grid'; localStorage.fview = view; renderItems(); } },
+    { label: tr('files.refresh', 'Refresh'), icon: 'refresh', kbd: 'F5', action: load }, '-',
+    { label: tr('files.paste', 'Paste'), icon: 'paste', kbd: 'Ctrl+V', disabled: !clip, action: paste },
+    { label: tr('files.new_folder', 'New folder'), icon: 'folder', kbd: 'Ctrl+Shift+N', action: newFolder }, { label: tr('files.new_text_doc', 'New text document'), icon: 'filetext', action: () => newFile('New text document.txt') }, '-',
+    { label: tr('files.open_in_terminal', 'Open in Terminal'), icon: 'terminal', action: () => L.post('/api/terminal', { mode: 'standard', cwd: T().path }) },
+    { label: hidden ? tr('files.hide_hidden', 'Hide hidden items') : tr('files.show_hidden', 'Show hidden items'), icon: 'eye', action: () => { hidden = !hidden; load(); } }]);
 }
 function rubber(e) {
   if (e.button !== 0 || e.target.closest('[data-i],input,th')) return;
@@ -509,8 +510,13 @@ function rubber(e) {
   addEventListener('mousemove', mv); addEventListener('mouseup', upf);
 }
 
-const tr = (k, en) => { const v = L.t(k); return v && v !== k ? v : en; };
-function localize() { if (tabs.length) renderTabs(); else if (document.getElementById('tt')) LWin.setTitle(tr('files', 'File Explorer')); }
+const tr = (k, en, vars) => L.tr(k, en, vars);
+function localize() {
+  if (!tabs.length) { if (document.getElementById('tt')) LWin.setTitle(tr('files', 'File Explorer')); return; }
+  renderTabs(); renderSide(); renderAddr(); renderToolbar();
+  if (T().path === 'home:') renderHome(); else if (T().path === 'computer:') renderComputer(); else renderItems();
+  renderDet(); status();
+}
 L.on('i18n', localize);
 LWin.init({
   titlebar: '<div class="tabs" id="tabs"></div>', icon: '/ui/img/apps/files.svg',

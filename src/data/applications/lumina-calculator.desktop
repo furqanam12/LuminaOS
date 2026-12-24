@@ -10,3 +10,5 @@ Keywords=math;calc;
 StartupWMClass=lumina-calculator
 StartupNotify=false
 Terminal=false
+Name[ur]=کیلیکولیٹر
+Comment[ur]=عام اور سائنسی کیلکولیٹر

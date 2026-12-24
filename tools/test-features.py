@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Focused checks for the 1.4 accessibility/command and 1.5 productivity updates."""
 import ast
+import importlib.util
 import configparser
 import json
 import os
@@ -283,8 +284,7 @@ class SourceTests(unittest.TestCase):
     def test_this_pc_icon_art_and_drive_tiles(self):
         """This PC keeps the monitor art; each drive tile gets the disk art."""
         files = self.read("src/ui/apps/files.html")
-        self.assertIn('<img alt="" src="/ui/img/apps/disks.svg">', files)
-        self.assertIn("This PC", files)
+        self.assertIn("""<img alt="" src="/ui/img/apps/disks.svg"><b>${L.esc(tr('files.this_pc', 'This PC'))}</b>""", files)
         self.assertIn('/ui/img/apps/drive.svg', files)
         disks = self.read("src/ui/img/apps/disks.svg")
         self.assertIn('id="ped"', disks)
@@ -335,8 +335,8 @@ class SourceTests(unittest.TestCase):
         self.assertNotIn("near-native speed", html)
         self.assertNotIn("Darling runs macOS command-line apps", html)
         self.assertNotIn("row('Linux graphics', true", html)
-        self.assertIn("row('Linux graphics', !!sys.gpu", html)
-        self.assertIn("c.darling ? 'Installed' : 'Not installed'", html)
+        self.assertIn("row(tr('compat.row_graphics', 'Linux graphics'), !!sys.gpu", html)
+        self.assertIn("c.darling ? tr('compat.installed', 'Installed') : tr('compat.not_installed', 'Not installed')", html)
         desktop = configparser.RawConfigParser(strict=False)
         desktop.read(ROOT / "src/data/applications/lumina-compat.desktop", encoding="utf-8")
         self.assertEqual(desktop["Desktop Entry"]["Exec"], "lumina-app compat")
@@ -502,7 +502,7 @@ class SourceTests(unittest.TestCase):
         self.assertNotIn("L.setSettings", api)
         settings = self.read("src/ui/apps/settings.html")
         self.assertEqual(settings.count("async power(pg)"), 1)
-        self.assertIn("opt('low-power','Power Saver')", settings)
+        self.assertIn("opt('low-power', tr('settings.power_saver', 'Power Saver'))", settings)
         self.assertIn("$('#prof').value", settings)
 
     def test_hibernate_option(self):
@@ -707,7 +707,7 @@ class SourceTests(unittest.TestCase):
         en = json.loads(self.read("src/data/i18n/en.json"))
         ur = json.loads(self.read("src/data/i18n/ur.json"))
         self.assertEqual(set(en), set(ur))
-        self.assertGreaterEqual(len(en), 340)
+        self.assertGreaterEqual(len(en), 400)
         self.assertEqual(ur["welcome"], "خوش آمدید")
         self.assertNotEqual(en["welcome"], ur["welcome"])
         # Every key has text in both languages and interpolation placeholders match.
@@ -740,6 +740,29 @@ class SourceTests(unittest.TestCase):
                 self.assertIn(k, en, "%s references unknown key %s" % (page.name, k))
                 self.assertIn(k, ur, "%s references key without Urdu %s" % (page.name, k))
         self.assertGreaterEqual(wired, 250, "expected broad data-i18n coverage")
+        # Every app page also wires its dynamic strings through tr()/L.t().
+        for page in (ui / "apps").glob("*.html"):
+            src = page.read_text(encoding="utf-8")
+            calls = len(re.findall(r"\btr\(|\bL\.t\(|\bL\.tr\(", src))
+            self.assertGreaterEqual(calls, 8, "%s has too few tr() calls (%d)" % (page.name, calls))
+        # All 23 desktop entries carry Urdu Name and Comment for the session locale.
+        entries = sorted((ROOT / "src/data/applications").glob("*.desktop"))
+        self.assertGreaterEqual(len(entries), 23)
+        for entry in entries:
+            text = entry.read_text(encoding="utf-8")
+            self.assertIn("Name[ur]=", text, entry.name)
+            self.assertIn("Comment[ur]=", text, entry.name)
+        # The Python validator agrees with the JSON catalogues.
+        spec = importlib.util.spec_from_file_location("lumina_i18n", ROOT / "src/lib/lumina/i18n.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        report = mod.validate(str(ROOT / "src/data/i18n"))
+        self.assertTrue(report["ok"], report)
+        self.assertEqual(report["languages"]["en"]["count"], len(en))
+        self.assertEqual(report["languages"]["ur"]["count"], len(ur))
+        self.assertTrue(mod.rtl("ur"))
+        self.assertFalse(mod.rtl("en"))
+        self.assertEqual(mod.load("xx", str(ROOT / "src/data/i18n")), mod.load("en", str(ROOT / "src/data/i18n")))
         # Settings has language selector
         settings = self.read("src/ui/apps/settings.html")
         self.assertIn('id="lang"', settings)
@@ -921,7 +944,6 @@ class BackendFixTests(unittest.TestCase):
         self.assertIn("pkexec missing", job2.get("error", ""))
 
 
-
 class AccessibilityBackendTests(unittest.TestCase):
     """Behavioural tests for the Orca/AT-SPI bridge, GTK mirroring and AccessX keys."""
 
@@ -1034,6 +1056,7 @@ class AccessibilityBackendTests(unittest.TestCase):
             self.assertIs(self.ns["_a11y_bus_get"]("IsEnabled"), False)
             self.sh.return_value = ""
             self.assertIsNone(self.ns["_a11y_bus_get"]("IsEnabled"))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

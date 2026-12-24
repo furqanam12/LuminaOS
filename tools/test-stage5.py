@@ -186,7 +186,7 @@ class Stage5UIContracts(unittest.TestCase):
 
     def test_taskmgr_honest_grouping_and_export(self):
         s = (ROOT / "src/ui/apps/taskmgr.html").read_text(encoding="utf-8")
-        for needle in ("Lumina Desktop &amp; web content", "shared", "approximate",
+        for needle in ("tr('tm.hist_lumina', 'Lumina Desktop & web content')", "shared", "approximate",
                        "expdiag", "/api/diagnostics/export", "Measuring…"):
             self.assertIn(needle, s)
 

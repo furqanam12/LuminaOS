@@ -10,3 +10,5 @@ Keywords=screenshot;capture;snipping;
 StartupWMClass=lumina-snip
 StartupNotify=false
 Terminal=false
+Name[ur]=اسکرین شاٹ ٹول
+Comment[ur]=اپنی اسکرین کاٹیں

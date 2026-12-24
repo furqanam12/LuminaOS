@@ -10,3 +10,5 @@ Keywords=wine;flatpak;android;waydroid;compatibility;
 StartupWMClass=lumina-compat
 StartupNotify=true
 Terminal=false
+Name[ur]=مطابقت وزرڈ
+Comment[ur]=Wine، Flatpak اور تجرباتی Android سپورٹ سیٹ اپ کریں

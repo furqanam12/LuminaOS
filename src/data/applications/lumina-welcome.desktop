@@ -10,3 +10,5 @@ Keywords=tour;help;start;
 StartupWMClass=lumina-welcome
 StartupNotify=false
 Terminal=false
+Name[ur]=خوش آمدید
+Comment[ur]=لومینا او ایس کو جانیں

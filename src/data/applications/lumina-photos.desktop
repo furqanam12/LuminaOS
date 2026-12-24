@@ -11,3 +11,5 @@ StartupWMClass=lumina-photos
 StartupNotify=false
 Terminal=false
 MimeType=image/png;image/jpeg;image/gif;image/webp;image/bmp;image/svg+xml;
+Name[ur]=تصاویر
+Comment[ur]=اپنی تصاویر دیکھیں
