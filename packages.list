@@ -190,8 +190,10 @@ linux-cpupower
 
 # Accessibility: sticky/slow/mouse/bounce keys (xkbset), keyboard layout tools
 # (x11-xkb-utils), the screen magnifier (xmag from x11-apps) and the
-# HighContrast GTK theme for native apps (gnome-themes-extra)
+# HighContrast GTK theme for native apps (gnome-accessibility-themes);
+# gnome-themes-extra supplies the Adwaita-dark GTK theme used in dark mode.
 x11-xkb-utils
 xkbset
 x11-apps
+gnome-accessibility-themes
 gnome-themes-extra
