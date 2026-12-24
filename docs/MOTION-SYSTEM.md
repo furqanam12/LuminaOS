@@ -458,8 +458,8 @@ in the LUMI-19 report under the Captain's artifacts and summarised below.
   entrances, ephemeral `will-change`, keyboard-navigable menus, OSD and
   swipe-to-dismiss in the notification strip, transform-based switches and
   sliders, and the presence of this document and ADR-011).
-- `bash tools/run-tests.sh` — 444 checks passed across 17 suites, including
-  `tools/test-performance.js` (25/25), `tools/test-performance.py` (102),
+- `bash tools/run-tests.sh` — 474 checks passed across 17 suites, including
+  `tools/test-performance.js` (25/25), `tools/test-performance.py` (109),
   `tools/test-stage6.py` (16), the security, feature and platform suites.
 - `python tools/ui-audit.py` — 38/38 surfaces render in headless Chrome with
   zero uncaught JS errors, settled `opacity: 1` / `visibility: visible` /

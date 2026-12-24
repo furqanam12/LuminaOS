@@ -120,7 +120,7 @@ Run the complete local matrix with one command (Windows or Linux):
 bash tools/run-tests.sh
 ```
 
-It runs 444 checks across 17 suites: Python/shell/JS syntax checks, the security regression suite, security policy suite, module import smoke test, feature tests, platform module tests, stage 2–6 tests, QA pyramid tools, AI Assistant tests, installer tests, release tests, motion contract tests, Python performance tests, JavaScript performance tests and the built-in app page tests.
+It runs 474 checks across 17 suites: Python/shell/JS syntax checks, the security regression suite, security policy suite, module import smoke test, feature tests, platform module tests, stage 2–6 tests, QA pyramid tools, AI Assistant tests, installer tests, release tests, motion contract tests, Python performance tests, JavaScript performance tests and the built-in app page tests.
 
 Useful individual commands:
 

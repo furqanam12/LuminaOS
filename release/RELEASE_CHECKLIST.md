@@ -7,7 +7,7 @@ Use this file as the go/no-go record for the 1.1 “Aurora” release. Source-le
 | Area                             | Status       | Evidence                                                       |
 | -------------------------------- | ------------ | -------------------------------------------------------------- |
 | Source implementation            | **Complete** | Combined source tree under `src/`, `system/`, `tools/`         |
-| Automated Python/syntax tests    | **Pass**     | `bash tools/run-tests.sh` (444 checks)                          |
+| Automated Python/syntax tests    | **Pass**     | `bash tools/run-tests.sh` (474 checks)                          |
 | Automated desktop behavior tests | **Pass**     | `test-performance.js`                                          |
 | ISO build                        | **Pending**  | Must run on Linux with >= 8 GiB free disk                      |
 | Guest VM acceptance              | **Pending**  | See `QA_MATRIX.md`                                             |
