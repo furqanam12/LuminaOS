@@ -50,7 +50,7 @@ def channel_info(settings=None):
 def _security_packages():
     """Collect package names present in APT's downloaded security package lists."""
     names = set()
-    for path in glob.glob("/var/lib/apt/lists/*_security_*_Packages")[:12]:
+    for path in glob.glob("/var/lib/apt/lists/*security*_Packages")[:12]:
         try:
             with open(path, encoding="utf-8", errors="replace") as f:
                 for line in f:
@@ -61,11 +61,24 @@ def _security_packages():
     return names
 
 
-def check_updates(sh_fn=None, sh_rc_fn=None, force=False, cache_ttl=_TTL):
+def _human_size(num):
+    try:
+        n = float(num)
+    except (TypeError, ValueError):
+        return None
+    for unit in ("B", "KB", "MB", "GB", "TB"):
+        if n < 1024 or unit == "TB":
+            return ("%d %s" % (n, unit)) if unit == "B" else ("%.1f %s" % (n, unit))
+        n /= 1024.0
+    return None
+
+
+def check_updates(sh_fn=None, sh_rc_fn=None, force=False, cache_ttl=_TTL, settings=None):
     """Return pending updates with versions, download size and security flags."""
+    data_saver = bool((settings or {}).get("dataSaver", False))
     now = time.time()
     if not force and _cache["data"] is not None and now - _cache["t"] < cache_ttl:
-        return dict(_cache["data"], cached=True)
+        return dict(_cache["data"], cached=True, dataSaver=data_saver)
     if sh_fn is None or sh_rc_fn is None:
         # Fall back to direct calls when imported as a standalone module
         import subprocess
@@ -79,7 +92,8 @@ def check_updates(sh_fn=None, sh_rc_fn=None, force=False, cache_ttl=_TTL):
     if rc != 0 or not sim:
         _cache["data"] = None
         return {"ok": False, "error": "Could not check for updates (APT unavailable or offline). No changes were made.",
-                "updates": [], "count": 0, "securityCount": 0, "downloadSize": None}
+                "updates": [], "count": 0, "securityCount": 0, "downloadSize": None,
+                "dataSaver": data_saver}
 
     # Lines like: Inst foo [1.2] (1.3 Debian:trixie-security/stable [amd64])
     updates = []
@@ -104,7 +118,29 @@ def check_updates(sh_fn=None, sh_rc_fn=None, force=False, cache_ttl=_TTL):
     m = re.search(r"Need to get ([\d.]+\s*[KMGTP]?B)", sim)
     if m:
         size = m.group(1).strip()
-    elif updates:
+    if size is None:
+        # `apt-get -s` never prints the download size; --print-uris does
+        # ("Need to get 43.0 MB of archives." plus per-file byte sizes).
+        try:
+            rc_u, uris = sh_rc_fn(["apt-get", "--print-uris", "-y", "-o", "Debug::NoLocking=1", "upgrade"], 60)
+        except Exception:
+            rc_u, uris = 1, ""
+        if rc_u == 0 and uris:
+            m = re.search(r"Need to get ([\d.]+\s*[KMGTP]?B)", uris)
+            if m:
+                size = m.group(1).strip()
+            else:
+                total = 0
+                for line in uris.splitlines():
+                    mu = re.match(r"^'[^']+'\s+\S+\s+(\d+)\s+", line.strip())
+                    if mu:
+                        try:
+                            total += int(mu.group(1))
+                        except ValueError:
+                            pass
+                if total > 0:
+                    size = _human_size(total)
+    if size is None and updates:
         size = "unknown (APT simulation did not report a size)"
     result = {
         "ok": True,
@@ -112,6 +148,7 @@ def check_updates(sh_fn=None, sh_rc_fn=None, force=False, cache_ttl=_TTL):
         "count": len(updates),
         "securityCount": sum(1 for u in updates if u["security"]),
         "downloadSize": size,
+        "dataSaver": data_saver,
         "checked": now,
         "source": "apt-get -s upgrade",
         "note": "Simulation only; no packages were installed or changed.",

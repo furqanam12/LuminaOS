@@ -81,6 +81,23 @@ class RescueBackendTests(unittest.TestCase):
             # Corrupt settings backup kept for forensics
             self.assertTrue(any("rescue-" in n for n in os.listdir(conf)))
 
+    def test_session_recovery_quarantines_corrupt_revisions(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = os.path.join(tmp, "home")
+            conf = os.path.join(home, ".config", "lumina")
+            cache = os.path.join(home, ".cache", "lumina")
+            os.makedirs(conf, exist_ok=True)
+            os.makedirs(cache, exist_ok=True)
+            with open(os.path.join(conf, "settings.json"), "w", encoding="utf-8") as f:
+                json.dump({"theme": "dark"}, f)
+            with open(os.path.join(conf, "settings-revisions.json"), "w", encoding="utf-8") as f:
+                json.dump([{"rev": "not-a-number"}], f)
+            rep = self.rs.session_recovery(home, conf, cache)
+            self.assertTrue(rep["ok"])
+            self.assertTrue(rep["revisionsQuarantined"])
+            self.assertFalse(os.path.exists(os.path.join(conf, "settings-revisions.json")))
+            self.assertTrue(any("settings-revisions.json.corrupt-" in n for n in os.listdir(conf)))
+
     def test_overview_structure(self):
         with tempfile.TemporaryDirectory() as tmp:
             home, conf, cache = tmp, os.path.join(tmp, ".config/lumina"), os.path.join(tmp, ".cache/lumina")
@@ -135,6 +152,13 @@ class SettingsRevisionTests(unittest.TestCase):
             restored = ns["_restore_revision"](2)
             self.assertEqual(restored["patch"]["theme"], "light")
             self.assertIsNone(ns["_restore_revision"](999))
+            # Corrupt revisions (non-dict entries, non-numeric rev) must not crash.
+            with open(ns["SETTINGS_REV_FILE"], "w", encoding="utf-8") as f:
+                json.dump([{"rev": "abc", "settings": {}}, "junk", {"rev": 4, "settings": {"theme": "dark"}}], f)
+            self.assertEqual(ns["_current_revision"](), 0)
+            self.assertEqual(len(ns["_load_revisions"]()), 2)
+            self.assertEqual(ns["_record_revision"]({"theme": "dark"}, {"theme": "light"}), 1)
+            self.assertIsNone(ns["_restore_revision"]("not-a-number"))
 
 
 class ActivityCentreTests(unittest.TestCase):

@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import types
 import unittest
@@ -79,6 +80,19 @@ class ApiTests(unittest.TestCase):
         settings["notificationRules"]["Demo"] = "off"
         suppressed = self.api["notify"]("Title", "", "", "Demo")
         self.assertTrue(suppressed.get("suppressed"))
+
+    def test_notify_survives_disk_full_and_non_list_store(self):
+        self.api["get_settings"] = lambda: {}
+        def boom(path, value):
+            raise OSError("disk full")
+        self.api["write_json"] = boom
+        n = self.api["notify"]("Title", "Body")
+        self.assertEqual(n["title"], "Title")
+        self.api["_notifs"] = {"not": "a list"}
+        n2 = self.api["notify"]("Second", "Body")
+        self.assertEqual(n2["title"], "Second")
+        self.assertIsInstance(self.api["_notifs"], list)
+        self.assertEqual(self.api["_notifs"][0]["title"], "Second")
 
     def test_copy_conflict_policies(self):
         src = Path(self.temp.name) / "source.txt"; src.write_text("new")
@@ -180,25 +194,33 @@ class ApiTests(unittest.TestCase):
             state = os.path.join(tmp, "state")
             swaps = os.path.join(tmp, "swaps")
             resume = os.path.join(tmp, "resume")
+            meminfo = os.path.join(tmp, "meminfo")
             def write(path, text):
                 with open(path, "w", encoding="utf-8") as f:
                     f.write(text)
             write(state, "freeze mem disk\n")
             write(swaps, "Filename\tType\tSize\tUsed\tPriority\n")
             write(resume, "0:0\n")
-            ok, reason = self.api["hibernate_capability"](state, swaps, resume)
+            write(meminfo, "MemTotal:       1048576 kB\n")
+            ok, reason = self.api["hibernate_capability"](state, swaps, resume, meminfo)
             self.assertFalse(ok)
             self.assertIn("swap area", reason)
             write(swaps, "Filename\tType\tSize\tUsed\tPriority\n/swapfile file 2097148 0 -2\n")
-            ok, reason = self.api["hibernate_capability"](state, swaps, resume)
+            ok, reason = self.api["hibernate_capability"](state, swaps, resume, meminfo)
             self.assertTrue(ok)
             self.assertEqual(reason, "")
+            # Swap smaller than RAM must not offer hibernation.
+            write(meminfo, "MemTotal:       8388608 kB\n")
+            ok, reason = self.api["hibernate_capability"](state, swaps, resume, meminfo)
+            self.assertFalse(ok)
+            self.assertIn("at least as large as RAM", reason)
+            write(meminfo, "MemTotal:       1048576 kB\n")
             write(swaps, "Filename\tType\tSize\tUsed\tPriority\n")
             write(resume, "8:1\n")
-            self.assertTrue(self.api["hibernate_capability"](state, swaps, resume)[0])
+            self.assertTrue(self.api["hibernate_capability"](state, swaps, resume, meminfo)[0])
             write(state, "freeze mem\n")
             write(resume, "0:0\n")
-            self.assertFalse(self.api["hibernate_capability"](state, swaps, resume)[0])
+            self.assertFalse(self.api["hibernate_capability"](state, swaps, resume, meminfo)[0])
 
 
 class SourceTests(unittest.TestCase):
@@ -686,6 +708,171 @@ class SourceTests(unittest.TestCase):
         css = self.read("src/ui/css/lumina.css")
         for marker in ('[dir="rtl"]', "direction: rtl", "text-align: right"):
             self.assertIn(marker, css, "lumina.css missing RTL rule: " + marker)
+
+
+class BackendFixTests(unittest.TestCase):
+    """Backend audit fixes: BT short-circuit/cache, audio input names, brightness,
+    notify guards and Store install batching."""
+
+    def _load(self, names, extra=None):
+        tree = ast.parse(API.read_text(encoding="utf-8"), filename=str(API))
+        body = [n for n in tree.body
+                if (isinstance(n, ast.FunctionDef) and n.name in names)
+                or (isinstance(n, ast.Assign)
+                    and any(isinstance(t, ast.Name) and t.id in names for t in n.targets))]
+        ns = {"os": os, "time": time, "re": re, "json": json, "shutil": shutil,
+              "threading": threading, "queue": __import__("queue"), "subprocess": subprocess,
+              "glob": __import__("glob"), "uuid": __import__("uuid"),
+              "HUB": types.SimpleNamespace(emit=lambda *a, **k: None),
+              "notify": lambda *a, **k: None, "store_history_add": lambda *a, **k: None,
+              "priv_prefix": lambda helper=None: ["sudo", "-n", "/usr/libexec/lumina/lumina-pkg"],
+              "open_path": lambda p: {"ok": True, "via": "wine"},
+              "read_json": lambda p, d: d, "CACHE": tempfile.gettempdir(),
+              "ROOT": str(ROOT), "STORE_JOBS": {},
+              "sh": lambda *a, **k: "", "sh_rc": lambda *a, **k: (0, ""),
+              "_BRIGHTNESS_LAST": {"mechanism": None, "level": None},
+              "_AUDIO_CACHE": {"t": 0.0, "data": None},
+              "_NET_CACHE": {"t": 0.0, "data": None},
+              "_BT_CACHE": {"t": 0.0, "data": None},
+              "_PERF_CACHE_TTL": 5.0, "_BT_CACHE_TTL": 30.0,
+              "_PLACES_CACHE": {"t": 0.0, "data": None},
+              "_LSPCI_CACHE": {"t": 0.0, "gpu": ""},
+              "_STORE_CATALOG_CACHE": {"t": 0.0, "data": None},
+              "_STORE_CATALOG_TTL": 30.0}
+        if extra:
+            ns.update(extra)
+        exec(compile(ast.Module(body=body, type_ignores=[]), str(API), "exec"), ns)
+        return ns
+
+    def test_bt_get_short_circuits_and_caches(self):
+        calls = []
+        def fake_sh(cmd, timeout=10, inp=None):
+            calls.append((cmd, timeout))
+            if cmd[:2] == ["systemctl", "is-active"]:
+                return "inactive"
+            return ""
+        ns = self._load({"bt_get", "bt_devices", "_bt_cache_clear", "_BT_CACHE", "_BT_CACHE_TTL"},
+                        {"sh": fake_sh,
+                         "shutil": types.SimpleNamespace(which=lambda n: "/usr/bin/" + n)})
+        with patch.object(os.path, "isdir", return_value=False):
+            r = ns["bt_get"]()
+        self.assertEqual(r, {"available": False, "enabled": False, "devices": []})
+        self.assertEqual(calls, [], "no adapter must not spawn bluetoothctl")
+        ns["_BT_CACHE"].update(t=0.0, data=None)
+        with patch.object(os.path, "isdir", return_value=True), \
+             patch.object(os, "listdir", return_value=["hci0"]):
+            r = ns["bt_get"]()
+        self.assertTrue(r["available"])
+        self.assertFalse(r["enabled"])
+        self.assertEqual(calls[-1][0], ["systemctl", "is-active", "bluetooth"])
+        self.assertEqual(calls[-1][1], 2)
+        self.assertFalse(any(c[0][0] == "bluetoothctl" for c in calls))
+
+        calls.clear()
+        ns["_BT_CACHE"].update(t=0.0, data=None)
+        def active_sh(cmd, timeout=10, inp=None):
+            calls.append((cmd, timeout))
+            if cmd[:2] == ["systemctl", "is-active"]:
+                return "active"
+            if cmd[0] == "rfkill":
+                return "0: hci0: Bluetooth\n\tSoft blocked: no\n\tHard blocked: no"
+            if "show" in cmd:
+                return "Powered: yes"
+            if "devices" in cmd:
+                return "Device AA:BB:CC:DD:EE:FF Headphones"
+            return ""
+        ns["sh"] = active_sh
+        with patch.object(os.path, "isdir", return_value=True), \
+             patch.object(os, "listdir", return_value=["hci0"]):
+            r1 = ns["bt_get"]()
+            n = len(calls)
+            r2 = ns["bt_get"]()
+        self.assertTrue(r1["enabled"])
+        self.assertEqual(r1["devices"][0]["name"], "Headphones")
+        self.assertEqual(len(calls), n, "second call must come from the 30 s cache")
+        self.assertEqual(r1, r2)
+        bt_cmds = [c for c in calls if c[0][0] == "bluetoothctl"]
+        self.assertTrue(bt_cmds)
+        for cmd, _t in bt_cmds:
+            self.assertEqual(cmd[:3], ["bluetoothctl", "--timeout", "2"])
+
+    def test_audio_inputs_names_and_audio_cache(self):
+        short = ("52\talsa_output.pci-0000_00_05.0.analog-stereo.monitor\tmodule-always-sink.c\t"
+                 "s16le 2ch 48000Hz\tSUSPENDED\n"
+                 "53\talsa_input.pci-0000_00_05.0.analog-stereo\tmodule-alsa-card.c\t"
+                 "s16le 2ch 48000Hz\tRUNNING\n")
+        full = ("Source #52\n\tName: alsa_output.pci-0000_00_05.0.analog-stereo.monitor\n"
+                "\tDescription: Monitor of Built-in Audio Analog Stereo\n"
+                "Source #53\n\tName: alsa_input.pci-0000_00_05.0.analog-stereo\n"
+                "\tDescription: Built-in Audio Analog Stereo\n")
+        def fake_sh(cmd, timeout=10, inp=None):
+            return short if "short" in cmd else full
+        ns = self._load({"audio_inputs", "audio_get", "_AUDIO_CACHE", "_PERF_CACHE_TTL"},
+                        {"sh": fake_sh})
+        srcs = ns["audio_inputs"]()
+        self.assertEqual(len(srcs), 1)
+        self.assertEqual(srcs[0]["name"], "alsa_input.pci-0000_00_05.0.analog-stereo")
+        self.assertEqual(srcs[0]["description"], "Built-in Audio Analog Stereo")
+        calls = []
+        ns["sh"] = lambda cmd, timeout=10, inp=None: (calls.append(cmd) or "Volume: 0.42 [MUTED]")
+        a1 = ns["audio_get"]()
+        a2 = ns["audio_get"]()
+        self.assertEqual(a1, {"available": True, "volume": 42, "muted": True})
+        self.assertEqual(a2, a1)
+        self.assertEqual(len(calls), 1)
+        ns["_AUDIO_CACHE"]["t"] = 0.0
+        ns["audio_get"]()
+        self.assertEqual(len(calls), 2)
+
+    def test_brightness_reads_xrandr_verbose(self):
+        verbose = ("Screen 0: minimum 64 x 64, current 1920 x 921, maximum 32767 x 32767\n"
+                   "VGA-1 connected primary 1920x921+0+0 (0x45) normal\n"
+                   "\tBrightness: 0.42\n")
+        ns = self._load({"brightness_state", "_xrandr_brightness", "_sysfs_backlight", "_BRIGHTNESS_LAST"},
+                        {"sh": lambda cmd, timeout=10, inp=None: verbose if "xrandr" in cmd else "",
+                         "shutil": types.SimpleNamespace(
+                             which=lambda n: "/usr/bin/xrandr" if n == "xrandr" else None),
+                         "glob": types.SimpleNamespace(glob=lambda p: [])})
+        st = ns["brightness_state"]()
+        self.assertEqual(st, {"supported": True, "mechanism": "xrandr-software", "level": 42})
+
+    def test_store_install_batches_apt_individually_and_routes_exe(self):
+        apps = [{"id": "a", "name": "A", "pkg": "pkg-a", "kind": "apt"},
+                {"id": "b", "name": "B", "pkg": "pkg-b", "kind": "apt"}]
+        recorded = []
+        def fake_stream(argv, log_fp, job, total_timeout=1800, idle_timeout=600):
+            recorded.append(argv)
+            return 0, "ok", ""
+        opened = []
+        ns = self._load({"store_install", "_STORE_CATALOG_CACHE", "_STORE_CATALOG_TTL"},
+                        {"store_catalog": lambda: {"apps": apps, "categories": []},
+                         "_stream_command": fake_stream,
+                         "open_path": lambda p: (opened.append(p) or {"ok": True, "via": "wine"}),
+                         "STORE_JOBS": {}})
+        job = ns["store_install"](["a", "b"])
+        for _ in range(100):
+            if job["state"] != "running":
+                break
+            time.sleep(0.02)
+        self.assertEqual(job["state"], "done")
+        self.assertEqual(recorded, [
+            ["sudo", "-n", "/usr/libexec/lumina/lumina-pkg", "install", "pkg-a"],
+            ["sudo", "-n", "/usr/libexec/lumina/lumina-pkg", "install", "pkg-b"]])
+        exe_job = ns["store_install"]([], file="C:/tmp/setup.exe")
+        self.assertEqual(exe_job["state"], "done")
+        self.assertEqual(opened, ["C:/tmp/setup.exe"])
+        self.assertEqual(len(recorded), 2)
+        # A crashing step marks the job failed instead of leaving it running.
+        def boom(*a, **k):
+            raise OSError("pkexec missing")
+        ns["_stream_command"] = boom
+        job2 = ns["store_install"](["a"])
+        for _ in range(100):
+            if job2["state"] != "running":
+                break
+            time.sleep(0.02)
+        self.assertEqual(job2["state"], "failed")
+        self.assertIn("pkexec missing", job2.get("error", ""))
 
 
 if __name__ == "__main__":

@@ -551,7 +551,6 @@ def execute(data, stats_fn=None, security_status_fn=None):
         return 403, {"ok": False, "error": "AI diagnostic actions never run with root privileges"}
 
     kind = action.get("kind")
-    purpose = str((data if isinstance(data, dict) else {}).get("purpose") or action["label"])[:200]
     # Use our own description of what the action does, not LLM-supplied text,
     # so the UI and logs cannot be misled by an LLM-written "purpose".
     real_purpose = action["label"]
@@ -682,8 +681,10 @@ def chat(data):
         }
 
     raw_msgs = data.get("messages")
-    if not isinstance(raw_msgs, list) or not raw_msgs or len(raw_msgs) > MAX_CHAT_MESSAGES:
+    if not isinstance(raw_msgs, list) or not raw_msgs:
         return 400, {"ok": False, "error": "messages must be a non-empty list of at most 60 messages"}
+    if len(raw_msgs) > MAX_CHAT_MESSAGES:
+        raw_msgs = raw_msgs[-MAX_CHAT_MESSAGES:]
     cleaned = []
     for m in raw_msgs:
         if not isinstance(m, dict):
@@ -709,11 +710,10 @@ def chat(data):
             return 200, {"ok": False, "error": "Could not determine a model for your account. Check your API key and connection, then refresh models.",
                          "message": {"role": "assistant", "content": ""}, "actions": []}
 
-    system = data.get("system") if isinstance(data.get("system"), str) else DEFAULT_SYSTEM_PROMPT
-    system = system[:4000] if system else DEFAULT_SYSTEM_PROMPT
-    # Always append our non-negotiable execution safety policy last.
-    sys_final = system + ("\n\nSafety policy: never claim to have executed actions yourself; only suggest exact "
-                          "allowlisted read-only commands; the user must click Execute for each one.")
+    # Always use the server-side system prompt: a client-supplied "system"
+    # string is ignored so a page cannot replace the assistant's policy.
+    sys_final = DEFAULT_SYSTEM_PROMPT + ("\n\nSafety policy: never claim to have executed actions yourself; only suggest exact "
+                                         "allowlisted read-only commands; the user must click Execute for each one.")
 
     payload = {
         "model": model,

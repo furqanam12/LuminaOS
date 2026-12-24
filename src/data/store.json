@@ -331,16 +331,6 @@
    "essential": false
   },
   {
-   "id": "virtualbox-guest",
-   "name": "VM Guest Tools",
-   "pkg": "virtualbox-guest-x11",
-   "kind": "apt",
-   "category": "system",
-   "icon": "virtualbox",
-   "desc": "Better resolution and clipboard inside VirtualBox. (contrib repo)",
-   "essential": false
-  },
-  {
    "id": "waydroid",
    "name": "Android apps (Waydroid)",
    "pkg": "waydroid",

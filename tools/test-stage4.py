@@ -81,6 +81,38 @@ After this operation, 1,024 kB of additional disk space will be used."""
         finally:
             self.up._security_packages = orig
 
+    def test_check_updates_print_uris_size_and_data_saver(self):
+        sim = "Inst foo [1.0] (1.1 Debian:trixie/stable [amd64])\n"
+        uris = ("Reading package lists...\n"
+                "Need to get 43.0 MB of archives.\n"
+                "'http://deb.debian.org/debian/pool/main/f/foo/foo_1.1_amd64.deb' foo_1.1_amd64.deb 45088768 SHA256:abc\n")
+        calls = []
+        def sh_rc(cmd, timeout=20, inp=None):
+            calls.append(cmd)
+            if "--print-uris" in cmd:
+                return 0, uris
+            return 0, sim
+        r = self.up.check_updates(lambda *a, **k: "", sh_rc, force=True, cache_ttl=0,
+                                  settings={"dataSaver": True})
+        self.assertTrue(r["ok"])
+        self.assertEqual(r["downloadSize"], "43.0 MB")
+        self.assertTrue(r["dataSaver"])
+        self.assertTrue(any("--print-uris" in c for c in calls))
+        # Per-file byte sizes are summed when APT omits the summary line.
+        uris2 = ("'http://example/a.deb' a.deb 1048576 SHA256:a\n"
+                 "'http://example/b.deb' b.deb 2097152 SHA256:b\n")
+        def sh_rc2(cmd, timeout=20, inp=None):
+            return (0, uris2) if "--print-uris" in cmd else (0, sim)
+        r2 = self.up.check_updates(lambda *a, **k: "", sh_rc2, force=True, cache_ttl=0,
+                                   settings={"dataSaver": False})
+        self.assertEqual(r2["downloadSize"], "3.0 MB")
+        self.assertFalse(r2["dataSaver"])
+        # Cached results still reflect the current Data Saver setting.
+        cached = self.up.check_updates(lambda *a, **k: "", sh_rc2, force=False, cache_ttl=60,
+                                       settings={"dataSaver": True})
+        self.assertTrue(cached.get("cached"))
+        self.assertTrue(cached["dataSaver"])
+
 
 class PackagingContracts(unittest.TestCase):
     def test_package_build_script_covers_starter_set(self):

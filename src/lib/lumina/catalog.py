@@ -136,23 +136,27 @@ def compat_overview(compat, conf=None, live=False):
     profiles = _read_json(os.path.join(conf, "compat-profiles.json"), [])
     if not isinstance(profiles, list):
         profiles = []
-    status = {
-        "linux": "Verified" if compat.get("apt") else "Unknown",
-        "flatpak": "Verified" if compat.get("flatpak") else "Unknown",
-        "wine": "Unknown",  # no tested Wine app profiles in 1.1
-        "android": "Unsupported" if (live or not compat.get("binder") or not compat.get("waydroid")) else "Experimental",
-    }
     reasons = []
     if live:
         reasons.append("Android (Waydroid) cannot run in the live ISO session.")
     if not compat.get("binder"):
         reasons.append("This kernel does not expose binder (/dev/binder or /proc/filesystems).")
+    can_setup = not reasons
+    pending = []
     if not compat.get("waydroid"):
-        reasons.append("Waydroid is not installed (run Compatibility Wizard -> Set up Android).")
+        pending.append("Waydroid is not installed (run Compatibility Wizard -> Set up Android).")
     if not compat.get("weston"):
-        reasons.append("Weston (nested Wayland compositor) is not installed.")
-    gate = {"supported": (not reasons), "reasons": reasons,
-            "label": "Experimental" if not reasons else "Unsupported"}
+        pending.append("Weston (nested Wayland compositor) is not installed.")
+    ready = can_setup and not pending
+    status = {
+        "linux": "Verified" if compat.get("apt") else "Unknown",
+        "flatpak": "Verified" if compat.get("flatpak") else "Unknown",
+        "wine": "Unknown",  # no tested Wine app profiles in 1.1
+        "android": "Unsupported" if not can_setup else ("Experimental" if ready else "Unknown"),
+    }
+    gate = {"supported": can_setup, "canSetup": can_setup, "ready": ready,
+            "reasons": reasons, "pending": pending,
+            "label": "Experimental" if ready else ("Setup available" if can_setup else "Unsupported")}
 
     assoc = {}
     for path in ("/usr/share/applications/mimeapps.list", os.path.join(conf, "mimeapps.list")):

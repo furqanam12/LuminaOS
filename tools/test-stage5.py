@@ -98,7 +98,23 @@ class CatalogTests(unittest.TestCase):
             self.assertEqual(missing_apt["statuses"]["linux"], "Unknown")
             ok = self.cat.compat_overview({"apt": True, "binder": True, "waydroid": True, "weston": True}, tmp, live=False)
             self.assertTrue(ok["androidGate"]["supported"])
+            self.assertTrue(ok["androidGate"]["ready"])
             self.assertEqual(ok["statuses"]["android"], "Experimental")
+            # Setup is enabled when binder is present and not live, even before
+            # Waydroid/Weston are installed (the wizard installs them).
+            setup = self.cat.compat_overview({"apt": True, "binder": True, "waydroid": False,
+                                              "weston": False}, tmp, live=False)
+            self.assertTrue(setup["androidGate"]["supported"])
+            self.assertTrue(setup["androidGate"]["canSetup"])
+            self.assertFalse(setup["androidGate"]["ready"])
+            self.assertEqual(setup["androidGate"]["reasons"], [])
+            self.assertTrue(any("Waydroid" in r for r in setup["androidGate"]["pending"]))
+            self.assertTrue(any("Weston" in r for r in setup["androidGate"]["pending"]))
+            self.assertEqual(setup["statuses"]["android"], "Unknown")
+            live = self.cat.compat_overview({"apt": True, "binder": True, "waydroid": True,
+                                             "weston": True}, tmp, live=True)
+            self.assertFalse(live["androidGate"]["supported"])
+            self.assertTrue(any("live" in r.lower() for r in live["androidGate"]["reasons"]))
             bad = self.cat.add_compat_profile({"name": "App", "status": "Guaranteed"}, tmp)
             self.assertFalse(bad["ok"])
             good = self.cat.add_compat_profile({"name": "Notepad++", "status": "Mostly functional",

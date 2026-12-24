@@ -77,7 +77,7 @@ def interface_recovery(conf):
 def session_recovery(home, conf, cache):
     """Disable optional autostart (reversibly), repair corrupt settings, mark minimal session."""
     report = {"ok": True, "autostartDisabled": [], "settingsRepaired": False,
-              "minimalSession": False, "note": ""}
+              "revisionsQuarantined": False, "minimalSession": False, "note": ""}
     # 1. Disable optional autostart entries by moving them (never deleting).
     src_dir = os.path.join(conf, "autostart")
     dst_dir = os.path.join(conf, "autostart.lumina-disabled")
@@ -100,9 +100,28 @@ def session_recovery(home, conf, cache):
 
     # 2. Repair damaged settings.json from the latest valid revision or defaults.
     settings_file = os.path.join(conf, "settings.json")
+    revisions_file = os.path.join(conf, "settings-revisions.json")
+    revs = _read_json_safe(revisions_file, [])
+    def _rev_ok(r):
+        if not isinstance(r, dict):
+            return False
+        try:
+            int(r.get("rev", 0))
+            return True
+        except (TypeError, ValueError):
+            return False
+    revs_valid = isinstance(revs, list) and all(_rev_ok(r) for r in revs)
+    if os.path.isfile(revisions_file) and not revs_valid:
+        # A corrupt revisions file crash-looped the shell at startup; move it
+        # aside so the next start uses clean defaults.
+        try:
+            os.replace(revisions_file, revisions_file + ".corrupt-%d" % int(time.time()))
+            report["revisionsQuarantined"] = True
+            revs = []
+        except OSError:
+            pass
     cur = _read_json_safe(settings_file, None)
     if cur is None and os.path.isfile(settings_file):
-        revs = _read_json_safe(os.path.join(conf, "settings-revisions.json"), [])
         restored = None
         if isinstance(revs, list):
             for r in revs:
