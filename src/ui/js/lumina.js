@@ -471,7 +471,7 @@
         if (it === '-') { m.insertAdjacentHTML('beforeend', '<div class="sep"></div>'); return; }
         const d = document.createElement('div');
         d.className = 'mi' + (it.danger ? ' danger' : '') + (it.disabled ? ' dis' : '');
-        d.innerHTML = (it.icon ? icon(it.icon) : '<span style="width:15px"></span>') + `<span>${L.esc(it.label)}</span>` + (it.kbd ? `<kbd>${it.kbd}</kbd>` : '');
+        d.innerHTML = (it.img ? `<img class="mi-img" src="${L.esc(it.img)}" onerror="Lumina.imgFail(this,'/ui/img/apps/launchpad.svg')">` : it.icon ? icon(it.icon) : '<span style="width:15px"></span>') + `<span>${L.esc(it.label)}</span>` + (it.kbd ? `<kbd>${it.kbd}</kbd>` : '');
         d.onclick = (e) => { e.stopPropagation(); L.closeMenu(); it.action && it.action(); };
         m.appendChild(d);
       });

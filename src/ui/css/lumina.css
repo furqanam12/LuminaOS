@@ -317,6 +317,7 @@ select.input option { background: var(--bg); color: var(--fg); }
 .menu .mi { display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 10px; border-radius: 6px; font-size: 12.5px; }
 .menu .mi:hover { background: var(--hover); }
 .menu .mi svg { width: 15px; height: 15px; color: var(--fg-2); }
+.menu .mi img.mi-img { width: 15px; height: 15px; object-fit: contain; border-radius: 3px; flex: none; }
 .menu .mi kbd { margin-left: auto; font-family: var(--font); font-size: 11px; color: var(--fg-3); }
 .menu .mi.danger { color: #ff6b6b; }
 .menu .sep { height: 1px; background: var(--line); margin: 4px 6px; }
