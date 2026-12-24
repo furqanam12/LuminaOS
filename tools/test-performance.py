@@ -840,7 +840,7 @@ class RoundTwoPerfTests(unittest.TestCase):
         self.assertIn("async get(path, params, opts) {", js)
         self.assertIn("const outer = o.signal;", js)
         self.assertIn("outer.addEventListener('abort', () => { try { ctl.abort(); } catch (_) {} }, { once: true });", js)
-        self.assertIn("let r = await this._fetch(u, { headers: h, signal: sig });", js)
+        self.assertIn("let r = await this._fetch(u, { headers: h, signal: sig }, ms);", js)
         self.assertIn('id="helpbtn"', overlay)
         self.assertIn("$('helpbtn').onclick = () => { close(); openGuide(); };", overlay)
 

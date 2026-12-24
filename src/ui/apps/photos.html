@@ -47,8 +47,8 @@ async function gallery() {
       const sh = r.items.find(i => i.dir && i.name === 'Screenshots'); if (sh) { const r2 = await L.get('/api/fs/list', { path: sh.path }); mine = mine.concat(r2.items.filter(i => isImg(i.name)).map(i => i.path)); } }
     const w = await L.get('/api/wallpapers');
     const walls = w.items.filter(x => !x.name.startsWith('user:')).map(x => x.url);
-    $('#gal').innerHTML = `<h2>${L.esc(tr('photos.pictures', 'Pictures'))}</h2>${mine.length ? `<div class="grid">${mine.map((p, i) => `<div data-g="m" data-i="${i}" style="animation-delay:${Math.min(i, 10) * 12}ms"><img alt="" loading="lazy" src="/api/fs/thumb?path=${encodeURIComponent(p)}"></div>`).join('')}</div>` : `<div class="card empty">${L.esc(tr('photos.empty', 'Pictures and screenshots you save show up here.'))}</div>`}
-      <h2 style="margin-top:22px">${L.esc(tr('photos.wallpapers', 'LuminaOS wallpapers'))}</h2><div class="grid">${walls.map((p, i) => `<div data-g="w" data-i="${i}" style="animation-delay:${Math.min(i, 10) * 14}ms"><img alt="" loading="lazy" src="${p}"></div>`).join('')}</div>`;
+    $('#gal').innerHTML = `<h2>${L.esc(tr('photos.pictures', 'Pictures'))}</h2>${mine.length ? `<div class="grid">${mine.map((p, i) => `<div data-g="m" data-i="${i}" style="animation-delay:${Math.min(i, 10) * 12}ms"><img loading="lazy" alt="" src="/api/fs/thumb?path=${encodeURIComponent(p)}"></div>`).join('')}</div>` : `<div class="card empty">${L.esc(tr('photos.empty', 'Pictures and screenshots you save show up here.'))}</div>`}
+      <h2 style="margin-top:22px">${L.esc(tr('photos.wallpapers', 'LuminaOS wallpapers'))}</h2><div class="grid">${walls.map((p, i) => `<div data-g="w" data-i="${i}" style="animation-delay:${Math.min(i, 10) * 14}ms"><img loading="lazy" alt="" src="${p}"></div>`).join('')}</div>`;
     $('#gal').querySelectorAll('[data-g]').forEach(d => d.onclick = () => open(d.dataset.g === 'm' ? mine : walls, +d.dataset.i));
   } catch (e) {
     $('#gal').innerHTML = L.ui.error(tr('photos.load_failed', 'Could not load your photos.') + ' ' + ((e && e.message) || tr('photos.load_hint', 'Check that Pictures is accessible and try again.')));
