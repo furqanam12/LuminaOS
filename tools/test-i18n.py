@@ -125,7 +125,7 @@ class StoreLocalizationTests(unittest.TestCase):
                 "source": "Waydroid community image",
                 "knownLimitations": "Experimental: requires a kernel with binder support, Weston and an installed Waydroid image; unavailable in the live session.",
             },
-        }], "categories": [], "verificationPolicy": "Compatibility labels describe tested environments. Entries without a verification date have not been integration-tested on LuminaOS 1.1; unknown sizes and licences stay blank."}
+        }], "categories": [{"id": "internet", "name": "Internet", "icon": "globe"}], "verificationPolicy": "Compatibility labels describe tested environments. Entries without a verification date have not been integration-tested on LuminaOS 1.1; unknown sizes and licences stay blank."}
 
     def test_store_catalog_localizes_descriptions_and_labels(self):
         cat = self.sample()
@@ -143,6 +143,8 @@ class StoreLocalizationTests(unittest.TestCase):
         self.assertEqual(wd["verification"]["source"], UR["store.source.waydroid"])
         self.assertEqual(wd["verification"]["knownLimitations"], UR["store.limit.android"])
         self.assertEqual(out["verificationPolicy"], UR["store.verification_policy"])
+        self.assertEqual(out["categories"][0]["name"], UR["store.cat_internet"])
+        self.assertEqual(cat["categories"][0]["name"], "Internet")
         # The input catalogue is never mutated (the English cache stays English).
         self.assertEqual(cat["apps"][0]["desc"], "Fast, private web browser from Mozilla.")
         self.assertEqual(cat["apps"][0]["verification"]["compatibility"], "Native Linux")

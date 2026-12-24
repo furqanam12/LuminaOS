@@ -3026,6 +3026,15 @@ def localize_store_catalog(cat, lang=None):
             e["verification"] = v
         apps.append(e)
     out["apps"] = apps
+    cats = []
+    for c in out.get("categories") or []:
+        if isinstance(c, dict):
+            e = dict(c)
+            e["name"] = _i18n.translate(lang, "store.cat_%s" % e.get("id", ""), e.get("name", ""))
+            cats.append(e)
+        else:
+            cats.append(c)
+    out["categories"] = cats
     policy = out.get("verificationPolicy")
     if isinstance(policy, str):
         out["verificationPolicy"] = _i18n.translate(lang, "store.verification_policy", policy)
