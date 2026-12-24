@@ -232,6 +232,7 @@
 <script src="js/lumina.js"></script>
 <script>
 const L = Lumina;
+const tr = (k, en, vars) => L.tr(k, en, vars);
 let cur = null, front = 'w1', desktopPath = null, sel = new Set();
 let desktopPathResolved = false, iconsLoading = false, iconsReloadPending = false, iconsForcePending = false, iconsSignature = null, iconsPainted = false;
 let widgetTickTimer = null, widgetStatsTimer = null, widgetStatsDelay = 0, statsLoading = false, statsRefreshPending = false;
@@ -358,8 +359,8 @@ async function loadIcons(force = false) {
       desktopPathResolved = true;
     }
     const box = document.getElementById('icons');
-    const items = [{ name: 'This PC', appId: 'files', icon: '/ui/img/apps/disks.svg', open: () => L.app('files', ['computer:']) },
-                   { name: 'Trash', appId: 'files', icon: '/ui/img/apps/trash.svg', open: () => L.app('files', ['trash:']) }];
+    const items = [{ name: tr('common.this_pc', 'This PC'), appId: 'files', icon: '/ui/img/apps/disks.svg', open: () => L.app('files', ['computer:']) },
+                   { name: tr('common.trash', 'Trash'), appId: 'files', icon: '/ui/img/apps/trash.svg', open: () => L.app('files', ['trash:']) }];
     if (desktopPath) {
       const r = await L.get('/api/fs/list', { path: desktopPath });
       (r.items || []).forEach(f => items.push({ name: f.name, icon: fileIcon(f), path: f.path,
@@ -408,11 +409,11 @@ async function loadIcons(force = false) {
       el.oncontextmenu = (e) => {
         e.preventDefault(); e.stopPropagation();
         L.menu(e.clientX, e.clientY, [
-          { label: 'Open', icon: 'external', action: it.open },
-          ...(it.path ? [{ label: 'Rename', icon: 'rename', action: async () => {
-              const n = await L.dialog({ title: 'Rename', input: 'text', value: it.name, buttons: ['Rename', 'Cancel'], parent: document.body });
+          { label: tr('open', 'Open'), icon: 'external', action: it.open },
+          ...(it.path ? [{ label: tr('common.rename', 'Rename'), icon: 'rename', action: async () => {
+              const n = await L.dialog({ title: tr('common.rename', 'Rename'), input: 'text', value: it.name, buttons: [tr('common.rename', 'Rename'), tr('cancel', 'Cancel')], parent: document.body });
               if (n) { await L.post('/api/fs/rename', { path: it.path, name: n }); loadIcons(); } } },
-            { label: 'Move to Trash', icon: 'trash', danger: true, action: async () => { await L.post('/api/fs/trash', { paths: [it.path] }); loadIcons(); } }] : []),
+            { label: tr('common.move_to_trash', 'Move to Trash'), icon: 'trash', danger: true, action: async () => { await L.post('/api/fs/trash', { paths: [it.path] }); loadIcons(); } }] : []),
         ]);
       };
       box.appendChild(el);
@@ -458,17 +459,17 @@ document.addEventListener('mousedown', (e) => {
 document.addEventListener('contextmenu', (e) => {
   e.preventDefault();
   L.menu(e.clientX, e.clientY, [
-    { label: 'View', icon: 'grid', disabled: true },
-    { label: 'Refresh', icon: 'refresh', action: () => loadIcons(true) },
+    { label: tr('common.view', 'View'), icon: 'grid', disabled: true },
+    { label: tr('common.refresh', 'Refresh'), icon: 'refresh', action: () => loadIcons(true) },
     '-',
-    { label: 'New folder', icon: 'folder', action: async () => { if (desktopPath) { await L.post('/api/fs/mkdir', { path: desktopPath }); loadIcons(); } } },
-    { label: 'New text document', icon: 'filetext', action: async () => { if (desktopPath) { await L.post('/api/fs/newfile', { path: desktopPath }); loadIcons(); } } },
+    { label: tr('common.new_folder', 'New folder'), icon: 'folder', action: async () => { if (desktopPath) { await L.post('/api/fs/mkdir', { path: desktopPath }); loadIcons(); } } },
+    { label: tr('common.new_text_document', 'New text document'), icon: 'filetext', action: async () => { if (desktopPath) { await L.post('/api/fs/newfile', { path: desktopPath }); loadIcons(); } } },
     '-',
-    { label: 'Open in Terminal', icon: 'terminal', action: () => L.post('/api/terminal', { mode: 'standard', cwd: L.sys && L.sys.home ? L.sys.home + '/Desktop' : '~' }) },
-    { label: 'Show desktop widgets', icon: 'layout', kbd: L.settings.widgets ? '✓' : '', action: () => L.setSettings({ widgets: !L.settings.widgets }) },
+    { label: tr('common.open_in_terminal', 'Open in Terminal'), icon: 'terminal', action: () => L.post('/api/terminal', { mode: 'standard', cwd: L.sys && L.sys.home ? L.sys.home + '/Desktop' : '~' }) },
+    { label: tr('common.show_desktop_widgets', 'Show desktop widgets'), icon: 'layout', kbd: L.settings.widgets ? '✓' : '', action: () => L.setSettings({ widgets: !L.settings.widgets }) },
     '-',
-    { label: 'Display settings', icon: 'monitor', action: () => L.app('settings', ['display']) },
-    { label: 'Personalise', icon: 'palette', action: () => L.app('settings', ['personalisation']) },
+    { label: tr('common.display_settings', 'Display settings'), icon: 'monitor', action: () => L.app('settings', ['display']) },
+    { label: tr('common.personalise', 'Personalise'), icon: 'palette', action: () => L.app('settings', ['personalisation']) },
   ]);
 });
 /* ---------- desktop widgets ---------- */
@@ -503,7 +504,8 @@ function glassPos() {
 function fmtDur(sec) {
   sec = Math.max(0, Math.floor(Number(sec) || 0));
   const d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600), m = Math.floor(sec % 3600 / 60);
-  return d ? d + 'd ' + h + 'h' : h ? h + 'h ' + m + 'm' : m + 'm';
+  const dd = tr('desktop.dur_d', '{n}d', { n: d }), hh = tr('desktop.dur_h', '{n}h', { n: h }), mm = tr('desktop.dur_m', '{n}m', { n: m });
+  return d ? dd + ' ' + hh : h ? hh + ' ' + mm : mm;
 }
 function fmtRate(bps) {
   if (bps == null || !isFinite(bps)) return '--';
@@ -542,10 +544,10 @@ function tick() {
   setWidth('cl-prog', (((d.getTime() - start) / 86400000) * 100).toFixed(1) + '%');
   const doy = Math.floor((start - new Date(d.getFullYear(), 0, 1).getTime()) / 86400000) + 1;
   const jan1 = new Date(d.getFullYear(), 0, 1).getDay();
-  setText('cl-week', 'Week ' + Math.ceil((doy + jan1) / 7) + ' \u00b7 Day ' + doy);
+  setText('cl-week', tr('desktop.week_day', 'Week {w} · Day {d}', { w: Math.ceil((doy + jan1) / 7), d: doy }));
   const hr = d.getHours();
   const name = String((L.sys && (L.sys.fullname || L.sys.user)) || '').split(' ')[0];
-  const greet = hr < 5 ? 'Good night' : hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : hr < 22 ? 'Good evening' : 'Good night';
+  const greet = hr < 5 ? tr('desktop.good_night', 'Good night') : hr < 12 ? tr('desktop.good_morning', 'Good morning') : hr < 17 ? tr('desktop.good_afternoon', 'Good afternoon') : hr < 22 ? tr('desktop.good_evening', 'Good evening') : tr('desktop.good_night', 'Good night');
   setText('cl-greet', name ? greet + ', ' + name : greet);
 }
 async function stats() {
@@ -563,9 +565,9 @@ async function stats() {
     setMeter('disk', disk, Number.isFinite(disk) ? Math.round(disk) + '%' : '--');
     setText('sy-dn', fmtRate(s.netRecv));
     setText('sy-up', fmtRate(s.netSent));
-    setText('sy-procs', s.procs ? s.procs + ' processes' : '');
+    setText('sy-procs', s.procs ? tr('desktop.processes', '{n} processes', { n: s.procs }) : '');
     setText('sy-temp', s.temp != null ? Math.round(s.temp) + '\u00b0C' : '');
-    setText('cl-uptime', s.uptime != null ? 'up ' + fmtDur(s.uptime) : '');
+    setText('cl-uptime', s.uptime != null ? tr('desktop.uptime', 'up {d}', { d: fmtDur(s.uptime) }) : '');
     if (Number.isFinite(cpu)) { W.cpuHist.push(cpu); if (W.cpuHist.length > 40) W.cpuHist.shift(); drawSpark(); }
   } catch (e) { /* Keep the last sample until the next refresh. */ }
   finally {
@@ -578,11 +580,11 @@ function renderCal(dir) {
   const m = W.calMonth || new Date(now.getFullYear(), now.getMonth(), 1);
   const y = m.getFullYear(), mo = m.getMonth();
   $w('cal-m').textContent = m.toLocaleDateString(L.locale(), { month: 'long', year: 'numeric' });
-  const startDow = (new Date(y, mo, 1).getDay() + 6) % 7; // Monday first
+  const startDow = (new Date(y, mo, 1).getDay() - L.weekStart() + 7) % 7; // locale week start
   const days = new Date(y, mo + 1, 0).getDate();
   const prevDays = new Date(y, mo, 0).getDate();
   const today = now.getDate(), thisMonth = now.getFullYear() === y && now.getMonth() === mo;
-  let html = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map(d => '<span class="h">' + d + '</span>').join('');
+  let html = L.weekdays('short').map(d => '<span class="h">' + L.esc(d) + '</span>').join('');
   for (let i = 0; i < startDow; i++) html += '<span class="o">' + (prevDays - startDow + i + 1) + '</span>';
   for (let d = 1; d <= days; d++) html += '<span' + (thisMonth && d === today ? ' class="t"' : '') + '>' + d + '</span>';
   const tail = (7 - (startDow + days) % 7) % 7;
@@ -599,11 +601,11 @@ $w('cal-m').onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.pre
 const nt = $w('nt');
 let ntTimer = null;
 nt.oninput = () => {
-  $w('nt-state').textContent = 'Saving\u2026';
+  $w('nt-state').textContent = tr('desktop.saving', 'Saving…');
   clearTimeout(ntTimer);
   ntTimer = setTimeout(async () => {
-    try { await L.setSettings({ widgetNotes: nt.value }); $w('nt-state').textContent = 'Saved'; }
-    catch (e) { $w('nt-state').textContent = 'Not saved'; }
+    try { await L.setSettings({ widgetNotes: nt.value }); $w('nt-state').textContent = tr('desktop.saved', 'Saved'); }
+    catch (e) { $w('nt-state').textContent = tr('desktop.not_saved', 'Not saved'); }
   }, 700);
 };
 function apply(s) {
@@ -627,6 +629,7 @@ function apply(s) {
 }
 L.init().then(s => { apply(s); loadIcons(); setInterval(loadIcons, 60000); });
 L.on('settings', apply);
+L.on('i18n', () => { loadIcons(true); tick(); renderCal(); stats(); });
 let wgSlideTimer = null;
 L.on('ui', m => {
   if (m.cmd === 'desktop-refresh') loadIcons(true);

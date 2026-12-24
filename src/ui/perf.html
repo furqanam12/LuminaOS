@@ -29,6 +29,7 @@
 <script src="js/lumina.js"></script>
 <script>
 const L = Lumina, $ = s => document.getElementById(s);
+const tr = (k, en, vars) => L.tr(k, en, vars);
 const pct = v => (Math.max(0, Math.min(100, Number(v) || 0))).toFixed(0) + '%';
 const lastBar = {}, lastText = {};
 function setBar(id, v) {
@@ -44,14 +45,14 @@ function setRow(bar, val, v) {
 L.on('perf', d => {
   if (!d) return;
   setRow('cpu-bar', 'cpu', d.cpu); setRow('mem-bar', 'mem', d.mem); setRow('disk-bar', 'disk', d.disk);
-  if (d.cpu == null) setText('cpu', 'Measuring…');
+  if (d.cpu == null) setText('cpu', tr('measuring', 'Measuring…'));
   // rx/tx arrive as bytes/second
   const rate = (Number(d.rx) || 0) + (Number(d.tx) || 0);
   setBar('net-bar', rate / (1024 * 1024) * 100);
   setText('net', L.bytes(rate) + '/s');
   if (d.uptime != null) {
     const h = Math.floor(d.uptime / 3600), m = Math.floor(d.uptime % 3600 / 60);
-    setText('up', 'Uptime ' + (h ? h + ' h ' : '') + m + ' min');
+    setText('up', tr('perf.uptime', 'Uptime {t}', { t: tr('perf.uptime_short', '{h} h {m} min', { h, m }) }));
   }
 });
 /* Frame budget: 60 fps target, a frame over 20ms counts as dropped.  The
@@ -66,7 +67,7 @@ let frames = 0, jank = 0, sampleStart = performance.now(), lastFrame = sampleSta
   if (now - sampleStart >= 500) {
     const fps = Math.round(frames * 1000 / (now - sampleStart));
     setBar('fps-bar', fps / 60 * 100);
-    setText('fps', fps + ' fps · ' + jank + ' dropped');
+    setText('fps', tr('perf.fps_line', '{fps} fps · {n} dropped', { fps, n: jank }));
     frames = 0; jank = 0; sampleStart = now;
   }
   requestAnimationFrame(sample);

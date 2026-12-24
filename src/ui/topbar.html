@@ -62,6 +62,7 @@
 <script src="js/lumina.js"></script>
 <script>
 const L = Lumina, $ = (s) => document.getElementById(s);
+const tr = (k, en, vars) => L.tr(k, en, vars);
 let windows = [], active = null;
 let timersReady = false, clockTimer = null, statusTimer = null, statusGeneration = 0;
 let statusLoading = false, statusRefreshPending = false, audioRevision = 0, netRevision = 0;
@@ -82,9 +83,10 @@ function setApp(name) {
   const el = $('app'); if (el.dataset.n === name) return;
   el.dataset.n = name; el.innerHTML = `<span>${L.esc(name)}</span>`;
 }
+function appLabel(w) { return w ? L.appName(w.appId || w.app || '') : tr('topbar.desktop', 'Desktop'); }
 function onWindows(ws) {
   windows = ws || []; active = windows.find(w => w.active && !w.minimized);
-  setApp(active ? active.app : 'Desktop');
+  setApp(appLabel(active));
   updateHidden();
 }
 function updateHidden() {
@@ -102,10 +104,10 @@ $('tray-more').onclick = (e) => {
   const hidden = windows.filter(w => w.minimized);
   const list = hidden.length ? hidden : windows.slice();
   const items = list.map((w, i) => ({
-    label: (w.minimized ? '• ' : '') + (w.app || 'App') + (w.title && w.title !== w.app ? ' — ' + String(w.title).slice(0, 42) : ''),
+    label: (w.minimized ? '• ' : '') + (L.appName(w.appId || w.app || '') || tr('common.app', 'App')) + (w.title && w.title !== w.app ? ' — ' + String(w.title).slice(0, 42) : ''),
     img: w.icon, i,
   }));
-  if (!items.length) items.push({ label: 'No running apps', disabled: true, i: -1 });
+  if (!items.length) items.push({ label: tr('common.no_running_apps', 'No running apps'), disabled: true, i: -1 });
   pendingTray = list;
   L.ui('menu', { x: Math.round(r.left), y: 32, items, src: 'tray' });
 };
@@ -156,12 +158,13 @@ $('app').onclick = (e) => appMenu(e);
 function appMenu(e) {
   const r = e.currentTarget.getBoundingClientRect();
   const w = active;
-  const items = w ? [{ label: 'About ' + w.app, icon: 'info', action: () => L.app('about') },
-              { label: 'Settings', icon: 'gear', action: () => L.app('settings') }, '-',
-              { label: 'Hide', icon: 'minus', action: () => L.post('/api/window', { xid: w.xid, action: 'minimize' }) },
-              { label: 'Quit ' + w.app, icon: 'x', danger: true, action: () => L.post('/api/window', { xid: w.xid, action: 'close' }) }]
-           : [{ label: 'About LuminaOS', icon: 'info', action: () => L.app('about') }, { label: 'Personalise', icon: 'palette', action: () => L.app('settings', ['personalisation']) },
-              { label: 'Change wallpaper', icon: 'image', action: () => L.app('settings', ['personalisation']) }];
+  const an = w ? (L.appName(w.appId || w.app || '') || tr('common.app', 'App')) : '';
+  const items = w ? [{ label: tr('common.about_app', 'About {app}', { app: an }), icon: 'info', action: () => L.app('about') },
+              { label: tr('settings', 'Settings'), icon: 'gear', action: () => L.app('settings') }, '-',
+              { label: tr('common.hide', 'Hide'), icon: 'minus', action: () => L.post('/api/window', { xid: w.xid, action: 'minimize' }) },
+              { label: tr('common.quit_app', 'Quit {app}', { app: an }), icon: 'x', danger: true, action: () => L.post('/api/window', { xid: w.xid, action: 'close' }) }]
+           : [{ label: tr('common.about_luminaos', 'About LuminaOS'), icon: 'info', action: () => L.app('about') }, { label: tr('common.personalise', 'Personalise'), icon: 'palette', action: () => L.app('settings', ['personalisation']) },
+              { label: tr('common.change_wallpaper', 'Change wallpaper'), icon: 'image', action: () => L.app('settings', ['personalisation']) }];
   // menus need room: render them in the overlay window
   L.ui('menu', { x: Math.round(r.left), y: 32, items: items.map((it, i) => it === '-' ? '-' : { label: it.label, icon: it.icon, kbd: it.kbd, disabled: it.disabled, danger: it.danger, i }) , src: 'topbar' });
   pending = items;
@@ -179,6 +182,7 @@ L.on('ui', m => {
   if (m.cmd === 'overlay-state') { $('tray').classList.toggle('open', m.mode === 'cc'); $('clock').classList.toggle('open', m.mode === 'notifications'); $('logo').classList.toggle('open', m.mode === 'start'); $('tsearch').classList.toggle('open', m.mode === 'search'); }
 });
 L.on('windows', onWindows);
+L.on('i18n', () => { const el = $('app'); el.dataset.n = ''; setApp(appLabel(active)); });
 L.on('audio', a => { audioRevision++; setIcon('vol', volIcon(a)); });
 L.on('net', n => { netRevision++; setIcon('net', netIcon(n)); });
 L.on('settings', s => { document.body.classList.toggle('focus', !!s.focus); refreshTimers(); });

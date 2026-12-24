@@ -148,6 +148,14 @@
     maintenance: 'maintenance', notepad: 'notepad', performance: 'performance', photos: 'photos', rescue: 'rescue',
     security: 'security', settings: 'settings', setup: 'app.setup', snip: 'snip', store: 'store', taskmgr: 'taskmgr',
     terminal: 'app.terminal', updates: 'updates', welcome: 'welcome',
+    // Display-name aliases: window titles and desktop entries arrive as names.
+    'file explorer': 'files', 'task manager': 'taskmgr', 'lumina store': 'store', 'update centre': 'updates',
+    'security centre': 'security', 'maintenance & recovery': 'maintenance', 'lumina rescue': 'rescue',
+    'ai assistant': 'ai', 'about luminaos': 'about', 'snipping tool': 'snip', 'system check': 'app.check',
+    'compatibility wizard': 'app.compat', 'kali terminal': 'app.kali_terminal', 'terminal': 'app.terminal',
+    'install luminaos': 'app.install', 'first-run setup': 'app.setup', 'android apps': 'app.android',
+    'welcome to luminaos': 'welcome', 'welcome': 'welcome', 'settings': 'settings', 'files': 'files',
+    'notepad': 'notepad', 'calculator': 'calculator', 'photos': 'photos', 'performance': 'performance',
   };
   const L = window.Lumina = {
     icon, icons: P, qs, settings: null, sys: null, geom: null, listeners: {}, ready: false,
@@ -173,7 +181,8 @@
     appName(app) {
       const id = typeof app === 'string' ? app : (app && app.id) || '';
       const raw = typeof app === 'string' ? app : ((app && (app.name || app.id)) || '');
-      const key = APP_KEYS[String(id).replace(/^lumina-/, '').replace(/\.desktop$/, '')];
+      const norm = String(id).replace(/^lumina-/, '').replace(/\.desktop$/, '').trim();
+      const key = APP_KEYS[norm] || APP_KEYS[norm.toLowerCase()] || APP_KEYS[String(raw).trim().toLowerCase()];
       if (key) { const v = this.t(key); if (v && v !== key) return v; }
       return raw;
     },

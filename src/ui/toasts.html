@@ -53,6 +53,7 @@
 <script src="js/lumina.js"></script>
 <script>
 const L = Lumina, stack = document.getElementById('stack'), EASE = 'cubic-bezier(.2,.8,.2,1)';
+const tr = (k, en, vars) => L.tr(k, en, vars);
 function iconUrl(n) {
   const ic = n.icon || '';
   if (ic.startsWith('lumina-')) return '/ui/img/apps/' + ic.replace('lumina-', '') + '.svg';
@@ -85,8 +86,8 @@ function show(n) {
   t.className = 'toast';
   t.tabIndex = 0;
   t.setAttribute('role', 'status');
-  t.innerHTML = `<img src="${iconUrl(n)}" onerror="Lumina.imgFail(this,'/ui/img/apps/logo.svg')"><div class="b"><div class="a"><span>${L.esc(n.app)}</span><span>now</span></div>
-    <b>${L.esc(n.title)}</b>${n.body ? `<p>${L.esc(n.body)}</p>` : ''}</div><button class="x" type="button" aria-label="Dismiss notification">${L.icon('x')}</button><div class="bar"></div>`;
+  t.innerHTML = `<img src="${iconUrl(n)}" onerror="Lumina.imgFail(this,'/ui/img/apps/logo.svg')"><div class="b"><div class="a"><span>${L.esc(n.app)}</span><span>${L.esc(tr('common.now', 'now'))}</span></div>
+    <b>${L.esc(n.title)}</b>${n.body ? `<p>${L.esc(n.body)}</p>` : ''}</div><button class="x" type="button" aria-label="${L.esc(tr('notif.dismiss', 'Dismiss notification'))}">${L.icon('x')}</button><div class="bar"></div>`;
   let timer = null, left = 6000, started = Date.now(), done = false;
   let dragging = false, moved = false, startX = 0, startY = 0, lastX = 0, lastT = 0;
 
@@ -198,9 +199,9 @@ function showOsd(kind, value, muted) {
   if (overlayMode === 'cc') return;
   if (!osdEl) { osdEl = document.createElement('div'); osdEl.className = 'osd'; stack.prepend(osdEl); }
   const pct = Math.max(0, Math.min(100, Number(value) || 0));
-  const label = kind === 'vol' ? (muted ? 'Muted' : 'Volume') : 'Brightness';
+  const label = kind === 'vol' ? (muted ? tr('cc.muted', 'Muted') : tr('volume', 'Volume')) : tr('brightness', 'Brightness');
   const icon = kind === 'vol' ? (muted || pct === 0 ? 'volumex' : pct < 40 ? 'volumelow' : 'volume') : 'sun';
-  osdEl.innerHTML = `<div class="oi">${L.icon(icon)}</div><div class="ob"><b>${label}</b><small>${muted ? 'Muted' : Math.round(pct) + '%'}</small><div class="ot"><i style="--v:${(pct / 100).toFixed(3)}"></i></div></div>`;
+  osdEl.innerHTML = `<div class="oi">${L.icon(icon)}</div><div class="ob"><b>${label}</b><small>${muted ? L.esc(tr('cc.muted', 'Muted')) : Math.round(pct) + '%'}</small><div class="ot"><i style="--v:${(pct / 100).toFixed(3)}"></i></div></div>`;
   osdEl.classList.remove('out');
   osdEl.style.animation = 'none'; void osdEl.offsetWidth; osdEl.style.animation = '';
   syncCount(); hit();

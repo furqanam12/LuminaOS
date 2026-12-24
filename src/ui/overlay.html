@@ -73,17 +73,19 @@
 <script src="js/lumina.js"></script>
 <script>
 const L = Lumina, $ = (s) => document.getElementById(s), I = L.icon;
+const tr = (k, en, vars) => L.tr(k, en, vars);
 let closingEl = null, HOMEDIR = '', apps = [], byId = {}, mode = null, hideT = null, closeSeq = 0, dockRects = [], windows = [], ws = { count: 4, active: 0 }, sys = {}, net = null, audio = null, tvToken = 0, allListDirty = true, lastGeomKey = '';
 const POPUPS = ['start', 'cc', 'notifications', 'search', 'command', 'menu'];
 const SETTINGS_PAGES = [
-  ['System', 'system', 'monitor'], ['Display', 'display', 'monitor'], ['Sound', 'sound', 'volume'], ['Notifications', 'notifications', 'bell'],
-  ['Bluetooth & devices', 'bluetooth', 'bluetooth'], ['Network & internet', 'network', 'wifi'], ['Personalisation', 'personalisation', 'palette'],
-  ['Wallpaper / Background', 'personalisation', 'image'], ['Dark mode / Colours', 'personalisation', 'contrast'], ['Dock & Taskbar', 'dock', 'apps'],
-  ['Apps', 'apps', 'apps'], ['Startup apps', 'apps', 'rocket'], ['Accounts', 'accounts', 'user'], ['Password', 'accounts', 'lock'],
-  ['Time & language', 'time', 'clock'], ['Windows programs & Android', 'compat', 'windows'], ['Update & drivers', 'update', 'update'], ['About', 'about', 'info'],
-  ['Storage', 'storage', 'disk'], ['Power', 'power', 'power'], ['Accessibility / Reduce motion', 'accessibility', 'access'],
-  ['Performance', 'performance', 'bolt'], ['First-run setup', 'setup', 'user'],
+  ['system', 'system', 'monitor', 'System'], ['display', 'display', 'monitor', 'Display'], ['sound', 'sound', 'volume', 'Sound'], ['notifications', 'notifications', 'bell', 'Notifications'],
+  ['overlay.set.bluetooth_devices', 'bluetooth', 'bluetooth', 'Bluetooth & devices'], ['overlay.set.network_internet', 'network', 'wifi', 'Network & internet'], ['overlay.set.personalisation', 'personalisation', 'palette', 'Personalisation'],
+  ['overlay.set.wallpaper', 'personalisation', 'image', 'Wallpaper / Background'], ['overlay.set.colours', 'personalisation', 'contrast', 'Dark mode / Colours'], ['overlay.set.dock', 'dock', 'apps', 'Dock & Taskbar'],
+  ['overlay.set.apps', 'apps', 'apps', 'Apps'], ['overlay.set.startup_apps', 'apps', 'rocket', 'Startup apps'], ['accounts', 'accounts', 'user', 'Accounts'], ['overlay.set.password', 'accounts', 'lock', 'Password'],
+  ['time_language', 'time', 'clock', 'Time & language'], ['overlay.set.compat', 'compat', 'windows', 'Windows programs & Android'], ['overlay.set.update', 'update', 'update', 'Update & drivers'], ['overlay.set.about', 'about', 'info', 'About'],
+  ['storage', 'storage', 'disk', 'Storage'], ['power', 'power', 'power', 'Power'], ['overlay.set.accessibility', 'accessibility', 'access', 'Accessibility / Reduce motion'],
+  ['performance', 'performance', 'bolt', 'Performance'], ['overlay.set.setup', 'setup', 'user', 'First-run setup'],
 ];
+const spLabel = (s) => tr(s[0], s[3]);
 
 // ---------- static icons
 $('s-ic').innerHTML = I('search'); $('s2-ic').innerHTML = I('search'); $('c-ic').innerHTML = I('bolt'); $('lp-ic').innerHTML = I('search');
@@ -94,7 +96,9 @@ $('act-tab').innerHTML = I('activity');
 $('voli').innerHTML = I('volume'); $('bri').innerHTML = I('sun');
 $('t-net').querySelector('.tc').innerHTML = I('ethernet'); $('t-dark').querySelector('.tc').innerHTML = I('contrast');
 $('t-bt').querySelector('.tc').innerHTML = I('bluetooth'); $('t-focus').querySelector('.tc').innerHTML = I('focus');
-[['t-task', 'taskview', 'Task view'], ['b-snip', 'snip', 'Snip'], ['b-set', 'gear', 'Settings'], ['b-lock', 'lock', 'Lock'], ['b-pow', 'power', 'Power']].forEach(([id, ic, t]) => $(id).innerHTML = I(ic) + t);
+const CC_TILES = [['t-task', 'taskview', 'taskview', 'Task view'], ['b-snip', 'snip', 'cc.snip', 'Snip'], ['b-set', 'gear', 'settings', 'Settings'], ['b-lock', 'lock', 'lock', 'Lock'], ['b-pow', 'power', 'power', 'Power']];
+function paintStatic() { CC_TILES.forEach(([id, ic, k, en]) => { $(id).innerHTML = I(ic) + tr(k, en); }); }
+paintStatic();
 document.querySelectorAll('.pb').forEach(b => b.querySelector('i').innerHTML = I({ lock: 'lock', suspend: 'sleep', hibernate: 'hibernate', logout: 'logout', reboot: 'restart', shutdown: 'power' }[b.dataset.a]));
 
 // ---------- mode management
@@ -263,12 +267,12 @@ function launch(id, src) {
 function appCtx(e, a, where) {
   const sp = L.settings.startPinned || [], dp = L.settings.pinned || [];
   L.menu(e.clientX, e.clientY, [
-    { label: 'Open', icon: 'external', action: () => launch(a.id) },
-    sp.includes(a.id) ? { label: 'Unpin from Start', icon: 'pinned', action: () => L.setSettings({ startPinned: sp.filter(x => x !== a.id) }).then(renderStart) }
-                      : { label: 'Pin to Start', icon: 'pinned', action: () => L.setSettings({ startPinned: [...sp, a.id] }) },
-    dp.includes(a.id) ? { label: 'Unpin from dock', icon: 'apps', action: () => L.setSettings({ pinned: dp.filter(x => x !== a.id) }) }
-                      : { label: 'Pin to dock', icon: 'apps', action: () => L.setSettings({ pinned: [...dp, a.id] }) },
-    '-', { label: 'App settings', icon: 'gear', action: () => { close(); L.app('settings', ['apps']); } },
+    { label: tr('open', 'Open'), icon: 'external', action: () => launch(a.id) },
+    sp.includes(a.id) ? { label: tr('start.unpin', 'Unpin from Start'), icon: 'pinned', action: () => L.setSettings({ startPinned: sp.filter(x => x !== a.id) }).then(renderStart) }
+                      : { label: tr('start.pin', 'Pin to Start'), icon: 'pinned', action: () => L.setSettings({ startPinned: [...sp, a.id] }) },
+    dp.includes(a.id) ? { label: tr('dock.unpin', 'Unpin from dock'), icon: 'apps', action: () => L.setSettings({ pinned: dp.filter(x => x !== a.id) }) }
+                      : { label: tr('dock.pin', 'Pin to dock'), icon: 'apps', action: () => L.setSettings({ pinned: [...dp, a.id] }) },
+    '-', { label: tr('start.app_settings', 'App settings'), icon: 'gear', action: () => { close(); L.app('settings', ['apps']); } },
   ]);
 }
 function showPane(id) {
@@ -308,7 +312,7 @@ function fileThumb(f) {
 }
 function renderUser() {
   const s = (sys && (sys.fullname || sys.user)) ? sys : (L.sys || {});
-  const n = s.fullname || s.user || 'User';
+  const n = s.fullname || s.user || tr('common.user', 'User');
   $('uname').textContent = n; $('av1').textContent = (n[0] || 'U').toUpperCase();
 }
 /* The All-apps list (~100 rows with icons) is built the first time the pane
@@ -316,13 +320,13 @@ function renderUser() {
 function renderAllApps() {
   const al = $('alllist'); al.innerHTML = '';
   allListDirty = false;
-  if (!apps.length) { al.innerHTML = '<div class="empty">No apps found</div>'; return; }
+  if (!apps.length) { al.innerHTML = `<div class="empty">${L.esc(tr('start.no_apps', 'No apps found'))}</div>`; return; }
   let letter = '';
   apps.forEach(a => {
     const l = (a.name[0] || '#').toUpperCase();
     if (l !== letter) { letter = l; al.insertAdjacentHTML('beforeend', `<div class="letter">${L.esc(/[A-Z]/.test(l) ? l : '#')}</div>`); }
     const d = document.createElement('div'); d.className = 'ai';
-    d.innerHTML = `<img src="${L.appIcon(a)}" onerror="Lumina.imgFail(this,'img/app-generic.svg')"><span>${L.esc(a.name)}</span>`;
+    d.innerHTML = `<img src="${L.appIcon(a)}" onerror="Lumina.imgFail(this,'img/app-generic.svg')"><span>${L.esc(L.appName(a))}</span>`;
     d.onclick = () => launch(a.id); d.oncontextmenu = (e) => { e.preventDefault(); appCtx(e, a); };
     al.appendChild(d);
   });
@@ -330,13 +334,13 @@ function renderAllApps() {
 async function renderStart() {
   const box = $('pinned'); box.innerHTML = ''; box.classList.remove('stagger'); void box.offsetWidth; box.classList.add('stagger');
   const pinnedApps = (L.settings.startPinned || []).map(id => byId[id]).filter(Boolean).slice(0, 18);
-  if (!pinnedApps.length) box.innerHTML = '<div class="empty" style="grid-column:1/-1">Pin apps to see them here.</div>';
+  if (!pinnedApps.length) box.innerHTML = `<div class="empty" style="grid-column:1/-1">${L.esc(tr('start.pin_hint', 'Pin apps to see them here.'))}</div>`;
   else pinnedApps.forEach(a => box.appendChild(gi(a)));
   allListDirty = true;
   if (mode === 'start' && !$('p-all').classList.contains('off-r')) renderAllApps();
   const rec = await L.get('/api/fs/recent', { limit: 6 }).catch(() => []);
   const rb = $('recent');
-  rb.innerHTML = rec.length ? '' : '<div class="empty" style="grid-column:1/-1">Files you open will show up here.</div>';
+  rb.innerHTML = rec.length ? '' : `<div class="empty" style="grid-column:1/-1">${L.esc(tr('start.recent_hint', 'Files you open will show up here.'))}</div>`;
   rec.forEach(f => {
     const d = document.createElement('div'); d.className = 'ri2';
     d.innerHTML = `<img src="${fileThumb(f)}" onerror="Lumina.imgFail(this,'img/app-generic.svg')"><div><b>${L.esc(f.name)}</b><small>${L.rel(Date.parse(f.modified) / 1000)}</small></div>`;
@@ -350,9 +354,9 @@ $('allbtn').onclick = () => showPane('p-all');
 $('backbtn').onclick = () => showPane('p-home');
 $('morebtn').onclick = () => { close(); L.app('files', ['recent:']); };
 $('userbtn').onclick = (e) => L.menu(e.clientX, e.clientY - 120, [
-  { label: 'Change account settings', icon: 'user', action: () => { close(); L.app('settings', ['accounts']); } },
-  { label: 'Lock', icon: 'lock', action: () => realLock() },
-  { label: 'Sign out', icon: 'logout', action: () => powerAction('logout') }]);
+  { label: tr('start.account_settings', 'Change account settings'), icon: 'user', action: () => { close(); L.app('settings', ['accounts']); } },
+  { label: tr('lock', 'Lock'), icon: 'lock', action: () => realLock() },
+  { label: tr('sign_out', 'Sign out'), icon: 'logout', action: () => powerAction('logout') }]);
 $('pwrbtn').onclick = () => open('power');
 
 // ---------- search (shared by Start and Spotlight)
@@ -367,7 +371,7 @@ async function lensAction(x) {
     close(); if (p.id === 'terminal') L.post('/api/terminal', {}); else L.app(p.id);
   } else if (x.action === 'space') {
     const r = await L.post('/api/spaces/activate', { id: p.id });
-    if (r.ok) { await L.setSettings(r.settingsPatch || {}); L.notify('Space activated', p.id, 'layout', 'LuminaOS'); }
+    if (r.ok) { await L.setSettings(r.settingsPatch || {}); L.notify(tr('start.space_activated', 'Space activated'), p.id, 'layout', 'LuminaOS'); }
   } else if (x.action === 'settings') {
     close(); L.app('settings', [p.page]);
     if (p.patch) setTimeout(() => L.setSettings(p.patch), 400);
@@ -382,21 +386,21 @@ async function doSearch(q, box) {
   const score = (a) => { const n = a.name.toLowerCase(); if (n.startsWith(ql)) return 3; if (n.split(/\s+/).some(w => w.startsWith(ql))) return 2;
     if (n.includes(ql) || (a.generic || '').toLowerCase().includes(ql) || (a.keywords || []).some(k => k.toLowerCase().startsWith(ql))) return 1; return 0; };
   const ap = apps.map(a => [score(a), a]).filter(x => x[0]).sort((a, b) => b[0] - a[0]).slice(0, 6).map(x => x[1]);
-  ap.forEach(a => results.push({ g: 'Apps', name: a.name, img: L.appIcon(a), sub: a.generic || a.comment, act: () => launch(a.id) }));
-  SETTINGS_PAGES.filter(s => s[0].toLowerCase().includes(ql)).slice(0, 4).forEach(s => results.push({ g: 'Settings', name: s[0], gl: s[2], sub: 'Settings', act: () => { close(); L.app('settings', [s[1]]); } }));
+  ap.forEach(a => results.push({ g: tr('search.g_apps', 'Apps'), name: L.appName(a), img: L.appIcon(a), sub: a.generic || a.comment, act: () => launch(a.id) }));
+  SETTINGS_PAGES.filter(s => (spLabel(s) + ' ' + s[3]).toLowerCase().includes(ql)).slice(0, 4).forEach(s => results.push({ g: tr('settings', 'Settings'), name: spLabel(s), gl: s[2], sub: tr('settings', 'Settings'), act: () => { close(); L.app('settings', [s[1]]); } }));
   render(box, q);
   // Lumina Lens: local deterministic calculator, conversions and system actions
   const lens = await L.get('/api/lens/search', { q }).catch(() => null);
   if (lens && Array.isArray(lens.results)) {
     const seen = new Set(results.map(r => (r.name || '').toLowerCase()));
     lens.results.forEach(x => {
-      if (x.kind === 'calculate') results.unshift({ g: 'Lens', calc: x.title, act: (el) => {
+      if (x.kind === 'calculate') results.unshift({ g: tr('lens', 'Lens'), calc: x.title, act: (el) => {
         const sub = el && el.querySelector('.sub');
-        if (!navigator.clipboard || !navigator.clipboard.writeText) { if (sub) sub.textContent = 'Copy unavailable'; return; }
-        navigator.clipboard.writeText(String(x.payload.text)).then(() => { if (sub) sub.textContent = 'Copied'; }, () => { if (sub) sub.textContent = 'Copy failed'; });
+        if (!navigator.clipboard || !navigator.clipboard.writeText) { if (sub) sub.textContent = tr('search.copy_unavailable', 'Copy unavailable'); return; }
+        navigator.clipboard.writeText(String(x.payload.text)).then(() => { if (sub) sub.textContent = tr('search.copied', 'Copied'); }, () => { if (sub) sub.textContent = tr('search.copy_failed', 'Copy failed'); });
       } });
       else if (['action', 'settings', 'app', 'space', 'files', 'recent', 'store'].includes(x.kind) && !seen.has((x.title || '').toLowerCase())) {
-        results.push({ g: 'Lens', name: x.title, gl: ({ action: 'bolt', settings: 'gear', app: 'apps', space: 'layout', files: 'folder', recent: 'clock', store: 'bag' })[x.kind] || 'sparkle',
+        results.push({ g: tr('lens', 'Lens'), name: x.title, gl: ({ action: 'bolt', settings: 'gear', app: 'apps', space: 'layout', files: 'folder', recent: 'clock', store: 'bag' })[x.kind] || 'sparkle',
           sub: x.subtitle || '', act: () => lensAction(x) });
         seen.add((x.title || '').toLowerCase());
       }
@@ -404,19 +408,19 @@ async function doSearch(q, box) {
   }
   const files = await L.get('/api/fs/search', { q }).catch(() => []);
   if ((mode === 'start' ? $('sq') : $('sq2')).value.trim() !== q) return;
-  (files.items || files).slice(0, 6).forEach(f => results.push({ g: 'Files', name: f.name, img: f.dir ? 'img/apps/files.svg' : fileThumb(f), sub: (f.path || '').replace(HOMEDIR || '', '~'),
+  (files.items || files).slice(0, 6).forEach(f => results.push({ g: tr('files', 'Files'), name: f.name, img: f.dir ? 'img/apps/files.svg' : fileThumb(f), sub: (f.path || '').replace(HOMEDIR || '', '~'),
     act: () => { close(); L.post('/api/fs/open', { path: f.path }); } }));
   // Online web search is a separate, optional action (never required for local results)
-  results.push({ g: 'Web', name: `Search the web for “${q}”`, gl: 'globe', sub: 'Optional · DuckDuckGo', act: () => { close(); L.post('/api/open-url', { url: 'https://duckduckgo.com/?q=' + encodeURIComponent(q) }); } });
+  results.push({ g: tr('search.g_web', 'Web'), name: tr('search.web_for', 'Search the web for “{q}”', { q }), gl: 'globe', sub: tr('search.optional_ddg', 'Optional · DuckDuckGo'), act: () => { close(); L.post('/api/open-url', { url: 'https://duckduckgo.com/?q=' + encodeURIComponent(q) }); } });
   render(box, q);
   if (mode === 'start' && $('sq').value.trim()) fitStart('search');
 }
 function render(box, q) {
   box.innerHTML = ''; box.classList.add('has'); let g = '';
   results.forEach((r, i) => {
-    if (r.g !== g) { g = r.g; box.insertAdjacentHTML('beforeend', `<div class="g">${g === 'Apps' && i === 0 ? 'Best match' : g}</div>`); }
+    if (r.g !== g) { g = r.g; box.insertAdjacentHTML('beforeend', `<div class="g">${L.esc(i === 0 && g === tr('search.g_apps', 'Apps') ? tr('search.best_match', 'Best match') : g)}</div>`); }
     const d = document.createElement('div'); d.className = 'ai' + (i === sel ? ' sel' : '');
-    if (r.calc !== undefined) { d.classList.add('calc'); d.innerHTML = `= ${r.calc}<span class="sub">Enter to copy</span>`; }
+    if (r.calc !== undefined) { d.classList.add('calc'); d.innerHTML = `= ${r.calc}<span class="sub">${L.esc(tr('search.enter_copy', 'Enter to copy'))}</span>`; }
     else d.innerHTML = (r.img ? `<img src="${r.img}" onerror="Lumina.imgFail(this,'img/app-generic.svg')">` : `<span class="gl">${I(r.gl)}</span>`) + `<span>${L.esc(r.name)}</span><span class="sub">${L.esc(r.sub || '')}</span>`;
     d.onmouseenter = () => { sel = i; box.querySelectorAll('.ai').forEach((x, j) => x.classList.toggle('sel', j === i)); };
     d.onclick = () => r.act(d);
@@ -436,21 +440,22 @@ $('sq2').oninput = ds2; $('sq2').onkeydown = (e) => keyNav(e, $('sres2'));
 // ---------- command palette
 let cmdResults = [], cmdSel = 0;
 function commandItems() {
+  const A = tr('cmd.g_actions', 'Actions');
   const items = [
-    { g: 'Actions', name: 'Open Start menu', gl: 'apps', sub: 'Super', act: () => open('start') },
-    { g: 'Actions', name: 'Open Control Centre', gl: 'sliders', sub: 'Super + A', act: () => open('cc') },
-    { g: 'Actions', name: 'Show notifications', gl: 'bell', sub: 'Super + N', act: () => open('notifications') },
-    { g: 'Actions', name: 'Lock screen', gl: 'lock', sub: 'Super + L', act: () => realLock() },
-    { g: 'Actions', name: 'Task view', gl: 'taskview', sub: 'Super + Tab', act: () => open('taskview') },
-    { g: 'Actions', name: 'Snip a region', gl: 'scissors', sub: 'Print', act: () => { close(); L.post('/api/snip', { mode: 'region', delay: .4 }); } },
-    { g: 'Actions', name: 'Open Terminal', gl: 'terminal', sub: 'Ctrl + Alt + T', act: () => { close(); L.post('/api/terminal', { mode: 'standard' }); } },
-    { g: 'Actions', name: 'Restart LuminaOS', gl: 'restart', act: () => powerAction('reboot') },
-    { g: 'Actions', name: 'Hibernate', gl: 'hibernate', act: () => powerAction('hibernate') },
-    { g: 'Actions', name: 'Shut down', gl: 'power', act: () => powerAction('shutdown') },
+    { g: A, name: tr('cmd.open_start', 'Open Start menu'), gl: 'apps', sub: 'Super', act: () => open('start') },
+    { g: A, name: tr('cmd.open_cc', 'Open Control Centre'), gl: 'sliders', sub: 'Super + A', act: () => open('cc') },
+    { g: A, name: tr('cmd.show_notifications', 'Show notifications'), gl: 'bell', sub: 'Super + N', act: () => open('notifications') },
+    { g: A, name: tr('cmd.lock_screen', 'Lock screen'), gl: 'lock', sub: 'Super + L', act: () => realLock() },
+    { g: A, name: tr('taskview', 'Task view'), gl: 'taskview', sub: 'Super + Tab', act: () => open('taskview') },
+    { g: A, name: tr('cmd.snip', 'Snip a region'), gl: 'scissors', sub: 'Print', act: () => { close(); L.post('/api/snip', { mode: 'region', delay: .4 }); } },
+    { g: A, name: tr('cmd.open_terminal', 'Open Terminal'), gl: 'terminal', sub: 'Ctrl + Alt + T', act: () => { close(); L.post('/api/terminal', { mode: 'standard' }); } },
+    { g: A, name: tr('cmd.restart', 'Restart LuminaOS'), gl: 'restart', act: () => powerAction('reboot') },
+    { g: A, name: tr('cmd.hibernate', 'Hibernate'), gl: 'hibernate', act: () => powerAction('hibernate') },
+    { g: A, name: tr('shutdown', 'Shut down'), gl: 'power', act: () => powerAction('shutdown') },
   ];
-  SETTINGS_PAGES.forEach(s => items.push({ g: 'Settings', name: s[0], gl: s[2], sub: 'Open setting',
+  SETTINGS_PAGES.forEach(s => items.push({ g: tr('settings', 'Settings'), name: spLabel(s), gl: s[2], sub: tr('cmd.open_setting', 'Open setting'),
     act: () => { close(); if (s[1] === 'setup') L.app('setup'); else L.app('settings', [s[1]]); } }));
-  apps.forEach(a => items.push({ g: 'Apps', name: a.name, img: L.appIcon(a), sub: a.generic || a.comment,
+  apps.forEach(a => items.push({ g: tr('search.g_apps', 'Apps'), name: L.appName(a), img: L.appIcon(a), sub: a.generic || a.comment,
     act: () => launch(a.id) }));
   return items;
 }
@@ -458,7 +463,7 @@ function renderCommands(q) {
   const ql = q.trim().toLowerCase(), box = $('cres');
   cmdResults = commandItems().filter(c => !ql || c.name.toLowerCase().includes(ql) || (c.sub || '').toLowerCase().includes(ql)).slice(0, 24);
   cmdSel = 0; box.innerHTML = ''; box.classList.add('has');
-  if (!cmdResults.length) { box.innerHTML = '<div class="empty">No commands found</div>'; return; }
+  if (!cmdResults.length) { box.innerHTML = `<div class="empty">${L.esc(tr('cmd.no_commands', 'No commands found'))}</div>`; return; }
   let group = '';
   cmdResults.forEach((c, i) => {
     if (c.g !== group) { group = c.g; box.insertAdjacentHTML('beforeend', `<div class="g">${group}</div>`); }
@@ -489,11 +494,11 @@ function holdSlider(el, set) {
 }
 function ccSettings() {
   const s = L.settings;
-  $('t-dark').classList.toggle('on', s.theme !== 'light'); $('t-dark-s').textContent = s.theme !== 'light' ? 'On' : 'Off';
-  $('t-focus').classList.toggle('on', !!s.focus); $('t-focus-s').textContent = s.focus ? 'On' : 'Off';
+  $('t-dark').classList.toggle('on', s.theme !== 'light'); $('t-dark-s').textContent = s.theme !== 'light' ? tr('overlay.on', 'On') : tr('overlay.off', 'Off');
+  $('t-focus').classList.toggle('on', !!s.focus); $('t-focus-s').textContent = s.focus ? tr('overlay.on', 'On') : tr('overlay.off', 'Off');
   if (!brHeld && document.activeElement !== $('br')) setSlider('br', 'brf', s.brightness || 100, 30);
   $('nl').style.color = s.nightLight ? 'var(--accent)' : '';
-  $('desks').innerHTML = Array.from({ length: Math.max(1, Math.min(ws.count, 6)) }, (_, i) => `<i class="dchip${i === ws.active ? ' on' : ''}" data-n="${i}" tabindex="0" role="button" aria-label="Desktop ${i + 1}">${i + 1}</i>`).join('');
+  $('desks').innerHTML = Array.from({ length: Math.max(1, Math.min(ws.count, 6)) }, (_, i) => `<i class="dchip${i === ws.active ? ' on' : ''}" data-n="${i}" tabindex="0" role="button" aria-label="${L.esc(tr('cc.desktop_n', 'Desktop {n}', { n: i + 1 }))}">${i + 1}</i>`).join('');
 }
 function withTimeout(p, ms) {
   return Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
@@ -506,24 +511,24 @@ function renderCC() {
   withTimeout(L.get('/api/audio'), 1500).then(a => {
     if (!a) throw new Error('empty');
     audio = a; setAudio(audio);
-  }).catch(() => { $('volv').textContent = 'Unavailable'; $('voli').innerHTML = I('volumex'); });
+  }).catch(() => { $('volv').textContent = tr('cc.unavailable', 'Unavailable'); $('voli').innerHTML = I('volumex'); });
   withTimeout(L.get('/api/net'), 1500).then(netv => {
     if (!netv) throw new Error('empty');
     net = netv; const p = net.primary;
     $('t-net').classList.toggle('on', !!p && net.enabled);
     $('t-net').querySelector('.tc').innerHTML = I(p && p.type === 'wifi' ? 'wifi' : p ? 'ethernet' : 'globe');
-    $('t-net-s').textContent = !net.available ? 'Not available' : !net.enabled ? 'Off' : p ? (p.type === 'wifi' ? p.connection : 'Ethernet') : 'Disconnected';
-  }).catch(() => { $('t-net').classList.remove('on'); $('t-net-s').textContent = 'Unavailable'; });
+    $('t-net-s').textContent = !net.available ? tr('overlay.not_available', 'Not available') : !net.enabled ? tr('overlay.off', 'Off') : p ? (p.type === 'wifi' ? p.connection : tr('cc.ethernet', 'Ethernet')) : tr('cc.disconnected', 'Disconnected');
+  }).catch(() => { $('t-net').classList.remove('on'); $('t-net-s').textContent = tr('cc.unavailable', 'Unavailable'); });
   withTimeout(L.get('/api/bt'), 1500).then(br => {
     if (!br) throw new Error('empty');
-    $('t-bt').classList.toggle('na', !br.available); $('t-bt-s').textContent = br.available ? 'On' : 'Not available';
-  }).catch(() => { $('t-bt').classList.add('na'); $('t-bt-s').textContent = 'Unavailable'; });
+    $('t-bt').classList.toggle('na', !br.available); $('t-bt-s').textContent = br.available ? tr('overlay.on', 'On') : tr('overlay.not_available', 'Not available');
+  }).catch(() => { $('t-bt').classList.add('na'); $('t-bt-s').textContent = tr('cc.unavailable', 'Unavailable'); });
 }
 function setSlider(id, fill, v, min) { $(id).value = v; $(fill).style.setProperty('--v', ((v - (min || 0)) / (100 - (min || 0))).toFixed(3)); }
 function setAudio(a) {
   if (!a) return;
   if (!volHeld && document.activeElement !== $('vol')) setSlider('vol', 'volf', a.muted ? 0 : a.volume);
-  $('volv').textContent = a.available ? (a.muted ? 'Muted' : a.volume + '%') : 'No output device';
+  $('volv').textContent = a.available ? (a.muted ? tr('cc.muted', 'Muted') : a.volume + '%') : tr('cc.no_output', 'No output device');
   $('voli').innerHTML = I(a.muted || !a.volume ? 'volumex' : 'volume');
 }
 holdSlider($('vol'), v => { volHeld = v; });
@@ -550,7 +555,7 @@ async function renderSpacesQuick() {
   box.innerHTML = (st.spaces || []).slice(0, 7).map(s => `<i data-space="${L.esc(s.id)}" class="dchip${st.active === s.id ? ' on' : ''}" title="${L.esc(s.name)}" tabindex="0" role="button" aria-label="${L.esc(s.name || s.id)}">${L.esc((s.name || s.id).slice(0, 2))}</i>`).join('');
   box.querySelectorAll('[data-space]').forEach(el => el.onclick = async () => {
     const r = await L.post('/api/spaces/activate', { id: el.dataset.space });
-    if (r.ok) { await L.setSettings(r.settingsPatch || {}); L.notify('Space', el.dataset.space, 'layout', 'LuminaOS'); renderSpacesQuick(); }
+    if (r.ok) { await L.setSettings(r.settingsPatch || {}); L.notify(tr('overlay.space', 'Space'), el.dataset.space, 'layout', 'LuminaOS'); renderSpacesQuick(); }
   });
 }
 // renderSpacesQuick() runs when the Control Centre opens (renderCC).
@@ -570,7 +575,7 @@ async function renderNotifs() {
   const acts = $('nhead-acts');
   if (!Array.isArray(list)) {
     if (acts) acts.style.display = 'none';
-    box.innerHTML = `<div class="empty" style="margin:auto">${I('bell', 'ic')}<br>Could not load notifications</div>`;
+    box.innerHTML = `<div class="empty" style="margin:auto">${I('bell', 'ic')}<br>${L.esc(tr('notif.load_failed', 'Could not load notifications'))}</div>`;
     return;
   }
   if (acts) acts.style.display = list.length ? 'flex' : 'none';
@@ -578,13 +583,13 @@ async function renderNotifs() {
   // new positions instead of jumping when one is dismissed.
   const prev = new Map([...box.children].map(el => [el.dataset.id, el.getBoundingClientRect()]));
   box.innerHTML = '';
-  if (!list.length) box.innerHTML = `<div class="empty" style="margin:auto">${I('bell', 'ic')}<br>No new notifications</div>`;
+  if (!list.length) box.innerHTML = `<div class="empty" style="margin:auto">${I('bell', 'ic')}<br>${L.esc(tr('notif.empty', 'No new notifications'))}</div>`;
   list.forEach((n, i) => {
     const d = document.createElement('div'); d.className = 'nitem' + (n.silent ? ' silent' : ''); d.dataset.id = String(n.id); d.style.animationDelay = Math.min(i, 6) * 18 + 'ms';
     d.setAttribute('role', 'group');
     const actions = (n.actions || []).slice(0, 3).map((a, j) => `<button class="btn small" data-a="${j}">${L.esc(a.label || a)}</button>`).join('');
     d.innerHTML = `<img src="${nIcon(n)}" onerror="Lumina.imgFail(this,'img/apps/logo.svg')"><div style="flex:1;min-width:0"><div class="a"><span>${L.esc(n.app)}</span><span>${L.rel(n.time)}</span></div>
-      <b>${L.esc(n.title)}</b>${n.body ? `<p>${L.esc(n.body)}</p>` : ''}${actions ? `<div class="acts">${actions}</div>` : ''}</div><button class="x" type="button" aria-label="Dismiss notification">${I('x')}</button>`;
+      <b>${L.esc(n.title)}</b>${n.body ? `<p>${L.esc(n.body)}</p>` : ''}${actions ? `<div class="acts">${actions}</div>` : ''}</div><button class="x" type="button" aria-label="${L.esc(tr('notif.dismiss', 'Dismiss notification'))}">${I('x')}</button>`;
     const dismiss = () => { d.classList.add('gone'); setTimeout(() => L.post('/api/notifications/clear', { id: n.id }), 250); };
     d.querySelector('.x').onclick = (e) => { e.stopPropagation(); dismiss(); };
     d.querySelectorAll('[data-a]').forEach(btn => btn.onclick = e => {
@@ -640,8 +645,8 @@ $('nclear').onclick = () => { document.querySelectorAll('.nitem').forEach((d, i)
 $('nsnooze').onclick = async () => {
   const b = $('nsnooze');
   await L.post('/api/notifications/snooze', { minutes: 15 }).catch(() => ({}));
-  b.textContent = 'Snoozed 15 min';
-  clearTimeout(b._t); b._t = setTimeout(() => { b.textContent = 'Snooze'; }, 1800);
+  b.textContent = tr('notif.snoozed', 'Snoozed 15 min');
+  clearTimeout(b._t); b._t = setTimeout(() => { b.textContent = tr('overlay.snooze', 'Snooze'); }, 1800);
 };
 
 // ---------- Activity Centre (shared Operation Manager, Master Plan section 25)
@@ -660,17 +665,17 @@ async function renderActivity() {
   const r = await L.get('/api/ops', { limit: 40 });
   const ops = (r && r.operations) || [];
   const box = $('actlist');
-  if (!ops.length) { box.innerHTML = '<div class="empty" style="margin:auto">No active or recent operations</div>'; return; }
+  if (!ops.length) { box.innerHTML = `<div class="empty" style="margin:auto">${L.esc(tr('act.empty', 'No active or recent operations'))}</div>`; return; }
   box.innerHTML = ops.map(op => {
     const pct = (op.indeterminate || op.progress == null) ? null : Math.round(op.progress);
     const pill = op.status === 'completed' ? 'ok' : (op.status === 'failed' ? 'no' : 'warn');
     const err = op.error ? `<div class="muted" style="font-size:11px">${L.esc(op.error)}${op.preserved ? ' — ' + L.esc(op.preserved) : ''}</div>` : '';
-    const cancel = op.canCancel ? `<button class="btn small" data-cancel="${L.esc(op.id)}" title="${L.esc(op.cancelScope || '')}">Cancel</button>` : '';
+    const cancel = op.canCancel ? `<button class="btn small" data-cancel="${L.esc(op.id)}" title="${L.esc(op.cancelScope || '')}">${L.esc(tr('cancel', 'Cancel'))}</button>` : '';
     const retry = (op.recovery && op.recovery.action === 'retry' && op.status !== 'completed')
-      ? `<button class="btn small" data-retry="${L.esc(op.id)}">${L.esc(op.recovery.label || 'Retry')}</button>` : '';
-    return `<div class="op"><div class="top"><b>${L.esc(op.title)}</b><span class="pill ${pill}">${L.esc(op.status)}</span></div>
+      ? `<button class="btn small" data-retry="${L.esc(op.id)}">${L.esc(op.recovery.label || tr('retry', 'Retry'))}</button>` : '';
+    return `<div class="op"><div class="top"><b>${L.esc(op.title)}</b><span class="pill ${pill}">${L.esc(tr('act.status.' + op.status, op.status))}</span></div>
       <div class="op-bar ${pct == null ? 'indet' : ''}"><i ${pct != null ? 'style="--p:' + (pct / 100) + '"' : ''}></i></div>
-      <div class="muted" style="font-size:11px">${pct == null ? 'Preparing…' : pct + '%'}${op.etaSeconds != null ? ' · about ' + op.etaSeconds + ' s left' : ''}</div>
+      <div class="muted" style="font-size:11px">${pct == null ? L.esc(tr('act.preparing', 'Preparing…')) : pct + '%'}${op.etaSeconds != null ? L.esc(tr('act.eta', ' · about {n} s left', { n: op.etaSeconds })) : ''}</div>
       ${err}${cancel || retry ? `<div class="acts">${cancel}${retry}</div>` : ''}</div>`;
   }).join('');
   box.querySelectorAll('[data-cancel]').forEach(b => b.onclick = () => L.post('/api/ops/cancel', { id: b.dataset.cancel }));
@@ -679,7 +684,7 @@ async function renderActivity() {
 async function updateActBadge() {
   const r = await L.get('/api/ops/summary').catch(() => ({}));
   const badge = $('act-badge');
-  if (r && r.active) { badge.textContent = r.active + ' active'; badge.style.display = ''; }
+  if (r && r.active) { badge.textContent = tr('act.active_n', '{n} active', { n: r.active }); badge.style.display = ''; }
   else badge.style.display = 'none';
 }
 let actTimer = null;
@@ -696,8 +701,8 @@ function renderCal(dir) {
   const loc = L.locale();
   $('cbig').textContent = now.toLocaleDateString(loc, { weekday: 'long', day: 'numeric', month: 'long' });
   $('cmonth').textContent = d.toLocaleDateString(loc, { month: 'long', year: 'numeric' });
-  const start = (d.getDay() + 6) % 7; const days = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); const prevDays = new Date(d.getFullYear(), d.getMonth(), 0).getDate();
-  let h = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map(x => `<span class="h">${x}</span>`).join('');
+  const start = (d.getDay() - L.weekStart() + 7) % 7; const days = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); const prevDays = new Date(d.getFullYear(), d.getMonth(), 0).getDate();
+  let h = L.weekdays('short').map(x => `<span class="h">${L.esc(x)}</span>`).join('');
   /* Only as many weeks as the month actually needs.  A fixed 42 cells always
      added a sixth row that the panel has no room for, so the last week was
      clipped at the bottom edge. */
@@ -722,11 +727,11 @@ function renderLaunchpad(q) {
   g.style.setProperty('--cols', cols);
   const ql = q.toLowerCase();
   const list = apps.filter(a => !ql || a.name.toLowerCase().includes(ql));
-  if (!list.length) { g.innerHTML = '<div class="empty" style="grid-column:1/-1">No apps found</div>'; return; }
+  if (!list.length) { g.innerHTML = `<div class="empty" style="grid-column:1/-1">${L.esc(tr('start.no_apps', 'No apps found'))}</div>`; return; }
   list.forEach((a, i) => {
     const d = document.createElement('div'); d.className = 'lpi';
     d.style.animationDelay = (q ? 0 : Math.min(i, 24) * 16) + 'ms';
-    d.innerHTML = `<img src="${L.appIcon(a)}" onerror="Lumina.imgFail(this,'img/app-generic.svg')"><span>${L.esc(a.name)}</span>`;
+    d.innerHTML = `<img src="${L.appIcon(a)}" onerror="Lumina.imgFail(this,'img/app-generic.svg')"><span>${L.esc(L.appName(a))}</span>`;
     d.onclick = () => { if (d.classList.contains('launch')) return; d.classList.add('launch'); setTimeout(() => launch(a.id, d), 160); };
     d.oncontextmenu = (e) => { e.preventDefault(); appCtx(e, a); };
     g.appendChild(d);
@@ -742,11 +747,11 @@ async function renderTaskview() {
   const cur = wl.filter(x => x.workspace === w.active || x.workspace < 0);
   const box = $('tvwins');
   const prev = new Map([...box.querySelectorAll('.tw')].map(el => [el.dataset.xid, el.getBoundingClientRect()]));
-  box.innerHTML = cur.length ? '' : '<div class="tvempty">No open windows on this desktop</div>';
+  box.innerHTML = cur.length ? '' : `<div class="tvempty">${L.esc(tr('tv.empty', 'No open windows on this desktop'))}</div>`;
   cur.forEach((x, i) => {
     const d = document.createElement('div'); d.className = 'tw'; d.dataset.xid = String(x.xid); d.style.animationDelay = i * 40 + 'ms';
     const icon = x.appId ? L.appIcon(byId[x.appId] || x.appId) : x.icon;
-    d.innerHTML = `<div class="h"><img src="${icon}" onerror="Lumina.imgFail(this,'img/app-generic.svg')"><span>${L.esc(x.title)}</span><button class="x" type="button" aria-label="Close window">${I('x')}</button></div>
+    d.innerHTML = `<div class="h"><img src="${icon}" onerror="Lumina.imgFail(this,'img/app-generic.svg')"><span>${L.esc(x.title)}</span><button class="x" type="button" aria-label="${L.esc(tr('tv.close_window', 'Close window'))}">${I('x')}</button></div>
       <div class="th">${x.minimized ? `<img class="big" src="${icon}">` : `<img class="shot" src="${L.tokenUrl('/api/winthumb?xid=' + x.xid + '&w=520&t=' + tvToken)}" onerror="this.className='big';this.src='${L.esc(icon)}'">`}</div>`;
     d.onclick = (e) => { if (e.target.closest('.x')) return; close(); L.post('/api/window', { xid: x.xid, action: 'activate' }); };
     d.querySelector('.x').onclick = (e) => { e.stopPropagation(); L.post('/api/window', { xid: x.xid, action: 'close' }); d.classList.add('out'); setTimeout(() => d.remove(), 220); };
@@ -764,7 +769,7 @@ async function renderTaskview() {
   for (let i = 0; i < Math.min(w.count, 6); i++) {
     const c = wl.filter(x => x.workspace === i).length;
     const d = document.createElement('div'); d.className = 'tvd' + (i === w.active ? ' on' : ''); d.style.animationDelay = i * 40 + 'ms';
-    d.innerHTML = `<div class="p">${c ? `<em>${c} window${c > 1 ? 's' : ''}</em>` : ''}</div>Desktop ${i + 1}`;
+    d.innerHTML = `<div class="p">${c ? `<em>${L.esc(tr('tv.window_count', '{n} windows', { n: c }))}</em>` : ''}</div>${L.esc(tr('cc.desktop_n', 'Desktop {n}', { n: i + 1 }))}`;
     d.onclick = () => { L.post('/api/workspace', { n: i }); setTimeout(renderTaskview, 250); };
     dk.appendChild(d);
   }
@@ -774,11 +779,11 @@ async function renderTaskview() {
 async function powerAction(a) {
   if (a === 'lock') { close(); return realLock(); }
   if (a === 'reboot' || a === 'shutdown' || a === 'logout') {
-    const label = { reboot: 'Restart', shutdown: 'Shut down', logout: 'Sign out' }[a];
+    const label = { reboot: tr('restart', 'Restart'), shutdown: tr('shutdown', 'Shut down'), logout: tr('sign_out', 'Sign out') }[a];
     const ok = await L.dialog({
-      title: label + ' LuminaOS?',
-      text: a === 'logout' ? 'Close all apps and sign out of this session.' : 'Any unsaved work in open apps will be lost.',
-      buttons: [label, 'Cancel'], parent: document.body,
+      title: tr('power.confirm_title', '{action} LuminaOS?', { action: label }),
+      text: a === 'logout' ? tr('power.logout_text', 'Close all apps and sign out of this session.') : tr('power.lost_text', 'Any unsaved work in open apps will be lost.'),
+      buttons: [label, tr('cancel', 'Cancel')], parent: document.body,
     });
     if (!ok) return;
   }
@@ -816,6 +821,15 @@ L.on('geom', () => {
   if (k === lastGeomKey) return;
   lastGeomKey = k; glassPos();
 });
+L.on('i18n', () => {
+  paintStatic(); renderSpacesQuick();
+  if (mode === 'start') renderStart();
+  else if (mode === 'cc') renderCC();
+  else if (mode === 'notifications') { renderCal(); if (activityOpen) renderActivity(); else renderNotifs(); }
+  else if (mode === 'command') renderCommands($('cq').value);
+  else if (mode === 'launchpad') renderLaunchpad($('lpq').value);
+  else if (mode === 'taskview') renderTaskview();
+});
 addEventListener('resize', () => { glassPos(); if (mode && POPUPS.includes(mode)) inputRegion(); });
 async function loadApps() { apps = await L.get('/api/apps'); byId = {}; apps.forEach(a => byId[a.id] = a); }
 /* Re-render whichever surface is open once the app list arrives: opening
@@ -832,10 +846,10 @@ async function realLock() {
   try {
     const r = await L.post('/api/power', { action: 'lock' });
     if (!r || !r.ok) {
-      L.notify('Could not lock the screen', (r && r.error) || 'No trusted session locker is available.', 'lock', 'LuminaOS');
+      L.notify(tr('power.lock_failed', 'Could not lock the screen'), (r && r.error) || tr('power.no_locker', 'No trusted session locker is available.'), 'lock', 'LuminaOS');
     }
   } catch (e) {
-    L.notify('Could not lock the screen', 'The session locker did not respond.', 'lock', 'LuminaOS');
+    L.notify(tr('power.lock_failed', 'Could not lock the screen'), tr('power.locker_no_response', 'The session locker did not respond.'), 'lock', 'LuminaOS');
   }
 }
 L.init().then(async () => {

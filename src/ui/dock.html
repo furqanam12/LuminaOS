@@ -98,15 +98,16 @@
 <script src="js/lumina.js"></script>
 <script>
 const L = Lumina, $ = (s) => document.getElementById(s);
+const tr = (k, en, vars) => L.tr(k, en, vars);
 let apps = [], appsById = {}, windows = [], launching = {}, overlayMode = null, nCount = 0;
 $('bell').insertAdjacentHTML('afterbegin', L.icon('bell'));
 
 function sysItems() {
   return [
-    { key: 'start', sys: true, name: 'Start', html: '<div class="ic logo"><img src="img/apps/logo.svg"></div>', click: () => L.ui('start') },
-    { key: 'search', sys: true, name: 'Search', html: `<div class="ic">${L.icon('search')}</div>`, click: () => L.ui('search') },
-    { key: 'taskview', sys: true, name: 'Task view', html: `<div class="ic">${L.icon('taskview')}</div>`, click: () => L.ui('taskview') },
-    { key: 'launchpad', sys: true, name: 'Launchpad', html: `<div class="ic">${L.icon('apps')}</div>`, click: () => L.ui('launchpad') },
+    { key: 'start', sys: true, name: tr('start', 'Start'), html: '<div class="ic logo"><img src="img/apps/logo.svg"></div>', click: () => L.ui('start') },
+    { key: 'search', sys: true, name: tr('search', 'Search'), html: `<div class="ic">${L.icon('search')}</div>`, click: () => L.ui('search') },
+    { key: 'taskview', sys: true, name: tr('taskview', 'Task view'), html: `<div class="ic">${L.icon('taskview')}</div>`, click: () => L.ui('taskview') },
+    { key: 'launchpad', sys: true, name: tr('dock.launchpad', 'Launchpad'), html: `<div class="ic">${L.icon('apps')}</div>`, click: () => L.ui('launchpad') },
   ];
 }
 function winsFor(id) { return windows.filter(w => w.appId === id); }
@@ -133,7 +134,7 @@ function build() {
     else items.push({ key: id, app: appsById[id] || { id, name: id } });
   });
   items.push({ key: 'sep2', sep: true });
-  items.push({ key: 'trash', sys: false, name: 'Trash', html: '<div class="ic"><img src="img/apps/trash.svg"></div>', click: () => L.app('files', ['trash:']) });
+  items.push({ key: 'trash', sys: false, name: tr('common.trash', 'Trash'), html: '<div class="ic"><img src="img/apps/trash.svg"></div>', click: () => L.app('files', ['trash:']) });
 
   const dock = $('dock');
   const existing = {}; [...dock.children].forEach(c => existing[c.dataset.key] = c);
@@ -147,7 +148,7 @@ function build() {
       if (it.sep) el.className = 'sep';
       else {
         el.className = 'it' + (it.sys ? ' sys' : '');
-        const name = it.name || (it.app && it.app.name) || '';
+        const name = it.name || (it.app ? L.appName(it.app) : '') || '';
         const img = it.app ? `<div class="ic"><img src="${L.appIcon(it.app)}" onerror="Lumina.imgFail(this,'img/app-generic.svg')"></div>`
                   : it.xwin ? `<div class="ic"><img src="/api/winicon?xid=${it.xwin.xid}" onerror="Lumina.imgFail(this,'img/app-generic.svg')"></div>` : it.html;
         el.innerHTML = img + `<div class="dot"></div><div class="tip">${L.esc(name)}</div>`;
@@ -162,6 +163,12 @@ function build() {
       }
     }
     keep.add(it.key);
+    if (!it.sys && !it.sep) {
+      const nm = it.name || (it.app ? L.appName(it.app) : '') || '';
+      const tip = el.querySelector('.tip');
+      if (tip && tip.textContent !== nm) tip.textContent = nm;
+      if (nm && el.getAttribute('aria-label') !== nm) el.setAttribute('aria-label', nm);
+    }
     if (prev) { if (prev.nextSibling !== el) prev.after(el); } else if (dock.firstChild !== el) dock.prepend(el);
     prev = el;
     if (!it.sys && !it.sep) {
@@ -249,21 +256,21 @@ function ctx(e, it) {
   const pinned = L.settings.pinned || [];
   const items = [];
   if (it.sys) {
-    items.push({ label: 'Settings', icon: 'gear', action: () => L.app('settings', ['personalisation']) });
-    items.push({ label: 'Task Manager', icon: 'activity', action: () => L.app('taskmgr') });
-    items.push({ label: 'File Explorer', icon: 'folder', action: () => L.app('files') });
-    items.push('-', { label: 'Lock', icon: 'lock', action: () => L.post('/api/power', { action: 'lock' }).then(r => { if (!r || !r.ok) L.notify('Could not lock the screen', (r && r.error) || 'No trusted session locker is available.', 'lock', 'LuminaOS'); }) }, { label: 'Power options', icon: 'power', action: () => L.ui('power') });
+    items.push({ label: tr('settings', 'Settings'), icon: 'gear', action: () => L.app('settings', ['personalisation']) });
+    items.push({ label: tr('common.task_manager', 'Task Manager'), icon: 'activity', action: () => L.app('taskmgr') });
+    items.push({ label: tr('common.file_explorer', 'File Explorer'), icon: 'folder', action: () => L.app('files') });
+    items.push('-', { label: tr('lock', 'Lock'), icon: 'lock', action: () => L.post('/api/power', { action: 'lock' }).then(r => { if (!r || !r.ok) L.notify(tr('power.lock_failed', 'Could not lock the screen'), (r && r.error) || tr('power.no_locker', 'No trusted session locker is available.'), 'lock', 'LuminaOS'); }) }, { label: tr('common.power_options', 'Power options'), icon: 'power', action: () => L.ui('power') });
   } else if (it.key === 'trash') {
-    items.push({ label: 'Open', icon: 'external', action: () => L.app('files', ['trash:']) });
-    items.push({ label: 'Empty Trash', icon: 'trash', danger: true, action: () => L.post('/api/fs/emptytrash') });
+    items.push({ label: tr('open', 'Open'), icon: 'external', action: () => L.app('files', ['trash:']) });
+    items.push({ label: tr('common.empty_trash', 'Empty Trash'), icon: 'trash', danger: true, action: () => L.post('/api/fs/emptytrash') });
   } else {
     ws.forEach(w => items.push({ label: w.title.slice(0, 44), icon: 'window', action: () => L.post('/api/window', { xid: w.xid, action: 'activate' }) }));
     if (ws.length) items.push('-');
-    if (it.app) items.push({ label: ws.length ? 'New window' : 'Open', icon: 'plus', action: () => launch(it.key) });
+    if (it.app) items.push({ label: ws.length ? tr('common.new_window', 'New window') : tr('open', 'Open'), icon: 'plus', action: () => launch(it.key) });
     if (it.app) items.push(pinned.includes(it.key)
-      ? { label: 'Unpin from dock', icon: 'pinned', action: () => L.setSettings({ pinned: pinned.filter(x => x !== it.key) }).then(build) }
-      : { label: 'Pin to dock', icon: 'pinned', action: () => L.setSettings({ pinned: [...pinned, it.key] }).then(build) });
-    if (ws.length) items.push({ label: ws.length > 1 ? 'Close all windows' : 'Close window', icon: 'x', danger: true,
+      ? { label: tr('dock.unpin', 'Unpin from dock'), icon: 'pinned', action: () => L.setSettings({ pinned: pinned.filter(x => x !== it.key) }).then(build) }
+      : { label: tr('dock.pin', 'Pin to dock'), icon: 'pinned', action: () => L.setSettings({ pinned: [...pinned, it.key] }).then(build) });
+    if (ws.length) items.push({ label: ws.length > 1 ? tr('common.close_all_windows', 'Close all windows') : tr('common.close_window', 'Close window'), icon: 'x', danger: true,
       action: () => ws.forEach(w => L.post('/api/window', { xid: w.xid, action: 'close' })) });
   }
   const r = e.currentTarget.getBoundingClientRect();
@@ -383,6 +390,7 @@ L.on('windows', ws => { windows = ws || []; build(); });
 L.on('apps-changed', () => setTimeout(loadApps, 500));
 L.on('launching', d => { /* app started from elsewhere */ });
 L.on('settings', s => { applySize(); if (!magnifyEnabled()) resetMagnify(); build(); });
+L.on('i18n', () => build());
 L.on('notification', d => { if (!d.silent) { $('bell').classList.remove('ring'); void $('bell').offsetWidth; $('bell').classList.add('ring'); } loadNotifs(); });
 L.on('notifications-changed', loadNotifs);
 // The shell lifts its boot curtain, then asks the dock to rise into place.
