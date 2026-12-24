@@ -2,307 +2,560 @@
 """Host window for LuminaOS built-in web apps.
 
 Usage: lumina-app <app-id> [args...]
+       lumina-app --zygote
+       lumina-app --no-zygote <app-id> [args...]
 Frameless, translucent window with a client-side title bar drawn in HTML
 (Windows 11 style caption buttons + snap layouts, macOS-like shadows,
 HarmonyOS-like rounded corners and spring animations).
+
+Cold starts used to pay the Python + gi + WebKit2 import (~0.7-1.2 s) before
+a window could exist.  The zygote imports those modules once per session and
+forks a child per launch, so every app window starts from an already warmed
+interpreter.  If no zygote is running the client starts one on demand and
+falls back to a direct launch if that fails.
 """
-import os, sys, json, urllib.parse, urllib.request, signal
+import os, sys, re, json, time, socket, traceback, signal
 
-import gi
-gi.require_version("Gtk", "3.0")
-gi.require_version("Gdk", "3.0")
-gi.require_version("WebKit2", "4.1")
-from gi.repository import Gtk, Gdk, GLib, Gio, WebKit2
-import cairo
-
-PORT = int(os.environ.get("LUMINA_PORT", "7700"))
-BASE = "http://127.0.0.1:%d/ui/apps/" % PORT
 M = 16  # shadow margin (px) drawn by the page around the window
-
-SIZES = {
-    "files": (1000, 640), "settings": (1080, 700), "taskmgr": (980, 660), "notepad": (820, 580),
-    "calculator": (340, 520), "snip": (580, 200), "store": (1120, 720), "welcome": (860, 580),
-    "about": (520, 620), "photos": (980, 680), "setup": (860, 640), "compat": (780, 620), "check": (900, 640),
-    "security": (960, 680), "maintenance": (940, 660), "ai-assistant": (1040, 720),
-    "rescue": (980, 700), "updates": (1000, 700), "performance": (900, 720),
-}
-SINGLE = {"settings", "taskmgr", "store", "welcome", "about", "calculator", "snip", "setup", "compat", "check",
-          "security", "maintenance", "ai-assistant", "rescue", "updates"}
-TITLES = {
-    "files": "File Explorer", "settings": "Settings", "taskmgr": "Task Manager", "notepad": "Notepad",
-    "calculator": "Calculator", "snip": "Snipping Tool", "store": "Lumina Store", "welcome": "Welcome to LuminaOS",
-    "about": "About LuminaOS", "photos": "Photos", "setup": "LuminaOS Setup", "compat": "Compatibility Wizard",
-    "check": "System Check", "security": "Security Centre", "maintenance": "Maintenance & Recovery",
-    "ai-assistant": "AI Assistant", "rescue": "Lumina Rescue", "updates": "Update Centre",
-}
-
-EDGES = {
-    "n": Gdk.WindowEdge.NORTH, "s": Gdk.WindowEdge.SOUTH, "e": Gdk.WindowEdge.EAST, "w": Gdk.WindowEdge.WEST,
-    "ne": Gdk.WindowEdge.NORTH_EAST, "nw": Gdk.WindowEdge.NORTH_WEST,
-    "se": Gdk.WindowEdge.SOUTH_EAST, "sw": Gdk.WindowEdge.SOUTH_WEST,
-}
+ZYGOTE_IDLE = 300  # seconds without a launch before the zygote exits
 
 
-def _gpu_policy():
-    """WebKit hardware-acceleration policy, same rule as the shell.
-
-    NEVER must not be auto-selected on a GPU-less VM: with vboxvideo/llvmpipe
-    (no DRM render node) the software path left every app window with no
-    painted surface -- the window mapped, took focus and stayed transparent
-    (only the desktop showed through) until a resize forced a redraw.  WebKit
-    falls back to software rendering on its own, so keep ALWAYS and leave
-    LUMINA_GPU=never as an explicit opt-in.
-    """
-    env = os.environ.get("LUMINA_GPU", "").lower()
-    if env == "never":
-        return WebKit2.HardwareAccelerationPolicy.NEVER
-    return WebKit2.HardwareAccelerationPolicy.ALWAYS
-
-
-def pointer():
-    seat = Gdk.Display.get_default().get_default_seat()
-    _screen, x, y = seat.get_pointer().get_position()
-    return x, y
-
-
-class AppWindow(Gtk.ApplicationWindow):
-    def __init__(self, app, aid, args):
-        super().__init__(application=app)
-        self.aid = aid
-        self.set_title(TITLES.get(aid, aid.title()))
-        self.set_wmclass("lumina-" + aid, "lumina-" + aid)
-        self.set_icon_name("lumina-" + aid)
-        self.set_decorated(False)
-        self.set_app_paintable(True)
-        vis = self.get_screen().get_rgba_visual()
-        if vis:
-            self.set_visual(vis)
-        w, h = SIZES.get(aid, (900, 600))
-        mon = Gdk.Display.get_default().get_primary_monitor() or Gdk.Display.get_default().get_monitor(0)
-        wa = mon.get_workarea()
-        w, h = min(w + 2 * M, wa.width), min(h + 2 * M, wa.height)
-        self.set_default_size(w, h)
-        self.set_size_request(260, 180)
-        self.set_position(Gtk.WindowPosition.CENTER)
-        self.maximized = False
-        self.restore_geom = None
-
-        ucm = WebKit2.UserContentManager()
-        ucm.register_script_message_handler("lumina")
-        ucm.connect("script-message-received::lumina", self.on_msg)
-        self.view = WebKit2.WebView.new_with_user_content_manager(ucm)
-        st = WebKit2.Settings()
-        st.set_enable_developer_extras(bool(os.environ.get("LUMINA_DEVTOOLS")))
-        st.set_enable_write_console_messages_to_stdout(bool(os.environ.get("LUMINA_DEBUG")))
-        st.set_javascript_can_access_clipboard(True)
-        st.set_enable_smooth_scrolling(True)
-        # 1.0.1 fix #8 tuning: no WebGL in app windows, document-viewer cache
-        # model, and no file:// access (pages come from the local API server).
-        st.set_enable_webgl(False)
-        # WebKitGTK 2.46 removed set_cache_model() and 2.54 renamed
-        # set_allow_modaldialogs() -> set_allow_modal_dialogs().  Calling either
-        # unconditionally raised AttributeError inside __init__, so *every* app
-        # window (Settings, Files, Welcome ...) died before it could be shown.
-        if hasattr(st, "set_cache_model"):
-            st.set_cache_model(WebKit2.CacheModel.DOCUMENT_VIEWER)
-        st.set_allow_file_access_from_file_urls(False)
-        st.set_allow_universal_access_from_file_urls(False)
-        st.set_javascript_can_open_windows_automatically(False)
-        if hasattr(st, "set_allow_modal_dialogs"):
-            st.set_allow_modal_dialogs(False)
-        elif hasattr(st, "set_allow_modaldialogs"):  # WebKitGTK < 2.44
-            st.set_allow_modaldialogs(False)
-        if hasattr(st, "set_hardware_acceleration_policy"):
-            st.set_hardware_acceleration_policy(_gpu_policy())
-        self.view.set_settings(st)
-        self.view.set_background_color(Gdk.RGBA(0, 0, 0, 0))
-        self.view.connect("decide-policy", self.on_policy)
-        self.view.connect("context-menu", lambda v, menu, ev, hit: not os.environ.get("LUMINA_DEVTOOLS"))
-        self.add(self.view)
-        self.connect("draw", self.on_draw)
-        self.connect("window-state-event", self.on_state)
-        self.connect("delete-event", self.on_delete)
-        self.connect("size-allocate", lambda *a: self.update_shape())
-        self.closing = False
-        q = urllib.parse.urlencode({"args": json.dumps(args), "m": M})
-        self.view.load_uri(BASE + aid + ".html?" + q)
-        self.show_all()
-
-    def on_draw(self, w, cr):
-        cr.set_operator(cairo.OPERATOR_SOURCE)
-        cr.set_source_rgba(0, 0, 0, 0)
-        cr.paint()
-        return False
-
-    def on_policy(self, view, decision, kind):
-        if kind == WebKit2.PolicyDecisionType.NEW_WINDOW_ACTION:
-            uri = decision.get_navigation_action().get_request().get_uri()
-            Gio.AppInfo.launch_default_for_uri(uri, None)
-            decision.ignore()
-            return True
-        return False
-
-    def send(self, event, data=None):
-        self.view.evaluate_javascript("window.Lumina && Lumina._native(%s)" %
-                                      json.dumps({"event": event, "data": data}), -1, None, None, None, None, None)
-
-    def update_shape(self):
-        gw = self.get_window()
-        if not gw:
-            return
-        a = self.get_allocation()
-        m = 0 if self.maximized else M - 6
-        reg = cairo.Region(cairo.RectangleInt(m, m, max(1, a.width - 2 * m), max(1, a.height - 2 * m)))
-        gw.input_shape_combine_region(reg, 0, 0)
-
-    def on_state(self, w, ev):
-        st = ev.new_window_state
-        self.maximized = bool(st & Gdk.WindowState.MAXIMIZED) or bool(st & Gdk.WindowState.TILED)
-        focused = bool(st & Gdk.WindowState.FOCUSED)
-        if ev.changed_mask & Gdk.WindowState.ICONIFIED and not st & Gdk.WindowState.ICONIFIED:
-            self.send("restored")
-            self._repaint_after_restore()
-        self.send("state", {"maximized": self.maximized, "focused": focused,
-                            "minimized": bool(st & Gdk.WindowState.ICONIFIED),
-                            "fullscreen": bool(st & Gdk.WindowState.FULLSCREEN)})
-        self.update_shape()
-        return False
-
-    def _repaint_after_restore(self):
-        """Force a redraw after a minimised window is restored.
-
-        WebKitGTK on llvmpipe can leave a de-iconified window unpainted: the
-        window maps and takes focus but the web view never draws again, so the
-        window stays fully transparent (the desktop shows through) until
-        something forces a redraw.  Queue one on idle and again shortly after.
-        """
-        def nudge():
-            try:
-                self.queue_draw()
-                self.view.queue_draw()
-                gw = self.get_window()
-                if gw:
-                    gw.invalidate_rect(None, True)
-            except Exception:
-                pass
-            return False
-        GLib.idle_add(nudge)
-        GLib.timeout_add(120, nudge)
-        GLib.timeout_add(450, nudge)
-
-    def on_delete(self, *a):
-        if self.closing:
-            return False
-        self.closing = True
-        self.send("closing")
-        self.close_timer = GLib.timeout_add(1500, self.destroy)  # page calls "close-now" after its animation
-        return True
-
-    def workarea(self):
-        gw = self.get_window()
-        disp = Gdk.Display.get_default()
-        mon = disp.get_monitor_at_window(gw) if gw else disp.get_monitor(0)
-        return mon.get_workarea()
-
-    def snap(self, zone):
-        wa = self.workarea()
-        x, y, W, H = wa.x, wa.y, wa.width, wa.height
-        zones = {
-            "left": (0, 0, .5, 1), "right": (.5, 0, .5, 1), "left3": (0, 0, 1 / 3, 1), "center3": (1 / 3, 0, 1 / 3, 1),
-            "right3": (2 / 3, 0, 1 / 3, 1), "left23": (0, 0, 2 / 3, 1), "right13": (2 / 3, 0, 1 / 3, 1),
-            "tl": (0, 0, .5, .5), "tr": (.5, 0, .5, .5), "bl": (0, .5, .5, .5), "br": (.5, .5, .5, .5),
-        }
-        if zone == "max":
-            self.maximize(); return
-        z = zones.get(zone)
-        if not z:
-            return
-        if self.maximized:
-            self.unmaximize()
-        gx, gy = int(x + z[0] * W) - M, int(y + z[1] * H) - M
-        gw_, gh = int(z[2] * W) + 2 * M, int(z[3] * H) + 2 * M
-        self.move(gx, gy)
-        self.resize(gw_, gh)
-
-    def on_msg(self, ucm, res):
+def _api_port():
+    """Port of the running API server (LUMINA_PORT, else the port file)."""
+    env = os.environ.get("LUMINA_PORT", "").strip()
+    if env.isdigit():
+        return int(env)
+    candidates = [os.path.join(os.path.expanduser("~"), ".cache", "lumina", "api-port")]
+    rt = os.environ.get("XDG_RUNTIME_DIR", "")
+    if rt:
+        candidates.append(os.path.join(rt, "lumina", "api-port"))
+    for p in candidates:
         try:
-            m = json.loads(res.get_js_value().to_string())
-        except Exception:
+            with open(p, "r") as f:
+                v = f.read().strip()
+            if v.isdigit():
+                return int(v)
+        except OSError:
+            pass
+    return 7700
+
+
+def _base():
+    return "http://127.0.0.1:%d/ui/apps/" % _api_port()
+
+
+def zygote_socket():
+    rt = os.environ.get("XDG_RUNTIME_DIR", "")
+    if rt and os.path.isdir(rt):
+        d = os.path.join(rt, "lumina")
+    else:
+        d = os.path.join(os.path.expanduser("~"), ".cache", "lumina")
+    return os.path.join(d, "app-zygote.sock")
+
+
+def _valid_aid(aid):
+    return isinstance(aid, str) and bool(re.fullmatch(r"[a-z][a-z0-9-]{0,30}", aid))
+
+
+def _log_exception(aid):
+    try:
+        d = os.path.join(os.path.expanduser("~"), ".cache", "lumina")
+        os.makedirs(d, exist_ok=True)
+        with open(os.path.join(d, "app-%s.log" % aid), "a") as f:
+            f.write("--- %s\n" % time.strftime("%Y-%m-%d %H:%M:%S"))
+            traceback.print_exc(file=f)
+    except Exception:
+        pass
+
+
+def _reap():
+    while True:
+        try:
+            pid, _ = os.waitpid(-1, os.WNOHANG)
+        except (ChildProcessError, OSError):
             return
-        c = m.get("cmd")
-        t = Gtk.get_current_event_time()
-        if c == "move":
-            if self.maximized and m.get("x") is not None:
-                pass  # xfwm4 restores when dragged
-            x, y = pointer()
-            self.begin_move_drag(1, x, y, t)
-        elif c == "resize":
-            if self.maximized:
-                return
-            x, y = pointer()
-            self.begin_resize_drag(EDGES.get(m.get("edge"), Gdk.WindowEdge.SOUTH_EAST), 1, x, y, t)
-        elif c == "minimize":
-            # pin the shrink toward the bottom-right (the dock end), macOS genie-style
-            self.set_gravity(Gdk.Gravity.SOUTH_EAST)
-            self.iconify()
-        elif c == "maximize":
-            self.unmaximize() if self.maximized else self.maximize()
-        elif c == "snap":
-            self.snap(m.get("zone"))
-        elif c == "close":
-            self.close()
-        elif c == "present":
-            self.deiconify()
-            # GDK_CURRENT_TIME, not an invented value: xfwm4 drops present /
-            # activate requests stamped in the future, which is why a second
-            # launch of a running app never raised its window.
-            self.present_with_time(Gdk.CURRENT_TIME)
-        elif c == "hold":  # page asks the user something before closing
-            if getattr(self, "close_timer", None):
-                GLib.source_remove(self.close_timer)
-                self.close_timer = None
+        if pid <= 0:
+            return
+
+
+def _client_env():
+    keys = ("LUMINA_DEVTOOLS", "LUMINA_DEBUG", "LUMINA_GPU", "LUMINA_PORT")
+    return {k: os.environ[k] for k in keys if k in os.environ}
+
+
+def run_zygote():
+    """Import once, fork a warmed child for each launch request."""
+    # Importing Gtk/Gdk opens the X display.  A forked child that inherits
+    # that connection corrupts the X protocol stream for every later child
+    # (the first launch works, the second hangs), so close it in the parent
+    # before forking; each child opens its own display.
+    try:
+        disp = Gdk.Display.get_default()
+        if disp is not None:
+            disp.close()
+    except Exception:
+        pass
+    path = zygote_socket()
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    if os.path.exists(path):
+        probe = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        probe.settimeout(0.3)
+        try:
+            probe.connect(path)
+            probe.close()
+            return 0  # another zygote already serves this session
+        except OSError:
+            try:
+                os.unlink(path)
+            except OSError:
+                pass
+        finally:
+            try:
+                probe.close()
+            except OSError:
+                pass
+    srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    srv.bind(path)
+    try:
+        os.chmod(path, 0o600)
+    except OSError:
+        pass
+    srv.listen(32)
+    srv.settimeout(1.0)
+    stop = {"flag": False}
+
+    def _term(*a):
+        stop["flag"] = True
+
+    signal.signal(signal.SIGTERM, _term)
+    signal.signal(signal.SIGINT, _term)
+    signal.signal(signal.SIGCHLD, lambda *a: None)
+    last = time.time()
+    while not stop["flag"]:
+        try:
+            conn, _ = srv.accept()
+        except socket.timeout:
+            conn = None
+        except OSError:
+            break
+        if conn is not None:
+            last = time.time()
+            data = b""
+            try:
+                conn.settimeout(1.0)
+                while b"\n" not in data and len(data) < 65536:
+                    chunk = conn.recv(4096)
+                    if not chunk:
+                        break
+                    data += chunk
+            except OSError:
+                pass
+            finally:
+                try:
+                    conn.close()
+                except OSError:
+                    pass
+            _reap()
+            try:
+                req = json.loads(data.decode("utf-8", "replace").strip() or "{}")
+            except ValueError:
+                req = {}
+            aid = req.get("aid", "")
+            args = req.get("args") or []
+            if not _valid_aid(aid) or not isinstance(args, list):
+                continue
+            pid = os.fork()
+            if pid == 0:
+                try:
+                    srv.close()
+                except OSError:
+                    pass
+                for sig in (signal.SIGCHLD, signal.SIGTERM, signal.SIGINT):
+                    signal.signal(sig, signal.SIG_DFL)
+                for k, v in (req.get("env") or {}).items():
+                    if k in ("LUMINA_DEVTOOLS", "LUMINA_DEBUG", "LUMINA_GPU", "LUMINA_PORT"):
+                        os.environ[k] = str(v)
+                try:
+                    run_direct(aid, [str(a) for a in args][:16])
+                except SystemExit:
+                    pass
+                except BaseException:
+                    _log_exception(aid)
+                os._exit(0)
+        _reap()
+        if time.time() - last > ZYGOTE_IDLE:
+            break
+    try:
+        os.unlink(path)
+    except OSError:
+        pass
+    return 0
+
+
+def _send_to_zygote(aid, args, wait=2.5):
+    """Hand the launch to the zygote, starting it on demand if needed."""
+    path = zygote_socket()
+    deadline = time.time() + wait
+    started = False
+    while True:
+        if os.path.exists(path):
+            c = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            c.settimeout(1.0)
+            try:
+                c.connect(path)
+                req = {"aid": aid, "args": [str(a) for a in args][:16], "env": _client_env()}
+                c.sendall((json.dumps(req) + "\n").encode("utf-8"))
+                c.close()
+                return True
+            except OSError:
+                try:
+                    c.close()
+                except OSError:
+                    pass
+                try:
+                    os.unlink(path)
+                except OSError:
+                    pass
+        if not started and time.time() < deadline:
+            started = True
+            try:
+                import subprocess
+                subprocess.Popen([sys.executable, os.path.abspath(__file__), "--zygote"],
+                                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                 stderr=subprocess.DEVNULL, start_new_session=True, close_fds=True)
+            except Exception:
+                return False
+        if time.time() >= deadline:
+            return False
+        time.sleep(0.02)
+
+def _load_gui():
+    """Import gi/Gtk/WebKit2 and define the window classes (heavy; zygote/direct only)."""
+    global Gtk, Gdk, GLib, Gio, WebKit2, cairo, SIZES, SINGLE, TITLES, EDGES, AppWindow, App, run_direct
+    import gi
+    gi.require_version("Gtk", "3.0")
+    gi.require_version("Gdk", "3.0")
+    gi.require_version("WebKit2", "4.1")
+    from gi.repository import Gtk, Gdk, GLib, Gio, WebKit2
+    import cairo
+    import urllib.parse
+
+    SIZES = {
+        "files": (1000, 640), "settings": (1080, 700), "taskmgr": (980, 660), "notepad": (820, 580),
+        "calculator": (340, 520), "snip": (580, 200), "store": (1120, 720), "welcome": (860, 580),
+        "about": (520, 620), "photos": (980, 680), "setup": (860, 640), "compat": (780, 620), "check": (900, 640),
+        "security": (960, 680), "maintenance": (940, 660), "ai-assistant": (1040, 720),
+        "rescue": (980, 700), "updates": (1000, 700), "performance": (900, 720),
+    }
+    SINGLE = {"settings", "taskmgr", "store", "welcome", "about", "calculator", "snip", "setup", "compat", "check",
+              "security", "maintenance", "ai-assistant", "rescue", "updates"}
+    TITLES = {
+        "files": "File Explorer", "settings": "Settings", "taskmgr": "Task Manager", "notepad": "Notepad",
+        "calculator": "Calculator", "snip": "Snipping Tool", "store": "Lumina Store", "welcome": "Welcome to LuminaOS",
+        "about": "About LuminaOS", "photos": "Photos", "setup": "LuminaOS Setup", "compat": "Compatibility Wizard",
+        "check": "System Check", "security": "Security Centre", "maintenance": "Maintenance & Recovery",
+        "ai-assistant": "AI Assistant", "rescue": "Lumina Rescue", "updates": "Update Centre",
+    }
+
+    EDGES = {
+        "n": Gdk.WindowEdge.NORTH, "s": Gdk.WindowEdge.SOUTH, "e": Gdk.WindowEdge.EAST, "w": Gdk.WindowEdge.WEST,
+        "ne": Gdk.WindowEdge.NORTH_EAST, "nw": Gdk.WindowEdge.NORTH_WEST,
+        "se": Gdk.WindowEdge.SOUTH_EAST, "sw": Gdk.WindowEdge.SOUTH_WEST,
+    }
+
+
+    def _gpu_policy():
+        """WebKit hardware-acceleration policy, same rule as the shell.
+
+        NEVER must not be auto-selected on a GPU-less VM: with vboxvideo/llvmpipe
+        (no DRM render node) the software path left every app window with no
+        painted surface -- the window mapped, took focus and stayed transparent
+        (only the desktop showed through) until a resize forced a redraw.  WebKit
+        falls back to software rendering on its own, so keep ALWAYS and leave
+        LUMINA_GPU=never as an explicit opt-in.
+        """
+        env = os.environ.get("LUMINA_GPU", "").lower()
+        if env == "never":
+            return WebKit2.HardwareAccelerationPolicy.NEVER
+        return WebKit2.HardwareAccelerationPolicy.ALWAYS
+
+
+    def pointer():
+        seat = Gdk.Display.get_default().get_default_seat()
+        _screen, x, y = seat.get_pointer().get_position()
+        return x, y
+
+
+    class AppWindow(Gtk.ApplicationWindow):
+        def __init__(self, app, aid, args):
+            super().__init__(application=app)
+            self.aid = aid
+            self.set_title(TITLES.get(aid, aid.title()))
+            self.set_wmclass("lumina-" + aid, "lumina-" + aid)
+            self.set_icon_name("lumina-" + aid)
+            self.set_decorated(False)
+            self.set_app_paintable(True)
+            vis = self.get_screen().get_rgba_visual()
+            if vis:
+                self.set_visual(vis)
+            w, h = SIZES.get(aid, (900, 600))
+            mon = Gdk.Display.get_default().get_primary_monitor() or Gdk.Display.get_default().get_monitor(0)
+            wa = mon.get_workarea()
+            w, h = min(w + 2 * M, wa.width), min(h + 2 * M, wa.height)
+            self.set_default_size(w, h)
+            self.set_size_request(260, 180)
+            self.set_position(Gtk.WindowPosition.CENTER)
+            self.maximized = False
+            self.restore_geom = None
+
+            ucm = WebKit2.UserContentManager()
+            ucm.register_script_message_handler("lumina")
+            ucm.connect("script-message-received::lumina", self.on_msg)
+            self.view = WebKit2.WebView.new_with_user_content_manager(ucm)
+            st = WebKit2.Settings()
+            st.set_enable_developer_extras(bool(os.environ.get("LUMINA_DEVTOOLS")))
+            st.set_enable_write_console_messages_to_stdout(bool(os.environ.get("LUMINA_DEBUG")))
+            st.set_javascript_can_access_clipboard(True)
+            st.set_enable_smooth_scrolling(True)
+            # 1.0.1 fix #8 tuning: no WebGL in app windows, document-viewer cache
+            # model, and no file:// access (pages come from the local API server).
+            st.set_enable_webgl(False)
+            # WebKitGTK 2.46 removed set_cache_model() and 2.54 renamed
+            # set_allow_modaldialogs() -> set_allow_modal_dialogs().  Calling either
+            # unconditionally raised AttributeError inside __init__, so *every* app
+            # window (Settings, Files, Welcome ...) died before it could be shown.
+            if hasattr(st, "set_cache_model"):
+                st.set_cache_model(WebKit2.CacheModel.DOCUMENT_VIEWER)
+            st.set_allow_file_access_from_file_urls(False)
+            st.set_allow_universal_access_from_file_urls(False)
+            st.set_javascript_can_open_windows_automatically(False)
+            if hasattr(st, "set_allow_modal_dialogs"):
+                st.set_allow_modal_dialogs(False)
+            elif hasattr(st, "set_allow_modaldialogs"):  # WebKitGTK < 2.44
+                st.set_allow_modaldialogs(False)
+            if hasattr(st, "set_hardware_acceleration_policy"):
+                st.set_hardware_acceleration_policy(_gpu_policy())
+            self.view.set_settings(st)
+            self.view.set_background_color(Gdk.RGBA(0, 0, 0, 0))
+            self.view.connect("decide-policy", self.on_policy)
+            self.view.connect("context-menu", lambda v, menu, ev, hit: not os.environ.get("LUMINA_DEVTOOLS"))
+            self.add(self.view)
+            self.connect("draw", self.on_draw)
+            self.connect("window-state-event", self.on_state)
+            self.connect("delete-event", self.on_delete)
+            self.connect("size-allocate", lambda *a: self.update_shape())
             self.closing = False
-        elif c == "close-now":
-            self.destroy()
-        elif c == "title":
-            self.set_title(m.get("title") or TITLES.get(self.aid, ""))
-        elif c == "size":
-            self.resize(int(m["w"]) + 2 * M, int(m["h"]) + 2 * M)
-        elif c == "fullscreen":
-            self.fullscreen() if m.get("on") else self.unfullscreen()
-        elif c == "ready":
-            self.send("state", {"maximized": self.maximized, "focused": self.is_active()})
-        elif c == "log":
-            print("[%s] %s" % (self.aid, m.get("msg")), flush=True)
+            q = urllib.parse.urlencode({"args": json.dumps(args), "m": M})
+            self.view.load_uri(_base() + aid + ".html?" + q)
+            self.show_all()
+
+        def on_draw(self, w, cr):
+            cr.set_operator(cairo.OPERATOR_SOURCE)
+            cr.set_source_rgba(0, 0, 0, 0)
+            cr.paint()
+            return False
+
+        def on_policy(self, view, decision, kind):
+            if kind == WebKit2.PolicyDecisionType.NEW_WINDOW_ACTION:
+                uri = decision.get_navigation_action().get_request().get_uri()
+                Gio.AppInfo.launch_default_for_uri(uri, None)
+                decision.ignore()
+                return True
+            return False
+
+        def send(self, event, data=None):
+            self.view.evaluate_javascript("window.Lumina && Lumina._native(%s)" %
+                                          json.dumps({"event": event, "data": data}), -1, None, None, None, None, None)
+
+        def update_shape(self):
+            gw = self.get_window()
+            if not gw:
+                return
+            a = self.get_allocation()
+            m = 0 if self.maximized else M - 6
+            reg = cairo.Region(cairo.RectangleInt(m, m, max(1, a.width - 2 * m), max(1, a.height - 2 * m)))
+            gw.input_shape_combine_region(reg, 0, 0)
+
+        def on_state(self, w, ev):
+            st = ev.new_window_state
+            self.maximized = bool(st & Gdk.WindowState.MAXIMIZED) or bool(st & Gdk.WindowState.TILED)
+            focused = bool(st & Gdk.WindowState.FOCUSED)
+            if ev.changed_mask & Gdk.WindowState.ICONIFIED and not st & Gdk.WindowState.ICONIFIED:
+                self.send("restored")
+                self._repaint_after_restore()
+            self.send("state", {"maximized": self.maximized, "focused": focused,
+                                "minimized": bool(st & Gdk.WindowState.ICONIFIED),
+                                "fullscreen": bool(st & Gdk.WindowState.FULLSCREEN)})
+            self.update_shape()
+            return False
+
+        def _repaint_after_restore(self):
+            """Force a redraw after a minimised window is restored.
+
+            WebKitGTK on llvmpipe can leave a de-iconified window unpainted: the
+            window maps and takes focus but the web view never draws again, so the
+            window stays fully transparent (the desktop shows through) until
+            something forces a redraw.  Queue one on idle and again shortly after.
+            """
+            def nudge():
+                try:
+                    self.queue_draw()
+                    self.view.queue_draw()
+                    gw = self.get_window()
+                    if gw:
+                        gw.invalidate_rect(None, True)
+                except Exception:
+                    pass
+                return False
+            GLib.idle_add(nudge)
+            GLib.timeout_add(120, nudge)
+            GLib.timeout_add(450, nudge)
+
+        def on_delete(self, *a):
+            if self.closing:
+                return False
+            self.closing = True
+            self.send("closing")
+            self.close_timer = GLib.timeout_add(1500, self.destroy)  # page calls "close-now" after its animation
+            return True
+
+        def workarea(self):
+            gw = self.get_window()
+            disp = Gdk.Display.get_default()
+            mon = disp.get_monitor_at_window(gw) if gw else disp.get_monitor(0)
+            return mon.get_workarea()
+
+        def snap(self, zone):
+            wa = self.workarea()
+            x, y, W, H = wa.x, wa.y, wa.width, wa.height
+            zones = {
+                "left": (0, 0, .5, 1), "right": (.5, 0, .5, 1), "left3": (0, 0, 1 / 3, 1), "center3": (1 / 3, 0, 1 / 3, 1),
+                "right3": (2 / 3, 0, 1 / 3, 1), "left23": (0, 0, 2 / 3, 1), "right13": (2 / 3, 0, 1 / 3, 1),
+                "tl": (0, 0, .5, .5), "tr": (.5, 0, .5, .5), "bl": (0, .5, .5, .5), "br": (.5, .5, .5, .5),
+            }
+            if zone == "max":
+                self.maximize(); return
+            z = zones.get(zone)
+            if not z:
+                return
+            if self.maximized:
+                self.unmaximize()
+            gx, gy = int(x + z[0] * W) - M, int(y + z[1] * H) - M
+            gw_, gh = int(z[2] * W) + 2 * M, int(z[3] * H) + 2 * M
+            self.move(gx, gy)
+            self.resize(gw_, gh)
+
+        def on_msg(self, ucm, res):
+            try:
+                m = json.loads(res.get_js_value().to_string())
+            except Exception:
+                return
+            c = m.get("cmd")
+            t = Gtk.get_current_event_time()
+            if c == "move":
+                if self.maximized and m.get("x") is not None:
+                    pass  # xfwm4 restores when dragged
+                x, y = pointer()
+                self.begin_move_drag(1, x, y, t)
+            elif c == "resize":
+                if self.maximized:
+                    return
+                x, y = pointer()
+                self.begin_resize_drag(EDGES.get(m.get("edge"), Gdk.WindowEdge.SOUTH_EAST), 1, x, y, t)
+            elif c == "minimize":
+                # pin the shrink toward the bottom-right (the dock end), macOS genie-style
+                self.set_gravity(Gdk.Gravity.SOUTH_EAST)
+                self.iconify()
+            elif c == "maximize":
+                self.unmaximize() if self.maximized else self.maximize()
+            elif c == "snap":
+                self.snap(m.get("zone"))
+            elif c == "close":
+                self.close()
+            elif c == "present":
+                self.deiconify()
+                # GDK_CURRENT_TIME, not an invented value: xfwm4 drops present /
+                # activate requests stamped in the future, which is why a second
+                # launch of a running app never raised its window.
+                self.present_with_time(Gdk.CURRENT_TIME)
+            elif c == "hold":  # page asks the user something before closing
+                if getattr(self, "close_timer", None):
+                    GLib.source_remove(self.close_timer)
+                    self.close_timer = None
+                self.closing = False
+            elif c == "close-now":
+                self.destroy()
+            elif c == "title":
+                self.set_title(m.get("title") or TITLES.get(self.aid, ""))
+            elif c == "size":
+                self.resize(int(m["w"]) + 2 * M, int(m["h"]) + 2 * M)
+            elif c == "fullscreen":
+                self.fullscreen() if m.get("on") else self.unfullscreen()
+            elif c == "ready":
+                self.send("state", {"maximized": self.maximized, "focused": self.is_active()})
+            elif c == "log":
+                print("[%s] %s" % (self.aid, m.get("msg")), flush=True)
 
 
-class App(Gtk.Application):
-    def __init__(self, aid):
-        flags = Gio.ApplicationFlags.HANDLES_COMMAND_LINE
-        if aid not in SINGLE:
-            flags |= Gio.ApplicationFlags.NON_UNIQUE
-        super().__init__(application_id="org.lumina.app." + aid.replace("-", "_"), flags=flags)
-        self.aid = aid
-        self.win = None
+    class App(Gtk.Application):
+        def __init__(self, aid):
+            flags = Gio.ApplicationFlags.HANDLES_COMMAND_LINE
+            if aid not in SINGLE:
+                flags |= Gio.ApplicationFlags.NON_UNIQUE
+            super().__init__(application_id="org.lumina.app." + aid.replace("-", "_"), flags=flags)
+            self.aid = aid
+            self.win = None
 
-    def do_command_line(self, cl):
-        args = cl.get_arguments()[2:]
-        if self.win:
-            self.win.present_with_time(Gtk.get_current_event_time() or Gdk.CURRENT_TIME)
-            self.win.send("args", args)
-        else:
-            self.win = AppWindow(self, self.aid, args)
-        return 0
+        def do_command_line(self, cl):
+            args = cl.get_arguments()[2:]
+            if self.win:
+                self.win.present_with_time(Gtk.get_current_event_time() or Gdk.CURRENT_TIME)
+                self.win.send("args", args)
+            else:
+                self.win = AppWindow(self, self.aid, args)
+            return 0
+
+
+
+    def run_direct(aid, args):
+        app = App(aid)
+        return app.run(["lumina-app", aid] + list(args))
 
 
 def main():
     signal.signal(signal.SIGINT, signal.SIG_DFL)
-    if len(sys.argv) < 2:
+    argv = sys.argv[1:]
+    if not argv:
         print(__doc__)
         sys.exit(1)
-    aid = sys.argv[1]
-    app = App(aid)
-    sys.exit(app.run(sys.argv))
+    if argv[0] == "--zygote":
+        _load_gui()
+        sys.exit(run_zygote())
+    if argv[0] == "--no-zygote":
+        argv = argv[1:]
+        if not argv:
+            print(__doc__)
+            sys.exit(1)
+        aid, args = argv[0], argv[1:]
+        _load_gui()
+        try:
+            sys.exit(run_direct(aid, args))
+        except SystemExit:
+            raise
+        except BaseException:
+            _log_exception(aid)
+            raise
+    aid, args = argv[0], argv[1:]
+    if _send_to_zygote(aid, args):
+        return
+    _load_gui()
+    try:
+        sys.exit(run_direct(aid, args))
+    except SystemExit:
+        raise
+    except BaseException:
+        _log_exception(aid)
+        raise
 
 
 if __name__ == "__main__":

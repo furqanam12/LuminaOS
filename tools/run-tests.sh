@@ -38,7 +38,7 @@ echo "==> Python syntax"
   src/lib/lumina/lifecycle.py src/lib/lumina/display_backend.py src/lib/lumina/luminabench.py \
   src/bin/lumina-shell src/bin/lumina-app src/libexec/lumina-ai-service \
   tools/validate-guest.py tools/benchmark-performance.py tools/calamares-add-cleanup.py \
-  tools/luminabench.py tools/build-manifest.py tools/verify-installed-system.py tools/test-journeys.py tools/endurance.py tools/release-gate.py src/lib/lumina/rescue.py src/lib/lumina/updates.py src/lib/lumina/catalog.py src/lib/lumina/spaces.py src/lib/lumina/lens.py src/lib/lumina/data_saver.py src/lib/lumina/i18n.py
+  tools/luminabench.py tools/build-manifest.py tools/verify-installed-system.py tools/test-journeys.py tools/endurance.py tools/release-gate.py src/lib/lumina/rescue.py src/lib/lumina/updates.py src/lib/lumina/catalog.py src/lib/lumina/spaces.py src/lib/lumina/lens.py src/lib/lumina/data_saver.py src/lib/lumina/i18n.py tools/test-systemd-units.py tools/test-swap-setup.py
 
 echo "==> Shell syntax"
 bash -n build.sh
@@ -61,6 +61,7 @@ sh -n system/etc/grub.d/45_lumina_recovery
 sh -n system/usr/libexec/lumina/lumina-autologin
 sh -n system/usr/libexec/lumina/lumina-display-setup
 sh -n system/usr/libexec/lumina/lumina-vbox-setup
+sh -n system/usr/libexec/lumina/lumina-swap-setup
 
 echo "==> JavaScript syntax"
 node --check src/ui/js/lumina.js
@@ -80,6 +81,12 @@ run_suite "$PY" tools/test-features.py
 
 echo "==> Platform module tests (AI allowlist, Operation Manager, backup/restore)"
 run_suite "$PY" tools/test-platform.py
+
+echo "==> Systemd unit and drop-in tests (boot ordering, swap setup unit)"
+run_suite "$PY" tools/test-systemd-units.py
+
+echo "==> First-boot swapfile / hibernation helper tests"
+run_suite "$PY" tools/test-swap-setup.py
 
 echo "==> Stage 2 tests (lifecycle policy, display backend, LuminaBench)"
 run_suite "$PY" tools/test-stage2.py

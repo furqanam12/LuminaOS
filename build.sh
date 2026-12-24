@@ -115,7 +115,7 @@ sudo install -m 644 "$HERE/tools/calamares-add-cleanup.py" "$CH/tmp/calamares-ad
 sudo install -m 644 "$HERE/tools/build-manifest.py" "$CH/tmp/build-manifest.py"
 # 1.0.1 fix-port: make the autologin/VBox helpers executable and the
 # polkit/udev rules readable where the daemons expect them.
-sudo chmod 755 "$CH/usr/libexec/lumina/lumina-autologin" "$CH/usr/libexec/lumina/lumina-vbox-setup" "$CH/usr/libexec/lumina/lumina-display-setup" "$CH/usr/libexec/lumina/lumina-greeter" "$CH/usr/libexec/lumina/lumina-greeter.py"
+sudo chmod 755 "$CH/usr/libexec/lumina/lumina-autologin" "$CH/usr/libexec/lumina/lumina-vbox-setup" "$CH/usr/libexec/lumina/lumina-display-setup" "$CH/usr/libexec/lumina/lumina-greeter" "$CH/usr/libexec/lumina/lumina-greeter.py" "$CH/usr/libexec/lumina/lumina-swap-setup"
 sudo chmod 644 "$CH/usr/share/polkit-1/rules.d/49-lumina.rules" "$CH/etc/udev/rules.d/99-lumina-vboxguest.rules"
 # boot splash + installer artwork
 sudo rm -rf "$CH/usr/share/plymouth/themes/lumina"; sudo cp -r "$BRAND/plymouth/lumina" "$CH/usr/share/plymouth/themes/"
@@ -208,6 +208,8 @@ python3 /tmp/calamares-add-cleanup.py /etc/calamares/settings.conf
 grep -q lumina-cleanup /etc/calamares/settings.conf
 rm -f /tmp/calamares-add-cleanup.py
 systemctl enable NetworkManager lightdm lumina-autologin >/dev/null 2>&1 || true
+# First-boot swapfile + resume= so Hibernate works on freshly installed systems
+systemctl enable lumina-swap-setup.service >/dev/null 2>&1 || true
 # Daily-driver services: printing (CUPS) and Bluetooth (BlueZ)
 systemctl enable cups bluetooth >/dev/null 2>&1 || true
 # Faster boot: LuminaOS uses none of these units, and snapd.seeded and

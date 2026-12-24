@@ -1537,6 +1537,48 @@ def services():
     return res
 
 # ----------------------------------------------------------------- autostart
+# Process names behind the XDG autostart entries, so Settings -> Startup apps
+# can show each entry's memory footprint and apply a toggle immediately
+# (stop the running applet when turned off, start it when turned back on).
+AUTOSTART_PROC = {
+    "blueman.desktop": ["blueman-applet"],
+    "org.kde.kdeconnect.daemon.desktop": ["kdeconnectd"],
+    "nm-applet.desktop": ["nm-applet"],
+    "print-applet.desktop": ["system-config-printer-applet", "applet.py"],
+    "snap-userd-autostart.desktop": ["snap userd", "snap-userd"],
+    "xfsettingsd.desktop": ["xfsettingsd"],
+    "polkit-mate-authentication-agent-1.desktop": ["polkit-mate-authentication-agent-1"],
+    "at-spi-dbus-bus.desktop": ["at-spi-bus-launcher"],
+    "pulseaudio.desktop": ["start-pulseaudio-x11"],
+    "org.gnome.SettingsDaemon.DiskUtilityNotify.desktop": ["gsd-disk-utility-notify"],
+}
+
+
+def _autostart_names(fid, exec_line=""):
+    names = list(AUTOSTART_PROC.get(fid, []))
+    parts = (exec_line or "").strip().split()
+    if parts:
+        base = os.path.basename(parts[0])
+        if base and base not in names:
+            names.append(base)
+    return names
+
+
+def _autostart_procs(names):
+    out = []
+    me = os.getpid()
+    for pr in psutil.process_iter(["pid", "cmdline"]):
+        try:
+            if pr.info["pid"] == me:
+                continue
+            cmd = " ".join(pr.info["cmdline"] or [])
+            if any(n and n in cmd for n in names):
+                out.append(pr)
+        except (psutil.NoSuchProcess, psutil.AccessDenied):
+            pass
+    return out
+
+
 def autostart_list():
     items = {}
     dirs = ["/etc/xdg/autostart", os.path.join(HOME, ".config/autostart")]
@@ -1553,6 +1595,7 @@ def autostart_list():
             it["name"] = e.get("Name", it.get("name", b))
             it["icon"] = e.get("Icon", it.get("icon", ""))
             it["comment"] = e.get("Comment", it.get("comment", ""))
+            it["_exec"] = e.get("Exec", it.get("_exec", ""))
             hidden = e.get("Hidden", "false").lower() == "true"
             it["enabled"] = not hidden
             only = e.get("OnlyShowIn", "")
@@ -1560,6 +1603,13 @@ def autostart_list():
             if only and "XFCE" not in only and "Lumina" not in only:
                 continue
             items[b] = it
+    for it in items.values():
+        try:
+            rss = sum(p.memory_info().rss for p in _autostart_procs(_autostart_names(it["id"], it.get("_exec", ""))))
+            it["memory"] = int(round(rss / (1024 * 1024)))
+        except Exception:
+            it["memory"] = 0
+        it.pop("_exec", None)
     return sorted(items.values(), key=lambda x: x["name"].lower())
 
 def autostart_set(fid, enabled):
@@ -1579,6 +1629,25 @@ def autostart_set(fid, enabled):
         if l.strip() == "[Desktop Entry]":
             out.append("Hidden=%s" % ("false" if enabled else "true"))
     open(src, "w").write("\n".join(out) + "\n")
+    # Apply now instead of waiting for the next sign-in: stop the running
+    # applet when turned off, start it when turned back on.
+    exec_line = ""
+    for l in out:
+        if l.startswith("Exec="):
+            exec_line = l[5:]
+            break
+    names = _autostart_names(fid, exec_line)
+    try:
+        if not enabled:
+            for pr in _autostart_procs(names):
+                try:
+                    pr.terminate()
+                except (psutil.NoSuchProcess, psutil.AccessDenied):
+                    pass
+        elif not _autostart_procs(names):
+            spawn(["dex", "-e", "Lumina", "-e", "XFCE", src])
+    except Exception:
+        pass
     return True
 
 # ----------------------------------------------------------------- files

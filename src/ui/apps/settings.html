@@ -654,14 +654,14 @@ const PAGES = {
   async startup(pg) {
     const l = await L.get('/api/startup');
     pg.innerHTML = head() + '<div class="muted" style="margin-bottom:14px">Apps can be configured to start when you sign in. Turning them off makes sign-in faster.</div>'
-      + (l.map((x, i) => row('', L.esc(x.name), L.esc(x.comment || x.id), sw('st' + i, x.enabled))).join('') || '<div class="card empty">No startup apps</div>')
+      + (l.map((x, i) => row('', L.esc(x.name), L.esc(x.comment || x.id) + (x.memory ? ' · ' + x.memory + ' MB' : ''), sw('st' + i, x.enabled))).join('') || '<div class="card empty">No startup apps</div>')
       + '<div class="muted" id="stmsg" style="margin-top:10px;font-size:12.5px"></div>';
     l.forEach((x, i) => on('st' + i, 'change', async e => {
       const want = e.target.checked;
       const r = await L.post('/api/startup', { id: x.id, enabled: want });
       const m = $('#stmsg');
       if (!r || !r.ok) { e.target.checked = !want; if (m) { m.textContent = (r && (r.error || r.msg)) || 'Could not change this startup app.'; m.style.color = '#ff6b6b'; } }
-      else if (m) { m.textContent = x.name + (want ? ' will start when you sign in.' : ' will not start when you sign in.'); m.style.color = ''; }
+      else if (m) { m.textContent = x.name + (want ? ' started and will start when you sign in.' : ' stopped and will not start when you sign in.'); m.style.color = ''; }
     }));
   },
   async accounts(pg) {

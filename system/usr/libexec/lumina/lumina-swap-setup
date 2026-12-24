@@ -1,0 +1,113 @@
+#!/bin/sh
+# LuminaOS: create a hibernation-capable swapfile on first boot of an
+# installed system and wire resume= into GRUB + initramfs.
+#
+# Fresh installs had no swap and no resume= kernel parameter, so Hibernate
+# was unavailable (LUMI-26).  This oneshot runs once on the installed system
+# (never in the live session), sizes the swapfile to RAM (capped by free
+# disk), adds it to fstab, and writes the resume offset for the initramfs.
+# Every path is prefixed with $LUMINA_SWAP_ROOT (empty on a real system) so
+# the logic can be tested against a temporary tree.
+set -u
+ROOT="${LUMINA_SWAP_ROOT:-}"
+LOG="${ROOT}/var/log/lumina-swap-setup.log"
+DONE="${ROOT}/etc/lumina/swap-setup-done"
+SWAPFILE="${ROOT}/swapfile"
+FSTAB="${ROOT}/etc/fstab"
+GRUB_CFG="${ROOT}/etc/default/grub.d/zz-lumina-resume.cfg"
+RESUME_CONF="${ROOT}/etc/initramfs-tools/conf.d/resume"
+
+log() { printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*" >> "$LOG" 2>/dev/null || true; }
+
+if [ -e "${ROOT}/run/live/medium" ] || [ -e "${ROOT}/lib/live/mount/medium" ]; then
+  exit 0
+fi
+if [ -e "$DONE" ]; then
+  exit 0
+fi
+mkdir -p "$(dirname "$LOG")" "$(dirname "$DONE")" "$(dirname "$GRUB_CFG")" "$(dirname "$RESUME_CONF")" 2>/dev/null || true
+
+ram_kb="${LUMINA_SWAP_RAM_KB:-}"
+if [ -z "$ram_kb" ]; then
+  ram_kb=$(awk '/^MemTotal:/ {print $2}' "${ROOT}/proc/meminfo" 2>/dev/null)
+fi
+[ -n "$ram_kb" ] || ram_kb=0
+
+swap_kb=0
+if [ -r "${ROOT}/proc/swaps" ]; then
+  swap_kb=$(awk 'NR > 1 {s += $3} END {print s + 0}' "${ROOT}/proc/swaps")
+fi
+if [ "$ram_kb" -gt 0 ] && [ "$swap_kb" -ge "$ram_kb" ]; then
+  log "swap ${swap_kb} kB already covers RAM ${ram_kb} kB; nothing to do"
+  touch "$DONE" 2>/dev/null || true
+  exit 0
+fi
+
+free_kb="${LUMINA_SWAP_FREE_KB:-}"
+if [ -z "$free_kb" ]; then
+  free_kb=$(df -Pk "${ROOT}/" 2>/dev/null | awk 'NR == 2 {print $4}')
+fi
+[ -n "$free_kb" ] || free_kb=0
+
+# Target: RAM (rounded up to MiB), capped at 16 GiB and at a quarter of the
+# free space so the first boot never fills the disk.
+want_mb=$(( (ram_kb + 1023) / 1024 ))
+[ "$want_mb" -lt 1024 ] && want_mb=1024
+[ "$want_mb" -gt 16384 ] && want_mb=16384
+cap_mb=$(( free_kb / 1024 / 4 ))
+if [ "$cap_mb" -lt "$want_mb" ]; then
+  want_mb="$cap_mb"
+fi
+if [ "$want_mb" -lt 512 ]; then
+  log "not enough free disk (${free_kb} kB) to create a swapfile"
+  exit 0
+fi
+size_mb="$want_mb"
+log "creating ${size_mb} MiB swapfile (RAM ${ram_kb} kB, free ${free_kb} kB)"
+
+if [ -f "$SWAPFILE" ]; then
+  # Reuse an existing swapfile only if it is large enough.
+  have_mb=$(( $(stat -c %s "$SWAPFILE" 2>/dev/null || echo 0) / 1024 / 1024 ))
+  if [ "$have_mb" -lt "$size_mb" ]; then
+    rm -f "$SWAPFILE"
+  fi
+fi
+if [ ! -f "$SWAPFILE" ]; then
+  if command -v fallocate >/dev/null 2>&1; then
+    fallocate -l "${size_mb}M" "$SWAPFILE" || dd if=/dev/zero of="$SWAPFILE" bs=1M count="$size_mb" status=none || { log "could not allocate swapfile"; exit 0; }
+  else
+    dd if=/dev/zero of="$SWAPFILE" bs=1M count="$size_mb" status=none || { log "could not allocate swapfile"; exit 0; }
+  fi
+  chmod 600 "$SWAPFILE"
+  mkswap "$SWAPFILE" >/dev/null 2>&1 || { log "mkswap failed"; exit 0; }
+fi
+swapon "$SWAPFILE" >/dev/null 2>&1 || true
+
+if [ -f "$FSTAB" ] && ! grep -q '^/swapfile ' "$FSTAB"; then
+  printf '/swapfile none swap sw 0 0\n' >> "$FSTAB"
+fi
+
+# resume=UUID=<root> resume_offset=<first physical block of /swapfile>
+root_src=$(findmnt -no SOURCE / 2>/dev/null)
+root_uuid=""
+[ -n "$root_src" ] && root_uuid=$(blkid -s UUID -o value "$root_src" 2>/dev/null)
+offset=""
+if command -v filefrag >/dev/null 2>&1; then
+  offset=$(filefrag -v "$SWAPFILE" 2>/dev/null | awk '/^ *0:/ {gsub(/\.\./, "", $4); print $4; exit}')
+fi
+if [ -n "$root_uuid" ]; then
+  if [ -n "$offset" ]; then
+    printf 'GRUB_CMDLINE_LINUX_DEFAULT="${GRUB_CMDLINE_LINUX_DEFAULT} resume=UUID=%s resume_offset=%s"\n' "$root_uuid" "$offset" > "$GRUB_CFG"
+  else
+    printf 'GRUB_CMDLINE_LINUX_DEFAULT="${GRUB_CMDLINE_LINUX_DEFAULT} resume=UUID=%s"\n' "$root_uuid" > "$GRUB_CFG"
+  fi
+  printf 'RESUME=UUID=%s\n' "$root_uuid" > "$RESUME_CONF"
+  log "resume=UUID=${root_uuid} resume_offset=${offset:-none}"
+  command -v update-grub >/dev/null 2>&1 && update-grub >> "$LOG" 2>&1 || true
+  command -v update-initramfs >/dev/null 2>&1 && update-initramfs -u -k all >> "$LOG" 2>&1 || true
+else
+  log "could not determine root filesystem UUID; swap created without resume="
+fi
+touch "$DONE" 2>/dev/null || true
+log "done"
+exit 0

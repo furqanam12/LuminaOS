@@ -1,0 +1,18 @@
+# LuminaOS: first-boot swapfile + hibernation resume= setup (LUMI-26).
+# Runs once after the desktop is up so it never delays the first sign-in;
+# the helper exits immediately when swap already covers RAM or on live media.
+[Unit]
+Description=LuminaOS first-boot swapfile and hibernation resume setup
+ConditionPathExists=!/etc/lumina/swap-setup-done
+ConditionPathExists=!/run/live/medium
+After=graphical.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/lumina/lumina-swap-setup
+Nice=10
+IOSchedulingClass=idle
+TimeoutStartSec=300
+
+[Install]
+WantedBy=graphical.target

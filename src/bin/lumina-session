@@ -8,6 +8,11 @@ export QT_QPA_PLATFORMTHEME=gtk3
 # Keep the AT-SPI accessibility bridge available so Orca can inspect GTK and
 # WebKit apps.  The old unconditional NO_AT_BRIDGE=1 prevented screen readers
 # from seeing any application at all.
+export NO_AT_BRIDGE=0
+case ":${GTK_MODULES:-}:" in
+  *:atk-bridge:*) ;;
+  *) export GTK_MODULES="${GTK_MODULES:+$GTK_MODULES:}atk-bridge" ;;
+esac
 [ -f "$HOME/.config/lumina/env" ] && . "$HOME/.config/lumina/env"
 
 if [ -z "$DBUS_SESSION_BUS_ADDRESS" ]; then
@@ -32,14 +37,23 @@ if [ -f "$HOME/.cache/lumina-minimal-session" ]; then LUMINA_SAFE_MODE=1; export
 # seamless and drag & drop.  LightDM starts the same helper before the
 # greeter (lumina-display-setup); when one already serves the seat, reuse it
 # instead of starting a second one.
+#
+# VBoxClient forks a supervisor + worker pair per service, so two PIDs for
+# one flag is a single helper, not a duplicate.  The display helper runs as
+# root (started by LightDM), which makes /proc/<pid>/environ unreadable for
+# the session user: detect it by process name only, and start each
+# per-session service only when no helper for this DISPLAY is already up.
 if command -v VBoxClient >/dev/null 2>&1 && [ -c /dev/vboxguest ]; then
-  vmsvga=0
-  for p in $(pgrep -f 'VBoxClient --vmsvga' 2>/dev/null); do
-    tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | grep -qx "DISPLAY=$DISPLAY" && vmsvga=1
-  done
-  if [ "$vmsvga" = 1 ]; then
+  vbox_running() {
+    for p in $(pgrep -f "VBoxClient $1" 2>/dev/null); do
+      d=$(tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | sed -n 's/^DISPLAY=//p' | head -1)
+      [ "$d" = "$DISPLAY" ] && return 0
+    done
+    return 1
+  }
+  if pgrep -f 'VBoxClient --vmsvga' >/dev/null 2>&1; then
     for s in --clipboard --checkhostversion --seamless --draganddrop; do
-      VBoxClient "$s" >/dev/null 2>&1 &
+      vbox_running "$s" || VBoxClient "$s" >/dev/null 2>&1 &
     done
   else
     command -v VBoxClient-all >/dev/null 2>&1 && VBoxClient-all >/dev/null 2>&1 &
@@ -78,18 +92,93 @@ command -v xfce4-power-manager >/dev/null && xfce4-power-manager >/dev/null 2>&1
 command -v pipewire >/dev/null && ! pgrep -u "$(id -u)" -x pipewire >/dev/null && (pipewire & sleep 0.3; wireplumber & pipewire-pulse &) >/dev/null 2>&1
 command -v spice-vdagent >/dev/null && spice-vdagent >/dev/null 2>&1 &
 # xdg autostart (respect Lumina's startup-app toggles; skipped in minimal/safe mode)
+# Heavy background applets (Bluetooth tray, KDE Connect, printer applet,
+# snap userd) start once the desktop is interactive instead of competing
+# with the shell's first paint.  They still start every session unless the
+# user turned them off in Settings -> Startup apps.
+AUTOSTART_DEFER="blueman.desktop org.kde.kdeconnect.daemon.desktop print-applet.desktop snap-userd-autostart.desktop org.gnome.SettingsDaemon.DiskUtilityNotify.desktop"
+autostart_deferred() {
+  for d in $AUTOSTART_DEFER; do [ "$d" = "$1" ] && return 0; done
+  return 1
+}
+autostart_early() {
+  # dex -a scans XDG_CONFIG_DIRS/autostart + ~/.config/autostart; point it at
+  # a private dir holding every system entry except the deferred ones so the
+  # user's own Hidden=true overrides still apply.
+  early="${XDG_RUNTIME_DIR:-$HOME/.cache/lumina}/autostart-early"
+  rm -rf "$early"; mkdir -p "$early/autostart"
+  for f in /etc/xdg/autostart/*.desktop; do
+    [ -f "$f" ] || continue
+    b=$(basename "$f")
+    autostart_deferred "$b" && continue
+    ln -sf "$f" "$early/autostart/$b"
+  done
+  XDG_CONFIG_DIRS="$early" dex -a -e Lumina -e XFCE >/dev/null 2>&1
+}
+autostart_late() {
+  # Wait for the shell to lift the boot curtain (max 15 s), then start the
+  # deferred entries that are still enabled.
+  i=0
+  while [ "$i" -lt 75 ]; do
+    grep -q 'boot-lifted' "$HOME/.cache/lumina-shell.log" 2>/dev/null && break
+    sleep 0.2; i=$((i + 1))
+  done
+  for b in $AUTOSTART_DEFER; do
+    u="$HOME/.config/autostart/$b"
+    if [ -f "$u" ]; then
+      grep -qi '^Hidden=true' "$u" && continue
+      dex -e Lumina -e XFCE "$u" >/dev/null 2>&1
+    elif [ -f "/etc/xdg/autostart/$b" ]; then
+      grep -qi '^Hidden=true' "/etc/xdg/autostart/$b" && continue
+      dex -e Lumina -e XFCE "/etc/xdg/autostart/$b" >/dev/null 2>&1
+    fi
+  done
+}
+: > "$HOME/.cache/lumina-shell.log" 2>/dev/null || true
 if [ "${LUMINA_SAFE_MODE:-}" != "1" ]; then
-  command -v dex >/dev/null && dex -a -e Lumina -e XFCE >/dev/null 2>&1 &
+  if command -v dex >/dev/null 2>&1; then
+    autostart_early &
+    autostart_late &
+  fi
 else
   case " $CMDLINE " in
     *" lumina.rescue=1 "*) (sleep 2; command -v x-terminal-emulator >/dev/null 2>&1 && x-terminal-emulator -e /usr/libexec/lumina/lumina-rescue) >/dev/null 2>&1 & ;;
   esac
 fi
 
-# Screen reader: start Orca when the saved accessibility setting is enabled.
-if command -v orca >/dev/null 2>&1 && \
-   grep -q '"screenReader"[[:space:]]*:[[:space:]]*true' "$HOME/.config/lumina/settings.json" 2>/dev/null; then
-  (sleep 2; orca --replace) >/dev/null 2>&1 &
+# Pre-warmed app launcher: imports gi + WebKit2 once so every built-in app
+# window opens without paying the ~0.7-1.2 s import again.  Started after the
+# desktop is interactive so it never competes with the shell's first paint;
+# lumina-app also starts it on demand if an app is launched earlier.
+if [ "${LUMINA_SAFE_MODE:-}" != "1" ] && command -v lumina-app >/dev/null 2>&1; then
+  (
+    i=0
+    while [ "$i" -lt 75 ]; do
+      grep -q 'boot-lifted' "$HOME/.cache/lumina-shell.log" 2>/dev/null && break
+      sleep 0.2; i=$((i + 1))
+    done
+    exec lumina-app --zygote
+  ) >/dev/null 2>&1 &
+fi
+
+# Screen reader: enable the AT-SPI bridge and start Orca when the saved
+# accessibility setting is enabled.  toolkit-accessibility + org.a11y.Status
+# must be on before Orca starts or the GTK/WebKit accessibility trees stay
+# empty and Orca has nothing to read.
+if grep -q '"screenReader"[[:space:]]*:[[:space:]]*true' "$HOME/.config/lumina/settings.json" 2>/dev/null; then
+  if command -v gsettings >/dev/null 2>&1; then
+    gsettings set org.gnome.desktop.interface toolkit-accessibility true >/dev/null 2>&1
+    gsettings set org.gnome.desktop.a11y.applications screen-reader-enabled true >/dev/null 2>&1
+  fi
+  if command -v dbus-send >/dev/null 2>&1; then
+    dbus-send --session --print-reply --dest=org.a11y.Bus /org/a11y/bus \
+      org.freedesktop.DBus.Properties.Set string:org.a11y.Status string:IsEnabled variant:boolean:true >/dev/null 2>&1
+    dbus-send --session --print-reply --dest=org.a11y.Bus /org/a11y/bus \
+      org.freedesktop.DBus.Properties.Set string:org.a11y.Status string:ScreenReaderEnabled variant:boolean:true >/dev/null 2>&1
+  fi
+  if command -v orca >/dev/null 2>&1; then
+    (sleep 2; orca --replace) >/dev/null 2>&1 &
+  fi
 fi
 
 CONF="$HOME/.config/lumina"; mkdir -p "$CONF"

@@ -10,6 +10,7 @@ Covers the modules added for the Master Plan / Technical Assessment:
 
 Pure stdlib; runs on Windows and Linux without GTK or psutil.
 """
+import importlib.machinery
 import importlib.util
 import io
 import json
@@ -747,6 +748,132 @@ class BackupTests(unittest.TestCase):
         self.assertIn("lumina-backup-listed.tar.gz", names)
         item = [i for i in items if i["name"] == "lumina-backup-listed.tar.gz"][0]
         self.assertEqual(item["scopes"], ["settings"])
+
+
+class ZygoteTests(unittest.TestCase):
+    """Pre-warmed app launcher (lumina-app zygote) + startup-app helpers."""
+
+    @classmethod
+    def setUpClass(cls):
+        loader = importlib.machinery.SourceFileLoader("lumina_app_mod", str(ROOT / "src/bin/lumina-app"))
+        spec = importlib.util.spec_from_loader("lumina_app_mod", loader)
+        cls.app = importlib.util.module_from_spec(spec)
+        loader.exec_module(cls.app)
+        cls.src = (ROOT / "src/bin/lumina-app").read_text(encoding="utf-8")
+
+    def test_client_is_lightweight_no_gui_import_at_top_level(self):
+        head = self.src.split("def _load_gui():")[0]
+        self.assertNotIn("import gi", head)
+        self.assertNotIn("from gi.repository", head)
+        self.assertNotIn("urllib", head)
+        self.assertIn("def _load_gui():", self.src)
+        self.assertIn("from gi.repository import Gtk, Gdk, GLib, Gio, WebKit2", self.src)
+
+    def test_zygote_closes_x_display_before_forking(self):
+        body = self.src.split("def run_zygote():")[1].split("def _send_to_zygote")[0]
+        self.assertIn("Gdk.Display.get_default()", body)
+        self.assertIn("disp.close()", body)
+        self.assertIn("os.fork()", body)
+        self.assertIn("os._exit(0)", body)
+
+    def test_zygote_idle_timeout_and_single_instance(self):
+        self.assertEqual(self.app.ZYGOTE_IDLE, 300)
+        body = self.src.split("def run_zygote():")[1].split("def _send_to_zygote")[0]
+        self.assertIn("another zygote already serves this session", body)
+        self.assertIn("os.chmod(path, 0o600)", body)
+        self.assertIn("ZYGOTE_IDLE", body)
+
+    def test_valid_app_id(self):
+        for ok in ("calculator", "ai-assistant", "files", "a1"):
+            self.assertTrue(self.app._valid_aid(ok), ok)
+        for bad in ("", "../etc", "Calculator", "a b", "a/b", "-x", "x" * 40, None, 5):
+            self.assertFalse(self.app._valid_aid(bad), repr(bad))
+
+    def test_api_port_env_and_port_file(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = os.path.join(tmp, "home")
+            os.makedirs(os.path.join(home, ".cache", "lumina"))
+            with open(os.path.join(home, ".cache", "lumina", "api-port"), "w") as f:
+                f.write("7712\n")
+            env = {"HOME": home, "USERPROFILE": home}
+            with patch.dict(os.environ, env, clear=True):
+                self.assertEqual(self.app._api_port(), 7712)
+                self.assertEqual(self.app._base(), "http://127.0.0.1:7712/ui/apps/")
+            with patch.dict(os.environ, dict(env, LUMINA_PORT="7799"), clear=True):
+                self.assertEqual(self.app._api_port(), 7799)
+            with patch.dict(os.environ, {"HOME": tmp, "USERPROFILE": tmp}, clear=True):
+                self.assertEqual(self.app._api_port(), 7700)
+
+    def test_zygote_socket_path(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.dict(os.environ, {"XDG_RUNTIME_DIR": tmp}, clear=True):
+                self.assertEqual(self.app.zygote_socket(), os.path.join(tmp, "lumina", "app-zygote.sock"))
+            home = os.path.join(tmp, "home")
+            os.makedirs(home)
+            with patch.dict(os.environ, {"HOME": home, "USERPROFILE": home}, clear=True):
+                self.assertEqual(self.app.zygote_socket(),
+                                 os.path.join(home, ".cache", "lumina", "app-zygote.sock"))
+
+    def test_client_env_only_forwards_lumina_overrides(self):
+        with patch.dict(os.environ, {"LUMINA_DEBUG": "1", "LUMINA_PORT": "7701", "PATH": "/bin",
+                                     "SECRET_TOKEN": "x"}, clear=True):
+            self.assertEqual(self.app._client_env(), {"LUMINA_DEBUG": "1", "LUMINA_PORT": "7701"})
+
+    @unittest.skipUnless(hasattr(__import__("socket"), "AF_UNIX"), "AF_UNIX sockets unavailable")
+    def test_client_hands_request_to_zygote_socket(self):
+        import socket as _s
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(os.path.join(tmp, "lumina"))
+            path = os.path.join(tmp, "lumina", "app-zygote.sock")
+            srv = _s.socket(_s.AF_UNIX, _s.SOCK_STREAM)
+            srv.bind(path)
+            srv.listen(1)
+            got = {}
+
+            def serve():
+                conn, _ = srv.accept()
+                data = b""
+                while b"\n" not in data:
+                    chunk = conn.recv(4096)
+                    if not chunk:
+                        break
+                    data += chunk
+                conn.close()
+                got["req"] = json.loads(data.decode("utf-8"))
+
+            t = threading.Thread(target=serve, daemon=True)
+            t.start()
+            with patch.dict(os.environ, {"XDG_RUNTIME_DIR": tmp, "LUMINA_DEBUG": "1"}, clear=True):
+                self.assertTrue(self.app._send_to_zygote("notepad", ["a", "b"]))
+            t.join(2)
+            srv.close()
+            self.assertEqual(got["req"]["aid"], "notepad")
+            self.assertEqual(got["req"]["args"], ["a", "b"])
+            self.assertEqual(got["req"]["env"].get("LUMINA_DEBUG"), "1")
+
+    def test_session_starts_zygote_and_defers_heavy_autostart(self):
+        session = (ROOT / "src/bin/lumina-session").read_text(encoding="utf-8")
+        self.assertIn("lumina-app --zygote", session)
+        self.assertIn("AUTOSTART_DEFER=", session)
+        for entry in ("blueman.desktop", "org.kde.kdeconnect.daemon.desktop", "print-applet.desktop"):
+            self.assertIn(entry, session)
+        self.assertIn("autostart_early", session)
+        self.assertIn("autostart_late", session)
+        self.assertIn("boot-lifted", session)
+        # VBoxClient detection must not depend on reading root's /proc environ
+        self.assertIn("pgrep -f 'VBoxClient --vmsvga'", session)
+        self.assertIn("vbox_running()", session)
+
+    def test_startup_api_reports_memory_and_applies_immediately(self):
+        api = (ROOT / "src/lib/lumina/api.py").read_text(encoding="utf-8")
+        self.assertIn("AUTOSTART_PROC = {", api)
+        self.assertIn("def _autostart_names(", api)
+        self.assertIn("def _autostart_procs(", api)
+        self.assertIn('it["memory"] = int(round(rss / (1024 * 1024)))', api)
+        self.assertIn("pr.terminate()", api)
+        self.assertIn('spawn(["dex", "-e", "Lumina", "-e", "XFCE", src])', api)
+        settings = (ROOT / "src/ui/apps/settings.html").read_text(encoding="utf-8")
+        self.assertIn("x.memory ? ' · ' + x.memory + ' MB' : ''", settings)
 
 
 if __name__ == "__main__":
