@@ -104,8 +104,21 @@ class ShellResilienceTests(unittest.TestCase):
 
     def test_snip_reports_failures(self):
         self.assertIn('api.HUB.emit("snip", {"error": err})', SHELL)
-        self.assertIn("Screenshot failed", SHELL)
+        self.assertIn("notif.backend.screenshot_failed.title", SHELL)
         self.assertIn("subprocess.run(argv, timeout=30)", SHELL)
+
+    def test_crash_recovery_notifies_and_counts(self):
+        self.assertIn("self._crash_count = 0", SHELL)
+        self.assertIn("self._crash_count = int(getattr(self, \"_crash_count\", 0)) + 1", SHELL)
+        self.assertIn("self._notify_recovery = True", SHELL)
+        self.assertIn('notif.backend.view_crashed.title', SHELL)
+        self.assertIn('notif.backend.view_crashed.body', SHELL)
+        self.assertIn("A view crashed and was restored", SHELL)
+        self.assertIn("crash #%d", SHELL)
+
+    def test_lock_request_does_not_block_main_thread(self):
+        self.assertIn("Runs in a worker thread", SHELL)
+        self.assertIn("threading.Thread(target=_do, daemon=True).start()", SHELL)
 
 
 class AppResilienceTests(unittest.TestCase):
@@ -123,6 +136,14 @@ class AppResilienceTests(unittest.TestCase):
         self.assertIn("_redirect_logs(aid)", APP)
         self.assertIn("app-%s.log", APP)
         self.assertIn("could not open link", APP)
+
+    def test_app_crash_notification_is_localized(self):
+        self.assertIn("def _t(key, default=None, **vars):", APP)
+        self.assertIn("def _notify(title, body", APP)
+        self.assertIn("notif.backend.view_crashed.title", APP)
+        self.assertIn("notif.backend.view_crashed.body", APP)
+        self.assertIn("self._crash_count = int(getattr(self, \"_crash_count\", 0)) + 1", APP)
+        self.assertIn("self._notify_recovery = True", APP)
 
 
 class ApiErrorHandlingTests(unittest.TestCase):
@@ -156,8 +177,18 @@ class ApiErrorHandlingTests(unittest.TestCase):
 
     def test_blocking_tools_have_timeouts(self):
         self.assertIn('_sp.run(["ufw", "status"], capture_output=True, text=True, timeout=5)', API)
-        self.assertIn('_sp.run(["cpupower", "frequency-set", "-g", gov], capture_output=True, timeout=5)', API)
+        self.assertIn('sh_rc(["cpupower", "frequency-set", "-g", gov], 10)', API)
         self.assertIn('sh(["pactl", "get-sink-volume", "@DEFAULT_SINK@"], 4)', API)
+
+    def test_offline_update_check_and_bounded_jobs(self):
+        pkg = (ROOT / "src/libexec/lumina-pkg").read_text(encoding="utf-8")
+        self.assertIn('echo "WARN: You appear to be offline; showing cached package information." >&2', pkg)
+        self.assertIn("if ! online; then", pkg)
+        self.assertIn("def _prune_store_jobs(keep=50):", API)
+        self.assertGreaterEqual(API.count("_prune_store_jobs()"), 3)
+        self.assertIn('job["warning"] = warn', API)
+        self.assertIn('job["offline"] = "offline" in warn.lower()', API)
+        self.assertIn("j.warning ? j.warning + ' ' : ''", SETTINGS)
 
     def _load_settings(self, tmp):
         tree = ast.parse(API)
@@ -266,7 +297,7 @@ class UiErrorSurfacingTests(unittest.TestCase):
     def test_fetch_timeout_runop_deadline_and_init_banner(self):
         self.assertIn("_fetch(url, opts, ms)", JS)
         self.assertIn("new AbortController()", JS)
-        self.assertIn("this._fetch(u, { headers: h })", JS)
+        self.assertIn("this._fetch(u, { headers: h", JS)
         self.assertIn("this._fetch(path, { method: 'POST'", JS)
         self.assertIn("if (r.status === 401 && !_retried)", JS)
         self.assertIn("const deadline = Date.now() + (opts.timeoutMs || 30 * 60 * 1000);", JS)
@@ -287,6 +318,13 @@ class UiErrorSurfacingTests(unittest.TestCase):
         self.assertIn("if (!r || !r.ok) {", OVERLAY)
         self.assertIn("power.action_failed", OVERLAY)
         self.assertIn("L.post('/api/power', { action: 'lock' })", OVERLAY)
+        # Failure is shown as a dialog while the overlay is still open; the
+        # overlay only closes after /api/power accepted the action.
+        self.assertIn("await L.dialog({", OVERLAY)
+        self.assertIn("buttons: [tr('ok', 'OK')], parent: document.body,", OVERLAY)
+        self.assertLess(OVERLAY.index("const r = await L.post('/api/power', { action: a });"),
+                        OVERLAY.index("document.querySelectorAll('.pb').forEach(b => b.onclick"))
+        self.assertIn("  close();\n}\ndocument.querySelectorAll('.pb').forEach(b => b.onclick", OVERLAY)
 
     def test_app_list_and_workspace_guards(self):
         self.assertIn("apps = Array.isArray(list) ? list : []", OVERLAY)
