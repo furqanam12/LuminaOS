@@ -33,6 +33,13 @@
   #tray-more .cnt { font-size: 10.5px; font-weight: 600; color: var(--accent-solid, var(--accent)); min-width: 0; }
   #tray-more .cnt:empty { display: none; }
   #tray-more .cnt.pop { animation: trayPop 220ms var(--spring-control); }
+  /* Battery chip: shown only when the device reports a battery. */
+  #bat { gap: 5px; padding: 0 7px; font-variant-numeric: tabular-nums; font-weight: 500; }
+  #bat svg { width: 16px; height: 16px; }
+  #bat.low { color: #ff453a; }
+  .light #bat.low { color: #d70015; }
+  #bat.chg svg { color: #30d158; }
+  .light #bat.chg svg { color: #1a8f3c; }
   /* Search bar in the top bar (replaces the File / Window / Help menus).
      The top bar is a dock-type window and cannot take keyboard focus, so the
      bar opens the Spotlight search panel right below it, which can. */
@@ -55,6 +62,7 @@
   <div class="tb" id="tsearch" role="button" aria-label="Search apps, files and the web" data-i18n-aria="overlay.search_apps_files_and_the_web_ph"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg><span class="ph" data-i18n="overlay.search_apps_files_and_the_web_ph">Search apps, files and the web</span></div>
   <div class="sp"></div>
   <div class="tb" id="tray-more" title="Hidden windows" aria-label="Hidden windows" data-i18n-title="topbar.hidden_windows_title" data-i18n-aria="topbar.hidden_windows_title"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg><span class="cnt" id="tray-cnt"></span></div>
+  <div class="tb" id="bat" title="Battery" aria-label="Battery" data-i18n-title="battery" data-i18n-aria="battery" style="display:none"><span id="bat-ic"></span><span id="bat-txt"></span></div>
   <div class="tb" id="tray" title="Control Centre" aria-label="Control Centre" data-i18n-title="control_centre" data-i18n-aria="control_centre"><span id="focusdot"></span><span id="net"></span><span id="vol"></span><span id="disp"></span></div>
   <div class="tb" id="clock" title="Notifications" aria-label="Notifications" data-i18n-title="notifications" data-i18n-aria="notifications"><span id="date"></span><span id="time"></span></div>
   <div class="tb qbtn" id="qs-btn" title="Quick settings" aria-label="Quick settings" data-i18n-title="topbar.quick_settings_title" data-i18n-aria="topbar.quick_settings_title"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 0 1-4 0v-.1A1.7 1.7 0 0 0 7 19.4a1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 1.2 14H1a2 2 0 0 1 0-4h.1A1.7 1.7 0 0 0 2.6 7a1.6 1.6 0 0 0-.3-1.8l-.1-.1A2 2 0 1 1 5 2.3l.1.1a1.6 1.6 0 0 0 1.8.3H7a1.7 1.7 0 0 0 1-1.5V1a2 2 0 0 1 4 0v.1A1.7 1.7 0 0 0 16.9 2.6a1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V7a1.7 1.7 0 0 0 1.5 1H23a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></div>
@@ -66,6 +74,7 @@ const tr = (k, en, vars) => L.tr(k, en, vars);
 let windows = [], active = null;
 let timersReady = false, clockTimer = null, statusTimer = null, statusGeneration = 0;
 let statusLoading = false, statusRefreshPending = false, audioRevision = 0, netRevision = 0;
+let batTimer = null, batSig = '', lastBat = null, settingsSig = '';
 function tick() {
   clearTimeout(clockTimer); clockTimer = null;
   if (!timersReady || document.hidden) return;
@@ -143,15 +152,51 @@ async function refresh() {
     }
   }
 }
+function fmtLeft(sec) {
+  const s = Math.max(0, Math.round(Number(sec) || 0)), h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60);
+  return h ? tr('battery.h_m', '{h} h {m} min', { h, m }) : tr('battery.m', '{m} min', { m });
+}
+function paintBattery(b) {
+  const el = $('bat'); if (!el) return;
+  if (!b || typeof b.percent !== 'number') { el.style.display = 'none'; batSig = ''; return; }
+  const pct = Math.max(0, Math.min(100, Math.round(b.percent)));
+  const label = b.plugged ? tr('battery.charging_title', 'Battery {n}% — Charging', { n: pct })
+    : b.remainingSeconds != null ? tr('battery.on_battery_left', 'Battery {n}% — {t} left', { n: pct, t: fmtLeft(b.remainingSeconds) })
+    : tr('battery.on_battery_title', 'Battery {n}% — On battery', { n: pct });
+  const sig = [pct, !!b.plugged, b.remainingSeconds == null ? '' : Math.round(b.remainingSeconds / 60), L.lang()].join('|');
+  el.style.display = '';
+  el.classList.toggle('low', !b.plugged && pct <= 15);
+  el.classList.toggle('chg', !!b.plugged);
+  el.title = label; el.setAttribute('aria-label', label);
+  if (sig !== batSig) {
+    batSig = sig;
+    $('bat-ic').innerHTML = L.icon(b.plugged ? 'battery-charging' : pct <= 15 ? 'battery-low' : 'battery');
+    $('bat-txt').textContent = pct + '%';
+  }
+}
+async function refreshBattery() {
+  if (!timersReady || document.hidden) return;
+  clearTimeout(batTimer); batTimer = null;
+  try {
+    const s = await L.get('/api/stats');
+    if (document.hidden) return;
+    lastBat = (s && s.battery) || null;
+    paintBattery(lastBat);
+  } catch (e) { /* keep the last reading */ }
+  finally {
+    if (timersReady && !document.hidden) batTimer = setTimeout(refreshBattery, L.settings.performancePreset === 'low-power' ? 60000 : 30000);
+  }
+}
 function refreshTimers() {
   clearTimeout(statusTimer); statusTimer = null;
   statusGeneration++; statusRefreshPending = false;
   tick();
-  if (timersReady && !document.hidden) refresh();
+  if (timersReady && !document.hidden) { refresh(); refreshBattery(); }
 }
 $('disp').innerHTML = L.icon('monitor');
 $('logo').onclick = () => L.ui('start');
 $('tray').onclick = () => L.ui('cc');
+$('bat').onclick = () => L.app('settings', ['power']);
 $('qs-btn').onclick = () => L.ui('cc');
 $('clock').onclick = () => L.ui('notifications');
 $('app').onclick = (e) => appMenu(e);
@@ -182,10 +227,16 @@ L.on('ui', m => {
   if (m.cmd === 'overlay-state') { $('tray').classList.toggle('open', m.mode === 'cc'); $('clock').classList.toggle('open', m.mode === 'notifications'); $('logo').classList.toggle('open', m.mode === 'start'); $('tsearch').classList.toggle('open', m.mode === 'search'); }
 });
 L.on('windows', onWindows);
-L.on('i18n', () => { const el = $('app'); el.dataset.n = ''; setApp(appLabel(active)); });
+L.on('i18n', () => { const el = $('app'); el.dataset.n = ''; setApp(appLabel(active)); batSig = ''; paintBattery(lastBat); });
 L.on('audio', a => { audioRevision++; setIcon('vol', volIcon(a)); });
 L.on('net', n => { netRevision++; setIcon('net', netIcon(n)); });
-L.on('settings', s => { document.body.classList.toggle('focus', !!s.focus); refreshTimers(); });
+L.on('settings', s => {
+  document.body.classList.toggle('focus', !!s.focus);
+  // Brightness/volume drags post settings every ~120 ms; only re-arm the
+  // status pollers when something that affects them actually changed.
+  const sig = [s.performancePreset, s.language].join('|');
+  if (sig !== settingsSig) { settingsSig = sig; refreshTimers(); }
+});
 // The shell lifts its boot curtain, then asks the bar to make an entrance.
 L.on('reveal', () => {
   const b = $('bar');

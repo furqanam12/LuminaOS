@@ -853,6 +853,7 @@ class Shell:
         self._toast_ready = False
         self._last_audio = None
         self._last_bri = settings.get("brightness") if isinstance(settings, dict) else None
+        self._lang = settings.get("language") if isinstance(settings, dict) else None
         self._dock_h = 340
         self._chrome_visible = True
         self.layout()
@@ -963,7 +964,13 @@ class Shell:
             return
         x, y, W, H = self.geom()
         TB, DOCK_STRUT = 30, 76
-        self.toasts.move(x + W - 400, y + TB)
+        # RTL (Urdu): the notification panel and the toast stack sit on the
+        # left edge, so the toast window moves there too.
+        try:
+            rtl = (api.get_settings().get("language") or "en") == "ur"
+        except Exception:
+            rtl = False
+        self.toasts.move(x if rtl else x + W - 400, y + TB)
         self.toasts.set_size_request(400, H - TB - DOCK_STRUT)
         self.toasts.resize(400, H - TB - DOCK_STRUT)
 
@@ -976,7 +983,15 @@ class Shell:
             if data is None or (self._last_audio is not None and data == self._last_audio):
                 return
         elif event == "settings":
-            if not isinstance(data, dict) or "brightness" not in data:
+            if not isinstance(data, dict):
+                return
+            if "language" in data and data.get("language") != getattr(self, "_lang", None):
+                self._lang = data.get("language")
+                try:
+                    GLib.idle_add(self._place_toasts)
+                except Exception:
+                    pass
+            if "brightness" not in data:
                 return
             if self._last_bri is not None and data.get("brightness") == self._last_bri:
                 return
@@ -1773,7 +1788,8 @@ class Shell:
                     except Exception:
                         pass
                     api.HUB.emit("snip", {"path": path})
-                    api.notify("Screenshot saved", "Copied to clipboard and saved to Pictures/Screenshots",
+                    api.notify(api._t("notif.backend.screenshot.title", "Screenshot saved"),
+                               api._t("notif.backend.screenshot.body", "Copied to clipboard and saved to Pictures/Screenshots"),
                                path, "Snip")
                     return
                 err = "The screenshot could not be captured."

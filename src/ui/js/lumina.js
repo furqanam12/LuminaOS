@@ -82,6 +82,8 @@
     menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
     check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
     battery: '<rect x="2.5" y="7" width="17" height="10" rx="2.5"/><path d="M21.5 10.5v3"/><rect x="5" y="9.5" width="9" height="5" rx="1" fill="currentColor"/>',
+    'battery-charging': '<rect x="2.5" y="7" width="17" height="10" rx="2.5"/><path d="M21.5 10.5v3"/><path d="M12.5 8.5L9 12.5h3l-1 3 3.5-4h-3z" fill="currentColor" stroke="none"/>',
+    'battery-low': '<rect x="2.5" y="7" width="17" height="10" rx="2.5"/><path d="M21.5 10.5v3"/><rect x="5" y="9.5" width="3" height="5" rx="1" fill="currentColor"/>',
     keyboard: '<rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 10h0M9.5 10h0M13 10h0M16.5 10h0M7 14h10"/>',
     mouse: '<rect x="6" y="3" width="12" height="18" rx="6"/><path d="M12 7v3"/>',
     printer: '<path d="M6.5 9V3.5h11V9"/><rect x="3" y="9" width="18" height="8" rx="2"/><rect x="6.5" y="14" width="11" height="6.5" rx="1"/>',

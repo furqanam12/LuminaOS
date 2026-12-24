@@ -4,6 +4,12 @@
 <link rel="stylesheet" href="css/lumina.css">
 <style>
   #stack { position: fixed; top: 10px; right: 10px; width: min(calc(370px * var(--ui-scale, 1)), calc(100vw - 20px)); display: flex; flex-direction: column; gap: 10px; }
+  /* RTL: the notification panel and the toast window sit on the left edge. */
+  [dir="rtl"] #stack { right: auto; left: 10px; }
+  [dir="rtl"] .toast.out { transform: translateX(-110%) scale(.98); }
+  [dir="rtl"] .toast .x { right: auto; left: 8px; }
+  [dir="rtl"] .toast .bar { transform-origin: right; }
+  [dir="rtl"] .osd .ot i { transform-origin: right center; }
   .toast { display: flex; gap: 12px; padding: 13px 14px; border-radius: 16px; background: rgba(28,28,36,.9); color: #fff;
     border: 1px solid rgba(255,255,255,.12); box-shadow: 0 12px 40px rgba(0,0,0,.4); position: relative;
     animation: tIn 240ms var(--ease-enter) backwards; transition: transform 190ms var(--spring-ui), opacity 140ms var(--ease-std), border-color var(--m-feedback) var(--ease-standard);
@@ -104,7 +110,8 @@ function show(n) {
   const close = (dir) => {
     if (done) return; done = true; pause();
     t.classList.remove('dragging');
-    t.style.transform = `translateX(${dir < 0 ? -110 : 110}%) scale(.98)`;
+    const sgn = L.isRTL() ? -1 : 1;
+    t.style.transform = `translateX(${(dir < 0 ? -110 : 110) * sgn}%) scale(.98)`;
     t.style.opacity = '0';
     t.classList.add('out');
     const sibs = [...stack.children].filter(x => x !== t && x.classList.contains('toast'));
@@ -166,8 +173,9 @@ function show(n) {
     const dt = Math.max(1, performance.now() - lastT);
     const v = (e.clientX - lastX) / dt;
     const dx = e.clientX - startX;
-    if (dx > 100 || v > .5) { close(1); return; }
-    if (dx < -100 || v < -.5) { close(-1); return; }
+    const sgn = L.isRTL() ? -1 : 1;
+    if (dx > 100 || v > .5) { close(sgn); return; }
+    if (dx < -100 || v < -.5) { close(-sgn); return; }
     const from = t.style.transform || `translateX(${dx}px)`, op = t.style.opacity || '1';
     const clear = () => { t.style.transform = ''; t.style.opacity = ''; };
     const a = L.motion && L.motion.play ? L.motion.play(t, [{ transform: from, opacity: op }, { transform: 'none', opacity: '1' }], { duration: 260, easing: { preset: 'snap' } }) : null;
