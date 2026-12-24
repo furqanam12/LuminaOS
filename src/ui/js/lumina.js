@@ -409,7 +409,7 @@
       // Narrow shell strips (top bar, dock) only need a half-resolution blur:
       // CSS scales it back to screen size, and decoding a quarter of the
       // pixels saves ~5 MB per window on software rendering.
-      const bs = Number(h.dataset.blurScale) || 1;
+      const bs = Number((document.body && document.body.dataset && document.body.dataset.blurScale) || 1);
       const bw = Math.max(1, Math.round(sw * bs)), bh = Math.max(1, Math.round(sh * bs));
       const burl = this.tokenUrl(`/api/wallpaper/blur?name=${wv}&theme=${encodeURIComponent(s.theme || "dark")}&w=${bw}&h=${bh}`);
       h.style.setProperty('--wall-blur', s.transparency === false ? 'none' : `url("${burl}")`);

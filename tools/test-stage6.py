@@ -346,7 +346,10 @@ class ShellUIFixTests(unittest.TestCase):
 
     # ---- P2 shell polish
     def test_control_centre_error_state_and_slider_hold(self):
-        self.assertIn("Promise.allSettled([L.get('/api/audio'), L.get('/api/net'), L.get('/api/bt')])", self.overlay)
+        self.assertIn("function withTimeout(p, ms)", self.overlay)
+        self.assertIn("withTimeout(L.get('/api/audio'), 1500)", self.overlay)
+        self.assertIn("withTimeout(L.get('/api/net'), 1500)", self.overlay)
+        self.assertIn("withTimeout(L.get('/api/bt'), 1500)", self.overlay)
         self.assertIn("function ccSettings()", self.overlay)
         self.assertIn("if (mode === 'cc') ccSettings();", self.overlay)
         self.assertIn("volHeld", self.overlay)

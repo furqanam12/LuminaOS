@@ -750,6 +750,7 @@ def prewarm_wallpaper(name, w, h):
 class Hub:
     def __init__(self):
         self.clients = set()
+        self.hooks = []
         self.lock = threading.Lock()
 
     def add(self):
@@ -762,6 +763,11 @@ class Hub:
         with self.lock:
             self.clients.discard(q)
 
+    def hook(self, fn):
+        """Register an in-process listener (called on the emitting thread)."""
+        with self.lock:
+            self.hooks.append(fn)
+
     def emit(self, event, data=None):
         msg = json.dumps({"event": event, "data": data})
         with self.lock:
@@ -770,6 +776,12 @@ class Hub:
                     q.put_nowait(msg)
                 except queue.Full:
                     pass
+            hooks = list(self.hooks)
+        for fn in hooks:
+            try:
+                fn(event, data)
+            except Exception:
+                pass
 
 HUB = Hub()
 

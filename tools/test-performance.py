@@ -311,6 +311,82 @@ class PerformanceTests(unittest.TestCase):
                             and n.func.attr == "apply_initial" for n in ast.walk(startup)))
 
 
+class ShellHotPathTests(unittest.TestCase):
+    """LUMI-46: shell hot paths stay lazy and cheap without removing features."""
+
+    def read(self, rel):
+        return (ROOT / rel).read_text(encoding="utf-8")
+
+    def test_toast_and_perf_windows_are_created_on_demand(self):
+        shell = self.read("src/bin/lumina-shell")
+        chrome = shell.split("def _make_chrome(self):", 1)[1].split("def _ensure_toasts(self):", 1)[0]
+        self.assertNotIn('ShellWindow(self, "toasts"', chrome)
+        self.assertNotIn('ShellWindow(self, "perf"', chrome)
+        self.assertIn("def _ensure_toasts(self):", shell)
+        self.assertIn("api.HUB.hook(self._on_hub_event)", shell)
+        self.assertIn("def _on_hub_event(self, event, data):", shell)
+        self.assertIn("self._flush_toast_pending()", shell)
+        perf = shell.split('elif cmd == "perf":', 1)[1].split('elif cmd == "log":', 1)[0]
+        self.assertIn('ShellWindow(self, "perf", "perf.html"', perf)
+        self.assertIn("if self.perf is not None:", perf)
+
+    def test_nudge_skips_hidden_views_and_struts_use_xlib(self):
+        shell = self.read("src/bin/lumina-shell")
+        nudge = shell.split("def _nudge_views(self):", 1)[1].split("def apply_initial(self):", 1)[0]
+        self.assertIn("if not w.get_visible():", nudge)
+        strut = shell.split("def _set_strut(self, gw, vals):", 1)[1].split("# ------------------------------------------------------------ messages from JS", 1)[0]
+        self.assertIn("change_property", strut)
+        self.assertIn("_NET_WM_STRUT_PARTIAL", strut)
+        self.assertIn("for delay in (80, 400):", shell)
+
+    def test_overlay_lazy_all_apps_independent_cc_tiles_and_thumbnail_session(self):
+        overlay = self.read("src/ui/overlay.html")
+        self.assertIn("function renderAllApps()", overlay)
+        self.assertIn("if (allListDirty) renderAllApps();", overlay)
+        self.assertIn("withTimeout(L.get('/api/audio'), 1500)", overlay)
+        self.assertIn("withTimeout(L.get('/api/net'), 1500)", overlay)
+        self.assertIn("withTimeout(L.get('/api/bt'), 1500)", overlay)
+        self.assertNotIn("t=' + Date.now()", overlay)
+        self.assertIn("&t=' + tvToken", overlay)
+        self.assertIn("tvToken = Date.now(); renderTaskview();", overlay)
+        self.assertIn("e.addEventListener('transitionend', onEnd)", overlay)
+        self.assertIn("hideT = setTimeout(finish, 140);", overlay)
+        self.assertIn("if (k === lastGeomKey) return;", overlay)
+
+    def test_desktop_widgets_refresh_less_and_skip_unchanged_writes(self):
+        desktop = self.read("src/ui/desktop.html")
+        self.assertIn("s.performancePreset === 'low-power' ? 10000 : 5000", desktop)
+        self.assertIn("setInterval(loadIcons, 60000)", desktop)
+        self.assertIn("if (line === W.spark) return;", desktop)
+        self.assertIn("Math.abs(num - W.lastNum[id]) < tol", desktop)
+        self.assertIn("toFixed(1) + '%', 0.5)", desktop)
+
+    def test_dock_hover_and_geom_are_cheap_on_software_gpu(self):
+        dock = self.read("src/ui/dock.html")
+        self.assertIn('<body data-blur-scale="0.5">', dock)
+        self.assertIn("html.software-gpu .it:hover .ic", dock)
+        self.assertIn("if (mx != null && magnifyEnabled()) { scheduleGlass(); return; }", dock)
+        self.assertIn("if (k === lastGeomKey) return;", dock)
+        self.assertIn("updateGlass(); }, 200);", dock)
+        self.assertIn('<body data-blur-scale="0.5">', self.read("src/ui/topbar.html"))
+        js = self.read("src/ui/js/lumina.js")
+        self.assertIn("const bs = Number((document.body && document.body.dataset && document.body.dataset.blurScale) || 1);", js)
+
+    def test_taskview_toasts_and_perf_overlay_avoid_repeated_work(self):
+        task = self.read("src/ui/taskview.html")
+        self.assertIn("tvToken = Date.now();", task)
+        self.assertIn("&t=' + tvToken", task)
+        self.assertNotIn("t=' + Date.now()", task)
+        toasts = self.read("src/ui/toasts.html")
+        self.assertIn("seenNotifs", toasts)
+        perf = self.read("src/ui/perf.html")
+        self.assertNotIn("transition: transform .4s", perf)
+        self.assertIn("if (document.hidden)", perf)
+        self.assertIn("if (lastBar[id] === s) return;", perf)
+        api = self.read("src/lib/lumina/api.py")
+        self.assertIn("def hook(self, fn):", api)
+
+
 class StatsTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix="lumina-stats-")

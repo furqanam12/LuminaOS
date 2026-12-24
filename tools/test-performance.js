@@ -343,20 +343,21 @@ test('desktop caches absence of a desktop place and serializes overlapping reloa
 
 test('disabled widget has no timers; enable/disable and preset changes avoid duplicates', DESKTOP, 'function apply(s)', async () => {
   const env = sandbox(); env.load(DESKTOP); env.respondGet = endpoint => { assert.equal(endpoint, '/api/stats'); return sample(); };
-  const widgetTimers = () => [1000, 3000, 10000].reduce((n, ms) => n + env.timers.withDelay(ms).length, 0);
+  const intervals = ms => env.timers.withDelay(ms).filter(([, job]) => job.kind === 'interval').length;
+  const widgetTimers = () => [1000, 5000, 10000].reduce((n, ms) => n + intervals(ms), 0);
   env.eval('apply(L.settings)'); env.eval('apply(L.settings)');
   assert.equal(widgetTimers(), 0);
   await env.eval('stats()'); assert.equal(env.calls.length, 0);
   env.L.settings.widgets = true;
   env.eval('apply(L.settings)'); await flush();
   assert.equal(widgetTimers(), 2);
-  assert.equal(env.timers.withDelay(1000).length, 1); assert.equal(env.timers.withDelay(3000).length, 1);
+  assert.equal(env.timers.withDelay(1000).length, 1); assert.equal(intervals(5000), 1);
   const ids = [...env.timers.jobs.keys()];
   env.eval('apply(L.settings)'); env.eval('apply(L.settings)'); await flush();
   assert.deepEqual([...env.timers.jobs.keys()], ids);
   assert.equal(env.calls.length, 1);
   env.L.settings.performancePreset = 'low-power'; env.eval('apply(L.settings)'); await flush();
-  assert.equal(widgetTimers(), 2); assert.equal(env.timers.withDelay(3000).length, 0);
+  assert.equal(widgetTimers(), 2); assert.equal(intervals(5000), 0);
   assert.equal(env.timers.withDelay(10000).length, 1);
   env.L.settings.widgets = false; env.eval('apply(L.settings)');
   assert.equal(widgetTimers(), 0);
@@ -369,9 +370,48 @@ test('desktop startup with widgets disabled only schedules icon reload', DESKTOP
   const env = sandbox(); env.load(DESKTOP);
   env.respondGet = endpoint => { assert.equal(endpoint, '/api/fs/places'); return { places: [] }; };
   await env.start();
-  assert.equal(env.timers.withDelay(15000).length, 1);
+  assert.equal(env.timers.withDelay(60000).length, 1);
   assert.ok(!env.calls.some(c => c.endpoint === '/api/stats'));
-  for (const ms of [1000, 3000, 10000]) assert.equal(env.timers.withDelay(ms).length, 0, `no widget timer at ${ms}ms`);
+  for (const ms of [1000, 5000, 10000]) assert.equal(env.timers.withDelay(ms).filter(([, job]) => job.kind === 'interval').length, 0, `no widget timer at ${ms}ms`);
+});
+
+test('desktop sparkline and meters skip unchanged DOM writes', DESKTOP, 'function drawSpark()', async () => {
+  const env = sandbox(); env.load(DESKTOP);
+  env.respondGet = endpoint => { assert.equal(endpoint, '/api/stats'); return sample(); };
+  env.L.settings.widgets = true;
+  env.eval('apply(L.settings)'); await flush();
+  const line = env.elements.get('sy-line'), area = env.elements.get('sy-area'), cpuBar = env.elements.get('sy-cpu-b');
+  const points = [line.attributes.points, area.attributes.points];
+  assert.ok(points[0], 'first sample drew the sparkline');
+  env.eval('drawSpark()');
+  assert.deepEqual([line.attributes.points, area.attributes.points], points, 'identical history skips attribute writes');
+  const width = cpuBar.style.width;
+  env.eval("setMeter('cpu', 37.2, '37%')");
+  assert.equal(cpuBar.style.width, width, 'sub-0.5% meter jitter is skipped');
+  env.eval("setMeter('cpu', 40, '40%')");
+  assert.equal(cpuBar.style.width, '40.0%');
+});
+
+test('applySettings requests half-resolution blur for strip windows', SHARED, 'const bs = Number((document.body && document.body.dataset && document.body.dataset.blurScale) || 1)', () => {
+  const env = sandbox(), h = env.document.documentElement;
+  env.document.body.dataset.blurScale = '0.5';
+  env.L.applySettings();
+  assert.match(h.style.getPropertyValue('--wall-blur'), /w=640&h=360/);
+  delete env.document.body.dataset.blurScale;
+  env.L.applySettings();
+  assert.match(h.style.getPropertyValue('--wall-blur'), /w=1280&h=720/);
+});
+
+test('dock ignores repeated geometry events and refreshes on change', DOCK, "L.on('geom'", async () => {
+  const env = fixtureDock();
+  env.eval('updateGlass = () => {}');
+  env.L._native({ event: 'geom', data: { x: 0, y: 0, w: 1280, h: 720 } });
+  assert.equal(env.timers.withDelay(50).length, 1);
+  await env.timers.run(env.timers.withDelay(50)[0][0]);
+  env.L._native({ event: 'geom', data: { x: 0, y: 0, w: 1280, h: 720 } });
+  assert.equal(env.timers.withDelay(50).length, 0, 'identical geometry does not reschedule updateGlass');
+  env.L._native({ event: 'geom', data: { x: 0, y: 0, w: 1920, h: 1080 } });
+  assert.equal(env.timers.withDelay(50).length, 1);
 });
 
 test('dock coalesces 100 mousemoves into exactly one animation frame using latest position', DOCK, "addEventListener('mousemove'", () => {

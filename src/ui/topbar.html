@@ -1,5 +1,5 @@
 <!doctype html>
-<html class="dark" lang="en" dir="ltr" data-blur-scale="0.5"><head><meta charset="utf-8"><title>Top bar</title>
+<html class="dark" lang="en" dir="ltr"><head><meta charset="utf-8"><title>Top bar</title>
 <script>try{var m=localStorage.getItem('lumina-motion');if(m&&m!=='full'){var h=document.documentElement;h.classList.add('reduce-motion');if(m==='off')h.classList.add('motion-off');if(m==='subtle')h.classList.add('motion-subtle');}}catch(e){}</script>
 <link rel="stylesheet" href="css/lumina.css">
 <style>
@@ -48,7 +48,7 @@
   #focusdot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); display: none; }
   .focus #focusdot { display: block; }
 </style></head>
-<body>
+<body data-blur-scale="0.5">
 <div id="bar" class="glass">
   <div class="tb" id="logo" title="Start" aria-label="Start" data-i18n-title="start" data-i18n-aria="start"><img src="img/apps/logo.svg" alt=""></div>
   <div class="tb" id="app"><span>Desktop</span></div>

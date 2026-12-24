@@ -780,6 +780,10 @@ class Shell:
         # performance overlay toggle: Super + P
         self._perf_visible = False
         self._toast_count = 0
+        self._toast_pending = []
+        self._toast_ready = False
+        self._last_audio = None
+        self._last_bri = None
         self._chrome_visible = True
         self.layout()
         # With the startup lock the top bar and dock must stay unmapped: the
@@ -789,6 +793,11 @@ class Shell:
         self.desktop.show_all()
         bootlog("desktop window mapped")
         self.start_notification_daemon()
+        # Toast/OSD window is created on demand (first notification, volume or
+        # brightness change) instead of at boot: a hidden WebKit view costs
+        # ~80 MB PSS and a process for the whole session.  The hub hook lets
+        # the shell create it before the event's BroadcastChannel fan-out.
+        api.HUB.hook(self._on_hub_event)
         self.apply_initial()
         # Render the screen-sized wallpaper and the frosted-glass copy in the
         # background while the desktop page loads, so its first paint never
@@ -817,9 +826,12 @@ class Shell:
             GLib.timeout_add(1500, self._request_real_lock)
 
     def _make_chrome(self):
-        """Create the top bar, dock, toast, overlay and perf views.
+        """Create the top bar, dock and overlay views.
 
         Called once the desktop is on screen; each is its own WebKit process.
+        The toast/OSD and performance views are created on first use (see
+        _ensure_toasts and the "perf" command) so two hidden WebKit processes
+        do not sit in memory for the whole session.
         """
         if getattr(self, "_chrome_made", False):
             return False
@@ -828,21 +840,94 @@ class Shell:
         H = Gdk.WindowTypeHint
         self.topbar = ShellWindow(self, "topbar", "topbar.html", H.DOCK, focusable=False)
         self.dock = ShellWindow(self, "dock", "dock.html", H.DOCK, focusable=False)
-        self.toasts = ShellWindow(self, "toasts", "toasts.html", H.NOTIFICATION, focusable=False)
         self.overlay = ShellWindow(self, "overlay", "overlay.html", H.NORMAL, focusable=True,
                                    query="")
         self.overlay.set_keep_above(True)
-        self.perf = ShellWindow(self, "perf", "perf.html", H.NORMAL, focusable=False)
-        self.perf.set_keep_above(True)
-        self.perf.hide()
         self.topbar.set_keep_above(True)
         self.dock.set_keep_above(True)
-        self.toasts.set_keep_above(True)
         self.overlay.connect("focus-out-event", self.on_overlay_blur)
-        self.toasts.set_input_rects([])
         self.dock.set_input_rects([])
+        if self._toast_pending:
+            self._ensure_toasts()
         self.layout()
         return False
+
+    def _ensure_toasts(self):
+        """Create the toast/OSD view on first use (lazy, kept for the session)."""
+        if self.toasts is not None:
+            return self.toasts
+        H = Gdk.WindowTypeHint
+        self.toasts = ShellWindow(self, "toasts", "toasts.html", H.NOTIFICATION, focusable=False)
+        self.toasts.set_keep_above(True)
+        self.toasts.set_input_rects([])
+        self._place_toasts()
+        return self.toasts
+
+    def _place_toasts(self):
+        if self.toasts is None:
+            return
+        x, y, W, H = self.geom()
+        TB, DOCK_STRUT = 30, 76
+        self.toasts.move(x + W - 400, y + TB)
+        self.toasts.set_size_request(400, H - TB - DOCK_STRUT)
+        self.toasts.resize(400, H - TB - DOCK_STRUT)
+
+    def _on_hub_event(self, event, data):
+        """Hub callback (any thread): wake the toast view for banners and OSDs."""
+        if event == "notification":
+            if not isinstance(data, dict) or data.get("silent"):
+                return
+        elif event == "audio":
+            if data is None:
+                return
+        elif event == "settings":
+            if not isinstance(data, dict) or "brightness" not in data:
+                return
+        else:
+            return
+        try:
+            GLib.idle_add(self._toast_event, event, data)
+        except Exception:
+            pass
+
+    def _toast_event(self, event, data):
+        """Main thread: make sure the toast view exists for this event.
+
+        If the view is created now it missed the BroadcastChannel fan-out, so
+        the event (and the previous value for OSDs, so the change is visible)
+        is queued and delivered once the page reports ready.
+        """
+        payloads = []
+        if event == "audio":
+            prev, self._last_audio = self._last_audio, data
+            if prev is not None and prev != data:
+                payloads.append(("audio", prev))
+            payloads.append(("audio", data))
+        elif event == "settings":
+            prev, self._last_bri = self._last_bri, data.get("brightness")
+            if prev is not None and prev != data.get("brightness"):
+                payloads.append(("settings", {"brightness": prev}))
+            payloads.append(("settings", data))
+        else:
+            payloads.append(("notification", data))
+        if self.toasts is None:
+            if not self._chrome_made:
+                self._toast_pending.extend(payloads)
+                return False
+            self._ensure_toasts()
+        if not self._toast_ready:
+            self._toast_pending.extend(payloads)
+        return False
+
+    def _flush_toast_pending(self):
+        if self.toasts is None:
+            return
+        pending, self._toast_pending = self._toast_pending, []
+        for event, data in pending:
+            try:
+                self.toasts.send(event, data)
+            except Exception:
+                pass
 
     def booted(self):
         """The desktop reported its first paint (or gave up): lift the curtain
@@ -880,6 +965,8 @@ class Shell:
         # while it is open would map them above the full-screen lock layer.
         self.set_chrome(not getattr(self, "overlay_full", False))
         for w in (self.topbar, self.dock, self.toasts):
+            if w is None:
+                continue
             try:
                 w.send("reveal", self.geo)
             except Exception:
@@ -914,6 +1001,11 @@ class Shell:
         for w in (self.desktop, self.topbar, self.dock, self.toasts, self.overlay):
             if w is None:
                 continue
+            try:
+                if not w.get_visible():
+                    continue
+            except Exception:
+                pass
             try:
                 w.send("geom", self.geo)
             except Exception:
@@ -951,7 +1043,7 @@ class Shell:
         if self.topbar is not None:
             self.topbar.move(x, y); self.topbar.set_size_request(W, TB); self.topbar.resize(W, TB)
             self.dock.move(x, y + H - DH); self.dock.set_size_request(W, DH); self.dock.resize(W, DH)
-            self.toasts.move(x + W - 400, y + TB); self.toasts.set_size_request(400, H - TB - DOCK_STRUT); self.toasts.resize(400, H - TB - DOCK_STRUT)
+            self._place_toasts()
             self._place_overlay(self._overlay_rect, self._overlay_full)
         self.geo = {"x": x, "y": y, "w": W, "h": H, "topbar": TB, "dockH": DH, "dockStrut": DOCK_STRUT}
 
@@ -975,11 +1067,28 @@ class Shell:
         return False
 
     def _set_strut(self, gw, vals):
+        """Set _NET_WM_STRUT(_PARTIAL) without spawning xprop.
+
+        layout() runs at boot and on every resolution change; four xprop
+        processes per call were pure overhead.  Xlib is already a dependency
+        (the shell uses it for window geometry); xprop stays as a fallback.
+        """
+        xid = gw.get_xid()
         try:
             from Xlib import display as xd, Xatom
+            d = xd.Display()
+            try:
+                w = d.create_resource_object("window", xid)
+                w.change_property(d.intern_atom("_NET_WM_STRUT_PARTIAL"), Xatom.CARDINAL, 32,
+                                  [int(i) for i in vals])
+                w.change_property(d.intern_atom("_NET_WM_STRUT"), Xatom.CARDINAL, 32,
+                                  [int(i) for i in vals[:4]])
+                d.sync()
+            finally:
+                d.close()
+            return
         except Exception:
-            xd = None
-        xid = gw.get_xid()
+            pass
         v = ",".join(str(i) for i in vals)
         subprocess.Popen(["xprop", "-id", str(xid), "-f", "_NET_WM_STRUT_PARTIAL", "32cccccccccccc",
                           "-set", "_NET_WM_STRUT_PARTIAL", v], stderr=subprocess.DEVNULL)
@@ -993,6 +1102,9 @@ class Shell:
             win.set_input_rects(m.get("rects"))
         elif cmd == "ready":
             win.send("geom", self.geo)
+            if win is self.toasts:
+                self._toast_ready = True
+                self._flush_toast_pending()
         elif cmd == "toasts":
             try:
                 self._toast_count = int(m.get("count") or 0)
@@ -1025,6 +1137,9 @@ class Shell:
         elif cmd == "perf":
             self._perf_visible = not self._perf_visible
             if self._perf_visible:
+                if self.perf is None:
+                    self.perf = ShellWindow(self, "perf", "perf.html", Gdk.WindowTypeHint.NORMAL, focusable=False)
+                    self.perf.set_keep_above(True)
                 x, y, W, H = self.geom()
                 self.perf.move(x + W - 320, y + 40)
                 self.perf.resize(300, 420)
@@ -1033,7 +1148,8 @@ class Shell:
                 # start stats updates
                 self._perf_timer = GLib.timeout_add(1000, self._perf_tick)
             else:
-                self.perf.hide()
+                if self.perf is not None:
+                    self.perf.hide()
                 if hasattr(self, "_perf_timer"):
                     GLib.source_remove(self._perf_timer)
         elif cmd == "log":
@@ -1095,7 +1211,7 @@ class Shell:
                 self._place_overlay(rect, full)
                 self.overlay.show_all()
                 self.overlay.present_with_time(Gdk.CURRENT_TIME)
-                for delay in (80, 350, 900, 1600):
+                for delay in (80, 400):
                     GLib.timeout_add(delay, self._focus_overlay, delay)
             elif self._overlay_rect != rect or self._overlay_full != full:
                 self._place_overlay(rect, full)
@@ -1144,9 +1260,11 @@ class Shell:
         It is a 400x974 transparent window over the widget column, and a mapped
         transparent window is blended by the compositor on every repaint of
         whatever lies underneath it."""
+        want = self._toast_count > 0 and self._chrome_visible
+        if want and self.toasts is None:
+            self._ensure_toasts()
         if self.toasts is None:
             return
-        want = self._toast_count > 0 and self._chrome_visible
         if want and not self.toasts.get_visible():
             self.toasts.show_all()
             GLib.timeout_add(60, lambda: (self.toasts.send("reshape", None), False)[1])
@@ -1158,6 +1276,8 @@ class Shell:
         if self.topbar is None:
             return
         for w in (self.topbar, self.dock, self.toasts):
+            if w is None:
+                continue
             want = visible and (w is not self.toasts or self._toast_count > 0)
             if want and not w.get_visible():
                 # show_all: the WebView child must be mapped too, otherwise

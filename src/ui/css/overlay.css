@@ -4,6 +4,10 @@ body { color: var(--fg); }
 .layer.vis { opacity: 1; visibility: visible; }
 .pop { position: fixed; border-radius: 16px; opacity: 0; visibility: hidden; pointer-events: none; transform: scale(.96) translateY(6px); transition: opacity var(--dur-2) var(--ease-std), transform var(--dur-3) var(--spring-ui), visibility var(--dur-3) var(--spring-ui); }
 .pop.show { opacity: 1; visibility: visible; pointer-events: auto; transform: none; }
+/* Closing is faster than opening: overlay.html hides the window as soon as
+   the close transition ends, so a snappy exit also cuts the time the
+   transparent overlay window stays mapped. */
+.pop:not(.show), #start:not(.show), #cc:not(.show), #nc:not(.show), #search:not(.show), #command:not(.show) { transition-duration: var(--m-feedback); }
 
 /* ---------- Start (Windows 11 layout, macOS glass, HarmonyOS radius) */
 /* bottom sheet: rises with mass, settles without a hard stop */

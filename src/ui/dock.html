@@ -1,5 +1,5 @@
 <!doctype html>
-<html class="dark" lang="en" dir="ltr" data-blur-scale="0.5"><head><meta charset="utf-8"><title>Dock</title>
+<html class="dark" lang="en" dir="ltr"><head><meta charset="utf-8"><title>Dock</title>
 <script>try{var m=localStorage.getItem('lumina-motion');if(m&&m!=='full'){var h=document.documentElement;h.classList.add('reduce-motion');if(m==='off')h.classList.add('motion-off');if(m==='subtle')h.classList.add('motion-subtle');}}catch(e){}</script>
 <link rel="stylesheet" href="css/lumina.css">
 <style>
@@ -92,7 +92,7 @@
   @keyframes dockIn2 { from { transform: translateY(140%); } to { transform: none; } }
   .menu { position: fixed; }
 </style></head>
-<body>
+<body data-blur-scale="0.5">
 <div id="dockwrap"><div id="dock" class="glass" data-hit role="toolbar" aria-label="Dock"></div></div>
 <div id="bell" class="glass" data-hit title="Notifications" role="button" aria-label="Notifications" data-i18n-title="notifications" data-i18n-aria="notifications"><span class="n" id="bn">0</span></div>
 <script src="js/lumina.js"></script>
