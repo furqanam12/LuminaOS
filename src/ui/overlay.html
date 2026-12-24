@@ -140,7 +140,7 @@ function close(cb) {
 }
 function focusFor(m) {
   if (m === 'start') { $('sq').value = ''; showPane('p-home'); $('sq').focus(); }
-  if (m === 'search') { $('sq2').value = ''; $('sres2').classList.remove('has'); $('sq2').focus(); }
+  if (m === 'search') { const q = $('sq2').value; $('sq2').focus(); if (q) $('sq2').setSelectionRange(q.length, q.length); }
   if (m === 'command') { $('cq').value = ''; renderCommands(''); $('cq').focus(); }
   if (m === 'launchpad') { $('lpq').value = ''; $('lpq').focus(); }
 }
@@ -151,6 +151,13 @@ function prepare(m, arg) {
   if (m === 'command') renderCommands('');
   if (m === 'launchpad') renderLaunchpad('');
   if (m === 'taskview') renderTaskview();
+  if (m === 'search') {
+    const q = arg && typeof arg.q === 'string' ? arg.q : '', s = $('search');
+    // Opened from the top-bar search field: drop the panel right under it.
+    if (arg && typeof arg.x === 'number') { s.style.left = Math.max(8, Math.min(arg.x, innerWidth - 668)) + 'px'; s.style.top = '40px'; }
+    else { s.style.left = ''; s.style.top = ''; }
+    $('sq2').value = q; $('sres2').classList.remove('has'); if (q) ds2();
+  }
   if (m === 'menu') showMenu(arg);
 }
 document.addEventListener('mousedown', (e) => {
@@ -593,7 +600,8 @@ L.on('ui', m => {
   if (c === 'dockrect') { dockRects = m.rects; if (POPUPS.includes(mode)) inputRegion(); return; }
   if (c === 'perf') { L.native('perf', { show: true }); return; }
   if (c === 'lock') { realLock(); return; }
-  if (['start', 'cc', 'notifications', 'search', 'command', 'launchpad', 'taskview', 'power'].includes(c)) open(c);
+  if (c === 'search' && m.q !== undefined && mode === 'search') { $('sq2').value = m.q; ds2(); $('sq2').focus(); return; }
+  if (['start', 'cc', 'notifications', 'search', 'command', 'launchpad', 'taskview', 'power'].includes(c)) open(c, m);
   else if (c === 'menu') open('menu', m);
   else if (c === 'close') close();
 });

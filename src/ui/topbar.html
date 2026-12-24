@@ -31,8 +31,16 @@
   #tray-more.open svg { transform: rotate(180deg); }
   #tray-more .cnt { font-size: 10.5px; font-weight: 600; color: var(--accent); min-width: 0; }
   #tray-more .cnt:empty { display: none; }
-  .m { color: rgba(255,255,255,.82); font-weight: 450; }
-  .light .m { color: rgba(0,0,0,.7); }
+  /* Search bar in the top bar (replaces the File / Window / Help menus).
+     The top bar is a dock-type window and cannot take keyboard focus, so the
+     bar opens the Spotlight search panel right below it, which can. */
+  #tsearch { width: 300px; padding: 0 8px 0 9px; gap: 6px; background: rgba(255,255,255,.10); cursor: text; }
+  .light #tsearch { background: rgba(0,0,0,.06); }
+  #tsearch:hover { background: rgba(255,255,255,.16); }
+  .light #tsearch:hover { background: rgba(0,0,0,.09); }
+  #tsearch svg { width: 14px; height: 14px; opacity: .75; flex: none; }
+  #tsearch .ph { flex: 1; min-width: 0; color: rgba(255,255,255,.55); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .light #tsearch .ph { color: rgba(0,0,0,.45); }
   .sp { flex: 1; }
   #clock { font-variant-numeric: tabular-nums; gap: 10px; font-weight: 500; }
   #focusdot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); display: none; }
@@ -42,9 +50,7 @@
 <div id="bar" class="glass">
   <div class="tb" id="logo" title="Start"><img src="img/apps/logo.svg"></div>
   <div class="tb" id="app"><span>Desktop</span></div>
-  <div class="tb m" id="m-file">File</div>
-  <div class="tb m" id="m-window">Window</div>
-  <div class="tb m" id="m-help">Help</div>
+  <div class="tb" id="tsearch"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg><span class="ph">Search apps, files and the web</span></div>
   <div class="sp"></div>
   <div class="tb" id="tray-more" title="Hidden apps"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg><span class="cnt" id="tray-cnt"></span></div>
   <div class="tb" id="tray" title="Quick settings"><span id="focusdot"></span><span id="net"></span><span id="vol"></span><span id="disp"></span></div>
@@ -145,43 +151,31 @@ $('disp').innerHTML = L.icon('monitor');
 $('logo').onclick = () => L.ui('start');
 $('tray').onclick = () => L.ui('cc');
 $('clock').onclick = () => L.ui('notifications');
-$('app').onclick = (e) => appMenu(e, 'app');
-$('m-file').onclick = (e) => appMenu(e, 'file');
-$('m-window').onclick = (e) => appMenu(e, 'window');
-$('m-help').onclick = (e) => appMenu(e, 'help');
-function appMenu(e, which) {
+$('app').onclick = (e) => appMenu(e);
+function appMenu(e) {
   const r = e.currentTarget.getBoundingClientRect();
   const w = active;
-  const items = {
-    app: w ? [{ label: 'About ' + w.app, icon: 'info', action: () => L.app('about') },
+  const items = w ? [{ label: 'About ' + w.app, icon: 'info', action: () => L.app('about') },
               { label: 'Settings', icon: 'gear', action: () => L.app('settings') }, '-',
               { label: 'Hide', icon: 'minus', action: () => L.post('/api/window', { xid: w.xid, action: 'minimize' }) },
               { label: 'Quit ' + w.app, icon: 'x', danger: true, action: () => L.post('/api/window', { xid: w.xid, action: 'close' }) }]
            : [{ label: 'About LuminaOS', icon: 'info', action: () => L.app('about') }, { label: 'Personalise', icon: 'palette', action: () => L.app('settings', ['personalisation']) },
-              { label: 'Change wallpaper', icon: 'image', action: () => L.app('settings', ['personalisation']) }],
-    file: [{ label: 'New window', icon: 'plus', action: () => w && w.appId ? L.launch(w.appId) : L.app('files') },
-           { label: 'Open File Explorer', icon: 'folder', kbd: 'Super+E', action: () => L.app('files') },
-           { label: 'Open Terminal', icon: 'terminal', kbd: 'Ctrl+Alt+T', action: () => L.post('/api/terminal', { mode: 'standard' }) }],
-    window: [{ label: 'Minimise', icon: 'minus', disabled: !w, action: () => L.post('/api/window', { xid: w.xid, action: 'minimize' }) },
-             { label: 'Zoom', icon: 'max', disabled: !w, action: () => L.post('/api/window', { xid: w.xid, action: 'maximize' }) },
-             { label: 'Task view', icon: 'taskview', kbd: 'Super+Tab', action: () => L.ui('taskview') },
-             { label: 'Close window', icon: 'x', disabled: !w, action: () => L.post('/api/window', { xid: w.xid, action: 'close' }) }, '-',
-             ...windows.map(x => ({ label: x.title.slice(0, 48), icon: 'window', action: () => L.post('/api/window', { xid: x.xid, action: 'activate' }) }))],
-    help: [{ label: 'Welcome tour', icon: 'sparkle', action: () => L.app('welcome') },
-           { label: 'First-run setup', icon: 'user', action: () => L.app('setup') },
-           { label: 'Compatibility wizard', icon: 'windows', action: () => L.app('compat') },
-           { label: 'Keyboard shortcuts', icon: 'keyboard', action: () => L.app('welcome', ['shortcuts']) },
-           { label: 'About LuminaOS', icon: 'info', action: () => L.app('about') }],
-  }[which];
+              { label: 'Change wallpaper', icon: 'image', action: () => L.app('settings', ['personalisation']) }];
   // menus need room: render them in the overlay window
   L.ui('menu', { x: Math.round(r.left), y: 32, items: items.map((it, i) => it === '-' ? '-' : { label: it.label, icon: it.icon, kbd: it.kbd, disabled: it.disabled, danger: it.danger, i }) , src: 'topbar' });
   pending = items;
 }
+// Search bar: opens the Spotlight search panel (apps, settings, Lens, files
+// and the web) right below the bar; the panel takes the keyboard.
+$('tsearch').onclick = (e) => {
+  const r = e.currentTarget.getBoundingClientRect();
+  L.ui('search', { x: Math.round(r.left) });
+};
 let pending = null;
 L.on('ui', m => {
   if (m.cmd === 'menu-pick' && m.src === 'topbar' && pending) { const it = pending[m.i]; it && it.action && it.action(); pending = null; }
   if (m.cmd === 'menu-pick' && m.src === 'tray' && pendingTray) { const w = pendingTray[m.i]; if (w) L.post('/api/window', { xid: w.xid, action: 'activate' }); pendingTray = null; }
-  if (m.cmd === 'overlay-state') { $('tray').classList.toggle('open', m.mode === 'cc'); $('clock').classList.toggle('open', m.mode === 'notifications'); $('logo').classList.toggle('open', m.mode === 'start'); }
+  if (m.cmd === 'overlay-state') { $('tray').classList.toggle('open', m.mode === 'cc'); $('clock').classList.toggle('open', m.mode === 'notifications'); $('logo').classList.toggle('open', m.mode === 'start'); $('tsearch').classList.toggle('open', m.mode === 'search'); }
 });
 L.on('windows', onWindows);
 L.on('audio', a => { audioRevision++; setIcon('vol', volIcon(a)); });
