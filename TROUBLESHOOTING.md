@@ -36,8 +36,8 @@ LUMINA_GPU=never lumina-shell
 or set `LUMINA_GPU=never` in the session environment. `LUMINA_GPU=always` is the default.
 
 ### Animations feel sluggish
-**Cause:** `reduceMotion` is off on slower hardware.
-**Fix:** Open Settings → Personalisation → Effects and turn off **"Animation effects"**, or set `reduceMotion: true` in `~/.config/lumina/settings.json`.
+**Cause:** Motion is set to **Full** on slower hardware.
+**Fix:** Open Settings → Personalisation → Effects and set **Motion** to **Subtle** or **Off** (the search alias "Animation effects" finds the same control), or set `"motionLevel": "off"` in `~/.config/lumina/settings.json`. Settings → Accessibility and Settings → Performance expose the same Motion control.
 
 ### Settings changes don't persist
 **Cause:** The settings file (`~/.config/lumina/settings.json`) may not be writable, or the shell crashed before writing.
@@ -60,8 +60,8 @@ or set `LUMINA_GPU=never` in the session environment. `LUMINA_GPU=always` is the
 **Fix:** Check connectivity with `nmcli networking`. If offline, connect to Wi-Fi from Settings → Network first.
 
 ### Waydroid / Android setup fails
-**Cause:** The installer script download failed or the kernel lacks binder support.
-**Fix:** `lumina-pkg` now downloads the installer to a temp file before executing (no `curl | bash`). Check `/tmp` for the downloaded script if it fails. Binder support requires a kernel with `CONFIG_ANDROID_BINDERFS`.
+**Cause:** Waydroid is installed from its signed Debian repository and needs a Wayland session (the `lumina-android` launcher starts a nested Weston window on X11), kernel binder support (`CONFIG_ANDROID_BINDERFS`) and an installed system — setup refuses the live session.
+**Fix:** Run `lumina-pkg android-setup` (or Settings → Windows programs & Android → Android setup) on an installed system with a binder-capable kernel and network access to `repo.waydro.id`; check the job log under `~/.cache/lumina/job-*.log` if it fails. On the live session or a kernel without binder, Android support is reported as unavailable by design.
 
 ## Building
 

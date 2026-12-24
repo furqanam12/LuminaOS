@@ -15,15 +15,23 @@ CI pipeline builds the ISO from a tag. No more patch zips.
 build.sh                 reproducible ISO builder (Debian/Ubuntu host, sudo)
 packages.list            runtime packages added on top of the Debian base
 src/bin/                 lumina-shell, lumina-app, lumina-ctl, lumina-session,
-                         lumina-install, lumina-terminal
+                         lumina-install, lumina-terminal, lumina-android, lumina-snapshot
 src/lib/lumina/api.py    the local HTTP + SSE API (127.0.0.1:7700)
-src/libexec/lumina-pkg   privileged helper for Store / Updates / Compatibility
+src/lib/lumina/          platform modules (ai_service, backup, catalog, data_saver,
+                         display_backend, i18n, lens, lifecycle, live_policy,
+                         luminabench, ops, privacy, rescue, spaces, updates)
+src/libexec/             lumina-pkg (privileged helper for Store / Updates /
+                         Compatibility), lumina-rescue, lumina-live-cleanup,
+                         lumina-ai-service (+ systemd units)
 src/ui/                  shell + app front-ends (HTML/CSS/JS), lumina.js client
+src/data/                Store catalog, .desktop entries, i18n catalogue, samples
 system/                  filesystem overlay (LightDM, polkit, udev, autologin,
-                         VBox guest setup, xsession, sudoers)
+                         VBox guest setup, xsession, sudoers, GRUB, Calamares)
+packaging/               versioned .deb package builder (6 packages)
 tools/                   artwork generators, build/release scripts, tests
 virtualbox/              VM creators (Windows PowerShell + Linux/macOS sh)
-release/                 release engineering docs (checklists, QA matrix)
+release/                 release engineering docs (checklists, QA matrix, evidence)
+docs/                    design system, motion, ADRs, security policies, user guides
 .github/workflows/ci.yml tests on every push, ISO build on every tag
 ```
 
@@ -168,7 +176,7 @@ asking them to install basics first:
 
 ```
 Implementation:               In progress (all 7 implementation stages complete in source)
-Automated source tests:       Passed — 389 checks on Windows AND Debian 13 Linux
+Automated source tests:       Passed — 400 checks on Windows AND Debian 13 Linux
 Linux runtime verification:   Partial — 6 .deb packages built, systemd units verified,
                               /proc benchmarks + installed-system check run; no ISO rebuilt yet
 VM validation:                Partial — older installed VM booted over SSH; new ISO not built/booted
@@ -194,10 +202,11 @@ See `KNOWN-ISSUES.md` for honest disclosure of every open gate.
 ## Engineering documentation
 
 - `docs/PRISM-DESIGN-SYSTEM.md` — Lumina Prism tokens, components, RTL/Urdu rules.
+- `docs/MOTION-SYSTEM.md` — Aurora motion specification: tokens, choreography, per-surface timings.
 - `docs/GRAPHICS-COMPATIBILITY.md` — 9-environment matrix, 5 fallback levels, capability seam.
 - `docs/PACKAGING.md` — desktop-first build loop and versioned `.deb` package set.
 - `docs/OWNERSHIP.md` + `CODEOWNERS` — subsystem ownership and 12-field task record.
-- `docs/architecture/ADR-001..010` — architectural decision records.
+- `docs/architecture/ADR-001..011` — architectural decision records.
 - `docs/security/` — 10 living security policy documents.
 - `ROADMAP.md` — 1.0 to 3.0 maturity milestones; `KNOWN-ISSUES.md` — open gates.
 - `docs/USER-GUIDE.md` / `docs/USER-GUIDE-UR.md` — offline English and Urdu guides.

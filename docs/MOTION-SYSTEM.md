@@ -37,7 +37,9 @@ All tokens live in `src/ui/css/lumina.css` under the motion block (`:root`).
 Durations are CSS custom properties in milliseconds. Legacy aliases
 (`--t-fast`, `--t`, `--t-slow`, `--dur-1…5`, `--ease-std`, `--spring-ui`,
 `--spring-control`, `--spring-soft`, `--win-open`, `--win-close`) resolve to the
-same tiers so older surfaces inherit without a rewrite.
+same tiers so older surfaces inherit without a rewrite. The older `--prism-dur-*`
+set (100/140/170/210/250 ms) is retained only for pre-motion rules; new surfaces
+must use the `--m-*` tiers below.
 
 ### 2.1 Duration tiers
 

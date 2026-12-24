@@ -4,13 +4,13 @@
 **Review trigger:** every release; reviewed when a version reaches end of support.
 **Compliance tests:** `tools/test-release.py`, `tools/release-gate.py`.
 
-## Current status (23 Dec 2026)
+## Current status (24 Dec 2026)
 
 | Version | Codename | Status | Notes |
 |---|---|---|---|
 | 1.0 | Aurora | Archived | Original live/install ISO in `E:/LuminaOS/ISO` |
 | 1.0.1 | — | Archived fix pass | Ported into 1.1 tree |
-| 1.1 | Aurora | **Source patch stage — not a stable release** | Security, reliability, packaging work in progress; ISO must be rebuilt on Debian/Ubuntu |
+| 1.1 | Aurora | **Source patch stage — not a stable release** | Security, reliability, packaging and motion work complete in source; ISO must be rebuilt on Debian/Ubuntu and guest/hardware validation is pending |
 
 No release is currently labelled **Stable** or recommended for everyday use on a primary
 computer until the 71-point release gate (Master Plan section 53) is evidenced on a freshly
@@ -21,7 +21,7 @@ built ISO and real hardware.
 - Each stable release receives security updates for **9 months** after publication, or until
   the next stable release has been out for 3 months, whichever is longer.
 - Release channels: **Stable** (default), **Beta** (preview of next milestone),
-  **Development** (rolling from `main`, no stability promise).
+  **Development** (rolling from `master`, no stability promise).
 - Every release publishes: ISO, SHA-256, GPG signature (when key configured), manifest,
   SBOM, known issues, upgrade instructions and archived previous artifacts.
 

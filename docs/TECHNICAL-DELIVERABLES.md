@@ -19,8 +19,8 @@
 
 | Environment | Result |
 |---|---|
-| Windows host (`bash tools/run-tests.sh`) | **389 checks passed across 16 suites** (Python syntax, shell syntax, 48 security, 23 security policy, 32 features, 40 platform, 17 stage 2, 11 stage 3, 9 stage 4, 12 stage 5, 16 stage 6, 4 QA pyramid, 22 AI, 9 installer, 8 release, 14 motion, 99 Python perf, 25 JS perf, import smoke) |
-| Debian 13 guest (`Linux luminaos-pc 6.12.117+deb13-amd64`, Python 3.13.5, Node v22.14.0) | **Full `tools/run-tests.sh` passed (389 checks across 16 suites)**; `systemd-analyze verify` clean on all 3 units; all shell scripts pass `bash -n`/`sh -n`; 6 versioned `.deb` packages built with dpkg-deb 1.22.22; unsigned repository prototype built via `dpkg-deb -f` fallback |
+| Windows host (`bash tools/run-tests.sh`) | **400 checks passed across 16 suites** (Python syntax, shell syntax, 48 security, 23 security policy, 32 features, 40 platform, 17 stage 2, 11 stage 3, 9 stage 4, 12 stage 5, 16 stage 6, 4 QA pyramid, 22 AI, 9 installer, 8 release, 23 motion, 101 Python perf, 25 JS perf, import smoke) |
+| Debian 13 guest (`Linux luminaos-pc 6.12.117+deb13-amd64`, Python 3.13.5, Node v22.14.0) | **Full `tools/run-tests.sh` passed (400 checks across 16 suites)**; `systemd-analyze verify` clean on all 3 units; all shell scripts pass `bash -n`/`sh -n`; 6 versioned `.deb` packages built with dpkg-deb 1.22.22; unsigned repository prototype built via `dpkg-deb -f` fallback |
 | Real `/proc` LuminaBench (quick, 1.1 Balanced) | Idle CPU median **3.8%**, p95 **7.6%**, idle disk write **0.0 B/s**; RAM 39.2% of 4 GiB; FileBench 200 files create 24.5 ms, list 0.13 ms; other 10 families honestly `Pending` |
 | Endurance smoke (3 s, real `/proc`) | 4 samples, verdict `inconclusive` (2 h/8 h/24 h/72 h milestones pending) |
 | Installed-system check on the **older** installed VM | Detected 4 real live-only leftovers (`etc/sudoers.d/lumina`, `etc/live`, `usr/lib/live/config/2000-lumina`, autologin in `50-lumina.conf` + `60-lumina-autologin.conf`) — confirms the older installed image needs the new ISO build |
@@ -37,19 +37,19 @@ Evidence files: `release/evidence/linux-integration*.log`, `package-build.log`,
 |---|---|---|---|
 | 1 | Complete source structure assessment | Done | `README.md`, `docs/PACKAGING.md`, `docs/TECHNICAL-DELIVERABLES.md` |
 | 2 | Component dependency map | Done | `packaging/build-packages.sh` (6 packages + Depends), `docs/PACKAGING.md`, `docs/security/DEPENDENCY-MAINTENANCE.md` |
-| 3 | Code maintainability review | Done | `docs/architecture/ADR-001..010`, `docs/OWNERSHIP.md`, `CODEOWNERS`, pure-stdlib modular `src/lib/lumina/*.py` |
+| 3 | Code maintainability review | Done | `docs/architecture/ADR-001..011`, `docs/OWNERSHIP.md`, `CODEOWNERS`, pure-stdlib modular `src/lib/lumina/*.py` |
 | 4 | Defensive security architecture review | Done | `docs/security/` (10 docs), `src/lib/lumina/api.py`, `tools/test-security.py`, `tools/test-security-policy.py`, `tools/test-platform.py` |
 | 5 | Performance bottleneck assessment | Done (measured subset) | `src/lib/lumina/luminabench.py`, `tools/luminabench.py`, `release/evidence/luminabench.md`, `docs/GRAPHICS-COMPATIBILITY.md` |
 | 6 | Application completeness audit | Done | `tools/test-stage5.py`, `tools/test-stage6.py`, Store verification records, Compatibility Centre, Files incremental rendering |
 | 7 | Settings synchronization review | Done | `src/lib/lumina/api.py` (`write_json` atomic, `_record_revision`, `_effective_motion`, `/api/settings/state`), Settings → Backup → Settings history |
 | 8 | Desktop lifecycle review | Done | `src/lib/lumina/lifecycle.py`, `/api/policy`, `/api/accessibility/status`, `tools/test-stage2.py` |
 | 9 | Installation configuration assessment | Done | `src/lib/lumina/live_policy.py`, `src/libexec/lumina-live-cleanup`, `system/etc/calamares/modules/users.conf`, `tools/verify-installed-system.py`, `release/evidence/installed-check.json` |
-| 10 | Automated test coverage assessment | Done | `tools/run-tests.sh` (389 checks across 16 suites), `tools/test-pyramid.py`, `tools/test-journeys.py` |
+| 10 | Automated test coverage assessment | Done | `tools/run-tests.sh` (400 checks across 16 suites), `tools/test-pyramid.py`, `tools/test-journeys.py` |
 | 11 | Prioritized engineering backlog | Done | `KNOWN-ISSUES.md` (P0 gates first), `ROADMAP.md`, `docs/security/SUPPORTED-RELEASES.md` |
 | 12 | Proposed source-level improvements | Done (implemented) | 15 new platform modules (`ai_service`, `backup`, `catalog`, `data_saver`, `display_backend`, `i18n`, `lens`, `lifecycle`, `live_policy`, `luminabench`, `ops`, `privacy`, `rescue`, `spaces`, `updates`) + hardened `api.py` + UI/Activity Centre/Rescue/Lens/Spaces/Data Saver |
 | 13 | Runtime validation plan | Done | `tools/validate-guest.py`, `tools/test-journeys.py`, `tools/endurance.py`, `tools/release-gate.py`, `.github/workflows/ci.yml` |
 | 14 | Release readiness assessment | Done | `tools/release-gate.py`, `release/evidence/release-gate.md`, `KNOWN-ISSUES.md`, `FINAL_SYSTEM_REPORT.md` |
-| 15 | Revised technical documentation | Done | `README.md`, `docs/` (27 files: 7 top-level + 10 security + 10 architecture), `docs/USER-GUIDE*.md` |
+| 15 | Revised technical documentation | Done | `README.md`, `docs/` (29 files: 8 top-level + 10 security + 11 architecture), `docs/USER-GUIDE*.md` |
 
 ## Master Plan section traceability (1–57)
 
@@ -81,7 +81,7 @@ Evidence files: `release/evidence/linux-integration*.log`, `package-build.log`,
 | 39–40 | Laptop support & hardware certification | `catalog.py` 18 fields/5 levels, `tools/hw-cert.py`, accessibility backends | Implemented; DB empty (no verified hardware yet) |
 | 41–42 | Urdu/English RTL & Data Saver | `i18n.py`, `en.json`/`ur.json` (77-key English/Urdu catalogue), RTL/Nastaliq CSS, `Name[ur]` desktop entries (UI strings not yet wired to `L.t()`), `data_saver.py`, Settings Data Saver | Implemented + tested (catalogue/RTL only) |
 | 43–45 | Testing pyramid, journeys, endurance | `tools/run-tests.sh`, `test-journeys.py`, `endurance.py`, `test-pyramid.py` | Implemented + run on Windows & Linux |
-| 46–48 | Ownership, ADRs, repo organization | `docs/OWNERSHIP.md`, `CODEOWNERS`, `docs/architecture/ADR-001..010`, `packaging/` | Implemented |
+| 46–48 | Ownership, ADRs, repo organization | `docs/OWNERSHIP.md`, `CODEOWNERS`, `docs/architecture/ADR-001..011`, `packaging/` | Implemented |
 | 49–50 | Roadmap & 2.0 specification | `ROADMAP.md` (1.0→3.0), `README.md`, `docs/USER-GUIDE.md` | Implemented |
 | 51 | 90-day / 6-stage plan | `ROADMAP.md`, `docs/TECHNICAL-DELIVERABLES.md`, `KNOWN-ISSUES.md` | Mapped |
 | 52 | Avoid list (14 projects) | No custom kernel/browser/compositor/package manager/AI-first desktop; AI optional | Honoured |

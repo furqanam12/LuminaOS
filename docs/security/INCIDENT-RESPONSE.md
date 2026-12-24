@@ -12,7 +12,7 @@
 
 ## Triage
 
-1. **Confirm** the report against the current `main` and the latest release.
+1. **Confirm** the report against the current `master` and the latest release.
 2. **Classify** severity:
    - **Critical:** local privilege escalation, remote code execution, authentication bypass,
      session takeover across users, data loss without confirmation.

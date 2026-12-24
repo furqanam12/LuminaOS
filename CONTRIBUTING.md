@@ -25,100 +25,133 @@ LuminaOS-1.1-tree/
 ├── build.sh                  # ISO builder (debootstrap chroot → squashfs → grub-mkrescue)
 ├── iso-grub.cfg              # GRUB menu entries
 ├── packages.list             # Extra Debian packages for the live system
-├── REPORT.md                 # Project report
-├── API.md                    # API reference (this repo)
+├── README.md                 # Project overview, status and layout
+├── API.md                    # HTTP + SSE API reference
 ├── CONTRIBUTING.md           # This file
+├── KNOWN-ISSUES.md           # Honest disclosure of open gates
+├── TROUBLESHOOTING.md        # Common issues and fixes
+├── FINAL_SYSTEM_REPORT.md    # Engineering status report
+├── ROADMAP.md                # 1.0 → 3.0 milestones
+├── SECURITY.md               # Security model and reporting policy
+├── REPORT.md                 # 1.0 project report
+├── docs/
+│   ├── architecture/         # ADR-001..011 (including ADR-011 motion system)
+│   ├── security/             # 10 security policy documents
+│   ├── USER-GUIDE.md         # English user guide
+│   ├── USER-GUIDE-UR.md      # Urdu user guide
+│   ├── PRISM-DESIGN-SYSTEM.md
+│   ├── MOTION-SYSTEM.md      # Aurora motion specification
+│   ├── GRAPHICS-COMPATIBILITY.md
+│   ├── PACKAGING.md
+│   ├── OWNERSHIP.md
+│   └── TECHNICAL-DELIVERABLES.md
 ├── src/
-│   ├── bin/                  # Executable entry points
-│   │   ├── lumina-shell      # Main shell (window manager + API server)
-│   │   ├── lumina-app        # Per-app WebKitGTK host window
-│   │   ├── lumina-session    # X session startup script
-│   │   ├── lumina-install    # Installer launcher
-│   │   └── lumina-ctl        # Send UI commands to the shell
-│   ├── lib/lumina/
-│   │   └── api.py            # HTTP + SSE API hub (60+ endpoints)
-│   ├── libexec/
-│   │   └── lumina-pkg        # Privileged package helper (apt/flatpak)
+│   ├── bin/                  # lumina-shell, lumina-app, lumina-ctl, lumina-session,
+│   │                         # lumina-install, lumina-terminal, lumina-android, lumina-snapshot
+│   ├── lib/lumina/           # api.py + platform modules (ai_service, backup, catalog,
+│   │                         # data_saver, display_backend, i18n, lens, lifecycle,
+│   │                         # live_policy, luminabench, ops, privacy, rescue, spaces, updates)
+│   ├── libexec/              # lumina-pkg, lumina-rescue, lumina-live-cleanup,
+│   │                         # lumina-ai-service (+ systemd units)
 │   ├── ui/
-│   │   ├── desktop.html      # Desktop window
-│   │   ├── topbar.html       # Top bar
+│   │   ├── desktop.html      # Desktop window (icons, widgets, wallpaper)
+│   │   ├── topbar.html       # Top bar (search field, tray, clock)
 │   │   ├── dock.html         # Dock
-│   │   ├── overlay.html      # Start / Control Centre / Launchpad / etc.
-│   │   ├── toasts.html       # Toast notifications
-│   │   ├── css/
-│   │   │   ├── lumina.css    # Design system (colors, animations)
-│   │   │   ├── overlay.css   # Overlay-specific styles
-│   │   │   └── window.css    # App window chrome
-│   │   ├── js/
-│   │   │   ├── lumina.js     # Shared client library (API, settings, shortcuts)
-│   │   │   └── window.js     # Per-app window chrome (captions, snap)
-│   │   └── apps/
-│   │       ├── files.html    # File Explorer
-│   │       ├── settings.html # Settings app
-│   │       ├── taskmgr.html  # Task Manager
-│   │       ├── notepad.html  # Notepad
-│   │       ├── calculator.html
-│   │       ├── snip.html     # Snipping Tool
-│   │       ├── store.html    # Lumina Store
-│   │       ├── photos.html   # Photos
-│   │       ├── welcome.html  # Welcome screen
-│   │       ├── setup.html    # First-run setup
-│   │       ├── about.html    # About
-│   │       ├── compat.html   # Windows/Android compatibility
-│   │       └── terminal.html
+│   │   ├── overlay.html      # Start / Control Centre / Launchpad / Task View / notifications
+│   │   ├── toasts.html       # Toast notifications and OSD
+│   │   ├── taskview.html     # Task View window
+│   │   ├── perf.html         # Performance overlay
+│   │   ├── css/              # lumina.css (Prism + motion tokens), overlay.css, window.css
+│   │   ├── js/               # lumina.js (client, L.ui, L.motion), window.js
+│   │   ├── apps/             # files, settings, store, taskmgr, notepad, calculator, photos,
+│   │   │                     # snip, welcome, setup, about, compat, updates, security,
+│   │   │                     # maintenance, ai-assistant, check, rescue, performance
+│   │   └── img/              # icons and artwork
 │   └── data/
 │       ├── store.json        # Lumina Store catalog
-│       └── applications/     # .desktop files for built-in apps
-└── tools/
-    ├── gen-icons.py          # Generate app icons from SVG
-    ├── gen-xfwm.py           # Generate xfwm4 window theme
-    └── gen-brand.sh          # Generate boot branding (GRUB, Plymouth)
+│       ├── applications/     # .desktop files for built-in apps
+│       ├── i18n/             # en.json / ur.json catalogue
+│       └── samples/          # sample documents installed to Documents/Lumina Samples
+├── system/                   # filesystem overlay (LightDM, polkit, udev, autologin,
+│                             # VBox guest setup, xsession, sudoers, GRUB, Calamares)
+├── packaging/                # build-packages.sh (6 versioned .deb packages)
+├── tools/                    # tests (run-tests.sh, test-*.py), generators, release scripts
+├── virtualbox/               # VM creators (Windows PowerShell + Linux/macOS sh)
+├── release/                  # release engineering docs (checklists, QA matrix, evidence)
+└── .github/workflows/ci.yml  # tests on every push, ISO build on every tag
 ```
 
 ## How to Contribute
 
-### 1. Fork and Clone
+### 1. Get the Tree
 
-There is no central git repository yet — the project ships as source tarballs. Copy the `src/` tree to your working directory and make changes there.
+This repository is the single canonical tree. Work on a branch rather than directly on `master`:
+
+```sh
+git switch -c fix/short-description
+```
+
+If you are working from a copy without a configured remote, copy the tree and initialise git in it; commits and patches are still the unit of contribution.
 
 ### 2. Make Changes
 
-- **Python API changes:** Edit `src/lib/lumina/api.py`
+- **Python API changes:** Edit `src/lib/lumina/api.py` and the platform modules under `src/lib/lumina/`
 - **Shell changes:** Edit `src/bin/lumina-shell`
-- **App entry points:** Edit `src/bin/lumina-app`, `lumina-ctl`, etc.
+- **App entry points:** Edit `src/bin/lumina-app`, `lumina-ctl`, `lumina-session`, etc.
 - **UI changes:** Edit files under `src/ui/` (HTML, CSS, JS)
 - **Package helper:** Edit `src/libexec/lumina-pkg`
+- **System overlay:** Edit files under `system/` (LightDM, polkit, udev, GRUB, Calamares)
 - **Build changes:** Edit `build.sh`, `packages.list`, `iso-grub.cfg`
+- **Documentation:** Edit `README.md`, `docs/`, `release/*.md`, `TROUBLESHOOTING.md`, `KNOWN-ISSUES.md`
 
 ### 3. Conventions
 
 - **Python:** Follow PEP 8. Use 4-space indentation. Wrap subprocess calls in try/except. Return `{"ok": True/False, ...}` dicts from API functions.
 - **JavaScript:** Use the existing `Lumina` object pattern (`window.Lumina`). Keep functions small and focused. Use `L.get()` / `L.post()` for API calls.
-- **CSS:** Use CSS custom properties (`--accent`, `--shadow`, etc.) from `lumina.css`. Follow the existing BEM-like naming (`.block__element--modifier`).
+- **CSS:** Use CSS custom properties from `lumina.css` — Prism spacing/radius tokens and the `--m-*` motion duration tiers. Follow the existing BEM-like naming (`.block__element--modifier`).
 - **Shell scripts:** Use `set -e`. Validate all user input in `lumina-pkg` (package names are whitelisted).
+- **Commits:** Keep commits focused and stage only the files you changed (`git add <paths>`).
 
 ### 4. Testing
 
-- **Syntax check Python:** `python3 -m py_compile src/lib/lumina/api.py`
-- **Syntax check JS:** Open the HTML file in a browser with developer tools
-- **Shell:** `sh -n src/libexec/lumina-pkg`
-- **Full test:** Build the ISO with `./build.sh` (requires Debian/Ubuntu, ~8 GB disk, sudo) and boot in VirtualBox
+Run the complete local matrix with one command (Windows or Linux):
+
+```sh
+bash tools/run-tests.sh
+```
+
+It runs 400 checks across 16 suites: Python/shell/JS syntax checks, the security regression suite, security policy suite, module import smoke test, feature tests, platform module tests, stage 2–6 tests, QA pyramid tools, AI Assistant tests, installer tests, release tests, motion contract tests, Python performance tests and JavaScript performance tests.
+
+Useful individual commands:
+
+```sh
+python3 tools/test-security.py            # one suite
+python3 tools/test-release.py
+node tools/test-performance.js
+python3 tools/release-gate.py             # 71-check stable release gate
+python3 -m py_compile src/lib/lumina/api.py
+sh -n src/libexec/lumina-pkg
+node --check src/ui/js/lumina.js
+```
+
+The full ISO build is a separate, heavier check: `sudo bash build.sh` on Debian/Ubuntu with ~8 GB free disk and sudo, then boot the ISO in VirtualBox. See `release/BUILD_AND_ACCEPTANCE.md`.
 
 ### 5. Submitting Changes
 
-Since there is no central git host yet, share your changes as:
-- A unified diff (`diff -u`)
-- A patched source tree
-- A description of what changed and why
+- Commit your work on a branch with a clear message describing what changed and why.
+- Run `bash tools/run-tests.sh` before submitting and include the result in your description.
+- When a remote or fork is available, push the branch and open a pull request. Otherwise share the branch as a patch series (`git format-patch`) or a unified diff (`git diff master...HEAD`) with a description of what changed and why.
+- Do not include build artifacts, ISO files, `__pycache__` or local evidence logs in commits.
 
-## Areas That Need Help
+## Where Help Is Useful
 
-- Unit tests for `api.py` (no test suite exists yet)
-- Integration tests (automated VM boot + API checks)
-- More Settings panels (Bluetooth pairing, Wi-Fi management, power profiles)
-- Accessibility improvements (screen reader support, high-contrast mode)
-- Performance tuning for older hardware
-- Documentation improvements
+These are the genuine open items from `KNOWN-ISSUES.md` and `ROADMAP.md`:
+
+- **ISO build and guest validation** — build a fresh ISO on Debian/Ubuntu, boot it (BIOS + UEFI), run `tools/validate-guest.py`, install and run `tools/verify-installed-system.py --root /`.
+- **Physical hardware validation** — Wi-Fi, Bluetooth, suspend/resume, battery, printers and audio on real laptops; populate the hardware certification database (`tools/hw-cert.py`).
+- **UI translation wiring** — the 77-key English/Urdu catalogue (`src/data/i18n/`) and RTL/Nastaliq styling exist, but UI strings are not yet wired to `L.t()`.
+- **Native Wayland / GTK4 / WebKitGTK 6.0 session** — the shell currently targets X11 + GTK3 + WebKitGTK 4.1.
+- **Documentation** — keep the user guides, troubleshooting and release docs in step with the code.
 
 ## License
 

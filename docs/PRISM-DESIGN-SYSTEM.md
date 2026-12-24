@@ -11,7 +11,9 @@ Identity comes from restraint and consistency, not from stacking effects.
 
 ## Tokens (Master Plan section 28.2)
 
-Defined in `src/ui/css/lumina.css` under `/* Lumina Prism */`:
+Spacing, radius, control and icon tokens are defined in `src/ui/css/lumina.css` under
+`/* Lumina Prism */`; motion durations use the canonical `--m-*` tiers in the motion
+block of the same file:
 
 | Token | Value |
 |---|---|
@@ -19,7 +21,11 @@ Defined in `src/ui/css/lumina.css` under `/* Lumina Prism */`:
 | Small / standard / large radius | 6 / 12 / 20 px |
 | Typical control height | 38 px (36–44 px range) |
 | Standard / desktop icon | 20–24 / 48–64 px |
-| Button feedback / toggle / menu / window / workspace | 100 / 140 / 170 / 210 / 250 ms |
+| Motion tiers (`--m-feedback` / `--m-swift` / `--m-standard` / `--m-spatial` / `--m-screen`) | 110 / 170 / 240 / 380 / 460 ms |
+
+The older `--prism-dur-*` properties (100/140/170/210/250 ms) remain in `lumina.css`
+only for pre-motion rules; new surfaces use the `--m-*` tiers documented in
+[MOTION-SYSTEM.md](MOTION-SYSTEM.md).
 
 Motion is never a functional requirement: `html.reduce-motion` sets every duration to
 0 ms, and `html.motion-subtle` caps long transitions, while all operations remain

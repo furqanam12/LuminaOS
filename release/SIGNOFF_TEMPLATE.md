@@ -41,10 +41,13 @@ Copy this file and complete it after the 1.1 ISO has been built and tested.
 
 ## Automated suites
 
-- `tools/test-features.py`: ___ / 10
-- `tools/test-installer.py`: ___ / 8
-- `tools/test-performance.py`: ___ / 46
-- `tools/test-performance.js`: ___ / 25
+Run `bash tools/run-tests.sh` and record the totals it prints (the `Total:` line and each suite's `Ran N tests` / `JS SUMMARY` line):
+
+- `bash tools/run-tests.sh`: ___ checks passed across ___ suites
+- `tools/test-features.py`: ___ passed / ___ run
+- `tools/test-installer.py`: ___ passed / ___ run
+- `tools/test-performance.py`: ___ passed / ___ run
+- `tools/test-performance.js`: ___ passed / ___ run
 
 ## Defects
 

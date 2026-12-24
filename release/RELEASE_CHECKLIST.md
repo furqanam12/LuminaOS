@@ -7,7 +7,7 @@ Use this file as the go/no-go record for the 1.1 “Aurora” release. Source-le
 | Area                             | Status       | Evidence                                                       |
 | -------------------------------- | ------------ | -------------------------------------------------------------- |
 | Source implementation            | **Complete** | Combined source tree under `src/`, `system/`, `tools/`         |
-| Automated Python/syntax tests    | **Pass**     | `bash tools/run-tests.sh` (389 checks)                          |
+| Automated Python/syntax tests    | **Pass**     | `bash tools/run-tests.sh` (400 checks)                          |
 | Automated desktop behavior tests | **Pass**     | `test-performance.js`                                          |
 | ISO build                        | **Pending**  | Must run on Linux with >= 8 GiB free disk                      |
 | Guest VM acceptance              | **Pending**  | See `QA_MATRIX.md`                                             |
@@ -65,7 +65,7 @@ Use this file as the go/no-go record for the 1.1 “Aurora” release. Source-le
 - [ ] Installed-system checks show green status.
 - [ ] Finish writes `~/.config/lumina/setup-complete`.
 - [ ] Setup does not reopen on the next login.
-- [ ] Setup can be reopened from Settings → Accounts and Help.
+- [ ] Setup can be reopened from Settings → Accounts → First-run setup → Open.
 
 ## 6. Performance preset **[GUEST]**
 
@@ -113,7 +113,7 @@ Use this file as the go/no-go record for the 1.1 “Aurora” release. Source-le
 
 ## 11. Compatibility **[GUEST]**
 
-- [ ] Compatibility Wizard opens from Settings and Help.
+- [ ] Compatibility Wizard opens from Settings → Windows programs & Android → Open compatibility wizard.
 - [ ] Environment checks reflect Wine / Flatpak / Waydroid state.
 - [ ] Wine setup and Wine settings launch.
 - [ ] Store opens from the Flatpak card.

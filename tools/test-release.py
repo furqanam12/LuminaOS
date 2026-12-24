@@ -43,6 +43,70 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn("[GUEST]", checklist)
         self.assertIn("No ISO was built", status)
 
+        contributing = (ROOT / "CONTRIBUTING.md").read_text(encoding="utf-8")
+        self.assertIn("tools/run-tests.sh", contributing)
+        self.assertIn("src/lib/lumina/", contributing)
+        self.assertNotIn("no central git", contributing.lower())
+        self.assertNotIn("Areas That Need Help", contributing)
+        self.assertNotIn("no test suite exists", contributing.lower())
+
+        guide = (ROOT / "docs/USER-GUIDE.md").read_text(encoding="utf-8")
+        guide_ur = (ROOT / "docs/USER-GUIDE-UR.md").read_text(encoding="utf-8")
+        for heading in ("## First start", "## Desktop", "## Keyboard shortcuts"):
+            self.assertIn(heading, guide, heading)
+        for heading in ("## پہلا آغاز", "## ڈیسک ٹاپ", "## کی بورڈ شارٹ کٹس"):
+            self.assertIn(heading, guide_ur, heading)
+        for binding in ("Super + A", "Super + Tab", "Super + G", "Super + P", "Ctrl + K",
+                        "Ctrl + Alt + T", "Alt + Tab", "Alt + F4", "Super + ← / →"):
+            self.assertIn(binding, guide, binding)
+            self.assertIn(binding, guide_ur, binding)
+        for surface in ("Welcome tour", "LuminaOS Setup", "Desktop widgets", "Task View",
+                        "Launchpad", "Notification Centre", "KNOWN-ISSUES.md"):
+            self.assertIn(surface, guide, surface)
+
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertIn("MOTION-SYSTEM.md", readme)
+        adrs = sorted((ROOT / "docs/architecture").glob("ADR-*.md"))
+        self.assertGreaterEqual(len(adrs), 11)
+        self.assertIn("ADR-001..%03d" % len(adrs), readme)
+        deliverables = (ROOT / "docs/TECHNICAL-DELIVERABLES.md").read_text(encoding="utf-8")
+        self.assertIn("ADR-001..%03d" % len(adrs), deliverables)
+        top = len(list((ROOT / "docs").glob("*.md")))
+        sec = len(list((ROOT / "docs/security").glob("*.md")))
+        arch = len(list((ROOT / "docs/architecture").glob("*.md")))
+        self.assertIn("%d files: %d top-level + %d security + %d architecture" % (top + sec + arch, top, sec, arch),
+                      deliverables)
+
+        troubleshooting = (ROOT / "TROUBLESHOOTING.md").read_text(encoding="utf-8")
+        self.assertIn("**Motion**", troubleshooting)
+        self.assertIn("signed Debian repository", troubleshooting)
+        self.assertNotIn("curl | bash", troubleshooting)
+
+        prism = (ROOT / "docs/PRISM-DESIGN-SYSTEM.md").read_text(encoding="utf-8")
+        self.assertIn("--m-feedback", prism)
+        self.assertIn("110 / 170 / 240 / 380 / 460 ms", prism)
+
+        incident = (ROOT / "docs/security/INCIDENT-RESPONSE.md").read_text(encoding="utf-8")
+        supported = (ROOT / "docs/security/SUPPORTED-RELEASES.md").read_text(encoding="utf-8")
+        self.assertNotIn("`main`", incident)
+        self.assertNotIn("`main`", supported)
+        self.assertIn("`master`", incident)
+        self.assertIn("`master`", supported)
+        self.assertIn("24 Dec 2026", supported)
+
+        signoff = (RELEASE / "SIGNOFF_TEMPLATE.md").read_text(encoding="utf-8")
+        self.assertIn("tools/run-tests.sh", signoff)
+        for stale in ("___ / 10", "___ / 8", "___ / 46"):
+            self.assertNotIn(stale, signoff)
+
+        for rel in ("README.md", "KNOWN-ISSUES.md", "FINAL_SYSTEM_REPORT.md",
+                    "docs/TECHNICAL-DELIVERABLES.md", "release/QA_MATRIX.md",
+                    "release/README.md", "release/RELEASE_CHECKLIST.md",
+                    "release/RELEASE_STATUS.md"):
+            text = (ROOT / rel).read_text(encoding="utf-8")
+            self.assertNotIn("389", text, rel)
+            self.assertNotIn("391", text, rel)
+
     def test_release_scripts_exist_and_parse(self):
         for rel in REQUIRED_SCRIPTS:
             self.assertTrue((ROOT / rel).is_file(), rel)
