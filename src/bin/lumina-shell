@@ -237,8 +237,9 @@ class ShellWindow(Gtk.Window):
                 if getattr(self, "_notify_recovery", False):
                     self._notify_recovery = False
                     try:
-                        api.notify("A view crashed and was restored",
-                                   "The %s view was reloaded after a WebKit crash." % self.name,
+                        api.notify(api._t("notif.backend.view_crashed.title", "A view crashed and was restored"),
+                                   api._t("notif.backend.view_crashed.body",
+                                          "The {name} view was reloaded after a WebKit crash.", name=self.name),
                                    "lumina-logo", "LuminaOS")
                     except Exception:
                         pass
