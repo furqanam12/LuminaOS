@@ -390,7 +390,7 @@ function updateGlass() {
 new ResizeObserver(() => updateGlass()).observe($('dock'));
 
 $('bell').onclick = () => L.ui('notifications');
-async function loadApps() { apps = await L.get('/api/apps'); appsById = {}; apps.forEach(a => appsById[a.id] = a); build(); }
+async function loadApps() { const list = await L.get('/api/apps').catch(() => []); apps = Array.isArray(list) ? list : []; appsById = {}; apps.forEach(a => appsById[a.id] = a); build(); }
 async function loadNotifs() { const n = await L.get('/api/notifications'); setCount((n.items || n).length); }
 function setCount(c) {
   const changed = c !== nCount;

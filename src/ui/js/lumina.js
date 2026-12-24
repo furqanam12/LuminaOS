@@ -213,6 +213,16 @@
       each('[data-i18n-placeholder]', (el, v) => { el.placeholder = v; });
       each('[data-i18n-aria]', (el, v) => { el.setAttribute('aria-label', v); });
     },
+    _fetch(url, opts, ms) {
+      // A hung API request used to leave spinners and pages waiting forever;
+      // abort after 20 s (long jobs use runOp polling, not one long request).
+      const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = ctl ? setTimeout(() => { try { ctl.abort(); } catch (_) {} }, ms || 20000) : null;
+      const o = Object.assign({}, opts || {});
+      if (ctl) o.signal = ctl.signal;
+      const done = () => { if (timer) clearTimeout(timer); };
+      return fetch(url, o).then(r => { done(); return r; }, e => { done(); throw e; });
+    },
     async get(path, params) {
       const u = new URL(path, location.origin);
       if (params) Object.entries(params).forEach(([k, v]) => v != null && u.searchParams.set(k, v));
@@ -220,22 +230,22 @@
       let tok = null;
       try { tok = localStorage.getItem('lumina-token'); } catch (_) {}
       if (tok) h['X-Lumina-Token'] = tok;
-      let r = await fetch(u, { headers: h });
+      let r = await this._fetch(u, { headers: h });
       if (r.status === 401) {
         // Data endpoints need the per-boot token; fetch it once and retry.
-        try { const j = await r.json(); if (j.error === 'authentication required') { const t = await this.get('/api/auth/token'); if (t.token) { localStorage.setItem('lumina-token', t.token); r = await fetch(u, { headers: { 'X-Lumina-Token': t.token } }); } } } catch (_) {}
+        try { const j = await r.json(); if (j.error === 'authentication required') { const t = await this.get('/api/auth/token'); if (t.token) { localStorage.setItem('lumina-token', t.token); r = await this._fetch(u, { headers: { 'X-Lumina-Token': t.token } }); } } } catch (_) {}
       }
       const ct = r.headers.get('content-type') || '';
       return ct.includes('json') ? r.json() : r.text();
     },
-    async post(path, body) {
+    async post(path, body, _retried) {
       const h = { 'Content-Type': 'application/json' };
       let tok = null;
       try { tok = localStorage.getItem('lumina-token'); } catch (_) {}
       if (tok) h['X-Lumina-Token'] = tok;
-      const r = await fetch(path, { method: 'POST', headers: h, body: JSON.stringify(body || {}) });
-      if (r.status === 401) {
-        try { const j = await r.json(); if (j.error === 'authentication required') { const t = await this.get('/api/auth/token'); if (t.token) { localStorage.setItem('lumina-token', t.token); h['X-Lumina-Token'] = t.token; return this.post(path, body); } } } catch (_) {}
+      const r = await this._fetch(path, { method: 'POST', headers: h, body: JSON.stringify(body || {}) });
+      if (r.status === 401 && !_retried) {
+        try { const j = await r.json(); if (j.error === 'authentication required') { const t = await this.get('/api/auth/token'); if (t.token) { localStorage.setItem('lumina-token', t.token); h['X-Lumina-Token'] = t.token; return this.post(path, body, true); } } } catch (_) {}
       }
       return r.json().catch(() => ({}));
     },
@@ -256,11 +266,19 @@
       if (!r.opId) return r; // already finished synchronously
       const opId = r.opId;
       if (opts.signal) opts.signal.opId = opId;
+      const deadline = Date.now() + (opts.timeoutMs || 30 * 60 * 1000);
+      let misses = 0;
       while (true) {
+        if (Date.now() > deadline) return { ok: false, error: 'The operation is taking too long. Check Activity Centre for its status.', opId };
         await new Promise(res => setTimeout(res, opts.interval || 700));
-        const q = await this.get('/api/ops', { id: opId });
+        const q = await this.get('/api/ops', { id: opId }).catch(() => null);
         const op = q && q.operation;
-        if (!op) return { ok: false, error: 'Lost track of the operation' };
+        if (!op) {
+          misses++;
+          if (misses >= 5) return { ok: false, error: 'Lost track of the operation', opId };
+          continue;
+        }
+        misses = 0;
         if (opts.onProgress) { try { opts.onProgress(op); } catch (_) {} }
         if (['completed', 'failed', 'cancelled'].includes(op.status)) {
           const result = Object.assign({}, op.result || {}, {
@@ -292,11 +310,27 @@
       try { window.webkit.messageHandlers.lumina.postMessage(JSON.stringify(Object.assign({ cmd }, extra || {}))); } catch (e) { }
     },
     _native(m) { if (m.event === 'geom') { this.geom = m.data; this.applyGeom(); } this.emit(m.event, m.data); },
-    launch(id, args) { return this.post('/api/launch', { id, args: args || [] }); },
-    app(name, args) { return this.post('/api/app/open', { id: name, args: args || [] }); },
+    launch(id, args) {
+      return this.post('/api/launch', { id, args: args || [] }).then(r => {
+        if (!r || !r.ok) this.notify(this.tr('launch.failed', 'Could not open the app'), (r && r.error) || this.tr('launch.failed_text', 'The app could not be started.'), 'apps', 'LuminaOS');
+        return r;
+      }).catch(e => {
+        this.notify(this.tr('launch.failed', 'Could not open the app'), (e && e.message) || this.tr('launch.failed_text', 'The app could not be started.'), 'apps', 'LuminaOS');
+        return { ok: false, error: String((e && e.message) || e) };
+      });
+    },
+    app(name, args) {
+      return this.post('/api/app/open', { id: name, args: args || [] }).then(r => {
+        if (!r || !r.ok) this.notify(this.tr('launch.failed', 'Could not open the app'), (r && r.error) || this.tr('launch.failed_text', 'The app could not be started.'), 'apps', 'LuminaOS');
+        return r;
+      }).catch(e => {
+        this.notify(this.tr('launch.failed', 'Could not open the app'), (e && e.message) || this.tr('launch.failed_text', 'The app could not be started.'), 'apps', 'LuminaOS');
+        return { ok: false, error: String((e && e.message) || e) };
+      });
+    },
     ui(cmd, extra) { return this.post('/api/ui', Object.assign({ cmd }, extra || {})); },
     notify(title, body, icon, app) { return this.post('/api/notify', { title, body, icon, app }); },
-    async setSettings(patch) {
+    async setSettings(patch, opts) {
       const previous = this.settings, optimistic = Object.assign({}, previous, patch);
       this.settings = optimistic; this.applySettings();
       try {
@@ -306,6 +340,16 @@
         return s;
       } catch (e) {
         if (this.settings === optimistic) { this.settings = previous; this.applySettings(); }
+        // Surface save failures (disk full, validation) instead of silently
+        // flipping the toggle back; callers that show their own message can
+        // pass {silent: true}.
+        if (!(opts && opts.silent)) {
+          try {
+            this.notify(this.tr('settings.save_failed', 'Could not save settings'),
+              (e && e.message) || this.tr('settings.save_failed_text', 'Your change was not saved. Check disk space and try again.'),
+              'lumina-settings', this.tr('settings', 'Settings'));
+          } catch (_) {}
+        }
         throw e;
       }
     },
@@ -530,6 +574,20 @@
     async init() {
       for (let i = 0; i < 60; i++) {
         try { this.settings = await this.get('/api/settings'); break; } catch (e) { await new Promise(r => setTimeout(r, 300)); }
+      }
+      if (!this.settings || typeof this.settings.theme !== 'string') {
+        // The API did not answer for 18 s: show a visible state instead of
+        // silently running with null settings.
+        this.settings = null;
+        this.apiUnavailable = true;
+        try {
+          const b = document.createElement('div');
+          b.id = 'api-down-banner';
+          b.setAttribute('role', 'alert');
+          b.textContent = 'Lumina services are not responding. Some features may be unavailable.';
+          b.style.cssText = 'position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:99999;background:#b3261e;color:#fff;padding:8px 14px;border-radius:10px;font:13px system-ui,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.35)';
+          document.body.appendChild(b);
+        } catch (_) {}
       }
       // Load full English + Urdu catalogues from the local API (Master Plan 41)
       this.get('/api/i18n').then(b => {

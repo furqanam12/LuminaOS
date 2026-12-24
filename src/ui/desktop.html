@@ -417,8 +417,8 @@ async function loadIcons(force = false) {
           { label: tr('open', 'Open'), icon: 'external', action: it.open },
           ...(it.path ? [{ label: tr('common.rename', 'Rename'), icon: 'rename', action: async () => {
               const n = await L.dialog({ title: tr('common.rename', 'Rename'), input: 'text', value: it.name, buttons: [tr('common.rename', 'Rename'), tr('cancel', 'Cancel')], parent: document.body });
-              if (n) { await L.post('/api/fs/rename', { path: it.path, name: n }); loadIcons(); } } },
-            { label: tr('common.move_to_trash', 'Move to Trash'), icon: 'trash', danger: true, action: async () => { await L.post('/api/fs/trash', { paths: [it.path] }); loadIcons(); } }] : []),
+              if (n) { const r = await L.post('/api/fs/rename', { path: it.path, name: n }); if (!r || !r.ok) L.dialog({ title: tr('common.rename', 'Rename'), text: (r && r.error) || tr('files.cant_rename', "Couldn't rename") }); loadIcons(); } } },
+            { label: tr('common.move_to_trash', 'Move to Trash'), icon: 'trash', danger: true, action: async () => { const r = await L.post('/api/fs/trash', { paths: [it.path] }); if (!r || !r.ok) L.dialog({ title: tr('common.move_to_trash', 'Move to Trash'), text: (r && r.error) || tr('files.cant_trash', "Couldn't move to Trash") }); loadIcons(); } }] : []),
         ]);
       };
       box.appendChild(el);
@@ -467,8 +467,8 @@ document.addEventListener('contextmenu', (e) => {
     { label: tr('common.view', 'View'), icon: 'grid', disabled: true },
     { label: tr('common.refresh', 'Refresh'), icon: 'refresh', action: () => loadIcons(true) },
     '-',
-    { label: tr('common.new_folder', 'New folder'), icon: 'folder', action: async () => { if (desktopPath) { await L.post('/api/fs/mkdir', { path: desktopPath }); loadIcons(); } } },
-    { label: tr('common.new_text_document', 'New text document'), icon: 'filetext', action: async () => { if (desktopPath) { await L.post('/api/fs/newfile', { path: desktopPath }); loadIcons(); } } },
+    { label: tr('common.new_folder', 'New folder'), icon: 'folder', action: async () => { if (desktopPath) { const r = await L.post('/api/fs/mkdir', { path: desktopPath }); if (!r || !r.ok) L.dialog({ title: tr('common.new_folder', 'New folder'), text: (r && r.error) || tr('files.cant_create_folder', "Couldn't create folder") }); loadIcons(); } } },
+    { label: tr('common.new_text_document', 'New text document'), icon: 'filetext', action: async () => { if (desktopPath) { const r = await L.post('/api/fs/newfile', { path: desktopPath }); if (!r || !r.ok) L.dialog({ title: tr('common.new_text_document', 'New text document'), text: (r && r.error) || tr('files.cant_create_file', "Couldn't create file") }); loadIcons(); } } },
     '-',
     { label: tr('common.open_in_terminal', 'Open in Terminal'), icon: 'terminal', action: () => L.post('/api/terminal', { mode: 'standard', cwd: L.sys && L.sys.home ? L.sys.home + '/Desktop' : '~' }) },
     { label: tr('common.show_desktop_widgets', 'Show desktop widgets'), icon: 'layout', kbd: L.settings.widgets ? '✓' : '', action: () => L.setSettings({ widgets: !L.settings.widgets }) },

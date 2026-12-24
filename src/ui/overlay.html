@@ -789,7 +789,18 @@ async function powerAction(a) {
     });
     if (!ok) return;
   }
-  close(); L.post('/api/power', { action: a });
+  close();
+  try {
+    const r = await L.post('/api/power', { action: a });
+    if (!r || !r.ok) {
+      const label = { reboot: tr('restart', 'Restart'), shutdown: tr('shutdown', 'Shut down'), logout: tr('sign_out', 'Sign out'), suspend: tr('settings.sleep', 'Sleep'), hibernate: tr('settings.hibernate', 'Hibernate') }[a] || a;
+      L.notify(tr('power.action_failed', 'Could not {action}', { action: String(label).toLowerCase() }),
+        (r && r.error) || tr('power.action_failed_text', 'The system did not accept the request.'), 'power', 'LuminaOS');
+    }
+  } catch (e) {
+    L.notify(tr('power.action_failed', 'Could not {action}', { action: a }),
+      (e && e.message) || tr('power.no_response', 'The system did not respond.'), 'power', 'LuminaOS');
+  }
 }
 document.querySelectorAll('.pb').forEach(b => b.onclick = () => powerAction(b.dataset.a));
 
@@ -841,7 +852,7 @@ L.on('i18n', () => {
   else if (mode === 'taskview') renderTaskview();
 });
 addEventListener('resize', () => { glassPos(); if (mode && POPUPS.includes(mode)) inputRegion(); });
-async function loadApps() { apps = await L.get('/api/apps'); byId = {}; apps.forEach(a => byId[a.id] = a); }
+async function loadApps() { const list = await L.get('/api/apps').catch(() => []); apps = Array.isArray(list) ? list : []; byId = {}; apps.forEach(a => byId[a.id] = a); }
 /* Re-render whichever surface is open once the app list arrives: opening
    Launchpad / Start in the first second after login used to show an empty
    grid because `apps` was still empty. */
@@ -868,7 +879,7 @@ L.init().then(async () => {
   // process that survives a shell crash).
   await loadApps();
   afterApps();
-  L.get('/api/workspaces').then(w => ws = w);
+  L.get('/api/workspaces').then(w => { if (w && typeof w === 'object') ws = w; }).catch(() => {});
   L.get('/api/fs/places').then(p => HOMEDIR = p.home);
 });
 </script></body></html>

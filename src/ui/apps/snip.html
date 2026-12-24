@@ -50,7 +50,9 @@ LWin.init({ icon: '/ui/img/apps/snip.svg', onArgs: a => { if (a[0]) { mode = a[0
   };
   $('#save').onclick = () => L.app('files', [last.replace(/\/[^/]+$/, '')]);
   $('#edit').onclick = () => L.app('photos', [last]);
-  L.on('snip', d => { if (!waiting) return; waiting = false; last = d.path; $('#img').src = L.tokenUrl('/api/fs/raw?path=' + encodeURIComponent(d.path) + '&t=' + Date.now());
+  L.on('snip', d => { if (!waiting) return; waiting = false;
+    if (!d || d.error || !d.path) { $('#hint').textContent = tr('snip.failed', 'Screenshot failed: {err}', { err: (d && d.error) || tr('snip.failed_unknown', 'the capture did not complete') }); L.native('present'); return; }
+    last = d.path; $('#img').src = L.tokenUrl('/api/fs/raw?path=' + encodeURIComponent(d.path) + '&t=' + Date.now());
     $('#col').classList.add('has'); ['copy', 'save', 'edit'].forEach(i => $('#' + i).disabled = false); L.native('size', { w: 760, h: 520 }); L.native('present'); });
   if (LWin.args[0]) { mode = LWin.args[0]; paint(); snip(); }
 });

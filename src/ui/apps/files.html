@@ -426,8 +426,8 @@ async function paste() {
     async () => L.post('/api/fs/copy', { paths: sources, dest, move: moving }));
   if (moving) clip = null; load();
 }
-async function newFolder() { const r = await L.post('/api/fs/mkdir', { path: T().path }); await load(); if (r.path) { record('Create folder', () => L.post('/api/fs/delete', { paths: [r.path] }), () => L.post('/api/fs/mkdir', { path: T().path })); selectPath(r.path); rename(); } }
-async function newFile(n) { const r = await L.post('/api/fs/newfile', { path: T().path, name: n }); await load(); if (r.path) { record('Create file', () => L.post('/api/fs/delete', { paths: [r.path] }), () => L.post('/api/fs/newfile', { path: T().path, name: n })); selectPath(r.path); rename(); } }
+async function newFolder() { const r = await L.post('/api/fs/mkdir', { path: T().path }); if (!r || !r.ok) { L.dialog({ title: tr('files.cant_create_folder', "Couldn't create folder"), text: (r && r.error) || tr('files.create_failed', 'The folder could not be created.') }); return; } await load(); if (r.path) { record('Create folder', () => L.post('/api/fs/delete', { paths: [r.path] }), () => L.post('/api/fs/mkdir', { path: T().path })); selectPath(r.path); rename(); } }
+async function newFile(n) { const r = await L.post('/api/fs/newfile', { path: T().path, name: n }); if (!r || !r.ok) { L.dialog({ title: tr('files.cant_create_file', "Couldn't create file"), text: (r && r.error) || tr('files.create_failed', 'The file could not be created.') }); return; } await load(); if (r.path) { record('Create file', () => L.post('/api/fs/delete', { paths: [r.path] }), () => L.post('/api/fs/newfile', { path: T().path, name: n })); selectPath(r.path); rename(); } }
 function selectPath(p) { selected.clear(); selected.add(p); paintSel(); renderToolbar(); }
 function rename() {
   const s = selItems(); if (s.length !== 1) return; const it = s[0];
@@ -450,15 +450,17 @@ async function del(perm) {
   const s = [...selected]; if (!s.length) return;
   if (T().path === TRASH || perm === true) {
     const ok = await L.dialog({ title: tr('files.delete_perm_title', 'Delete permanently?'), text: tr('files.delete_perm_text', "{n} item(s) will be deleted. This can't be undone.", { n: s.length }), buttons: [tr('files.delete', 'Delete'), tr('cancel', 'Cancel')] });
-    if (!ok) return; await L.post('/api/fs/delete', { paths: s });
+    if (!ok) return; const r = await L.post('/api/fs/delete', { paths: s });
+    if (!r || !r.ok) L.dialog({ title: tr('files.cant_delete', "Couldn't delete"), text: (r && r.error) || tr('files.delete_failed', 'The items could not be deleted.') });
   } else {
-    await L.post('/api/fs/trash', { paths: s });
-    record('Move to Trash', async () => { for (const p of s) await L.post('/api/fs/restore', { path: p }); },
+    const r = await L.post('/api/fs/trash', { paths: s });
+    if (!r || !r.ok) L.dialog({ title: tr('files.cant_trash', "Couldn't move to Trash"), text: (r && r.error) || tr('files.trash_failed', 'The items could not be moved to the Trash.') });
+    else record('Move to Trash', async () => { for (const p of s) await L.post('/api/fs/restore', { path: p }); },
       () => L.post('/api/fs/trash', { paths: s }));
   }
   load();
 }
-async function emptyTrash() { const ok = await L.dialog({ title: tr('files.empty_trash_title', 'Empty Trash?'), text: tr('files.empty_trash_text', 'All items in the Trash will be permanently deleted.'), buttons: [tr('files.empty_trash', 'Empty Trash'), tr('cancel', 'Cancel')] }); if (ok) { await L.post('/api/fs/emptytrash'); load(); } }
+async function emptyTrash() { const ok = await L.dialog({ title: tr('files.empty_trash_title', 'Empty Trash?'), text: tr('files.empty_trash_text', 'All items in the Trash will be permanently deleted.'), buttons: [tr('files.empty_trash', 'Empty Trash'), tr('cancel', 'Cancel')] }); if (ok) { const r = await L.post('/api/fs/emptytrash'); if (!r || !r.ok) L.dialog({ title: tr('files.cant_empty_trash', "Couldn't empty Trash"), text: (r && r.error) || tr('files.empty_trash_failed', 'The Trash could not be emptied.') }); load(); } }
 function itemMenu(e, it) {
   if (!selected.has(it.path)) { selected.clear(); selected.add(it.path); paintSel(); renderToolbar(); }
   const multi = selected.size > 1, low = it.name.toLowerCase();

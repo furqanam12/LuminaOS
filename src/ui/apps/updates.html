@@ -123,11 +123,20 @@ async function installAll() {
   if (!r || !r.id) { setMsg((r && (r.error || r.msg)) || tr('updates.start_failed', 'Update could not be started.'), true); return; }
   installJob = r.id;
   onJob(r);
+  const started = Date.now();
+  let misses = 0;
   installPoll = setInterval(async () => {
     if (!installJob) return;
-    const jobs = await L.get('/api/store/jobs').catch(() => []);
+    const jobs = await L.get('/api/store/jobs').catch(() => null);
+    if (jobs === null) return; // transient network error: keep polling
     const j = Array.isArray(jobs) ? jobs.find(x => x.id === installJob) : null;
-    if (j) onJob(j);
+    if (j) { misses = 0; onJob(j); return; }
+    misses++;
+    // The job list is in memory: after a service restart the job is gone and
+    // the old poll spun forever on "Installing updates…".
+    if (misses >= 3 || Date.now() - started > 2 * 60 * 60 * 1000) {
+      finishJob(tr('updates.job_lost', 'The update job is no longer running (the service may have restarted). Check Update history.'), true);
+    }
   }, 1500);
 }
 async function loadHistory() {

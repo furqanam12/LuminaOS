@@ -334,11 +334,12 @@ LWin.init({ icon: '/ui/img/apps/store.svg', titlebar: `<div id="tbslot"><div cla
   localize();
   try { [CAT] = await Promise.all([L.get('/api/store')]); }
   catch (e) { document.getElementById('pane').innerHTML = `<div class="empty">${L.esc(tr('store.offline', 'Store catalogue unavailable while offline. Installed applications still work.'))}</div>`; return; }
-  (await L.get('/api/store/jobs')).forEach(j => JOBS[j.id] = j);
+  const jobs0 = await L.get('/api/store/jobs').catch(() => []);
+  (Array.isArray(jobs0) ? jobs0 : []).forEach(j => { if (j && j.id) JOBS[j.id] = j; });
   $('#installAll').onclick = installAll;
   updateInstallAll();
   let qt; $('#q').oninput = () => { clearTimeout(qt); qt = setTimeout(() => { page = 'apps'; drawRail(); drawList(); }, 180); };
-  L.on('job', j => { const was = JOBS[j.id]; JOBS[j.id] = Object.assign(was || {}, j);
+  L.on('job', j => { if (!j || !j.id) return; const was = JOBS[j.id]; JOBS[j.id] = Object.assign(was || {}, j);
     if (j.state !== 'running') L.get('/api/store').then(c => { CAT = c; if (page === 'detail' && cur) cur = byId(cur.id); refreshButtons(); }); else refreshButtons(); });
   document.addEventListener('keydown', e => { if (e.ctrlKey && e.key === 'f') { e.preventDefault(); $('#q').focus(); } });
   handleArgs(LWin.args);
