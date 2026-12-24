@@ -132,7 +132,7 @@ async function loadIcons(force = false) {
     if (desktopPath) {
       const r = await L.get('/api/fs/list', { path: desktopPath });
       (r.items || []).forEach(f => items.push({ name: f.name, icon: fileIcon(f), path: f.path,
-        appId: f.dir ? 'files' : (f.desktopApp ? f.desktopApp.replace(/^lumina-/, '').replace(/\.desktop$/, '') : null),
+        appId: f.dir ? 'files' : (f.desktopApp ? String(typeof f.desktopApp === 'string' ? f.desktopApp : (f.desktopApp.id || '')).replace(/^lumina-/, '').replace(/\.desktop$/, '') : null),
         metadata: [f.size, f.mtime, f.mime, !!f.dir], open: () => L.post('/api/fs/open', { path: f.path }) }));
     }
     const signature = JSON.stringify(items.map(it => JSON.stringify([it.name, it.path, it.icon, it.metadata])).sort());
@@ -164,7 +164,7 @@ async function loadIcons(force = false) {
     });
     iconsSignature = signature;
     iconsPainted = true;
-  } catch (e) { /* Keep existing icons on transient filesystem errors. */ }
+  } catch (e) { console.error('desktop icons:', e); /* Keep existing icons on transient filesystem errors. */ }
   finally {
     iconsLoading = false;
     if (iconsReloadPending) {
