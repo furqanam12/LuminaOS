@@ -804,7 +804,13 @@ const PAGES = {
       if (r.ok && $('#upd-rec')) $('#upd-rec').style.display = 'none';
     });
     const upd = j => {
-      if (j.kind !== 'update') return;
+      if (!j) return;
+      if (j.kind !== 'update') {
+        // Error responses (401/429/500) have no kind/state: show the message
+        // instead of leaving the page on "Checking for updates…".
+        if (j.error || j.ok === false) { updMode = null; $('#ut').textContent = tr('settings.update_check_failed', "Couldn't check for updates"); $('#us').textContent = j.error || tr('settings.check_internet', 'Check your internet connection and try again.'); }
+        return;
+      }
       const bar = $('#up'); if (!bar) return; bar.style.display = j.state === 'running' ? '' : 'none'; bar.firstElementChild.style.setProperty('--p', ((j.progress || 5) / 100).toFixed(3));
       if (j.state === 'done' && j.updates) { localStorage.lastCheck = Date.now(); localStorage.upCount = j.updates.length || ''; $('#ut').textContent = j.updates.length ? tr('settings.updates_available', '{n} updates available', { n: j.updates.length }) : tr('settings.up_to_date', "You're up to date"); $('#us').textContent = j.updates.slice(0, 6).join(', ') + (j.updates.length > 6 ? '…' : ''); $('#ins').style.display = j.updates.length ? '' : 'none'; }
       else if (j.state === 'done') { updMode = null; localStorage.upCount = ''; $('#ut').textContent = tr('settings.updates_installed', 'Updates installed'); $('#ins').style.display = 'none'; }
@@ -812,8 +818,8 @@ const PAGES = {
       else $('#ut').textContent = (updMode === 'install' || (j.updates === undefined && j.progress > 0)) ? tr('settings.installing_updates', 'Installing updates…') : tr('settings.checking_updates', 'Checking for updates…');
     };
     if (!PAGES._jobHooked) { L.on('job', j => upd(j)); PAGES._jobHooked = true; }
-    on('chk', 'click', async () => { updMode = 'check'; const j = await L.post('/api/update/check'); upd(j); });
-    on('ins', 'click', async () => { updMode = 'install'; const j = await L.post('/api/update/install'); upd(j); });
+    on('chk', 'click', async () => { updMode = 'check'; try { const j = await L.post('/api/update/check'); upd(j); } catch (e) { upd({ error: (e && e.message) || tr('settings.check_internet', 'Check your internet connection and try again.') }); } });
+    on('ins', 'click', async () => { updMode = 'install'; try { const j = await L.post('/api/update/install'); upd(j); } catch (e) { upd({ error: (e && e.message) || tr('settings.check_internet', 'Check your internet connection and try again.') }); } });
   },
   async backup(pg) {
     pg.innerHTML = head(tr('settings.backup_restore', 'Backup & restore'))
