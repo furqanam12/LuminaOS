@@ -1,17 +1,17 @@
-[17:21:09] vm=LuminaOS-1.1-UEFI label=iso2-uefi-ea06af85 iso=E:/LuminaOS-Artifacts/LuminaOS-1.1-amd64.iso state=poweroff
-[17:21:09] attached ISO
+[21:47:57] vm=LuminaOS-1.1-UEFI label=iso3-uefi-795b7ae8 iso=E:/LuminaOS-Artifacts/LuminaOS-1.1-amd64.iso state=poweroff
+[21:47:57] attached ISO
 Waiting for VM "LuminaOS-1.1-UEFI" to power on...
 VM "LuminaOS-1.1-UEFI" has been successfully started.
-[17:21:15] started headless
+[21:48:06] started headless
 VBoxManage.exe: error: Unsupported resolution for screen shot: 0x0 (screen 0)
 VBoxManage.exe: error: Details: code E_INVALIDARG (0x80070057), component DisplayWrap, interface IDisplay, callee IUnknown
 VBoxManage.exe: error: Context: "TakeScreenShotToArray(iScreen, width, height, BitmapFormat_PNG, ComSafeArrayAsOutParam(saScreenshot))" at line 1775 of file VBoxManageControlVM.cpp
-[17:22:04] guestcontrol ready at 47s
-[17:22:23] desktop ready at 66s: SHELL API=200 
-[17:22:44] desktop screenshot saved (ready=1 painted=1 size=911627)
-[17:22:47] validate-guest rc=0 bytes=4440
-[17:23:03] functional probe bytes=622
-[17:23:08] guest-info bytes=3586
-[17:23:08] powering off
+[21:49:12] guestcontrol ready at 64s
+[21:49:42] desktop ready at 91s: SHELL API=200 
+[21:50:16] desktop screenshot saved (ready=1 painted=1 size=911055)
+[21:50:21] validate-guest rc=0 bytes=4440
+[21:50:40] functional probe bytes=622
+[21:50:57] guest-info bytes=3586
+[21:50:58] powering off
 0%...10%...20%...30%...40%...50%...60%...70%...80%...90%...100%
-[17:24:13] done state=running elapsed=178s
+[21:52:27] done state=running elapsed=261s
