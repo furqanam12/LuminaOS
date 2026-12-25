@@ -1,0 +1,16 @@
+07:49:52 ux-evidence start: user=furqan live=False display=:0 checks=['E-02', 'F-02', 'F-05', 'F-08', 'F-09', 'F-10', 'F-11']
+07:49:55 E-02 installed packages before: 2058
+07:50:58 E-02 check job=failed updates=0 []
+07:51:02 E-02 install job=failed changed=0 []
+07:51:04 E-02 -> fail: Update Centre: check job=failed (0 available); install job=failed; 0 package(s) upgraded; history entries=3; journal state=failed
+07:51:08 F-02 double-click Calculator.desktop at (58,292) idx=2
+07:51:12 F-02 -> pass: Desktop shortcut double-click launched: Calculator.desktop double-click=Calculator
+07:51:14 F-05 target mines (gnome-mines) before: install ok installed 1:48.1-2+b1
+07:51:20 F-05 pre-remove gnome-mines: job=failed dpkg=install ok installed
+07:51:24 F-05 install gnome-mines: job=failed dpkg=install ok installed 1:48.1-2+b1
+07:51:30 F-05 remove gnome-mines: job=failed dpkg=install ok installed
+07:51:35 F-05 -> fail: Store install/remove of mines (gnome-mines): install job=failed dpkg=install ok installed; remove job=failed dpkg=install ok installed; restore job=failed dpkg=install ok installed; history entries=2
+07:52:11 F-08 -> pass: Keyboard navigation: Super opens Start overlay=ok; Escape closes overlay=ok; type + Down + Enter launches Calculator=ok; Tab moves focus in app=ok; Super+A Control Centre=ok; Super+E Files=ok; Super+I Settings=ok; Super+Tab Task view=ok; Alt+Tab switches active window=ok
+07:52:20 F-09 -> pass: Theme switch light->dark: settings theme=light/dark; screenshot mean gray light=0.4157 dark=0.1988; native gtk-theme=Adwaita-dark xfwm4-theme=Lumina-Dark color-scheme='prefer-dark'
+07:52:33 F-10 -> pass: Small-screen layout at 1366x768: display=1366x768, desktop/Start/Settings screenshots captured
+07:53:51 F-11 -> pass: High-resolution display: 1920x1080 -> 1920x1080; mode 2560x1600 -> 2560x1600 ok=True; uiScale 150 -> settings=150 text-scaling-factor=1.5

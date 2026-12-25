@@ -297,6 +297,13 @@ class PolkitPrivilegeTests(unittest.TestCase):
         self.assertIn("org.luminaos.pkg", pol)
         self.assertIn("/usr/libexec/lumina/lumina-pkg", pol)
 
+    def test_pkg_polkit_action_keeps_display_for_pkexec(self):
+        # pkexec strips DISPLAY/XAUTHORITY unless the action allows GUI; without
+        # it lumina-pkg's desktop-session guard refuses every installed-system
+        # Store install and Update Centre run (exit 13).
+        pol = read("system/usr/share/polkit-1/actions/org.luminaos.pkg.policy")
+        self.assertIn('key="org.freedesktop.policykit.exec.allow_gui">true<', pol)
+
 
 class PrivacyCentreTests(unittest.TestCase):
     @classmethod

@@ -1,0 +1,256 @@
+{
+ "format": "lumina-ux-evidence",
+ "version": 1,
+ "generated": "2026-12-25T12:53:51Z",
+ "host": "lumina-installtest",
+ "live": false,
+ "user": "furqan",
+ "results": [
+  {
+   "check": "E-02",
+   "status": "fail",
+   "detail": "Update Centre: check job=failed (0 available); install job=failed; 0 package(s) upgraded; history entries=3; journal state=failed",
+   "measurements": {
+    "check_job": "failed",
+    "available": [],
+    "install_job": "failed",
+    "upgraded": [],
+    "history": [
+     {
+      "time": 1798203059.8582134,
+      "state": "failed",
+      "kind": "update",
+      "detail": "lumina-pkg: refusing pkexec without a desktop session"
+     },
+     {
+      "time": 1798203059.8031907,
+      "state": "started",
+      "kind": "update",
+      "detail": "Update installation started"
+     },
+     {
+      "time": 1798203056.282936,
+      "state": "failed",
+      "kind": "check",
+      "detail": "Update check failed"
+     }
+    ],
+    "journal": {
+     "id": "3239bffa",
+     "state": "failed",
+     "started": 1798203059.795566,
+     "finished": 1798203059.853484,
+     "kind": "update",
+     "detail": "lumina-pkg: refusing pkexec without a desktop session"
+    },
+    "before_count": 2058,
+    "after_count": 2058
+   },
+   "artifacts": [
+    "/home/furqan/ux-evidence/screenshots/e02-updates-before.png",
+    "/home/furqan/ux-evidence/screenshots/e02-updates-available.png",
+    "/home/furqan/ux-evidence/screenshots/e02-updates-done.png"
+   ]
+  },
+  {
+   "check": "F-02",
+   "status": "pass",
+   "detail": "Desktop shortcut double-click launched: Calculator.desktop double-click=Calculator",
+   "measurements": {
+    "steps": [
+     {
+      "step": "Calculator.desktop double-click",
+      "ok": true,
+      "window": "Calculator"
+     }
+    ]
+   },
+   "artifacts": [
+    "/home/furqan/ux-evidence/screenshots/f02-calculator-shortcut.png"
+   ]
+  },
+  {
+   "check": "F-05",
+   "status": "fail",
+   "detail": "Store install/remove of mines (gnome-mines): install job=failed dpkg=install ok installed; remove job=failed dpkg=install ok installed; restore job=failed dpkg=install ok installed; history entries=2",
+   "measurements": {
+    "app": "mines",
+    "pkg": "gnome-mines",
+    "steps": [
+     {
+      "step": "remove preinstalled",
+      "job": "failed",
+      "dpkg": "install ok installed"
+     },
+     {
+      "step": "install",
+      "job": "failed",
+      "dpkg": "install ok installed",
+      "version": "1:48.1-2+b1"
+     },
+     {
+      "step": "remove",
+      "job": "failed",
+      "dpkg": "install ok installed"
+     },
+     {
+      "step": "reinstall to restore",
+      "job": "failed",
+      "dpkg": "install ok installed",
+      "version": "1:48.1-2+b1"
+     }
+    ],
+    "history": 2
+   },
+   "artifacts": [
+    "/home/furqan/ux-evidence/screenshots/f05-store-before.png",
+    "/home/furqan/ux-evidence/screenshots/f05-store-removed.png",
+    "/home/furqan/ux-evidence/screenshots/f05-store-installed.png",
+    "/home/furqan/ux-evidence/screenshots/f05-store-after-remove.png"
+   ]
+  },
+  {
+   "check": "F-08",
+   "status": "pass",
+   "detail": "Keyboard navigation: Super opens Start overlay=ok; Escape closes overlay=ok; type + Down + Enter launches Calculator=ok; Tab moves focus in app=ok; Super+A Control Centre=ok; Super+E Files=ok; Super+I Settings=ok; Super+Tab Task view=ok; Alt+Tab switches active window=ok",
+   "measurements": {
+    "steps": [
+     {
+      "step": "Super opens Start overlay",
+      "ok": true
+     },
+     {
+      "step": "Escape closes overlay",
+      "ok": true
+     },
+     {
+      "step": "type + Down + Enter launches Calculator",
+      "ok": true,
+      "window": "Untitled 1 \u2014 LibreOffice Calc"
+     },
+     {
+      "step": "Tab moves focus in app",
+      "ok": true
+     },
+     {
+      "step": "Super+A Control Centre",
+      "ok": true
+     },
+     {
+      "step": "Super+E Files",
+      "ok": true
+     },
+     {
+      "step": "Super+I Settings",
+      "ok": true
+     },
+     {
+      "step": "Super+Tab Task view",
+      "ok": true
+     },
+     {
+      "step": "Alt+Tab switches active window",
+      "ok": true,
+      "before": "41943055",
+      "after": "39845903"
+     }
+    ]
+   },
+   "artifacts": [
+    "/home/furqan/ux-evidence/screenshots/f08-start-overlay.png",
+    "/home/furqan/ux-evidence/screenshots/f08-search-typed.png",
+    "/home/furqan/ux-evidence/screenshots/f08-search-launched.png",
+    "/home/furqan/ux-evidence/screenshots/f08-tab-focus.png",
+    "/home/furqan/ux-evidence/screenshots/f08-control-centre.png",
+    "/home/furqan/ux-evidence/screenshots/f08-files.png",
+    "/home/furqan/ux-evidence/screenshots/f08-settings.png",
+    "/home/furqan/ux-evidence/screenshots/f08-taskview.png",
+    "/home/furqan/ux-evidence/screenshots/f08-alt-tab.png"
+   ]
+  },
+  {
+   "check": "F-09",
+   "status": "pass",
+   "detail": "Theme switch light->dark: settings theme=light/dark; screenshot mean gray light=0.4157 dark=0.1988; native gtk-theme=Adwaita-dark xfwm4-theme=Lumina-Dark color-scheme='prefer-dark'",
+   "measurements": {
+    "light": {
+     "theme": "light",
+     "mean_gray": 0.4157
+    },
+    "dark": {
+     "theme": "dark",
+     "mean_gray": 0.1988
+    },
+    "gtk_theme": "Adwaita-dark",
+    "xfwm4_theme": "Lumina-Dark",
+    "color_scheme": "'prefer-dark'"
+   },
+   "artifacts": [
+    "/home/furqan/ux-evidence/screenshots/f09-theme-light.png",
+    "/home/furqan/ux-evidence/screenshots/f09-theme-dark.png"
+   ]
+  },
+  {
+   "check": "F-10",
+   "status": "pass",
+   "detail": "Small-screen layout at 1366x768: display=1366x768, desktop/Start/Settings screenshots captured",
+   "measurements": {
+    "mode": "1366x768",
+    "geometry": [
+     1366,
+     768
+    ],
+    "set": {
+     "ok": true,
+     "output": "VGA-1",
+     "mode": "1366x768",
+     "msg": ""
+    }
+   },
+   "artifacts": [
+    "/home/furqan/ux-evidence/screenshots/f10-desktop-1366x768.png",
+    "/home/furqan/ux-evidence/screenshots/f10-start-1366x768.png",
+    "/home/furqan/ux-evidence/screenshots/f10-settings-1366x768.png"
+   ]
+  },
+  {
+   "check": "F-11",
+   "status": "pass",
+   "detail": "High-resolution display: 1920x1080 -> 1920x1080; mode 2560x1600 -> 2560x1600 ok=True; uiScale 150 -> settings=150 text-scaling-factor=1.5",
+   "measurements": {
+    "hidpi_mode": "2560x1600",
+    "hidpi_ok": true,
+    "uiscale_ok": true,
+    "text_scaling_factor": "1.5",
+    "default_geometry": [
+     1920,
+     1080
+    ]
+   },
+   "artifacts": [
+    "/home/furqan/ux-evidence/screenshots/f11-desktop-1920x1080.png",
+    "/home/furqan/ux-evidence/screenshots/f11-desktop-2560x1600.png",
+    "/home/furqan/ux-evidence/screenshots/f11-start-2560x1600.png",
+    "/home/furqan/ux-evidence/screenshots/f11-uiscale-150.png"
+   ]
+  }
+ ],
+ "log": [
+  "07:49:52 ux-evidence start: user=furqan live=False display=:0 checks=['E-02', 'F-02', 'F-05', 'F-08', 'F-09', 'F-10', 'F-11']",
+  "07:49:55 E-02 installed packages before: 2058",
+  "07:50:58 E-02 check job=failed updates=0 []",
+  "07:51:02 E-02 install job=failed changed=0 []",
+  "07:51:04 E-02 -> fail: Update Centre: check job=failed (0 available); install job=failed; 0 package(s) upgraded; history entries=3; journal state=failed",
+  "07:51:08 F-02 double-click Calculator.desktop at (58,292) idx=2",
+  "07:51:12 F-02 -> pass: Desktop shortcut double-click launched: Calculator.desktop double-click=Calculator",
+  "07:51:14 F-05 target mines (gnome-mines) before: install ok installed 1:48.1-2+b1",
+  "07:51:20 F-05 pre-remove gnome-mines: job=failed dpkg=install ok installed",
+  "07:51:24 F-05 install gnome-mines: job=failed dpkg=install ok installed 1:48.1-2+b1",
+  "07:51:30 F-05 remove gnome-mines: job=failed dpkg=install ok installed",
+  "07:51:35 F-05 -> fail: Store install/remove of mines (gnome-mines): install job=failed dpkg=install ok installed; remove job=failed dpkg=install ok installed; restore job=failed dpkg=install ok installed; history entries=2",
+  "07:52:11 F-08 -> pass: Keyboard navigation: Super opens Start overlay=ok; Escape closes overlay=ok; type + Down + Enter launches Calculator=ok; Tab moves focus in app=ok; Super+A Control Centre=ok; Super+E Files=ok; Super+I Settings=ok; Super+Tab Task view=ok; Alt+Tab switches active window=ok",
+  "07:52:20 F-09 -> pass: Theme switch light->dark: settings theme=light/dark; screenshot mean gray light=0.4157 dark=0.1988; native gtk-theme=Adwaita-dark xfwm4-theme=Lumina-Dark color-scheme='prefer-dark'",
+  "07:52:33 F-10 -> pass: Small-screen layout at 1366x768: display=1366x768, desktop/Start/Settings screenshots captured",
+  "07:53:51 F-11 -> pass: High-resolution display: 1920x1080 -> 1920x1080; mode 2560x1600 -> 2560x1600 ok=True; uiScale 150 -> settings=150 text-scaling-factor=1.5"
+ ]
+}

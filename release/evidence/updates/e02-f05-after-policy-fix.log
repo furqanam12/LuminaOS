@@ -1,0 +1,11 @@
+07:57:12 ux-evidence start: user=furqan live=False display=:0 checks=['E-02', 'F-05']
+07:57:15 E-02 installed packages before: 2058
+07:57:21 polkit dialog answered with password
+07:57:36 E-02 check job=done updates=3 ['login.defs', 'passwd', 'libzstd1']
+07:57:58 E-02 install job=done changed=3 [{'package': 'libzstd1', 'before': '1.5.7+dfsg-1', 'after': '1.5.7+dfsg-1+deb13u1'}, {'package': 'login.defs', 'before': '1:4.17.4-2', 'after': '1:4.17.5-0+deb13u1'}, {'package': 'passwd', 'before': '1:4.17.4-2', 'after': '1:4.17.5-0+deb13u1'}]
+07:58:03 E-02 -> pass: Update Centre: check job=done (3 available); install job=done; 3 package(s) upgraded; history entries=6; journal state=done
+07:58:05 F-05 target mines (gnome-mines) before: install ok installed 1:48.1-2+b1
+07:58:16 F-05 pre-remove gnome-mines: job=done dpkg=not-installed
+07:58:30 F-05 install gnome-mines: job=done dpkg=install ok installed 1:48.1-2+b1
+07:58:41 F-05 remove gnome-mines: job=done dpkg=not-installed
+07:58:55 F-05 -> pass: Store install/remove of mines (gnome-mines): install job=done dpkg=install ok installed; remove job=done dpkg=not-installed; restore job=done dpkg=install ok installed; history entries=6

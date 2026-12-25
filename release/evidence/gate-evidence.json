@@ -1,10 +1,10 @@
 {
   "BIOS boot verified": {
-    "status": "evidenced",
-    "evidence": "VirtualBox 7.2.22 BIOS (non-EFI) VM, DVD-only (no disk), 2048 MB / 2 vCPU / VBoxSVGA booted the final ISO ea06af85 (manifest gitRevision 900f37a) from DVD: GRUB -> live session auto-login lumina -> LuminaOS 1.1 live desktop (topbar, dock, desktop icons, widgets, Welcome window). lumina-shell running and /api/sys HTTP 200 at 83 s after startvm, desktop fully painted at 118 s; tools/validate-guest.py 38/38 checks passed; Calculator launched via POST /api/app/open and listed active in /api/windows (pid 3583); build-info.json gitRevision 900f37a8ca3e3a829cf1612f58385dd6361b44f4; live medium /dev/sr0 iso9660 + squashfs + tmpfs overlay.",
     "artifact": "release/evidence/boot/bios-desktop.png",
+    "evidence": "VirtualBox 7.2.22 BIOS (non-EFI) VM, DVD-only (no disk), 2048 MB / 2 vCPU / VBoxSVGA booted the final ISO ea06af85 (manifest gitRevision 900f37a) from DVD: GRUB -> live session auto-login lumina -> LuminaOS 1.1 live desktop (topbar, dock, desktop icons, widgets, Welcome window). lumina-shell running and /api/sys HTTP 200 at 83 s after startvm, desktop fully painted at 118 s; tools/validate-guest.py 38/38 checks passed; Calculator launched via POST /api/app/open and listed active in /api/windows (pid 3583); build-info.json gitRevision 900f37a8ca3e3a829cf1612f58385dd6361b44f4; live medium /dev/sr0 iso9660 + squashfs + tmpfs overlay.",
+    "iso_sha256": "ea06af8510fc5fa201bbf51b94c7eee022844f4c17b3b3ec7bc8f4231ef541fb",
     "recorded": "2026-12-25T12:24:00Z",
-    "iso_sha256": "ea06af8510fc5fa201bbf51b94c7eee022844f4c17b3b3ec7bc8f4231ef541fb"
+    "status": "evidenced"
   },
   "Clean build succeeds": {
     "artifact": "release/evidence/iso-build.log",
@@ -13,12 +13,82 @@
     "recorded": "2026-12-25T12:16:07Z",
     "status": "evidenced"
   },
+  "Correct personal account created": {
+    "artifact": "release/evidence/install/installed-system-facts.log",
+    "evidence": "Installed system: furqan uid 1000 gid 1000 'Furqan Amin' /home/furqan /bin/bash, groups furqan lp dialout cdrom floppy sudo audio video plugdev users scanner bluetooth netdev vboxadd; no lumina user; no /etc/lumina/autologin-user; LightDM drop-ins 50-lumina.conf + 60-lumina-session.conf select lumina-greeter/lumina with no autologin; login as furqan/1312 verified at the greeter.",
+    "iso_sha256": "ea06af8510fc5fa201bbf51b94c7eee022844f4c17b3b3ec7bc8f4231ef541fb",
+    "recorded": "2026-12-25T12:41:37Z",
+    "status": "evidenced"
+  },
+  "Desktop shortcuts function correctly": {
+    "artifact": "release/evidence/ux/ux-evidence.json",
+    "evidence": "Installed system from ISO ea06af85 (VM LuminaOS-1.1-InstallTest, logged in as furqan): a Calculator.desktop shortcut placed on ~/Desktop appeared in the desktop icon grid and a real double-click (xdotool at icon coordinates 58,292) launched the Calculator window (title 'Calculator', /api/windows). Screenshot f02-calculator-shortcut.png; full run report release/evidence/ux/ux-evidence.json (F-02 pass).",
+    "iso_sha256": "ea06af8510fc5fa201bbf51b94c7eee022844f4c17b3b3ec7bc8f4231ef541fb",
+    "recorded": "2026-12-25T12:51:12Z",
+    "status": "evidenced"
+  },
+  "High-resolution display behavior verified": {
+    "artifact": "release/evidence/ux/screenshots/f11-desktop-1920x1080.png",
+    "evidence": "Installed system from ISO ea06af85: 1920x1080 desktop screenshot (f11-desktop-1920x1080.png), 2560x1600 mode applied and captured (f11-desktop-2560x1600.png, f11-start-2560x1600.png), and interface scale 150% applied (uiScale 150, GTK text-scaling-factor 1.5, screenshot f11-uiscale-150.png); restored to 1920x1080 / uiScale 100. Report release/evidence/ux/ux-evidence.json (F-11 pass).",
+    "iso_sha256": "ea06af8510fc5fa201bbf51b94c7eee022844f4c17b3b3ec7bc8f4231ef541fb",
+    "recorded": "2026-12-25T12:53:51Z",
+    "status": "evidenced"
+  },
+  "Installation media removal verified": {
+    "artifact": "release/evidence/install/media-removal.log",
+    "evidence": "ISO ejected from the VM (SATA-1-0=emptydrive, showvminfo saved) and the VM booted from the 20 GB disk (boot1=disk, boot2=dvd) to the installed Aurora greeter and furqan desktop; no ISO attached.",
+    "iso_sha256": "ea06af8510fc5fa201bbf51b94c7eee022844f4c17b3b3ec7bc8f4231ef541fb",
+    "recorded": "2026-12-25T12:39:35Z",
+    "status": "evidenced"
+  },
+  "Installation to disposable disk verified": {
+    "artifact": "release/evidence/install/12-install-finished.png",
+    "evidence": "Calamares (Debian 13) installed LuminaOS 1.1 from ISO ea06af85 to a blank 20 GB VDI (VBOX HARDDISK /dev/sda, erase disk, MSDOS table, 20479 MiB ext4, bootloader /dev/sda): all 37/37 jobs completed, 'All done' at 12:39:07 UTC (7 min 42 s from Install click at 12:31:25 UTC); lumina-live-cleanup ran as job 36/37 before umount (job 37/37).",
+    "iso_sha256": "ea06af8510fc5fa201bbf51b94c7eee022844f4c17b3b3ec7bc8f4231ef541fb",
+    "recorded": "2026-12-25T12:39:07Z",
+    "status": "evidenced"
+  },
+  "Keyboard navigation verified": {
+    "artifact": "release/evidence/ux/ux-evidence.json",
+    "evidence": "Installed system from ISO ea06af85: keyboard-only traversal passed — Super opens the Start overlay, Escape closes it, typing 'calc' + Down + Enter launches Calculator, Tab moves focus in the app, Super+A opens Control Centre, Super+E opens Files, Super+I opens Settings, Super+Tab opens Task view, Alt+Tab switches the active window. Screenshots f08-*.png; report release/evidence/ux/ux-evidence.json (F-08 pass).",
+    "iso_sha256": "ea06af8510fc5fa201bbf51b94c7eee022844f4c17b3b3ec7bc8f4231ef541fb",
+    "recorded": "2026-12-25T12:52:11Z",
+    "status": "evidenced"
+  },
+  "Light and dark themes verified": {
+    "artifact": "release/evidence/ux/screenshots/f09-theme-light.png",
+    "evidence": "Installed system from ISO ea06af85: theme switched light -> dark through /api/settings; screenshots f09-theme-light.png (mean gray 0.4157) and f09-theme-dark.png (mean gray 0.1988); native GTK/xfwm4 theme followed (Adwaita-dark / Lumina-Dark, color-scheme prefer-dark); settings theme values light/dark confirmed. Report release/evidence/ux/ux-evidence.json (F-09 pass).",
+    "iso_sha256": "ea06af8510fc5fa201bbf51b94c7eee022844f4c17b3b3ec7bc8f4231ef541fb",
+    "recorded": "2026-12-25T12:52:20Z",
+    "status": "evidenced"
+  },
   "Live desktop functional": {
-    "status": "evidenced",
-    "evidence": "Live session on the final ISO ea06af85 (BIOS and UEFI boots): tools/validate-guest.py 38/38 checks passed in both boots (local API 127.0.0.1:7700, settings schema, 65-app catalogue, system checks 9/10 with only installed-system/bootloader checks deferred in live mode, files, GRUB safe graphics entry, shortcuts). POST /api/app/open {\"id\":\"calculator\"} returned {\"ok\":true} and /api/windows listed Welcome + Calculator (active) in both boots; desktop screenshots show topbar, dock, desktop icons, widgets, Welcome window and the Calculator window; /api/sys reports live=true, os=LuminaOS 1.1, hostname=luminaos, user=lumina.",
     "artifact": "release/evidence/boot/validate-guest-live.json",
+    "evidence": "Live session on the final ISO ea06af85 (BIOS and UEFI boots): tools/validate-guest.py 38/38 checks passed in both boots (local API 127.0.0.1:7700, settings schema, 65-app catalogue, system checks 9/10 with only installed-system/bootloader checks deferred in live mode, files, GRUB safe graphics entry, shortcuts). POST /api/app/open {\"id\":\"calculator\"} returned {\"ok\":true} and /api/windows listed Welcome + Calculator (active) in both boots; desktop screenshots show topbar, dock, desktop icons, widgets, Welcome window and the Calculator window; /api/sys reports live=true, os=LuminaOS 1.1, hostname=luminaos, user=lumina.",
+    "iso_sha256": "ea06af8510fc5fa201bbf51b94c7eee022844f4c17b3b3ec7bc8f4231ef541fb",
     "recorded": "2026-12-25T12:24:00Z",
-    "iso_sha256": "ea06af8510fc5fa201bbf51b94c7eee022844f4c17b3b3ec7bc8f4231ef541fb"
+    "status": "evidenced"
+  },
+  "Live-session defaults absent from installed system": {
+    "artifact": "release/evidence/install/installed-check.json",
+    "evidence": "tools/verify-installed-system.py --root / --json inside the installed system: ok=true, violations=[], autologin=null, autologinDropins=[]; /etc/live, /usr/lib/live/config/2000-lumina, /etc/sudoers.d/lumina*, /home/lumina, 55-lumina-live.conf, lumina-install.desktop and skel shortcut absent; /home/furqan/Desktop empty (no Install LuminaOS.desktop); live-boot/live-config/calamares-settings-debian removed.",
+    "iso_sha256": "ea06af8510fc5fa201bbf51b94c7eee022844f4c17b3b3ec7bc8f4231ef541fb",
+    "recorded": "2026-12-25T12:41:37Z",
+    "status": "evidenced"
+  },
+  "Offline installation verified": {
+    "artifact": "release/evidence/install/02-offline-proof.log",
+    "evidence": "Install ran with the VM network adapter removed (VBoxManage modifyvm --nic1 none): live session had only lo (no IPv4, no route, nmcli disconnected); Calamares completed all 37/37 jobs offline and the installed system booted with no network during install.",
+    "iso_sha256": "ea06af8510fc5fa201bbf51b94c7eee022844f4c17b3b3ec7bc8f4231ef541fb",
+    "recorded": "2026-12-25T12:30:01Z",
+    "status": "evidenced"
+  },
+  "Post-installation boot verified": {
+    "artifact": "release/evidence/install/13-installed-greeter.png",
+    "evidence": "As-installed GRUB config (GRUB_GFXMODE=1920x1080,1280x800,1024x768,auto + GRUB_GFXPAYLOAD_LINUX=keep, build.sh 900f37a) booted the installed system from disk with the ISO detached: Aurora greeter at 1024x768 (16 X11 events, 45 s after start), login furqan/1312 reached the Lumina desktop at 12:41:03 UTC; grub.cfg includes resume=UUID=... resume_offset=161792 from lumina-swap-setup and still boots.",
+    "iso_sha256": "ea06af8510fc5fa201bbf51b94c7eee022844f4c17b3b3ec7bc8f4231ef541fb",
+    "recorded": "2026-12-25T12:40:27Z",
+    "status": "evidenced"
   },
   "Previous release artifacts archived": {
     "artifact": "release/evidence/updates/archive-check.log",
@@ -27,53 +97,18 @@
     "recorded": "2026-12-25T12:12:00Z",
     "status": "evidenced"
   },
+  "Small-screen layouts verified": {
+    "artifact": "release/evidence/ux/screenshots/f10-desktop-1366x768.png",
+    "evidence": "Installed system from ISO ea06af85: display set to 1366x768 via /api/display (xrandr confirmed 1366x768); desktop, Start overlay and Settings screenshots captured at 1366x768 (f10-desktop-1366x768.png, f10-start-1366x768.png, f10-settings-1366x768.png); restored to 1920x1080 afterwards. Report release/evidence/ux/ux-evidence.json (F-10 pass).",
+    "iso_sha256": "ea06af8510fc5fa201bbf51b94c7eee022844f4c17b3b3ec7bc8f4231ef541fb",
+    "recorded": "2026-12-25T12:52:33Z",
+    "status": "evidenced"
+  },
   "UEFI boot verified": {
-    "status": "evidenced",
-    "evidence": "VirtualBox 7.2.22 EFI-firmware VM, DVD-only (no disk), 2048 MB / 2 vCPU / VBoxSVGA booted the final ISO ea06af85 (manifest gitRevision 900f37a) from DVD: EFI GRUB -> live session auto-login lumina -> LuminaOS 1.1 live desktop (topbar, dock, desktop icons, widgets, Welcome window). lumina-shell running and /api/sys HTTP 200 at 66 s after startvm, desktop fully painted at 89 s; tools/validate-guest.py 38/38 checks passed; Calculator launched via POST /api/app/open and listed active in /api/windows (pid 3479); build-info.json gitRevision 900f37a8ca3e3a829cf1612f58385dd6361b44f4; live medium /dev/sr0 iso9660 + squashfs + tmpfs overlay.",
     "artifact": "release/evidence/boot/uefi-desktop.png",
+    "evidence": "VirtualBox 7.2.22 EFI-firmware VM, DVD-only (no disk), 2048 MB / 2 vCPU / VBoxSVGA booted the final ISO ea06af85 (manifest gitRevision 900f37a) from DVD: EFI GRUB -> live session auto-login lumina -> LuminaOS 1.1 live desktop (topbar, dock, desktop icons, widgets, Welcome window). lumina-shell running and /api/sys HTTP 200 at 66 s after startvm, desktop fully painted at 89 s; tools/validate-guest.py 38/38 checks passed; Calculator launched via POST /api/app/open and listed active in /api/windows (pid 3479); build-info.json gitRevision 900f37a8ca3e3a829cf1612f58385dd6361b44f4; live medium /dev/sr0 iso9660 + squashfs + tmpfs overlay.",
+    "iso_sha256": "ea06af8510fc5fa201bbf51b94c7eee022844f4c17b3b3ec7bc8f4231ef541fb",
     "recorded": "2026-12-25T12:24:00Z",
-    "iso_sha256": "ea06af8510fc5fa201bbf51b94c7eee022844f4c17b3b3ec7bc8f4231ef541fb"
-  },
-  "Installation to disposable disk verified": {
-    "status": "evidenced",
-    "evidence": "Calamares (Debian 13) installed LuminaOS 1.1 from ISO ea06af85 to a blank 20 GB VDI (VBOX HARDDISK /dev/sda, erase disk, MSDOS table, 20479 MiB ext4, bootloader /dev/sda): all 37/37 jobs completed, 'All done' at 12:39:07 UTC (7 min 42 s from Install click at 12:31:25 UTC); lumina-live-cleanup ran as job 36/37 before umount (job 37/37).",
-    "artifact": "release/evidence/install/12-install-finished.png",
-    "recorded": "2026-12-25T12:39:07Z",
-    "iso_sha256": "ea06af8510fc5fa201bbf51b94c7eee022844f4c17b3b3ec7bc8f4231ef541fb"
-  },
-  "Offline installation verified": {
-    "status": "evidenced",
-    "evidence": "Install ran with the VM network adapter removed (VBoxManage modifyvm --nic1 none): live session had only lo (no IPv4, no route, nmcli disconnected); Calamares completed all 37/37 jobs offline and the installed system booted with no network during install.",
-    "artifact": "release/evidence/install/02-offline-proof.log",
-    "recorded": "2026-12-25T12:30:01Z",
-    "iso_sha256": "ea06af8510fc5fa201bbf51b94c7eee022844f4c17b3b3ec7bc8f4231ef541fb"
-  },
-  "Post-installation boot verified": {
-    "status": "evidenced",
-    "evidence": "As-installed GRUB config (GRUB_GFXMODE=1920x1080,1280x800,1024x768,auto + GRUB_GFXPAYLOAD_LINUX=keep, build.sh 900f37a) booted the installed system from disk with the ISO detached: Aurora greeter at 1024x768 (16 X11 events, 45 s after start), login furqan/1312 reached the Lumina desktop at 12:41:03 UTC; grub.cfg includes resume=UUID=... resume_offset=161792 from lumina-swap-setup and still boots.",
-    "artifact": "release/evidence/install/13-installed-greeter.png",
-    "recorded": "2026-12-25T12:40:27Z",
-    "iso_sha256": "ea06af8510fc5fa201bbf51b94c7eee022844f4c17b3b3ec7bc8f4231ef541fb"
-  },
-  "Installation media removal verified": {
-    "status": "evidenced",
-    "evidence": "ISO ejected from the VM (SATA-1-0=emptydrive, showvminfo saved) and the VM booted from the 20 GB disk (boot1=disk, boot2=dvd) to the installed Aurora greeter and furqan desktop; no ISO attached.",
-    "artifact": "release/evidence/install/media-removal.log",
-    "recorded": "2026-12-25T12:39:35Z",
-    "iso_sha256": "ea06af8510fc5fa201bbf51b94c7eee022844f4c17b3b3ec7bc8f4231ef541fb"
-  },
-  "Live-session defaults absent from installed system": {
-    "status": "evidenced",
-    "evidence": "tools/verify-installed-system.py --root / --json inside the installed system: ok=true, violations=[], autologin=null, autologinDropins=[]; /etc/live, /usr/lib/live/config/2000-lumina, /etc/sudoers.d/lumina*, /home/lumina, 55-lumina-live.conf, lumina-install.desktop and skel shortcut absent; /home/furqan/Desktop empty (no Install LuminaOS.desktop); live-boot/live-config/calamares-settings-debian removed.",
-    "artifact": "release/evidence/install/installed-check.json",
-    "recorded": "2026-12-25T12:41:37Z",
-    "iso_sha256": "ea06af8510fc5fa201bbf51b94c7eee022844f4c17b3b3ec7bc8f4231ef541fb"
-  },
-  "Correct personal account created": {
-    "status": "evidenced",
-    "evidence": "Installed system: furqan uid 1000 gid 1000 'Furqan Amin' /home/furqan /bin/bash, groups furqan lp dialout cdrom floppy sudo audio video plugdev users scanner bluetooth netdev vboxadd; no lumina user; no /etc/lumina/autologin-user; LightDM drop-ins 50-lumina.conf + 60-lumina-session.conf select lumina-greeter/lumina with no autologin; login as furqan/1312 verified at the greeter.",
-    "artifact": "release/evidence/install/installed-system-facts.log",
-    "recorded": "2026-12-25T12:41:37Z",
-    "iso_sha256": "ea06af8510fc5fa201bbf51b94c7eee022844f4c17b3b3ec7bc8f4231ef541fb"
+    "status": "evidenced"
   }
 }

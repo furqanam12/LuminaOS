@@ -1,0 +1,66 @@
+LuminaOS previous-release archive check (gate check E-06)
+recorded: 2026-12-25T12:12:00Z
+host: DESKTOP-J2OFNCU (Windows, Git Bash)
+archive dir: E:\LuminaOS-Artifacts\archive
+current release ISO: E:\LuminaOS-Artifacts\LuminaOS-1.1-amd64.iso
+current release sha256: ea06af8510fc5fa201bbf51b94c7eee022844f4c17b3b3ec7bc8f4231ef541fb
+current release manifest: gitRevision 900f37a (GRUB_GFXMODE 1920x1080,1280x800,1024x768,auto + GRUB_GFXPAYLOAD_LINUX=keep)
+
+== Archive listing (E:\LuminaOS-Artifacts\archive) ==
+-rw-r--r-- 1 Muhammad Furqan Amin 197121 2653388800 Dec 25 08:19 LuminaOS-1.1-amd64-1fe92a0.iso
+-rw-r--r-- 1 Muhammad Furqan Amin 197121     264471 Dec 25 08:19 LuminaOS-1.1-amd64-1fe92a0.iso.manifest.json
+-rw-r--r-- 1 Muhammad Furqan Amin 197121         89 Dec 25 08:19 LuminaOS-1.1-amd64-1fe92a0.iso.sha256
+-rw-r--r-- 1 Muhammad Furqan Amin 197121 1298214912 Dec 24 09:35 LuminaOS-1.1-amd64-2025-11-20.iso
+-rw-r--r-- 1 Muhammad Furqan Amin 197121        146 Nov 20 15:39 LuminaOS-1.1-amd64-2025-11-20.iso.sha256
+-rw-r--r-- 1 Muhammad Furqan Amin 197121 1298216118 Nov 20 15:39 LuminaOS-1.1-amd64-2025-11-20.zip
+-rw-r--r-- 1 Muhammad Furqan Amin 197121 2653388800 Dec 25 12:58 LuminaOS-1.1-amd64-42ed9f86.iso
+-rw-r--r-- 1 Muhammad Furqan Amin 197121     264471 Dec 25 12:56 LuminaOS-1.1-amd64-42ed9f86.iso.manifest.json
+-rw-r--r-- 1 Muhammad Furqan Amin 197121         89 Dec 25 12:56 LuminaOS-1.1-amd64-42ed9f86.iso.sha256
+
+== Archived 42ed9f86 build (previous build of this release) ==
+recorded (archive/LuminaOS-1.1-amd64-42ed9f86.iso.sha256):
+  42ed9f860e9baf42437d8aecf580f0a374fbbf0e47b69fa76964a9bc49aa8dbb  LuminaOS-1.1-amd64.iso
+computed (sha256sum archive/LuminaOS-1.1-amd64-42ed9f86.iso):
+  42ed9f860e9baf42437d8aecf580f0a374fbbf0e47b69fa76964a9bc49aa8dbb *archive/LuminaOS-1.1-amd64-42ed9f86.iso
+RESULT: MATCH
+
+== Archived 1fe92a0 build ==
+recorded (archive/LuminaOS-1.1-amd64-1fe92a0.iso.sha256):
+  c8203781490040d8ab700e3f188ede3569187706d48abb4f47451f038d1d2dd2  LuminaOS-1.1-amd64.iso
+computed (sha256sum archive/LuminaOS-1.1-amd64-1fe92a0.iso):
+  c8203781490040d8ab700e3f188ede3569187706d48abb4f47451f038d1d2dd2 *archive/LuminaOS-1.1-amd64-1fe92a0.iso
+RESULT: MATCH
+
+== Archived 2025-11-20 release ==
+recorded (archive/LuminaOS-1.1-amd64-2025-11-20.iso.sha256):
+  3b74fc2e00ba06ae890ccb610f263b29ef9f68a030048460785b7cb3235dc4a4  /home/runner/work/LuminaOS/LuminaOS/LuminaOS-performance/LuminaOS-1.1-amd64.iso
+computed (sha256sum archive/LuminaOS-1.1-amd64-2025-11-20.iso):
+  3b74fc2e00ba06ae890ccb610f263b29ef9f68a030048460785b7cb3235dc4a4 *archive/LuminaOS-1.1-amd64-2025-11-20.iso
+RESULT: MATCH
+
+Zip archive listing (unzip -l archive/LuminaOS-1.1-amd64-2025-11-20.zip):
+  Length      Date    Time    Name
+---------  ---------- -----   ----
+1298214912  2026-11-19 21:47   LuminaOS-1.1-amd64.iso
+       146  2026-11-19 21:47   LuminaOS-1.1-amd64.iso.sha256
+       606  2026-11-19 21:47   release/build-manifest.json
+---------                     -------
+1298215664                     3 files
+
+Archived 2025-11-20 build manifest (release/build-manifest.json inside the zip):
+  product LuminaOS, version 1.1, built_at_utc 2026-11-19T21:47:12.175299+00:00,
+  iso_sha256 3b74fc2e00ba06ae890ccb610f263b29ef9f68a030048460785b7cb3235dc4a4
+
+== Current release artifacts in E:\LuminaOS-Artifacts ==
+LuminaOS-1.1-amd64.iso                  2653388800 bytes
+LuminaOS-1.1-amd64.iso.sha256           ea06af8510fc5fa201bbf51b94c7eee022844f4c17b3b3ec7bc8f4231ef541fb  LuminaOS-1.1-amd64.iso
+LuminaOS-1.1-amd64.iso.manifest.json    gitRevision 900f37a
+computed (sha256sum LuminaOS-1.1-amd64.iso):
+  ea06af8510fc5fa201bbf51b94c7eee022844f4c17b3b3ec7bc8f4231ef541fb *LuminaOS-1.1-amd64.iso
+RESULT: MATCH
+
+Conclusion: all previous release artifacts (the 2025-11-20 release ISO + sha256 + zip
+with manifest, and the earlier 1fe92a0 and 42ed9f86 builds of 1.1 with their sha256 +
+manifests) are archived under E:\LuminaOS-Artifacts\archive, and each archived ISO
+matches its recorded SHA-256. The current release ISO (ea06af85...41fb, gitRevision
+900f37a) is the only ISO at the top level of E:\LuminaOS-Artifacts.

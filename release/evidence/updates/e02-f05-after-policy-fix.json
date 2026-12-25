@@ -1,0 +1,148 @@
+{
+ "format": "lumina-ux-evidence",
+ "version": 1,
+ "generated": "2026-12-25T12:58:55Z",
+ "host": "lumina-installtest",
+ "live": false,
+ "user": "furqan",
+ "results": [
+  {
+   "check": "E-02",
+   "status": "pass",
+   "detail": "Update Centre: check job=done (3 available); install job=done; 3 package(s) upgraded; history entries=6; journal state=done",
+   "measurements": {
+    "check_job": "done",
+    "available": [
+     "login.defs",
+     "passwd",
+     "libzstd1"
+    ],
+    "install_job": "done",
+    "upgraded": [
+     {
+      "package": "libzstd1",
+      "before": "1.5.7+dfsg-1",
+      "after": "1.5.7+dfsg-1+deb13u1"
+     },
+     {
+      "package": "login.defs",
+      "before": "1:4.17.4-2",
+      "after": "1:4.17.5-0+deb13u1"
+     },
+     {
+      "package": "passwd",
+      "before": "1:4.17.4-2",
+      "after": "1:4.17.5-0+deb13u1"
+     }
+    ],
+    "history": [
+     {
+      "time": 1798203476.5697687,
+      "state": "done",
+      "kind": "update",
+      "detail": "System updated"
+     },
+     {
+      "time": 1798203459.3448055,
+      "state": "started",
+      "kind": "update",
+      "detail": "Update installation started"
+     },
+     {
+      "time": 1798203455.917281,
+      "state": "checked",
+      "kind": "check",
+      "detail": "3 update(s) available",
+      "updates": 3
+     },
+     {
+      "time": 1798203059.8582134,
+      "state": "failed",
+      "kind": "update",
+      "detail": "lumina-pkg: refusing pkexec without a desktop session"
+     },
+     {
+      "time": 1798203059.8031907,
+      "state": "started",
+      "kind": "update",
+      "detail": "Update installation started"
+     },
+     {
+      "time": 1798203056.282936,
+      "state": "failed",
+      "kind": "check",
+      "detail": "Update check failed"
+     }
+    ],
+    "journal": {
+     "id": "6007e9b2",
+     "state": "done",
+     "started": 1798203459.33362,
+     "finished": 1798203476.4854984,
+     "kind": "update",
+     "detail": ""
+    },
+    "before_count": 2058,
+    "after_count": 2058
+   },
+   "artifacts": [
+    "/home/furqan/ux-evidence2/screenshots/e02-updates-before.png",
+    "/home/furqan/ux-evidence2/screenshots/e02-updates-available.png",
+    "/home/furqan/ux-evidence2/screenshots/e02-updates-done.png"
+   ]
+  },
+  {
+   "check": "F-05",
+   "status": "pass",
+   "detail": "Store install/remove of mines (gnome-mines): install job=done dpkg=install ok installed; remove job=done dpkg=not-installed; restore job=done dpkg=install ok installed; history entries=6",
+   "measurements": {
+    "app": "mines",
+    "pkg": "gnome-mines",
+    "steps": [
+     {
+      "step": "remove preinstalled",
+      "job": "done",
+      "dpkg": "not-installed"
+     },
+     {
+      "step": "install",
+      "job": "done",
+      "dpkg": "install ok installed",
+      "version": "1:48.1-2+b1"
+     },
+     {
+      "step": "remove",
+      "job": "done",
+      "dpkg": "not-installed"
+     },
+     {
+      "step": "reinstall to restore",
+      "job": "done",
+      "dpkg": "install ok installed",
+      "version": "1:48.1-2+b1"
+     }
+    ],
+    "history": 6
+   },
+   "artifacts": [
+    "/home/furqan/ux-evidence2/screenshots/f05-store-before.png",
+    "/home/furqan/ux-evidence2/screenshots/f05-store-removed.png",
+    "/home/furqan/ux-evidence2/screenshots/f05-store-installed.png",
+    "/home/furqan/ux-evidence2/screenshots/f05-store-after-remove.png"
+   ]
+  }
+ ],
+ "log": [
+  "07:57:12 ux-evidence start: user=furqan live=False display=:0 checks=['E-02', 'F-05']",
+  "07:57:15 E-02 installed packages before: 2058",
+  "07:57:21 polkit dialog answered with password",
+  "07:57:36 E-02 check job=done updates=3 ['login.defs', 'passwd', 'libzstd1']",
+  "07:57:58 E-02 install job=done changed=3 [{'package': 'libzstd1', 'before': '1.5.7+dfsg-1', 'after': '1.5.7+dfsg-1+deb13u1'}, {'package': 'login.defs', 'before': '1:4.17.4-2', 'after': '1:4.17.5-0+deb13u1'}, {'package': 'passwd', 'before': '1:4.17.4-2', 'after': '1:4.17.5-0+deb13u1'}]",
+  "07:58:03 E-02 -> pass: Update Centre: check job=done (3 available); install job=done; 3 package(s) upgraded; history entries=6; journal state=done",
+  "07:58:05 F-05 target mines (gnome-mines) before: install ok installed 1:48.1-2+b1",
+  "07:58:16 F-05 pre-remove gnome-mines: job=done dpkg=not-installed",
+  "07:58:30 F-05 install gnome-mines: job=done dpkg=install ok installed 1:48.1-2+b1",
+  "07:58:41 F-05 remove gnome-mines: job=done dpkg=not-installed",
+  "07:58:55 F-05 -> pass: Store install/remove of mines (gnome-mines): install job=done dpkg=install ok installed; remove job=done dpkg=not-installed; restore job=done dpkg=install ok installed; history entries=6"
+ ]
+}
