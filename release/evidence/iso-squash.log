@@ -1,0 +1,55 @@
+Parallel mksquashfs: Using 2 processors
+Creating 4.0 filesystem on /build/iso/live/filesystem.squashfs, block size 1048576.
+
+Exportable Squashfs 4.0 filesystem, xz compressed, data block size 1048576
+	compressed data, compressed metadata, compressed fragments,
+	compressed xattrs, compressed ids
+	duplicates are removed
+Filesystem size 2448477.19 Kbytes (2391.09 Mbytes)
+	30.75% of uncompressed filesystem size (7962562.28 Kbytes)
+Inode table size 2504988 bytes (2446.28 Kbytes)
+	22.96% of uncompressed inode table size (10912340 bytes)
+Directory table size 2920368 bytes (2851.92 Kbytes)
+	35.08% of uncompressed directory table size (8324486 bytes)
+Xattr table size 40 bytes (0.04 Kbytes)
+	100.00% of uncompressed xattr table size (40 bytes)
+Number of duplicate files found 13549
+Number of inodes 304248
+Number of files 204112
+Number of fragments 3228
+Number of symbolic links 84869
+Number of device nodes 0
+Number of fifo nodes 0
+Number of socket nodes 0
+Number of directories 15267
+Number of hard-links 16
+Number of ids (unique uids + gids) 22
+Number of uids 9
+	root (0)
+	_apt (42)
+	pulse (102)
+	furqan (1000)
+	man (6)
+	_flatpak (104)
+	avahi (105)
+	systemd-network (998)
+	lightdm (100)
+Number of gids 17
+	root (0)
+	shadow (42)
+	vboxsf (990)
+	pipewire (102)
+	lightdm (103)
+	input (996)
+	utmp (43)
+	furqan (1003)
+	pulse (106)
+	man (12)
+	avahi (110)
+	pulse-access (107)
+	saned (111)
+	systemd-network (998)
+	adm (4)
+	systemd-journal (999)
+	mail (8)
+SQUASH_RC=0

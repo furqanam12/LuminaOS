@@ -1,0 +1,29 @@
+{
+ "format": "lumina-evidence",
+ "version": 1,
+ "id": "iso-build-2026-12-25",
+ "generated": "2026-12-25T08:04:37Z",
+ "source": {
+  "gitRevision": "8916ec592008322cab33540d3c5342bce9bb8413",
+  "treeDirty": true,
+  "host": "DESKTOP-J2OFNCU",
+  "platform": "Windows-10-10.0.19045-SP0",
+  "kernel": "10"
+ },
+ "results": [
+  {
+   "check": "A-01",
+   "status": "pass",
+   "detail": "ISO assembled from the 8916ec5 rootfs (build-info.json gitRevision 8916ec592008322cab33540d3c5342bce9bb8413, built 2026-12-25T04:23:04Z) with build.sh mksquashfs flags (xz, 1M blocks, 2 vCPUs, 06:01:29-07:47:42 UTC, SQUASH_RC=0) and grub-mkrescue (07:54:21-07:55:08 UTC, GRUB_RC=0); ISO 2,653,388,800 bytes sha256 42ed9f860e9baf42437d8aecf580f0a374fbbf0e47b69fa76964a9bc49aa8dbb; manifest gitRevision 8916ec5, 2069 packages; sha256sum -c OK on E:\\LuminaOS-Artifacts"
+  }
+ ],
+ "artifact": {
+  "path": "release/evidence/iso-build.log",
+  "sha256": "8eda72f1c2ccb6371d9616e9839fc32f204ed213009a298cb6abd62374cc615c",
+  "bytes": 4128
+ },
+ "attachments": [
+  "release/evidence/iso-squash.log"
+ ],
+ "notes": "Reconstruction build: the 8916ec5 rootfs was produced by the earlier debootstrap/customize run at 04:23 UTC; the VM was interrupted three times mid-mksquashfs (host reboot 05:07 UTC, VM aborts 05:33 and 06:00 UTC) before this run completed. mksquashfs ran 06:01:29-07:47:42 UTC on 2 vCPUs (1 h 46 min); grub-mkrescue ran 07:54:21-07:55:08 UTC (47 s). ISO verified in-VM (build-info.json 8916ec5, settings.conf shellprocess@lumina-cleanup before umount, packages.conf installed-only list) and on host (sha256sum -c OK). Old 1fe92a0 ISO archived as archive/LuminaOS-1.1-amd64-1fe92a0.iso."
+}

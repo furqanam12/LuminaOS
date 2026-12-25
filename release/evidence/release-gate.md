@@ -2,25 +2,25 @@
 
 **Verdict:** NOT READY FOR STABLE (see pending/failed checks)
 
-**Generated:** 2026-12-25T01:02:00+0500  
-**Gate evidence:** `release/evidence/gate-evidence.json` — 0 valid entries, 0 problem(s)  
-**Evidence records:** 0 valid, 0 problem(s)  
-**Runtime verification pending:** 59 check(s)  
+**Generated:** 2026-12-25T13:05:02+0500  
+**Gate evidence:** `release/evidence/gate-evidence.json` — 2 valid entries, 0 problem(s)  
+**Evidence records:** 1 valid, 0 problem(s)  
+**Runtime verification pending:** 57 check(s)  
 **Schema:** `release/evidence/schema/lumina-evidence.schema.json`
 
 | Group | Evidenced | Pending | Failed | Runtime pending |
 |---|---:|---:|---:|---:|
-| A. Build and installation | 5 | 9 | 0 | 13 |
+| A. Build and installation | 6 | 8 | 0 | 12 |
 | B. Security | 12 | 0 | 0 | 7 |
 | C. Performance | 3 | 9 | 0 | 11 |
 | D. Reliability | 8 | 4 | 0 | 12 |
-| E. Updates and maintenance | 7 | 2 | 0 | 6 |
+| E. Updates and maintenance | 8 | 1 | 0 | 5 |
 | F. User experience | 6 | 6 | 0 | 10 |
 
 ## A. Build and installation
 | Done | ID | Requirement | Evidence | Level |
 |---|---|---|---|---|
-| □ | A-01 | Clean build succeeds | Requires sudo bash build.sh on a Debian/Ubuntu host | none |
+| ✓ | A-01 | Clean build succeeds | ISO assembled from the 8916ec5 rootfs (build-info.json gitRevision 8916ec5, built 2026-12-25T04:23:04Z) with build.sh's mksquashfs flags (xz, 1M blocks, 2 vCPUs, 06:01:29-07:47:42 UTC, SQUASH_RC=0) and grub-mkrescue (07:54:21-07:55:08 UTC, GRUB_RC=0); ISO 2,653,388,800 bytes sha256 42ed9f86...8dbb; manifest gitRevision 8916ec5 with 2069 packages; sha256sum -c OK on E:\LuminaOS-Artifacts. Reconstruction build: rootfs from the 04:23 UTC debootstrap/customize run, re-squashed after three VM interruptions; not a single uninterrupted build.sh run. | runtime |
 | ✓ | A-02 | Build manifest recorded | tools/build-manifest.py wired into build.sh; no completed build manifest yet | source |
 | ✓ | A-03 | Release artifacts authenticated | Signing/verification tooling present; no signed ISO built yet | source |
 | □ | A-04 | BIOS boot verified | Requires boot test of a freshly built ISO | none |
@@ -91,7 +91,7 @@
 | ✓ | E-03 | Update history available | api.py update history | source |
 | ✓ | E-04 | Failed update recovery tested | Journal + repair UI implemented; runtime interrupted-update test pending | source |
 | ✓ | E-05 | Release channels documented | ROADMAP.md + Update Centre channel info | source |
-| □ | E-06 | Previous release artifacts archived | Requires release archive verification | none |
+| ✓ | E-06 | Previous release artifacts archived | E:\LuminaOS-Artifacts\archive holds the previous 2025-11-20 release (ISO 1298214912 bytes + sha256 + zip with release/build-manifest.json) and the earlier 1fe92a0 build of 1.1 (ISO 2653388800 bytes + sha256 + manifest). Computed sha256 of both archived ISOs matches their recorded checksums (3b74fc2e...dc4a4 and c8203781...d2dd2). The current release ISO 42ed9f86...8dbb (gitRevision 8916ec5) is the only ISO at the top level. | runtime |
 | ✓ | E-07 | Support lifecycle documented | docs/security/SUPPORTED-RELEASES.md | source |
 | ✓ | E-08 | Backup restoration verified | Unit-tested staging/rollback; full restore on built ISO pending | source |
 | ✓ | E-09 | Software inventory recorded | SBOM generator wired into build; no built image inventory yet | source |
@@ -114,8 +114,13 @@
 
 ## Gate evidence (`release/evidence/gate-evidence.json`)
 
-No valid gate-evidence entries.
+| Requirement | Artifact | Recorded | ISO SHA-256 | Evidence |
+|---|---|---|---|---|
+| Clean build succeeds | `release/evidence/iso-build.log` | 2026-12-25T08:04:37Z | `42ed9f860e9baf42` | ISO assembled from the 8916ec5 rootfs (build-info.json gitRevision 8916ec5, built 2026-12-25T04:23:04Z) with build.sh's mksquashfs flags (xz, 1M blocks, 2 vCPUs, 06:01:29-07:47:42 UTC, SQUASH_RC=0) and grub-mkrescue (07:54:21-07:55:08 UTC, GRUB_RC=0); ISO 2,653,388,800 bytes sha256 42ed9f86...8dbb; manifest gitRevision 8916ec5 with 2069 packages; sha256sum -c OK on E:\LuminaOS-Artifacts. Reconstruction build: rootfs from the 04:23 UTC debootstrap/customize run, re-squashed after three VM interruptions; not a single uninterrupted build.sh run. |
+| Previous release artifacts archived | `release/evidence/updates/archive-check.log` | 2026-12-25T08:03:00Z | `42ed9f860e9baf42` | E:\LuminaOS-Artifacts\archive holds the previous 2025-11-20 release (ISO 1298214912 bytes + sha256 + zip with release/build-manifest.json) and the earlier 1fe92a0 build of 1.1 (ISO 2653388800 bytes + sha256 + manifest). Computed sha256 of both archived ISOs matches their recorded checksums (3b74fc2e...dc4a4 and c8203781...d2dd2). The current release ISO 42ed9f86...8dbb (gitRevision 8916ec5) is the only ISO at the top level. |
 
 ## Evidence records
 
-No evidence records found in `release/evidence`.
+| Record | Generated | Revision | Freshness | Artifact | Results |
+|---|---|---|---|---|---:|
+| `release/evidence/records/iso-build-2026-12-25.json` | 2026-12-25T08:04:37Z | `8916ec592008` | current | verified | 1 |

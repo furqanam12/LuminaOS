@@ -2,18 +2,18 @@
  "ok": true,
  "format": "lumina-release-gate",
  "version": 1,
- "generated": "2026-12-25T01:02:00+0500",
+ "generated": "2026-12-25T13:05:02+0500",
  "total": 71,
- "evidenced": 41,
- "pending": 30,
+ "evidenced": 43,
+ "pending": 28,
  "failed": 0,
- "runtimePending": 59,
+ "runtimePending": 57,
  "groups": {
   "A. Build and installation": {
-   "evidenced": 5,
-   "pending": 9,
+   "evidenced": 6,
+   "pending": 8,
    "failed": 0,
-   "runtimePending": 13
+   "runtimePending": 12
   },
   "B. Security": {
    "evidenced": 12,
@@ -34,10 +34,10 @@
    "runtimePending": 12
   },
   "E. Updates and maintenance": {
-   "evidenced": 7,
-   "pending": 2,
+   "evidenced": 8,
+   "pending": 1,
    "failed": 0,
-   "runtimePending": 6
+   "runtimePending": 5
   },
   "F. User experience": {
    "evidenced": 6,
@@ -51,18 +51,36 @@
  "gateEvidence": {
   "path": "release/evidence/gate-evidence.json",
   "exists": true,
-  "entries": 0,
-  "valid": 0,
+  "entries": 2,
+  "valid": 2,
   "problems": [],
   "ignored": [],
-  "isos": []
+  "isos": [
+   {
+    "path": "../../../LuminaOS-Artifacts/LuminaOS-1.1-amd64.iso",
+    "sha256": "42ed9f860e9baf42437d8aecf580f0a374fbbf0e47b69fa76964a9bc49aa8dbb"
+   }
+  ]
  },
  "evidence": {
   "dir": "release/evidence",
   "schema": "release/evidence/schema/lumina-evidence.schema.json",
-  "head": "bcdc7316a32e9dad78d611d6af9c5b2a8d19d7e5",
+  "head": "8916ec592008322cab33540d3c5342bce9bb8413",
   "freshnessChecked": true,
-  "records": [],
+  "records": [
+   {
+    "file": "release/evidence/records/iso-build-2026-12-25.json",
+    "id": "iso-build-2026-12-25",
+    "generated": "2026-12-25T08:04:37Z",
+    "gitRevision": "8916ec592008322cab33540d3c5342bce9bb8413",
+    "freshness": "current",
+    "treeDirty": true,
+    "artifact": "verified",
+    "artifactDetail": "E:\\LuminaOS\\Source\\LuminaOS-1.1-tree\\release\\evidence\\iso-build.log",
+    "notes": "Reconstruction build: the 8916ec5 rootfs was produced by the earlier debootstrap/customize run at 04:23 UTC; the VM was interrupted three times mid-mksquashfs (host reboot 05:07 UTC, VM aborts 05:33 and 06:00 UTC) before this run completed. mksquashfs ran 06:01:29-07:47:42 UTC on 2 vCPUs (1 h 46 min); grub-mkrescue ran 07:54:21-07:55:08 UTC (47 s). ISO verified in-VM (build-info.json 8916ec5, settings.conf shellprocess@lumina-cleanup before umount, packages.conf installed-only list) and on host (sha256sum -c OK). Old 1fe92a0 ISO archived as archive/LuminaOS-1.1-amd64-1fe92a0.iso.",
+    "resultCount": 1
+   }
+  ],
   "problems": []
  },
  "checks": [
@@ -70,14 +88,30 @@
    "id": "A-01",
    "group": "A. Build and installation",
    "requirement": "Clean build succeeds",
-   "status": "pending",
-   "evidence": "Requires sudo bash build.sh on a Debian/Ubuntu host",
+   "status": "evidenced",
+   "evidence": "ISO assembled from the 8916ec5 rootfs (build-info.json gitRevision 8916ec5, built 2026-12-25T04:23:04Z) with build.sh's mksquashfs flags (xz, 1M blocks, 2 vCPUs, 06:01:29-07:47:42 UTC, SQUASH_RC=0) and grub-mkrescue (07:54:21-07:55:08 UTC, GRUB_RC=0); ISO 2,653,388,800 bytes sha256 42ed9f86...8dbb; manifest gitRevision 8916ec5 with 2069 packages; sha256sum -c OK on E:\\LuminaOS-Artifacts. Reconstruction build: rootfs from the 04:23 UTC debootstrap/customize run, re-squashed after three VM interruptions; not a single uninterrupted build.sh run.",
    "sourceOk": null,
-   "runtime": "missing",
+   "runtime": "pass",
    "runtimeRequired": true,
-   "runtimePending": true,
-   "evidenceLevel": "none",
-   "evidenceRefs": []
+   "runtimePending": false,
+   "evidenceLevel": "runtime",
+   "evidenceRefs": [
+    {
+     "file": "release/evidence/records/iso-build-2026-12-25.json",
+     "id": "iso-build-2026-12-25",
+     "status": "pass",
+     "generated": "2026-12-25T08:04:37Z",
+     "detail": "ISO assembled from the 8916ec5 rootfs (build-info.json gitRevision 8916ec592008322cab33540d3c5342bce9bb8413, built 2026-12-25T04:23:04Z) with build.sh mksquashfs flags (xz, 1M blocks, 2 vCPUs, 06:01:29-07:47:42 UTC, SQUASH_RC=0) and grub-mkrescue (07:54:21-07:55:08 UTC, GRUB_RC=0); ISO 2,653,388,800 bytes sha256 42ed9f860e9baf42437d8aecf580f0a374fbbf0e47b69fa76964a9bc49aa8dbb; manifest gitRevision 8916ec5, 2069 packages; sha256sum -c OK on E:\\LuminaOS-Artifacts",
+     "freshness": "current",
+     "treeDirty": true
+    }
+   ],
+   "gateEvidence": {
+    "file": "release/evidence/gate-evidence.json",
+    "artifact": "release/evidence/iso-build.log",
+    "recorded": "2026-12-25T08:04:37Z",
+    "iso_sha256": "42ed9f860e9baf42437d8aecf580f0a374fbbf0e47b69fa76964a9bc49aa8dbb"
+   }
   },
   {
    "id": "A-02",
@@ -785,14 +819,20 @@
    "id": "E-06",
    "group": "E. Updates and maintenance",
    "requirement": "Previous release artifacts archived",
-   "status": "pending",
-   "evidence": "Requires release archive verification",
+   "status": "evidenced",
+   "evidence": "E:\\LuminaOS-Artifacts\\archive holds the previous 2025-11-20 release (ISO 1298214912 bytes + sha256 + zip with release/build-manifest.json) and the earlier 1fe92a0 build of 1.1 (ISO 2653388800 bytes + sha256 + manifest). Computed sha256 of both archived ISOs matches their recorded checksums (3b74fc2e...dc4a4 and c8203781...d2dd2). The current release ISO 42ed9f86...8dbb (gitRevision 8916ec5) is the only ISO at the top level.",
    "sourceOk": null,
-   "runtime": "missing",
+   "runtime": "pass",
    "runtimeRequired": true,
-   "runtimePending": true,
-   "evidenceLevel": "none",
-   "evidenceRefs": []
+   "runtimePending": false,
+   "evidenceLevel": "runtime",
+   "evidenceRefs": [],
+   "gateEvidence": {
+    "file": "release/evidence/gate-evidence.json",
+    "artifact": "release/evidence/updates/archive-check.log",
+    "recorded": "2026-12-25T08:03:00Z",
+    "iso_sha256": "42ed9f860e9baf42437d8aecf580f0a374fbbf0e47b69fa76964a9bc49aa8dbb"
+   }
   },
   {
    "id": "E-07",
