@@ -607,6 +607,18 @@ def write_json(path, data):
         raise
 
 
+def log_error(context, exc=None):
+    """Record a swallowed failure in the shell log (stderr -> ~/.cache/lumina-shell.log)."""
+    try:
+        detail = ""
+        if exc is not None:
+            detail = ": %s: %s" % (type(exc).__name__, str(exc)[:300])
+        sys.stderr.write("[api] %s%s\n" % (context, detail))
+        sys.stderr.flush()
+    except Exception:
+        pass
+
+
 IMAGE_EXTS = (".jpg", ".jpeg", ".png", ".gif", ".webp", ".bmp", ".svg", ".tif", ".tiff")
 
 
@@ -3344,8 +3356,8 @@ def updates_check():
                 job["progress"] = 100
                 try:
                     update_history_add("failed", "check", "Update check timed out")
-                except Exception:
-                    pass
+                except Exception as e:
+                    log_error("update history write failed (check timeout)", e)
                 HUB.emit("job", job)
                 return
             warn = ""
@@ -3364,15 +3376,15 @@ def updates_check():
                     update_history_add("checked", "check",
                                        ("%d update(s) available" % len(job["updates"])) + (" (cached)" if warn else ""),
                                        updates=len(job["updates"]))
-                except Exception:
-                    pass
+                except Exception as e:
+                    log_error("update history write failed (check result)", e)
             else:
                 job["error"] = (out.strip().splitlines()[-1] if out.strip() else "Update check failed")[:200]
                 job["last"] = job["error"]
                 try:
                     update_history_add("failed", "check", "Update check failed")
-                except Exception:
-                    pass
+                except Exception as e:
+                    log_error("update history write failed (check failure)", e)
         except Exception as e:
             job["state"] = "failed"
             job["error"] = str(e)[:200]
@@ -3380,8 +3392,8 @@ def updates_check():
             job["progress"] = 100
             try:
                 update_history_add("failed", "check", "Update check failed: %s" % str(e)[:160])
-            except Exception:
-                pass
+            except Exception as he:
+                log_error("update history write failed (check error)", he)
         HUB.emit("job", job)
     try:
         _prune_store_jobs()
@@ -3398,8 +3410,8 @@ def updates_install():
     try:
         update_journal_write({"id": jid, "state": "running", "started": started, "kind": "update"})
         update_history_add("started", "update", "Update installation started")
-    except Exception:
-        pass
+    except Exception as e:
+        log_error("update journal/history write failed (install start)", e)
     def run():
         rc = 1
         last = ""
@@ -3420,8 +3432,8 @@ def updates_install():
             update_journal_write({"id": jid, "state": state, "started": started, "finished": time.time(),
                                   "kind": "update", "detail": "" if rc == 0 else last})
             update_history_add(state, "update", "System updated" if rc == 0 else (last or "Update failed"))
-        except Exception:
-            pass
+        except Exception as e:
+            log_error("update journal/history write failed (install finish)", e)
         HUB.emit("job", job)
         try:
             notify(_t("notif.backend.updates.installed.title", "Updates installed") if rc == 0
@@ -3473,8 +3485,8 @@ def update_history_add(state, kind="update", detail="", **extra):
             entry[key] = value
     try:
         _history_append(UPDATE_HISTORY_FILE, entry, 30)
-    except Exception:
-        pass
+    except Exception as e:
+        log_error("update history write failed", e)
 
 
 def update_journal_write(data):
@@ -3776,6 +3788,7 @@ def security_status():
     # ---- software sources
     insecure_hits = []
     sources_seen = 0
+    sources_error = ""
     try:
         files = ["/etc/apt/sources.list"] + glob.glob("/etc/apt/sources.list.d/*.list") + glob.glob("/etc/apt/sources.list.d/*.sources")
         for f in files:
@@ -3798,8 +3811,12 @@ def security_status():
                 continue
             for m in re.finditer(r'Acquire::(AllowInsecureRepositories|AllowDowngradeToInsecureRepositories)\s+"true"', txt, re.I):
                 insecure_hits.append("%s: %s" % (os.path.basename(f), m.group(0)))
-    except Exception:
-        pass
+    except Exception as e:
+        sources_error = str(e)[:200] or type(e).__name__
+        try:
+            log_error("security_status: APT sources scan failed", e)
+        except Exception:
+            pass
     if insecure_hits:
         add(T("security.check.sources.name", "Software sources"), False,
             T("security.check.sources.detail.insecure", "Sources or APT options weaken signature checks: {hits}",
@@ -3808,6 +3825,16 @@ def security_status():
             meaning=T("security.check.sources.meaning", "Software sources should be authenticated with signed repository metadata."),
             why=T("security.check.sources.why", "Unsigned or trusted=yes repositories can deliver tampered packages."),
             how=T("security.check.sources.how", "Scanned /etc/apt/sources.list*, sources.list.d and apt.conf.d for trusted=yes / allow-insecure."),
+            action=T("security.check.sources.action.insecure", "Remove trusted=yes / allow-insecure entries and use signed-by keyrings."), admin=True)
+    elif sources_error:
+        add(T("security.check.sources.name", "Software sources"), False,
+            _i18n.translate(lang, "security.check.sources.detail.unknown",
+                            "Could not scan APT sources: {error}", {"error": sources_error}),
+            level="warn", status=S("unknown"),
+            meaning=T("security.check.sources.meaning", "Software sources should be authenticated with signed repository metadata."),
+            why=T("security.check.sources.why", "Unsigned or trusted=yes repositories can deliver tampered packages."),
+            how=_i18n.translate(lang, "security.check.sources.how.unknown",
+                                "Attempted to scan /etc/apt/sources.list*, sources.list.d and apt.conf.d; the scan failed.", {}),
             action=T("security.check.sources.action.insecure", "Remove trusted=yes / allow-insecure entries and use signed-by keyrings."), admin=True)
     elif sources_seen:
         add(T("security.check.sources.name", "Software sources"), True,
@@ -4770,13 +4797,21 @@ class Handler(BaseHTTPRequestHandler):
                 if re.fullmatch(r"\d+", dev):
                     if sh_rc(["xinput", "set-prop", dev, "libinput Accel Speed", "%.2f" % speed])[0] == 0:
                         applied += 1
+            persist_error = ""
             if applied:
                 try:
                     set_settings({"pointer": value})
-                except Exception:
-                    pass
-            return self._send(200, {"ok": bool(applied), "value": value, "devices": applied,
-                                    "error": "" if applied else "No pointer devices accepted the setting"})
+                except Exception as e:
+                    persist_error = str(e)[:200] or type(e).__name__
+                    log_error("pointer speed applied but not saved", e)
+            ok = bool(applied) and not persist_error
+            error = ""
+            if not applied:
+                error = "No pointer devices accepted the setting"
+            elif persist_error:
+                error = "Pointer speed was applied but could not be saved: %s" % persist_error
+            return self._send(200, {"ok": ok, "value": value, "devices": applied,
+                                    "error": error, "persisted": not persist_error})
         if p == "/api/input/touchpad":
             patch = {}
             for key, setting in (("tapToClick", "touchpadTap"), ("naturalScroll", "touchpadNaturalScroll"),
@@ -5113,12 +5148,16 @@ class Handler(BaseHTTPRequestHandler):
                 argv = shlex.split(cmd) if isinstance(cmd, str) else []
             except ValueError:
                 argv = []
+            spawn_error = ""
             if argv and argv[0] in ("lumina-app", "lumina-ctl", "/usr/bin/lumina-app", "/usr/bin/lumina-ctl"):
                 if all(re.fullmatch(r"[A-Za-z0-9_./:@?=&%+-]{1,512}", a) for a in argv[1:]):
                     try:
                         spawn(argv)
-                    except Exception:
-                        pass
+                    except Exception as e:
+                        spawn_error = str(e)[:200] or type(e).__name__
+                        log_error("notification action could not start: %s" % " ".join(argv[:3]), e)
+            if spawn_error:
+                return self._send(500, {"ok": False, "error": "Could not start the notification action: %s" % spawn_error})
             return self._send(200, {"ok": True})
         if p == "/api/notifications/snooze":
             minutes = max(1, min(1440, int(b.get("minutes", 15))))
@@ -5126,6 +5165,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, {"ok": True, "until": get_settings().get("focusUntil")})
         if p == "/api/notifications/clear":
             global _notifs
+            persist_error = ""
             with _notif_lock:
                 if not isinstance(_notifs, list):
                     _notifs = []
@@ -5135,10 +5175,14 @@ class Handler(BaseHTTPRequestHandler):
                     _notifs.clear()
                 try:
                     write_json(NOTIF_FILE, _notifs)
-                except Exception:
-                    pass
+                except Exception as e:
+                    persist_error = str(e)[:200] or type(e).__name__
+                    log_error("notifications could not be saved after clear", e)
             HUB.emit("notifications-changed", None)
-            return self._send(200, {"ok": True})
+            if persist_error:
+                return self._send(500, {"ok": False, "persisted": False,
+                                        "error": "Notifications were cleared for this session but could not be saved: %s" % persist_error})
+            return self._send(200, {"ok": True, "persisted": True})
         if p == "/api/snip":
             if not S:
                 return self._send(503, {"ok": False, "error": "The desktop shell is not running."})
@@ -5588,13 +5632,22 @@ class Handler(BaseHTTPRequestHandler):
             if not shutil.which("setxkbmap"):
                 return self._send(400, {"ok": False, "error": "setxkbmap is not installed"})
             rc, out = sh_rc(["setxkbmap", "-layout", layout, "-option", "grp:alt_shift_toggle"], 10)
+            persist_error = ""
             if rc == 0:
                 try:
                     set_settings({"keyboardLayout": layout})
-                except Exception:
-                    pass
-            return self._send(200 if rc == 0 else 400, {"ok": rc == 0, "layout": layout, "msg": out,
-                                                        "toggle": "Alt+Shift"})
+                except Exception as e:
+                    persist_error = str(e)[:200] or type(e).__name__
+                    log_error("keyboard layout applied but not saved", e)
+            ok = rc == 0 and not persist_error
+            error = ""
+            if rc != 0:
+                error = out or "setxkbmap failed"
+            elif persist_error:
+                error = "Keyboard layout was applied but could not be saved: %s" % persist_error
+            code = 200 if ok else (400 if rc != 0 else 500)
+            return self._send(code, {"ok": ok, "layout": layout, "msg": out, "error": error,
+                                     "persisted": not persist_error, "toggle": "Alt+Shift"})
         if p == "/api/accessibility/onboard":
             enable = bool(b.get("enable", True))
             if not shutil.which("onboard"):
@@ -5918,8 +5971,8 @@ def serve(shell, port=None):
     ensure_token(rotate=True)
     try:
         OPS.load()
-    except Exception:
-        pass
+    except Exception as e:
+        log_error("OPS.load() failed at startup; operation history may be incomplete", e)
     pref = int(port if port is not None else os.environ.get("LUMINA_PORT", "7700"))
     candidates = [pref] + list(range(pref + 1, pref + 25)) + [0]
     srv = None

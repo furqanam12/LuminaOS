@@ -152,8 +152,12 @@ case "$cmd" in
         # macOS container/archive inspection
         command -v 7z >/dev/null || { apt-get update; $APT install p7zip-full; }
         outdir=$(mktemp -d /tmp/mac-extract.XXXXXX)
-        7z x "$f" -o"$outdir" -y || true
-        echo "macOS archive extracted to $outdir" ;;
+        if 7z x "$f" -o"$outdir" -y; then
+          echo "macOS archive extracted to $outdir"
+        else
+          echo "macOS archive extraction failed: $f" >&2
+          exit 1
+        fi ;;
       *)
         echo "unsupported file format: $f"; exit 2 ;;
     esac ;;
