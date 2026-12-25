@@ -1,60 +1,54 @@
-Fri Dec 25 12:01:28 PM UTC 2026
+Fri Dec 25 04:17:35 PM UTC 2026
 xorriso 1.5.6 : RockRidge filesystem manipulator, libburnia project.
 
 Drive current: -outdev 'stdio:/build/LuminaOS-1.1-tree/LuminaOS-1.1-amd64.iso'
 Media current: stdio file, overwriteable
 Media status : is blank
 Media summary: 0 sessions, 0 data blocks, 0 data, 7960m free
-Added to ISO image: directory '/'='/tmp/grub.Ixv5gn'
+Added to ISO image: directory '/'='/tmp/grub.Mbaqxl'
 xorriso : UPDATE :     674 files added in 1 seconds
 Added to ISO image: directory '/'='/build/iso'
 xorriso : UPDATE :    1380 files added in 1 seconds
 xorriso : NOTE : Copying to System Area: 512 bytes from file '/usr/lib/grub/i386-pc/boot_hybrid.img'
 libisofs: NOTE : Automatically adjusted MBR geometry to 1019/159/32
-xorriso : UPDATE :  0.26% done
-xorriso : UPDATE :  1.97% done
-xorriso : UPDATE :  6.51% done
-xorriso : UPDATE :  8.61% done, estimate finish Fri Dec 25 17:02:00 2026
-xorriso : UPDATE :  10.59% done, estimate finish Fri Dec 25 17:02:04 2026
-xorriso : UPDATE :  12.30% done, estimate finish Fri Dec 25 17:02:07 2026
-xorriso : UPDATE :  14.57% done, estimate finish Fri Dec 25 17:02:08 2026
-xorriso : UPDATE :  16.10% done, estimate finish Fri Dec 25 17:02:11 2026
-xorriso : UPDATE :  17.45% done, estimate finish Fri Dec 25 17:02:13 2026
-xorriso : UPDATE :  19.12% done, estimate finish Fri Dec 25 17:02:15 2026
-xorriso : UPDATE :  20.93% done, estimate finish Fri Dec 25 17:02:15 2026
-xorriso : UPDATE :  23.45% done, estimate finish Fri Dec 25 17:02:15 2026
-xorriso : UPDATE :  25.13% done, estimate finish Fri Dec 25 17:02:16 2026
-xorriso : UPDATE :  27.15% done, estimate finish Fri Dec 25 17:02:21 2026
-xorriso : UPDATE :  30.05% done, estimate finish Fri Dec 25 17:02:19 2026
-xorriso : UPDATE :  32.54% done, estimate finish Fri Dec 25 17:02:17 2026
-xorriso : UPDATE :  34.61% done, estimate finish Fri Dec 25 17:02:18 2026
-xorriso : UPDATE :  37.84% done, estimate finish Fri Dec 25 17:02:15 2026
-xorriso : UPDATE :  40.42% done, estimate finish Fri Dec 25 17:02:15 2026
-xorriso : UPDATE :  42.30% done, estimate finish Fri Dec 25 17:02:15 2026
-xorriso : UPDATE :  45.18% done, estimate finish Fri Dec 25 17:02:14 2026
-xorriso : UPDATE :  47.75% done, estimate finish Fri Dec 25 17:02:14 2026
-xorriso : UPDATE :  50.03% done, estimate finish Fri Dec 25 17:02:14 2026
-xorriso : UPDATE :  52.69% done, estimate finish Fri Dec 25 17:02:14 2026
-xorriso : UPDATE :  55.27% done, estimate finish Fri Dec 25 17:02:11 2026
-xorriso : UPDATE :  57.55% done, estimate finish Fri Dec 25 17:02:11 2026
-xorriso : UPDATE :  60.32% done, estimate finish Fri Dec 25 17:02:11 2026
-xorriso : UPDATE :  62.96% done, estimate finish Fri Dec 25 17:02:11 2026
-xorriso : UPDATE :  65.30% done, estimate finish Fri Dec 25 17:02:11 2026
-xorriso : UPDATE :  68.44% done, estimate finish Fri Dec 25 17:02:11 2026
-xorriso : UPDATE :  70.47% done, estimate finish Fri Dec 25 17:02:10 2026
-xorriso : UPDATE :  72.47% done, estimate finish Fri Dec 25 17:02:11 2026
-xorriso : UPDATE :  75.87% done, estimate finish Fri Dec 25 17:02:10 2026
-xorriso : UPDATE :  78.35% done, estimate finish Fri Dec 25 17:02:11 2026
-xorriso : UPDATE :  80.31% done, estimate finish Fri Dec 25 17:02:10 2026
-xorriso : UPDATE :  83.47% done, estimate finish Fri Dec 25 17:02:11 2026
-xorriso : UPDATE :  83.92% done, estimate finish Fri Dec 25 17:02:12 2026
-xorriso : UPDATE :  89.56% done, estimate finish Fri Dec 25 17:02:09 2026
-xorriso : UPDATE :  93.03% done, estimate finish Fri Dec 25 17:02:09 2026
-xorriso : UPDATE :  95.36% done
-xorriso : UPDATE :  98.41% done
+xorriso : UPDATE :  0.24% done
+xorriso : UPDATE :  5.87% done
+xorriso : UPDATE :  9.77% done, estimate finish Fri Dec 25 21:18:00 2026
+xorriso : UPDATE :  14.26% done, estimate finish Fri Dec 25 21:18:00 2026
+xorriso : UPDATE :  18.04% done, estimate finish Fri Dec 25 21:18:01 2026
+xorriso : UPDATE :  22.38% done, estimate finish Fri Dec 25 21:18:01 2026
+xorriso : UPDATE :  25.75% done, estimate finish Fri Dec 25 21:18:02 2026
+xorriso : UPDATE :  27.63% done, estimate finish Fri Dec 25 21:18:03 2026
+xorriso : UPDATE :  30.87% done, estimate finish Fri Dec 25 21:18:04 2026
+xorriso : UPDATE :  33.42% done, estimate finish Fri Dec 25 21:18:05 2026
+xorriso : UPDATE :  35.31% done, estimate finish Fri Dec 25 21:18:06 2026
+xorriso : UPDATE :  38.49% done, estimate finish Fri Dec 25 21:18:06 2026
+xorriso : UPDATE :  40.93% done, estimate finish Fri Dec 25 21:18:08 2026
+xorriso : UPDATE :  42.88% done, estimate finish Fri Dec 25 21:18:09 2026
+xorriso : UPDATE :  45.48% done, estimate finish Fri Dec 25 21:18:09 2026
+xorriso : UPDATE :  48.60% done, estimate finish Fri Dec 25 21:18:09 2026
+xorriso : UPDATE :  50.46% done, estimate finish Fri Dec 25 21:18:10 2026
+xorriso : UPDATE :  53.94% done, estimate finish Fri Dec 25 21:18:10 2026
+xorriso : UPDATE :  56.43% done, estimate finish Fri Dec 25 21:18:10 2026
+xorriso : UPDATE :  58.18% done, estimate finish Fri Dec 25 21:18:11 2026
+xorriso : UPDATE :  61.61% done, estimate finish Fri Dec 25 21:18:11 2026
+xorriso : UPDATE :  63.84% done, estimate finish Fri Dec 25 21:18:10 2026
+xorriso : UPDATE :  66.21% done, estimate finish Fri Dec 25 21:18:11 2026
+xorriso : UPDATE :  69.61% done, estimate finish Fri Dec 25 21:18:11 2026
+xorriso : UPDATE :  71.34% done, estimate finish Fri Dec 25 21:18:12 2026
+xorriso : UPDATE :  73.72% done, estimate finish Fri Dec 25 21:18:12 2026
+xorriso : UPDATE :  77.34% done, estimate finish Fri Dec 25 21:18:11 2026
+xorriso : UPDATE :  79.23% done, estimate finish Fri Dec 25 21:18:12 2026
+xorriso : UPDATE :  81.21% done, estimate finish Fri Dec 25 21:18:12 2026
+xorriso : UPDATE :  85.32% done, estimate finish Fri Dec 25 21:18:11 2026
+xorriso : UPDATE :  87.16% done, estimate finish Fri Dec 25 21:18:11 2026
+xorriso : UPDATE :  89.51% done, estimate finish Fri Dec 25 21:18:12 2026
+xorriso : UPDATE :  93.73% done, estimate finish Fri Dec 25 21:18:11 2026
+xorriso : UPDATE :  96.03% done
+xorriso : UPDATE :  99.43% done
 ISO image produced: 1295600 sectors
 Written to medium : 1295600 sectors at LBA 0
 Writing to 'stdio:/build/LuminaOS-1.1-tree/LuminaOS-1.1-amd64.iso' completed successfully.
 
 GRUB_RC=0
-Fri Dec 25 12:02:10 PM UTC 2026
+Fri Dec 25 04:18:12 PM UTC 2026

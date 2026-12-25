@@ -8,9 +8,9 @@
   },
   "Clean build succeeds": {
     "artifact": "release/evidence/iso-build.log",
-    "evidence": "ISO rebuilt from the patched 8916ec5 rootfs (build-info.json gitRevision 900f37a, built 2026-12-25T10:37:44Z) with the 900f37a fixes (GRUB_GFXMODE=1920x1080,1280x800,1024x768,auto + GRUB_GFXPAYLOAD_LINUX=keep; lumina-live-cleanup removes /home/*/Desktop/Install LuminaOS.desktop) using build.sh's mksquashfs flags (xz, 1M blocks, 4 vCPUs, ~10:54-11:55 UTC, SQUASH_RC=0) and grub-mkrescue (12:01:28-12:02:10 UTC, GRUB_RC=0); ISO 2,653,388,800 bytes sha256 ea06af85...41fb; manifest gitRevision 900f37a with 2069 packages; sha256sum -c OK on E:\\LuminaOS-Artifacts. Reconstruction build: rootfs patched from the 04:23 UTC debootstrap/customize tree, re-squashed; not a fresh debootstrap.",
-    "iso_sha256": "ea06af8510fc5fa201bbf51b94c7eee022844f4c17b3b3ec7bc8f4231ef541fb",
-    "recorded": "2026-12-25T12:16:07Z",
+    "evidence": "ISO rebuilt from the patched 8916ec5 rootfs (build-info.json gitRevision 226bf53, built 2026-12-25T14:10:11Z) with the 900f37a + 226bf53 fixes (GRUB_GFXMODE=1920x1080,1280x800,1024x768,auto + GRUB_GFXPAYLOAD_LINUX=keep; lumina-live-cleanup removes /home/*/Desktop/Install LuminaOS.desktop; org.luminaos.pkg polkit action allow_gui=true) using build.sh's mksquashfs flags (xz, 1M blocks, 4 vCPUs, 14:10:17-16:09:34 UTC, SQUASH_RC=0) and grub-mkrescue (16:17:35-16:18:12 UTC, GRUB_RC=0); ISO 2,653,388,800 bytes sha256 795b7ae8...0993; manifest gitRevision 226bf53 with 2069 packages; sha256sum -c OK on E:\\LuminaOS-Artifacts. Reconstruction build: rootfs patched from the 04:23 UTC debootstrap/customize tree, re-squashed; not a fresh debootstrap.",
+    "iso_sha256": "795b7ae8a3d0d2522d0d298500c66be047e2dddc68dc1acc414f4c3bf8160993",
+    "recorded": "2026-12-25T16:35:05Z",
     "status": "evidenced"
   },
   "Correct personal account created": {
@@ -50,7 +50,7 @@
   },
   "Keyboard navigation verified": {
     "artifact": "release/evidence/ux/ux-evidence.json",
-    "evidence": "Installed system from ISO ea06af85: keyboard-only traversal passed — Super opens the Start overlay, Escape closes it, typing 'calc' + Down + Enter launches Calculator, Tab moves focus in the app, Super+A opens Control Centre, Super+E opens Files, Super+I opens Settings, Super+Tab opens Task view, Alt+Tab switches the active window. Screenshots f08-*.png; report release/evidence/ux/ux-evidence.json (F-08 pass).",
+    "evidence": "Installed system from ISO ea06af85: keyboard-only traversal passed \u2014 Super opens the Start overlay, Escape closes it, typing 'calc' + Down + Enter launches Calculator, Tab moves focus in the app, Super+A opens Control Centre, Super+E opens Files, Super+I opens Settings, Super+Tab opens Task view, Alt+Tab switches the active window. Screenshots f08-*.png; report release/evidence/ux/ux-evidence.json (F-08 pass).",
     "iso_sha256": "ea06af8510fc5fa201bbf51b94c7eee022844f4c17b3b3ec7bc8f4231ef541fb",
     "recorded": "2026-12-25T12:52:11Z",
     "status": "evidenced"

@@ -2,10 +2,10 @@
  "format": "lumina-evidence",
  "version": 1,
  "id": "iso-build-2026-12-25",
- "generated": "2026-12-25T12:16:00Z",
+ "generated": "2026-12-25T16:34:58Z",
  "source": {
-  "gitRevision": "900f37a8ca3e3a829cf1612f58385dd6361b44f4",
-  "treeDirty": true,
+  "gitRevision": "226bf531f3c5fbeed9d32e916b1178b696ef0e1c",
+  "treeDirty": false,
   "host": "DESKTOP-J2OFNCU",
   "platform": "Windows-10-10.0.19045-SP0",
   "kernel": "10"
@@ -14,16 +14,16 @@
   {
    "check": "A-01",
    "status": "pass",
-   "detail": "ISO rebuilt from the patched 8916ec5 rootfs (build-info.json gitRevision 900f37a8ca3e3a829cf1612f58385dd6361b44f4, built 2026-12-25T10:37:44Z) with the 900f37a fixes (GRUB_GFXMODE=1920x1080,1280x800,1024x768,auto + GRUB_GFXPAYLOAD_LINUX=keep; lumina-live-cleanup removes /home/*/Desktop/Install LuminaOS.desktop) using build.sh mksquashfs flags (xz, 1M blocks, 4 vCPUs, ~10:54-11:55 UTC, SQUASH_RC=0) and grub-mkrescue (12:01:28-12:02:10 UTC, GRUB_RC=0); ISO 2,653,388,800 bytes sha256 ea06af8510fc5fa201bbf51b94c7eee022844f4c17b3b3ec7bc8f4231ef541fb; manifest gitRevision 900f37a, 2069 packages; sha256sum -c OK on E:\\LuminaOS-Artifacts"
+   "detail": "ISO rebuilt from the patched 8916ec5 rootfs (build-info.json gitRevision 226bf531f3c5fbeed9d32e916b1178b696ef0e1c, built 2026-12-25T14:10:11Z) with the 900f37a + 226bf53 fixes (GRUB_GFXMODE=1920x1080,1280x800,1024x768,auto + GRUB_GFXPAYLOAD_LINUX=keep; lumina-live-cleanup removes /home/*/Desktop/Install LuminaOS.desktop; org.luminaos.pkg polkit action allow_gui=true) using build.sh mksquashfs flags (xz, 1M blocks, 4 vCPUs, 14:10:17-16:09:34 UTC, SQUASH_RC=0) and grub-mkrescue (16:17:35-16:18:12 UTC, GRUB_RC=0); ISO 2,653,388,800 bytes sha256 795b7ae8a3d0d2522d0d298500c66be047e2dddc68dc1acc414f4c3bf8160993; manifest gitRevision 226bf53, 2069 packages; sha256sum -c OK on E:\\LuminaOS-Artifacts"
   }
  ],
  "artifact": {
   "path": "release/evidence/iso-build.log",
-  "sha256": "af8439c37db1b98ae29e8aa89947e1ac181efa5b16f0ca3cd98ba2db65a2c5b1",
-  "bytes": 3715
+  "sha256": "d8fff0306ceae83c5b1f6569890b41ff1161065a528140bee93ee508fb0a4bf9",
+  "bytes": 3314
  },
  "attachments": [
   "release/evidence/iso-squash.log"
  ],
- "notes": "Rebuild after validation found the installed-system boot bug on 42ed9f86 (GRUB_GFXMODE 1920x1080,1280x800,auto fell back to 640x480 on a 1024x768 display and the installed kernel triple-faulted; the installer shortcut leaked into /home/<user>/Desktop). Fixes committed in 900f37a. Reconstruction build: the rootfs is the 8916ec5 debootstrap/customize tree patched with the 900f37a files (lumina.cfg, lumina-live-cleanup, build-info.json), re-squashed and re-packed with build.sh's exact flags; not a fresh debootstrap. 42ed9f86 ISO archived as archive/LuminaOS-1.1-amd64-42ed9f86.iso. VM restarted with 4 vCPUs at 10:54 UTC; mksquashfs ~61 min; grub-mkrescue 42 s."
+ "notes": "Rebuild after validation found the installed-system Store/Update Centre bug on ea06af85: polkit 126 pkexec strips DISPLAY/XAUTHORITY unless the action has org.freedesktop.policykit.exec.allow_gui, so lumina-pkg's desktop-session guard refused every pkexec call (exit 13). Fix committed in 226bf53 (policy annotation + regression test). Reconstruction build: the rootfs is the 8916ec5 debootstrap/customize tree patched with the 900f37a and 226bf53 files (lumina.cfg, lumina-live-cleanup, org.luminaos.pkg.policy, build-info.json), re-squashed and re-packed with build.sh's exact flags; not a fresh debootstrap. mksquashfs wall clock 1 h 59 min includes ~57 min while the device was offline and the VM was suspended (~62 min effective on 4 vCPUs); grub-mkrescue 37 s. ea06af85 ISO archived as archive/LuminaOS-1.1-amd64-ea06af85.iso."
 }
