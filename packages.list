@@ -71,6 +71,12 @@ virtualbox-guest-additions-iso
 cryptsetup
 cryptsetup-initramfs
 btrfs-progs
+# Calamares installer filesystem tools: mkfs.ext4/e2fsck (root), mkfs.vfat
+# (UEFI ESP), mkfs.xfs (XFS option), unsquashfs (unpackfs)
+e2fsprogs
+dosfstools
+xfsprogs
+squashfs-tools
 # Screen reader / accessibility stack (Orca + AT-SPI bridge)
 orca
 at-spi2-core

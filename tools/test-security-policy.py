@@ -257,6 +257,18 @@ sequence:
         self.assertNotIn("build-manifest.py sbom /usr/share/lumina/sbom.json >/dev/null 2>&1 || true", build)
         self.assertIn('sha256sum "$(basename "$OUT")"', build)
 
+    def test_installer_tools_and_offline_package_removal(self):
+        pkgs = read("packages.list")
+        for tool in ("e2fsprogs", "dosfstools", "squashfs-tools", "xfsprogs"):
+            self.assertIn("\n" + tool + "\n", pkgs, "installer tool missing from packages.list: " + tool)
+        conf = read("system/etc/calamares/modules/packages.conf")
+        for installed in ("live-boot", "live-boot-initramfs-tools", "live-config",
+                          "live-config-systemd", "calamares-settings-debian"):
+            self.assertIn("'" + installed + "'", conf)
+        for absent in ("live-boot-doc", "live-config-doc", "live-tools",
+                       "live-task-localisation", "live-task-recommended"):
+            self.assertNotIn(absent, conf, "packages.conf lists uninstalled package: " + absent)
+
 
 class PolkitPrivilegeTests(unittest.TestCase):
     def test_polkit_rules_do_not_grant_manage_units(self):
