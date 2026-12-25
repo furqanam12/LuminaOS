@@ -1,15 +1,15 @@
-Parallel mksquashfs: Using 2 processors
+Parallel mksquashfs: Using 4 processors
 Creating 4.0 filesystem on /build/iso/live/filesystem.squashfs, block size 1048576.
 
 Exportable Squashfs 4.0 filesystem, xz compressed, data block size 1048576
 	compressed data, compressed metadata, compressed fragments,
 	compressed xattrs, compressed ids
 	duplicates are removed
-Filesystem size 2448477.19 Kbytes (2391.09 Mbytes)
-	30.75% of uncompressed filesystem size (7962562.28 Kbytes)
-Inode table size 2504988 bytes (2446.28 Kbytes)
+Filesystem size 2448477.82 Kbytes (2391.09 Mbytes)
+	30.75% of uncompressed filesystem size (7962562.51 Kbytes)
+Inode table size 2504996 bytes (2446.29 Kbytes)
 	22.96% of uncompressed inode table size (10912340 bytes)
-Directory table size 2920368 bytes (2851.92 Kbytes)
+Directory table size 2920384 bytes (2851.94 Kbytes)
 	35.08% of uncompressed directory table size (8324486 bytes)
 Xattr table size 40 bytes (0.04 Kbytes)
 	100.00% of uncompressed xattr table size (40 bytes)
