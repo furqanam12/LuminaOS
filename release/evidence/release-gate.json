@@ -2,18 +2,18 @@
  "ok": true,
  "format": "lumina-release-gate",
  "version": 1,
- "generated": "2026-12-25T21:56:39+0500",
+ "generated": "2026-12-25T22:06:46+0500",
  "total": 71,
- "evidenced": 46,
- "pending": 25,
+ "evidenced": 50,
+ "pending": 21,
  "failed": 0,
- "runtimePending": 54,
+ "runtimePending": 50,
  "groups": {
   "A. Build and installation": {
-   "evidenced": 9,
-   "pending": 5,
+   "evidenced": 13,
+   "pending": 1,
    "failed": 0,
-   "runtimePending": 9
+   "runtimePending": 5
   },
   "B. Security": {
    "evidenced": 12,
@@ -52,12 +52,8 @@
   "path": "release/evidence/gate-evidence.json",
   "exists": true,
   "entries": 16,
-  "valid": 5,
+  "valid": 9,
   "problems": [
-   {
-    "requirement": "Correct personal account created",
-    "reason": "iso_sha256 does not match any ISO found (../../../LuminaOS-Artifacts/LuminaOS-1.1-amd64.iso)"
-   },
    {
     "requirement": "Desktop shortcuts function correctly",
     "reason": "iso_sha256 does not match any ISO found (../../../LuminaOS-Artifacts/LuminaOS-1.1-amd64.iso)"
@@ -67,31 +63,11 @@
     "reason": "iso_sha256 does not match any ISO found (../../../LuminaOS-Artifacts/LuminaOS-1.1-amd64.iso)"
    },
    {
-    "requirement": "Installation media removal verified",
-    "reason": "iso_sha256 does not match any ISO found (../../../LuminaOS-Artifacts/LuminaOS-1.1-amd64.iso)"
-   },
-   {
-    "requirement": "Installation to disposable disk verified",
-    "reason": "iso_sha256 does not match any ISO found (../../../LuminaOS-Artifacts/LuminaOS-1.1-amd64.iso)"
-   },
-   {
     "requirement": "Keyboard navigation verified",
     "reason": "iso_sha256 does not match any ISO found (../../../LuminaOS-Artifacts/LuminaOS-1.1-amd64.iso)"
    },
    {
     "requirement": "Light and dark themes verified",
-    "reason": "iso_sha256 does not match any ISO found (../../../LuminaOS-Artifacts/LuminaOS-1.1-amd64.iso)"
-   },
-   {
-    "requirement": "Live-session defaults absent from installed system",
-    "reason": "iso_sha256 does not match any ISO found (../../../LuminaOS-Artifacts/LuminaOS-1.1-amd64.iso)"
-   },
-   {
-    "requirement": "Offline installation verified",
-    "reason": "iso_sha256 does not match any ISO found (../../../LuminaOS-Artifacts/LuminaOS-1.1-amd64.iso)"
-   },
-   {
-    "requirement": "Post-installation boot verified",
     "reason": "iso_sha256 does not match any ISO found (../../../LuminaOS-Artifacts/LuminaOS-1.1-amd64.iso)"
    },
    {
@@ -113,7 +89,7 @@
  "evidence": {
   "dir": "release/evidence",
   "schema": "release/evidence/schema/lumina-evidence.schema.json",
-  "head": "969e7b6cff88cebe11a401fd3e766895d9cf2ecc",
+  "head": "c797bc8433b02c015072b22113fd94b1893377db",
   "freshnessChecked": true,
   "records": [
    {
@@ -248,14 +224,20 @@
    "id": "A-07",
    "group": "A. Build and installation",
    "requirement": "Installation to disposable disk verified",
-   "status": "pending",
-   "evidence": "Requires Calamares install test (gate evidence rejected: iso_sha256 does not match any ISO found (../../../LuminaOS-Artifacts/LuminaOS-1.1-amd64.iso))",
+   "status": "evidenced",
+   "evidence": "Calamares (Debian 13) installed LuminaOS 1.1 from ISO 795b7ae8 to the blank 20 GB VDI (VBOX HARDDISK /dev/sda, erase disk, MSDOS table, 20479 MiB ext4, bootloader /dev/sda): all 37/37 jobs completed, completion succeeded at 16:59:15 UTC (14 min 29 s from Install click at 16:44:46 UTC at 2048 MB RAM); lumina-live-cleanup ran as job 36/37 before umount (job 37/37).",
    "sourceOk": null,
-   "runtime": "missing",
+   "runtime": "pass",
    "runtimeRequired": true,
-   "runtimePending": true,
-   "evidenceLevel": "none",
-   "evidenceRefs": []
+   "runtimePending": false,
+   "evidenceLevel": "runtime",
+   "evidenceRefs": [],
+   "gateEvidence": {
+    "file": "release/evidence/gate-evidence.json",
+    "artifact": "release/evidence/install/12-install-finished.png",
+    "recorded": "2026-12-25T16:59:15Z",
+    "iso_sha256": "795b7ae8a3d0d2522d0d298500c66be047e2dddc68dc1acc414f4c3bf8160993"
+   }
   },
   {
    "id": "A-08",
@@ -274,27 +256,39 @@
    "id": "A-09",
    "group": "A. Build and installation",
    "requirement": "Offline installation verified",
-   "status": "pending",
-   "evidence": "Requires offline ISO install test (gate evidence rejected: iso_sha256 does not match any ISO found (../../../LuminaOS-Artifacts/LuminaOS-1.1-amd64.iso))",
+   "status": "evidenced",
+   "evidence": "Install ran with the VM network adapter removed (VBoxManage modifyvm --nic1 none): live session had only lo (no IPv4, no route, nmcli disconnected); Calamares completed all 37/37 jobs offline and the installed system booted with no network during install.",
    "sourceOk": null,
-   "runtime": "missing",
+   "runtime": "pass",
    "runtimeRequired": true,
-   "runtimePending": true,
-   "evidenceLevel": "none",
-   "evidenceRefs": []
+   "runtimePending": false,
+   "evidenceLevel": "runtime",
+   "evidenceRefs": [],
+   "gateEvidence": {
+    "file": "release/evidence/gate-evidence.json",
+    "artifact": "release/evidence/install/02-offline-proof.log",
+    "recorded": "2026-12-25T16:40:42Z",
+    "iso_sha256": "795b7ae8a3d0d2522d0d298500c66be047e2dddc68dc1acc414f4c3bf8160993"
+   }
   },
   {
    "id": "A-10",
    "group": "A. Build and installation",
    "requirement": "Post-installation boot verified",
-   "status": "pending",
-   "evidence": "Requires reboot after installation (gate evidence rejected: iso_sha256 does not match any ISO found (../../../LuminaOS-Artifacts/LuminaOS-1.1-amd64.iso))",
+   "status": "evidenced",
+   "evidence": "As-installed GRUB config (GRUB_GFXMODE=1920x1080,1280x800,1024x768,auto + GRUB_GFXPAYLOAD_LINUX=keep, build.sh 900f37a) booted the installed system from disk with the ISO detached: Aurora greeter at 1024x768 (44 s after start, 17:01:15 UTC), login furqan/1312 reached the Lumina desktop at 17:02:37 UTC; grub.cfg includes resume=UUID=a614cfb3-60ef-4e7b-b509-0656786e2b4f resume_offset=4489216 from lumina-swap-setup and still boots.",
    "sourceOk": null,
-   "runtime": "missing",
+   "runtime": "pass",
    "runtimeRequired": true,
-   "runtimePending": true,
-   "evidenceLevel": "none",
-   "evidenceRefs": []
+   "runtimePending": false,
+   "evidenceLevel": "runtime",
+   "evidenceRefs": [],
+   "gateEvidence": {
+    "file": "release/evidence/gate-evidence.json",
+    "artifact": "release/evidence/install/13-installed-greeter.png",
+    "recorded": "2026-12-25T17:01:15Z",
+    "iso_sha256": "795b7ae8a3d0d2522d0d298500c66be047e2dddc68dc1acc414f4c3bf8160993"
+   }
   },
   {
    "id": "A-11",
@@ -326,14 +320,20 @@
    "id": "A-13",
    "group": "A. Build and installation",
    "requirement": "Installation media removal verified",
-   "status": "pending",
-   "evidence": "Requires installation test (gate evidence rejected: iso_sha256 does not match any ISO found (../../../LuminaOS-Artifacts/LuminaOS-1.1-amd64.iso))",
+   "status": "evidenced",
+   "evidence": "ISO ejected from the VM (SATA-1-0=emptydrive, showvminfo saved) and the VM booted from the 20 GB disk (boot1=disk, boot2=dvd) to the installed Aurora greeter and furqan desktop; no ISO attached.",
    "sourceOk": null,
-   "runtime": "missing",
+   "runtime": "pass",
    "runtimeRequired": true,
-   "runtimePending": true,
-   "evidenceLevel": "none",
-   "evidenceRefs": []
+   "runtimePending": false,
+   "evidenceLevel": "runtime",
+   "evidenceRefs": [],
+   "gateEvidence": {
+    "file": "release/evidence/gate-evidence.json",
+    "artifact": "release/evidence/install/media-removal.log",
+    "recorded": "2026-12-25T17:00:17Z",
+    "iso_sha256": "795b7ae8a3d0d2522d0d298500c66be047e2dddc68dc1acc414f4c3bf8160993"
+   }
   },
   {
    "id": "A-14",

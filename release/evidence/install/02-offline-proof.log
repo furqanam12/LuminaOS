@@ -1,25 +1,22 @@
-Fri Dec 25 12:30:01 PM UTC 2026
+Fri Dec 25 04:40:42 PM UTC 2026
 --- ip addr
 1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue state UNKNOWN group default qlen 1000
+    link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00
     inet 127.0.0.1/8 scope host lo
+       valid_lft forever preferred_lft forever
+    inet6 ::1/128 scope host noprefixroute 
        valid_lft forever preferred_lft forever
 --- route
 --- nmcli
-disconnected:unknown:missing:enabled:missing:enabled:unknown
+STATE         CONNECTIVITY  WIFI-HW  WIFI     WWAN-HW  WWAN     METERED 
+disconnected  unknown       missing  enabled  missing  enabled  unknown 
 --- lsblk
-NAME   SIZE TYPE FSTYPE   MOUNTPOINT
-loop0  2.3G loop squashfs /run/live/rootfs/filesystem.squashfs
-sda     20G disk          
-sr0    2.5G rom  iso9660  /run/live/medium
+NAME    SIZE TYPE FSTYPE   MOUNTPOINT
+loop0   2.3G loop squashfs /run/live/rootfs/filesystem.squashfs
+sda      20G disk          
+└─sda1   20G part ext4     
+sr0     2.5G rom  iso9660  /run/live/medium
 --- cmdline
 BOOT_IMAGE=/live/vmlinuz boot=live components quiet splash loglevel=3 username=lumina hostname=luminaos
 
 [rc=0]
-VMState = running
-SATA-0-0 = E:\\LuminaOS-InstallTest\\install20-900f37a.vdi
-SATA-1-0 = E:\\LuminaOS-Artifacts\\LuminaOS-1.1-amd64.iso
-nic1 = none
-cableconnected1 = None
-Forwarding(0) = None
-memory = 4096
-cpus = 2

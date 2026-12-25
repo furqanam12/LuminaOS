@@ -4,26 +4,26 @@
   "iso": {
     "path": "E:\\LuminaOS-Artifacts\\LuminaOS-1.1-amd64.iso",
     "size": 2653388800,
-    "sha256": "ea06af8510fc5fa201bbf51b94c7eee022844f4c17b3b3ec7bc8f4231ef541fb",
-    "gitRevision": "900f37a8ca3e3a829cf1612f58385dd6361b44f4",
-    "built": "2026-12-25T17:10:18+0500"
+    "sha256": "795b7ae8a3d0d2522d0d298500c66be047e2dddc68dc1acc414f4c3bf8160993",
+    "gitRevision": "226bf531f3c5fbeed9d32e916b1178b696ef0e1c",
+    "built": "2026-12-25T14:10:11Z"
   },
   "vm": {
     "name": "LuminaOS-1.1-InstallTest",
     "firmware": "BIOS",
-    "memoryMB": 4096,
+    "memoryMB": 2048,
     "cpus": 2,
     "graphics": "VBoxSVGA 128 MB",
-    "disk": "E:\\LuminaOS-InstallTest\\install20-900f37a.vdi (20 GB dynamic VDI, SATA 0)",
+    "disk": "E:\\LuminaOS-InstallTest\\install20-900f37a.vdi (20 GB dynamic VDI, SATA 0; erased and reinstalled with this ISO)",
     "iso": "SATA 1, detached before post-install boot (SATA-1-0=emptydrive)"
   },
   "offlineInstall": {
     "network": "nic1=none (no NIC in VM during install)",
     "liveNetwork": "only lo, no IPv4, no route, nmcli disconnected",
     "calamares": {
-      "started": "2026-12-25T12:31:25Z",
-      "finished": "2026-12-25T12:39:07Z",
-      "durationSeconds": 462,
+      "started": "2026-12-25T16:44:46Z",
+      "finished": "2026-12-25T16:59:15Z",
+      "durationSeconds": 869,
       "jobs": "37/37 completed",
       "cleanupJob": "36/37 lumina-live-cleanup ran before 37/37 umount",
       "result": "All done"
@@ -33,17 +33,18 @@
       "keyboard": "Generic 105-key PC, English (US)",
       "partitioning": "Erase disk /dev/sda (20 GiB), MSDOS table, 20479 MiB ext4, bootloader /dev/sda, no swap",
       "user": {"fullName": "Furqan Amin", "login": "furqan", "hostname": "lumina-installtest", "autologin": false}
-    }
+    },
+    "note": "Run at 2048 MB RAM (host free RAM ~2.7 GB after the build VM powered off); unpackfs took ~12 min vs ~7.5 min at 4096 MB on ea06af85. All 37 jobs succeeded."
   },
   "mediaRemoval": {
     "isoDetached": true,
     "sata1": "emptydrive",
     "bootFrom": "disk",
-    "recorded": "2026-12-25T12:39:35Z"
+    "recorded": "2026-12-25T17:00:17Z"
   },
   "postInstallBoot": {
-    "asInstalledGrub": "GRUB_GFXMODE=1920x1080,1280x800,1024x768,auto + GRUB_GFXPAYLOAD_LINUX=keep (build.sh 900f37a); installed grub.cfg has set linux_gfx_mode=keep and resume=UUID=... resume_offset=161792 from lumina-swap-setup",
-    "result": "PASS — booted from disk with ISO detached to Aurora greeter at 1024x768 (16 X11 events, 45 s after start); login furqan/1312 reached the Lumina desktop at 12:41:03 UTC",
+    "asInstalledGrub": "GRUB_GFXMODE=1920x1080,1280x800,1024x768,auto + GRUB_GFXPAYLOAD_LINUX=keep (build.sh 900f37a); installed grub.cfg has set linux_gfx_mode=keep and resume=UUID=a614cfb3-60ef-4e7b-b509-0656786e2b4f resume_offset=4489216 from lumina-swap-setup",
+    "result": "PASS — booted from disk with ISO detached to Aurora greeter at 1024x768 (44 s after start, 17:01:15Z); login furqan/1312 reached the Lumina desktop at 17:02:37Z (first-run setup wizard open)",
     "previousIso": "42ed9f86 failed post-install boot in VirtualBox BIOS (GM 1155 triple fault) because GRUB_GFXMODE lacked 1024x768; fixed in 900f37a"
   },
   "installedSystem": {
@@ -63,7 +64,7 @@
     "used": "terminal in installed desktop + host HTTP server on 10.0.2.2:8899 (VirtualBox NAT)"
   },
   "artifacts": {
-    "screenshots": ["01-live-desktop.png", "03-calamares-welcome.png", "04-location.png", "05-keyboard.png", "06-partitions.png", "07-partitions-erase.png", "08-users.png", "09-users-filled.png", "10-summary.png", "11-install-progress.png", "12-install-finished.png", "13-installed-greeter.png", "14-installed-desktop.png", "15-terminal.png"],
+    "screenshots": ["01-live-desktop.png", "03-calamares-welcome.png", "04-keyboard.png", "06-partitions.png", "07-partitions-erase.png", "08-users.png", "09-users-filled.png", "10-summary.png", "11-install-progress.png", "12-install-finished.png", "13-installed-greeter.png", "14-installed-desktop.png", "15-terminal.png"],
     "logs": ["02-offline-proof.log", "calamares-session.log", "install-timing.log", "media-removal.log", "installed-system-facts.log"],
     "json": ["installed-check.json", "validate-guest-installed.json", "install-validation.json"],
     "configs": ["installed-grub.cfg", "installed-lumina.cfg"]

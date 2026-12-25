@@ -14,11 +14,11 @@
     "status": "evidenced"
   },
   "Correct personal account created": {
-    "artifact": "release/evidence/install/installed-system-facts.log",
+    "status": "evidenced",
     "evidence": "Installed system: furqan uid 1000 gid 1000 'Furqan Amin' /home/furqan /bin/bash, groups furqan lp dialout cdrom floppy sudo audio video plugdev users scanner bluetooth netdev vboxadd; no lumina user; no /etc/lumina/autologin-user; LightDM drop-ins 50-lumina.conf + 60-lumina-session.conf select lumina-greeter/lumina with no autologin; login as furqan/1312 verified at the greeter.",
-    "iso_sha256": "ea06af8510fc5fa201bbf51b94c7eee022844f4c17b3b3ec7bc8f4231ef541fb",
-    "recorded": "2026-12-25T12:41:37Z",
-    "status": "evidenced"
+    "artifact": "release/evidence/install/installed-system-facts.log",
+    "recorded": "2026-12-25T17:04:06Z",
+    "iso_sha256": "795b7ae8a3d0d2522d0d298500c66be047e2dddc68dc1acc414f4c3bf8160993"
   },
   "Desktop shortcuts function correctly": {
     "artifact": "release/evidence/ux/ux-evidence.json",
@@ -35,18 +35,18 @@
     "status": "evidenced"
   },
   "Installation media removal verified": {
-    "artifact": "release/evidence/install/media-removal.log",
+    "status": "evidenced",
     "evidence": "ISO ejected from the VM (SATA-1-0=emptydrive, showvminfo saved) and the VM booted from the 20 GB disk (boot1=disk, boot2=dvd) to the installed Aurora greeter and furqan desktop; no ISO attached.",
-    "iso_sha256": "ea06af8510fc5fa201bbf51b94c7eee022844f4c17b3b3ec7bc8f4231ef541fb",
-    "recorded": "2026-12-25T12:39:35Z",
-    "status": "evidenced"
+    "artifact": "release/evidence/install/media-removal.log",
+    "recorded": "2026-12-25T17:00:17Z",
+    "iso_sha256": "795b7ae8a3d0d2522d0d298500c66be047e2dddc68dc1acc414f4c3bf8160993"
   },
   "Installation to disposable disk verified": {
+    "status": "evidenced",
+    "evidence": "Calamares (Debian 13) installed LuminaOS 1.1 from ISO 795b7ae8 to the blank 20 GB VDI (VBOX HARDDISK /dev/sda, erase disk, MSDOS table, 20479 MiB ext4, bootloader /dev/sda): all 37/37 jobs completed, completion succeeded at 16:59:15 UTC (14 min 29 s from Install click at 16:44:46 UTC at 2048 MB RAM); lumina-live-cleanup ran as job 36/37 before umount (job 37/37).",
     "artifact": "release/evidence/install/12-install-finished.png",
-    "evidence": "Calamares (Debian 13) installed LuminaOS 1.1 from ISO ea06af85 to a blank 20 GB VDI (VBOX HARDDISK /dev/sda, erase disk, MSDOS table, 20479 MiB ext4, bootloader /dev/sda): all 37/37 jobs completed, 'All done' at 12:39:07 UTC (7 min 42 s from Install click at 12:31:25 UTC); lumina-live-cleanup ran as job 36/37 before umount (job 37/37).",
-    "iso_sha256": "ea06af8510fc5fa201bbf51b94c7eee022844f4c17b3b3ec7bc8f4231ef541fb",
-    "recorded": "2026-12-25T12:39:07Z",
-    "status": "evidenced"
+    "recorded": "2026-12-25T16:59:15Z",
+    "iso_sha256": "795b7ae8a3d0d2522d0d298500c66be047e2dddc68dc1acc414f4c3bf8160993"
   },
   "Keyboard navigation verified": {
     "artifact": "release/evidence/ux/ux-evidence.json",
@@ -70,25 +70,25 @@
     "iso_sha256": "795b7ae8a3d0d2522d0d298500c66be047e2dddc68dc1acc414f4c3bf8160993"
   },
   "Live-session defaults absent from installed system": {
-    "artifact": "release/evidence/install/installed-check.json",
+    "status": "evidenced",
     "evidence": "tools/verify-installed-system.py --root / --json inside the installed system: ok=true, violations=[], autologin=null, autologinDropins=[]; /etc/live, /usr/lib/live/config/2000-lumina, /etc/sudoers.d/lumina*, /home/lumina, 55-lumina-live.conf, lumina-install.desktop and skel shortcut absent; /home/furqan/Desktop empty (no Install LuminaOS.desktop); live-boot/live-config/calamares-settings-debian removed.",
-    "iso_sha256": "ea06af8510fc5fa201bbf51b94c7eee022844f4c17b3b3ec7bc8f4231ef541fb",
-    "recorded": "2026-12-25T12:41:37Z",
-    "status": "evidenced"
+    "artifact": "release/evidence/install/installed-check.json",
+    "recorded": "2026-12-25T17:04:06Z",
+    "iso_sha256": "795b7ae8a3d0d2522d0d298500c66be047e2dddc68dc1acc414f4c3bf8160993"
   },
   "Offline installation verified": {
-    "artifact": "release/evidence/install/02-offline-proof.log",
+    "status": "evidenced",
     "evidence": "Install ran with the VM network adapter removed (VBoxManage modifyvm --nic1 none): live session had only lo (no IPv4, no route, nmcli disconnected); Calamares completed all 37/37 jobs offline and the installed system booted with no network during install.",
-    "iso_sha256": "ea06af8510fc5fa201bbf51b94c7eee022844f4c17b3b3ec7bc8f4231ef541fb",
-    "recorded": "2026-12-25T12:30:01Z",
-    "status": "evidenced"
+    "artifact": "release/evidence/install/02-offline-proof.log",
+    "recorded": "2026-12-25T16:40:42Z",
+    "iso_sha256": "795b7ae8a3d0d2522d0d298500c66be047e2dddc68dc1acc414f4c3bf8160993"
   },
   "Post-installation boot verified": {
+    "status": "evidenced",
+    "evidence": "As-installed GRUB config (GRUB_GFXMODE=1920x1080,1280x800,1024x768,auto + GRUB_GFXPAYLOAD_LINUX=keep, build.sh 900f37a) booted the installed system from disk with the ISO detached: Aurora greeter at 1024x768 (44 s after start, 17:01:15 UTC), login furqan/1312 reached the Lumina desktop at 17:02:37 UTC; grub.cfg includes resume=UUID=a614cfb3-60ef-4e7b-b509-0656786e2b4f resume_offset=4489216 from lumina-swap-setup and still boots.",
     "artifact": "release/evidence/install/13-installed-greeter.png",
-    "evidence": "As-installed GRUB config (GRUB_GFXMODE=1920x1080,1280x800,1024x768,auto + GRUB_GFXPAYLOAD_LINUX=keep, build.sh 900f37a) booted the installed system from disk with the ISO detached: Aurora greeter at 1024x768 (16 X11 events, 45 s after start), login furqan/1312 reached the Lumina desktop at 12:41:03 UTC; grub.cfg includes resume=UUID=... resume_offset=161792 from lumina-swap-setup and still boots.",
-    "iso_sha256": "ea06af8510fc5fa201bbf51b94c7eee022844f4c17b3b3ec7bc8f4231ef541fb",
-    "recorded": "2026-12-25T12:40:27Z",
-    "status": "evidenced"
+    "recorded": "2026-12-25T17:01:15Z",
+    "iso_sha256": "795b7ae8a3d0d2522d0d298500c66be047e2dddc68dc1acc414f4c3bf8160993"
   },
   "Previous release artifacts archived": {
     "artifact": "release/evidence/updates/archive-check.log",
