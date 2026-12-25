@@ -76,5 +76,11 @@ was re-run (`release/evidence/updates/e02-f05-after-policy-fix.json`):
 
 The ISO `ea06af85…41fb` does **not** contain this policy fix. On the unmodified
 ISO, E-02 and F-05 fail on the installed system (first run:
-`release/evidence/ux/ux-evidence.json`). The fix is in the source tree and needs
-an ISO rebuild before E-02/F-05 can be recorded as evidenced on a built ISO.
+`release/evidence/ux/ea06af85/ux-evidence.json`).
+
+**Resolved on ISO `795b7ae8…0993` (gitRevision `226bf53`, which includes the
+policy fix):** the full `tools/ux-evidence.py` run on the installed system from
+that ISO passed all seven checks — E-02 (check job done, 3 updates; install job
+done; `login.defs`, `passwd`, `libzstd1` upgraded; journal done), F-05 (Mines
+remove/install/remove/restore, all jobs done), F-02, F-08, F-09, F-10, F-11
+(`release/evidence/ux/795b7ae8/ux-evidence.json`).

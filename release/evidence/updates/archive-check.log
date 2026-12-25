@@ -1,10 +1,10 @@
 LuminaOS previous-release archive check (gate check E-06)
-recorded: 2026-12-25T12:12:00Z
+recorded: 2026-12-25T16:36:00Z
 host: DESKTOP-J2OFNCU (Windows, Git Bash)
 archive dir: E:\LuminaOS-Artifacts\archive
 current release ISO: E:\LuminaOS-Artifacts\LuminaOS-1.1-amd64.iso
-current release sha256: ea06af8510fc5fa201bbf51b94c7eee022844f4c17b3b3ec7bc8f4231ef541fb
-current release manifest: gitRevision 900f37a (GRUB_GFXMODE 1920x1080,1280x800,1024x768,auto + GRUB_GFXPAYLOAD_LINUX=keep)
+current release sha256: 795b7ae8a3d0d2522d0d298500c66be047e2dddc68dc1acc414f4c3bf8160993
+current release manifest: gitRevision 226bf53 (900f37a GRUB_GFXMODE fix + 226bf53 org.luminaos.pkg allow_gui policy fix)
 
 == Archive listing (E:\LuminaOS-Artifacts\archive) ==
 -rw-r--r-- 1 Muhammad Furqan Amin 197121 2653388800 Dec 25 08:19 LuminaOS-1.1-amd64-1fe92a0.iso
@@ -16,8 +16,18 @@ current release manifest: gitRevision 900f37a (GRUB_GFXMODE 1920x1080,1280x800,1
 -rw-r--r-- 1 Muhammad Furqan Amin 197121 2653388800 Dec 25 12:58 LuminaOS-1.1-amd64-42ed9f86.iso
 -rw-r--r-- 1 Muhammad Furqan Amin 197121     264471 Dec 25 12:56 LuminaOS-1.1-amd64-42ed9f86.iso.manifest.json
 -rw-r--r-- 1 Muhammad Furqan Amin 197121         89 Dec 25 12:56 LuminaOS-1.1-amd64-42ed9f86.iso.sha256
+-rw-r--r-- 1 Muhammad Furqan Amin 197121 2653388800 Dec 25 17:04 LuminaOS-1.1-amd64-ea06af85.iso
+-rw-r--r-- 1 Muhammad Furqan Amin 197121     276905 Dec 25 17:10 LuminaOS-1.1-amd64-ea06af85.iso.manifest.json
+-rw-r--r-- 1 Muhammad Furqan Amin 197121         89 Dec 25 17:02 LuminaOS-1.1-amd64-ea06af85.iso.sha256
 
-== Archived 42ed9f86 build (previous build of this release) ==
+== Archived ea06af85 build (previous build of this release) ==
+recorded (archive/LuminaOS-1.1-amd64-ea06af85.iso.sha256):
+  ea06af8510fc5fa201bbf51b94c7eee022844f4c17b3b3ec7bc8f4231ef541fb  LuminaOS-1.1-amd64.iso
+computed (sha256sum archive/LuminaOS-1.1-amd64-ea06af85.iso):
+  ea06af8510fc5fa201bbf51b94c7eee022844f4c17b3b3ec7bc8f4231ef541fb *archive/LuminaOS-1.1-amd64-ea06af85.iso
+RESULT: MATCH
+
+== Archived 42ed9f86 build ==
 recorded (archive/LuminaOS-1.1-amd64-42ed9f86.iso.sha256):
   42ed9f860e9baf42437d8aecf580f0a374fbbf0e47b69fa76964a9bc49aa8dbb  LuminaOS-1.1-amd64.iso
 computed (sha256sum archive/LuminaOS-1.1-amd64-42ed9f86.iso):
@@ -53,10 +63,10 @@ Archived 2025-11-20 build manifest (release/build-manifest.json inside the zip):
 
 == Current release artifacts in E:\LuminaOS-Artifacts ==
 LuminaOS-1.1-amd64.iso                  2653388800 bytes
-LuminaOS-1.1-amd64.iso.sha256           ea06af8510fc5fa201bbf51b94c7eee022844f4c17b3b3ec7bc8f4231ef541fb  LuminaOS-1.1-amd64.iso
-LuminaOS-1.1-amd64.iso.manifest.json    gitRevision 900f37a
+LuminaOS-1.1-amd64.iso.sha256           795b7ae8a3d0d2522d0d298500c66be047e2dddc68dc1acc414f4c3bf8160993  LuminaOS-1.1-amd64.iso
+LuminaOS-1.1-amd64.iso.manifest.json    gitRevision 226bf53
 computed (sha256sum LuminaOS-1.1-amd64.iso):
-  ea06af8510fc5fa201bbf51b94c7eee022844f4c17b3b3ec7bc8f4231ef541fb *LuminaOS-1.1-amd64.iso
+  795b7ae8a3d0d2522d0d298500c66be047e2dddc68dc1acc414f4c3bf8160993 *LuminaOS-1.1-amd64.iso
 RESULT: MATCH
 
 Conclusion: all previous release artifacts (the 2025-11-20 release ISO + sha256 + zip

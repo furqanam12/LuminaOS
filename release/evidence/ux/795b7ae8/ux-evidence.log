@@ -1,0 +1,17 @@
+12:07:03 ux-evidence start: user=furqan live=False display=:0 checks=['E-02', 'F-02', 'F-05', 'F-08', 'F-09', 'F-10', 'F-11']
+12:07:06 E-02 installed packages before: 2058
+12:07:12 polkit dialog answered with password
+12:07:30 E-02 check job=done updates=3 ['login.defs', 'passwd', 'libzstd1']
+12:07:51 E-02 install job=done changed=3 [{'package': 'libzstd1', 'before': '1.5.7+dfsg-1', 'after': '1.5.7+dfsg-1+deb13u1'}, {'package': 'login.defs', 'before': '1:4.17.4-2', 'after': '1:4.17.5-0+deb13u1'}, {'package': 'passwd', 'before': '1:4.17.4-2', 'after': '1:4.17.5-0+deb13u1'}]
+12:07:53 E-02 -> pass: Update Centre: check job=done (3 available); install job=done; 3 package(s) upgraded; history entries=3; journal state=done
+12:07:57 F-02 double-click Calculator.desktop at (58,292) idx=2
+12:08:01 F-02 -> pass: Desktop shortcut double-click launched: Calculator.desktop double-click=Calculator
+12:08:03 F-05 target mines (gnome-mines) before: install ok installed 1:48.1-2+b1
+12:08:15 F-05 pre-remove gnome-mines: job=done dpkg=not-installed
+12:08:26 F-05 install gnome-mines: job=done dpkg=install ok installed 1:48.1-2+b1
+12:08:34 F-05 remove gnome-mines: job=done dpkg=not-installed
+12:08:45 F-05 -> pass: Store install/remove of mines (gnome-mines): install job=done dpkg=install ok installed; remove job=done dpkg=not-installed; restore job=done dpkg=install ok installed; history entries=2
+12:09:22 F-08 -> pass: Keyboard navigation: Super opens Start overlay=ok; Escape closes overlay=ok; type + Down + Enter launches Calculator=ok; Tab moves focus in app=ok; Super+A Control Centre=ok; Super+E Files=ok; Super+I Settings=ok; Super+Tab Task view=ok; Alt+Tab switches active window=ok
+12:09:31 F-09 -> pass: Theme switch light->dark: settings theme=light/dark; screenshot mean gray light=0.4156 dark=0.199; native gtk-theme=Adwaita-dark xfwm4-theme=Lumina-Dark color-scheme='prefer-dark'
+12:09:45 F-10 -> pass: Small-screen layout at 1366x768: display=1366x768, desktop/Start/Settings screenshots captured
+12:10:35 F-11 -> pass: High-resolution display: 1920x1080 -> 1920x1080; mode 2560x1600 -> 2560x1600 ok=True; uiScale 150 -> settings=150 text-scaling-factor=1.5
