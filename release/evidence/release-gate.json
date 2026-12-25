@@ -2,7 +2,7 @@
  "ok": true,
  "format": "lumina-release-gate",
  "version": 1,
- "generated": "2026-12-25T22:47:25+0500",
+ "generated": "2026-12-26T00:19:57+0500",
  "total": 71,
  "evidenced": 57,
  "pending": 14,
@@ -68,7 +68,7 @@
  "evidence": {
   "dir": "release/evidence",
   "schema": "release/evidence/schema/lumina-evidence.schema.json",
-  "head": "a0f12efe6ff84918885753a465f33aa6de342897",
+  "head": "b6f492440aca754b98677dd1c34fa363eb1e751c",
   "freshnessChecked": true,
   "records": [
    {

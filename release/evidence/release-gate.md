@@ -2,7 +2,7 @@
 
 **Verdict:** NOT READY FOR STABLE (see pending/failed checks)
 
-**Generated:** 2026-12-25T22:47:25+0500  
+**Generated:** 2026-12-26T00:19:57+0500  
 **Gate evidence:** `release/evidence/gate-evidence.json` — 16 valid entries, 0 problem(s)  
 **Evidence records:** 1 valid, 0 problem(s)  
 **Runtime verification pending:** 43 check(s)  
