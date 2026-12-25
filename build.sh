@@ -193,7 +193,8 @@ cat > /etc/default/grub.d/lumina.cfg <<'G'
 GRUB_DISTRIBUTOR="LuminaOS"
 GRUB_TIMEOUT=1
 GRUB_CMDLINE_LINUX_DEFAULT="quiet splash loglevel=3"
-GRUB_GFXMODE=1920x1080,1280x800,auto
+GRUB_GFXMODE=1920x1080,1280x800,1024x768,auto
+GRUB_GFXPAYLOAD_LINUX=keep
 GRUB_THEME="/boot/grub/themes/lumina/theme.txt"
 G
 plymouth-set-default-theme lumina 2>/dev/null || ln -sf /usr/share/plymouth/themes/lumina/lumina.plymouth /etc/alternatives/default.plymouth

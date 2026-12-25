@@ -30,6 +30,11 @@ remove_path /etc/live
 remove_path /usr/lib/live/config/2000-lumina
 remove_path /usr/share/applications/lumina-install.desktop
 remove_path /etc/skel/Desktop/Install\ LuminaOS.desktop
+# Calamares copies /etc/skel into the new user's home before this cleanup runs
+for d in /home/*/Desktop/Install\ LuminaOS.desktop; do
+  [ -e "$d" ] || [ -L "$d" ] || continue
+  remove_path "$d"
+done
 remove_path /home/lumina
 
 # 2. Remove the temporary live demo account if it somehow exists in the target
