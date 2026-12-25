@@ -2,6 +2,15 @@
 
 LuminaOS 1.1 is an update to the 1.0 release. It keeps the same design language and system architecture while adding performance controls, a cleaner installer experience, first-run setup, accessibility options, productivity improvements and compatibility tooling.
 
+## Release status
+
+The final 1.1 ISO is built and validated in VirtualBox:
+
+- `E:\LuminaOS-Artifacts\LuminaOS-1.1-amd64.iso` — 2,653,388,800 bytes, SHA-256 `795b7ae8a3d0d2522d0d298500c66be047e2dddc68dc1acc414f4c3bf8160993`, manifest gitRevision `226bf531f3c5fbeed9d32e916b1178b696ef0e1c`, 2069 packages, built 2026-12-25T21:33:18+0500. The `.sha256` and `.manifest.json` files sit alongside it.
+- Validated on this ISO: BIOS and UEFI live desktop (`tools/validate-guest.py` 38/38, Calculator opens, 65 apps); offline Calamares installation (37/37 jobs in 14 min 29 s at 2048 MB guest RAM); post-install boot from disk to the greeter at 1024x768 and the desktop; installation media removal; `tools/verify-installed-system.py` reports `ok: true`; UX checks F-02, F-08, F-09, F-10, F-11 and E-02, F-05 pass on the installed system.
+- Fixes in this ISO compared with the earlier `42ed9f86` build: `GRUB_GFXMODE` includes 1024x768 with `GRUB_GFXPAYLOAD_LINUX=keep` (installed boot), `lumina-live-cleanup` removes `/home/*/Desktop/Install LuminaOS.desktop`, and the polkit `allow_gui` annotation for `lumina-pkg` makes Store install/remove and Update Centre work on installed systems.
+- Release gate: 71 checks — 57 evidenced, 14 pending, 0 failed (`NOT READY FOR STABLE`). The pending checks are runtime performance/reliability/endurance evidence still being measured on the installed VM (C-01, C-02, C-03, C-05, C-06, C-07, C-08, C-10, D-07, D-08, D-09, D-12) and the two checks that need real hardware: A-08 (physical installation) and C-11 (battery behavior). See `release/RELEASE_STATUS.md` and `KNOWN-ISSUES.md`.
+
 ## Highlights
 
 ### Performance
@@ -17,6 +26,7 @@ LuminaOS 1.1 is an update to the 1.0 release. It keeps the same design language 
 - Installed systems open a guided setup wizard once.
 - Installed GRUB safe-graphics recovery entry.
 - `.desktop` files in the Desktop folder display their real name and icon.
+- Installed boot uses `GRUB_GFXMODE` with 1024x768 and `GRUB_GFXPAYLOAD_LINUX=keep`; the live installer shortcut is removed from the installed desktop by `lumina-live-cleanup`.
 
 ### Accessibility
 - Interface scale from 80% to 150% for built-in application windows.
@@ -50,11 +60,10 @@ LuminaOS 1.1 is an update to the 1.0 release. It keeps the same design language 
 
 ## Known limitations
 
-- No ISO is included in this source-only package, and no ISO has been built or
-  booted from this tree yet.
-- Performance improvements are implemented; a quick LuminaBench subset has been
-  measured on real `/proc` (idle CPU, RAM, file create/list), while full profiles
-  and guest acceptance remain pending.
+- The release gate is still `NOT READY FOR STABLE`: 14 checks are pending. Twelve are runtime performance, reliability and endurance measurements in progress on the installed VM; A-08 (physical installation) and C-11 (battery behavior) require real hardware and have not been tested. No physical hardware or battery testing has been performed.
+- Runtime security validation (polkit prompts, light-locker crash/VT-switch, two concurrent sessions) is pending; the security checks are source-evidenced only.
+- No GPG-signed release artifact has been published yet; signing tooling is available (`LUMINA_GPG_KEY`).
+- Guest validation of LUKS, btrfs snapshots, Orca, Waydroid, CUPS printing, Bluetooth pairing, audio output switching, user creation, Wine and the daily-driver application launch flows on the final ISO is still pending.
 - Android support remains experimental and unavailable in the live session.
 - Windows application compatibility remains app-dependent.
 - Compositing is intentionally kept enabled; disabling it caused black areas in VirtualBox on 1.0.
@@ -70,10 +79,11 @@ Output:
 ```text
 LuminaOS-1.1-amd64.iso
 LuminaOS-1.1-amd64.iso.sha256
+LuminaOS-1.1-amd64.iso.manifest.json
 ```
 
 See `release/BUILD_AND_ACCEPTANCE.md` for the full workflow.
 
 ## Upgrade note
 
-This is not an in-place upgrade package. Build the ISO, boot it, and perform a clean installation or validate manually before replacing production media.
+This is not an in-place upgrade package. Boot the ISO and perform a clean installation or validate manually before replacing production media.

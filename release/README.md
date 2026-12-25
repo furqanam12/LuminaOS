@@ -8,15 +8,44 @@ This directory contains the release-readiness material for LuminaOS 1.1 “Auror
 | `RELEASE_CHECKLIST.md` | Go/no-go checklist, including guest-only acceptance items |
 | `QA_MATRIX.md` | Test-case matrix with current source/guest status |
 | `BUILD_AND_ACCEPTANCE.md` | Linux build, checksum, VM and in-guest validation commands |
-| `RELEASE_STATUS.md` | Current release status and environment blockers |
-| `ARTIFACT_MANIFEST.md` | Expected build artifacts and recorded source-package checksums |
+| `RELEASE_STATUS.md` | Current release status, final ISO facts and pending gates |
+| `ARTIFACT_MANIFEST.md` | Built and archived artifacts with checksums |
 | `SIGNOFF_TEMPLATE.md` | Final release approval record |
 | `EVIDENCE_SCHEMA.md` | Evidence record format, check IDs and how the release gate reads evidence |
 | `evidence/schema/lumina-evidence.schema.json` | JSON Schema for evidence records |
+| `evidence/gate-evidence.json` | Gate evidence keyed by requirement (ISO SHA-256 + artifact) |
 | `evidence/records/` | Validated evidence records consumed by `tools/release-gate.py` |
 
 ## Current status
 
-Source implementation and automated validation are complete (648 checks across 23 suites; 6 versioned `.deb` packages built on Debian 13). The ISO build and all guest acceptance items are still pending: no ISO has been built or booted from this tree yet. See `RELEASE_STATUS.md` for the current status and required next steps.
+The final 1.1 ISO is built and validated in VirtualBox:
+`E:\LuminaOS-Artifacts\LuminaOS-1.1-amd64.iso` — 2,653,388,800 bytes, SHA-256
+`795b7ae8a3d0d2522d0d298500c66be047e2dddc68dc1acc414f4c3bf8160993`, manifest
+gitRevision `226bf531f3c5fbeed9d32e916b1178b696ef0e1c`, 2069 packages, built
+2026-12-25T21:33:18+0500; `.sha256` and `.manifest.json` sit alongside it, and
+older builds are archived in `E:\LuminaOS-Artifacts\archive\`.
 
-The release gate (`tools/release-gate.py`) reads evidence records from `release/evidence/records/` (format documented in `EVIDENCE_SCHEMA.md`). Record evidence with `python3 tools/evidence.py record ...`, validate with `python3 tools/evidence.py validate`, then re-run the gate. Do not mark the release complete until `RELEASE_CHECKLIST.md` is finished and `SIGNOFF_TEMPLATE.md` is approved.
+Validated on this ISO: BIOS and UEFI live desktop (`tools/validate-guest.py`
+38/38, Calculator opens, 65 apps); offline Calamares installation (37/37 jobs
+in 14 min 29 s at 2048 MB guest RAM); post-install boot from disk to the
+greeter at 1024x768 and the desktop; installation media removal;
+`tools/verify-installed-system.py` reports `ok: true`; UX checks F-02, F-08,
+F-09, F-10, F-11 and E-02, F-05 pass on the installed system.
+
+Source implementation and automated validation are complete (653 checks across
+23 suites at `226bf53`; 6 versioned `.deb` packages built on Debian 13). The
+release gate reports 71 checks — **57 evidenced, 14 pending, 0 failed**
+(`NOT READY FOR STABLE`). Pending: A-08 (physical installation), C-01, C-02,
+C-03, C-05, C-06, C-07, C-08, C-10, C-11 (battery), D-07, D-08, D-09, D-12.
+A-08 and C-11 require real hardware; the other 12 are runtime
+performance/reliability/endurance checks whose measurement run on the installed
+VM is in progress. See `RELEASE_STATUS.md` for the current status and required
+next steps.
+
+The release gate (`tools/release-gate.py`) reads evidence from
+`release/evidence/gate-evidence.json` and evidence records from
+`release/evidence/records/` (format documented in `EVIDENCE_SCHEMA.md`). Record
+evidence with `python3 tools/evidence.py record ...`, validate with
+`python3 tools/evidence.py validate`, then re-run the gate. Do not mark the
+release complete until `RELEASE_CHECKLIST.md` is finished and
+`SIGNOFF_TEMPLATE.md` is approved.

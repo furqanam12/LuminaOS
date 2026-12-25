@@ -1,8 +1,35 @@
 # LuminaOS 1.1 release status
 
-**Status:** source complete; fresh ISO build and boot validation pending.
+**Status:** final ISO built and validated in VirtualBox; release gate **NOT READY FOR STABLE** (57 evidenced, 14 pending, 0 failed).
 
-**Updated:** 24 December 2026
+**Updated:** 25 December 2026
+
+## Final ISO
+
+| Field | Value |
+|---|---|
+| Path | `E:\LuminaOS-Artifacts\LuminaOS-1.1-amd64.iso` |
+| Size | 2,653,388,800 bytes |
+| SHA-256 | `795b7ae8a3d0d2522d0d298500c66be047e2dddc68dc1acc414f4c3bf8160993` |
+| Manifest gitRevision | `226bf531f3c5fbeed9d32e916b1178b696ef0e1c` |
+| Packages | 2069 |
+| Built | 2026-12-25T21:33:18+0500 |
+
+`LuminaOS-1.1-amd64.iso.sha256` and `LuminaOS-1.1-amd64.iso.manifest.json` sit alongside the ISO. Older builds are archived in `E:\LuminaOS-Artifacts\archive\`: the 2025-11-20 release and the earlier 1.1 builds `1fe92a0`, `42ed9f86` and `ea06af85`.
+
+Fixes in this ISO compared with the earlier `42ed9f86` build:
+
+- `GRUB_GFXMODE` includes 1024x768 and `GRUB_GFXPAYLOAD_LINUX=keep` is set, so the installed system boots from disk to the greeter at 1024x768.
+- `lumina-live-cleanup` removes `/home/*/Desktop/Install LuminaOS.desktop`, so the installer shortcut does not leak into the installed desktop.
+- polkit `allow_gui` annotation for `lumina-pkg`, so Store install/remove and Update Centre work on installed systems.
+
+## Validated on the final ISO (`795b7ae8`)
+
+- BIOS and UEFI live desktop: `tools/validate-guest.py` 38/38, Calculator opens, 65 apps.
+- Offline Calamares installation: 37/37 jobs in 14 min 29 s at 2048 MB guest RAM.
+- Post-install boot from disk to the greeter at 1024x768 and the desktop.
+- Installation media removal; `tools/verify-installed-system.py` reports `ok: true`.
+- UX checks F-02, F-08, F-09, F-10, F-11 and E-02, F-05 pass on the installed system.
 
 ## Completed
 
@@ -28,42 +55,45 @@
   known issues, Prism design system, motion system, graphics compatibility
   matrix, English and Urdu user guides, technical deliverables traceability,
   and the release evidence schema (`release/EVIDENCE_SCHEMA.md`).
-- Automated source validation: `bash tools/run-tests.sh` passes **648 checks**
-  across 23 suites on Windows; the last Debian 13 guest run
-  (`Linux luminaos-pc 6.12.117+deb13-amd64`) passed 389 checks and is due a
-  re-run on the new ISO.
-- Release gate (`tools/release-gate.py`): 71 checks — **41 evidenced, 30
-  pending, 0 failed** (`NOT READY FOR STABLE`); 59 checks are flagged
-  `runtimePending` until runtime evidence is recorded. Runtime checks are
-  resolved only from validated, fresh evidence records in
-  `release/evidence/records/` (schema: `release/evidence/schema/lumina-evidence.schema.json`,
-  guide: `release/EVIDENCE_SCHEMA.md`). No evidence records exist yet.
-- Evidence logs and JSON are in `release/evidence/`.
+- Automated source validation: `bash tools/run-tests.sh` passes **653 checks**
+  across 23 suites on Windows (at `226bf53`). The last full Debian 13 guest run
+  (`Linux luminaos-pc 6.12.117+deb13-amd64`) passed 389 checks and predates the
+  final fix rounds; a re-run on the installed 1.1 system is still pending.
+- Release gate (`tools/release-gate.py`): 71 checks — **57 evidenced, 14
+  pending, 0 failed** (`NOT READY FOR STABLE`); 43 checks are flagged
+  `runtimePending`. Runtime checks are resolved from validated evidence in
+  `release/evidence/gate-evidence.json` (16 valid entries) and
+  `release/evidence/records/` (1 valid record); schema and guide in
+  `release/EVIDENCE_SCHEMA.md` and `release/evidence/README.md`.
+- Evidence logs, screenshots and JSON are in `release/evidence/`.
 
-## Not completed
+## Pending (not completed)
 
-- No ISO was built from this tree yet.
-- No virtual machine was booted with a new ISO; the older installed VM was
-  booted over SSH only for installed-system checks.
-- No live-session, installer, installed-boot or feature acceptance test has
-  been run on a newly built ISO.
-- Runtime security validation (polkit prompts, light-locker crash/VT-switch,
-  two concurrent sessions) is pending.
-- Physical hardware validation is pending; the hardware certification database
-  has no verified records yet.
-- Full LuminaBench profiles and 2 h/8 h/24 h/72 h endurance runs are pending.
-- No GPG-signed release artifact has been published.
+- **Runtime performance, reliability and endurance evidence** — 12 checks:
+  C-01, C-02, C-03, C-05, C-06, C-07, C-08, C-10, D-07, D-08, D-09, D-12. The
+  measurement run on the installed VM is in progress; none of these are
+  recorded yet.
+- **Physical hardware** — A-08 (physical installation) and C-11 (battery
+  behavior) require real hardware and remain pending. Physical hardware
+  validation is pending; the hardware certification database has no verified
+  records yet.
+- **Runtime security validation** — polkit prompts, light-locker crash/VT-switch
+  and two concurrent sessions (the B checks are source-evidenced; runtime
+  verification is pending).
+- **GPG-signed release artifact** — signing/verification tooling exists, but no
+  signed ISO has been published.
+- **Debian guest test re-run** — the last full `tools/run-tests.sh` run on
+  Debian 13 was 389 checks before the final fix rounds.
 
 ## Required next action
 
-Build a fresh ISO on Debian/Ubuntu (`sudo bash build.sh` or
-`./tools/build-release.sh`), boot it (BIOS + UEFI), run
-`tools/validate-guest.py` inside the live session, install, reboot, and run
-`tools/verify-installed-system.py --root /` on the newly installed system.
-Record each run with `python3 tools/evidence.py record ...` (see
-`release/EVIDENCE_SCHEMA.md`), validate with `python3 tools/evidence.py validate`,
-then complete `release/RELEASE_CHECKLIST.md` and re-run
-`python3 tools/release-gate.py`.
+Record the remaining runtime evidence from the perf/reliability/endurance run
+(`python3 tools/evidence.py record ...` or `release/evidence/gate-evidence.json`,
+see `release/EVIDENCE_SCHEMA.md`), validate with
+`python3 tools/evidence.py validate`, then re-run
+`python3 tools/release-gate.py --json release/evidence/release-gate.json --markdown release/evidence/release-gate.md`.
+A-08 and C-11 need physical hardware; GPG-sign the ISO before publication;
+complete `release/RELEASE_CHECKLIST.md` and `release/SIGNOFF_TEMPLATE.md`.
 
 A non-destructive WSL2-on-E: workflow is available under `release/wsl2/` if a
 Linux build host is needed.

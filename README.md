@@ -168,21 +168,35 @@ asking them to install basics first:
   X11 + GTK3 + WebKitGTK 4.1; a full GTK4 rewrite is a separate project)
 - Guest validation of the LUKS, btrfs snapshot, Orca, Waydroid, CUPS printing,
   Bluetooth pairing, audio output switching, user creation, Wine and the
-  daily-driver application launch flows on a built ISO (no ISO has been rebuilt
-  from this tree yet, and the new ISO has not been booted; the older installed
-  VM was booted over SSH for installed-system checks)
+  daily-driver application launch flows on the final ISO (the final ISO
+  `795b7ae8` was validated for BIOS/UEFI live desktop, offline Calamares
+  installation, post-install boot, media removal, installed-system checks and
+  the UX/update checks listed below; the flows in this bullet were not
+  exercised yet)
 
-## Current status (24 December 2026)
+## Current status (25 December 2026)
 
 ```
 Implementation:               In progress (all 7 implementation stages complete in source)
-Automated source tests:       Passed — 648 checks on Windows (last Debian 13 guest run: 389; re-run pending)
+Automated source tests:       Passed — 653 checks across 23 suites on Windows (at 226bf53;
+                              last Debian 13 guest run: 389, pre-fix-round; re-run pending)
 Linux runtime verification:   Partial — 6 .deb packages built, systemd units verified,
-                              /proc benchmarks + installed-system check run; no ISO rebuilt yet
-VM validation:                Partial — older installed VM booted over SSH; new ISO not built/booted
-Physical hardware validation: Pending
-Release approval:             Pending (71-check gate: 41 evidenced, 30 pending, 0 failed; 59 runtimePending)
+                              /proc benchmarks + installed-system check run; final ISO
+                              795b7ae8 built and validated in VirtualBox
+VM validation:                BIOS + UEFI live desktop (validate-guest.py 38/38, Calculator
+                              opens, 65 apps); offline Calamares install 37/37 jobs in
+                              14m29s at 2048 MB; post-install boot from disk to the greeter
+                              at 1024x768 and desktop; media removal; verify-installed-system.py
+                              ok; UX checks F-02, F-08, F-09, F-10, F-11 and E-02, F-05 pass
+Physical hardware validation: Pending (A-08 physical installation, C-11 battery)
+Release approval:             Pending (71-check gate: 57 evidenced, 14 pending, 0 failed; 43 runtimePending)
 ```
+
+Final ISO: `E:\LuminaOS-Artifacts\LuminaOS-1.1-amd64.iso` — 2,653,388,800 bytes,
+SHA-256 `795b7ae8a3d0d2522d0d298500c66be047e2dddc68dc1acc414f4c3bf8160993`,
+manifest gitRevision `226bf531f3c5fbeed9d32e916b1178b696ef0e1c`, 2069 packages,
+built 2026-12-25T21:33:18+0500. `.sha256` and `.manifest.json` sit alongside it;
+older builds are archived in `E:\LuminaOS-Artifacts\archive\`.
 
 See `KNOWN-ISSUES.md` for honest disclosure of every open gate.
 

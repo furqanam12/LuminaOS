@@ -1,19 +1,48 @@
 # LuminaOS 1.1 "Aurora" — Engineering Status Report
 
-**Updated:** 24 December 2026
-**Scope:** canonical source tree `Source/LuminaOS-1.1-tree`, verified on Windows
-and on a Debian 13 VirtualBox guest (Linux 6.12.117+deb13-amd64).
+**Updated:** 25 December 2026
+**Scope:** canonical source tree `Source/LuminaOS-1.1-tree` and final ISO `795b7ae8`
+(gitRevision `226bf53`), verified on Windows and on Debian 13 VirtualBox guests
+(Linux 6.12.117+deb13-amd64 / 6.12.122+deb13-amd64).
+
+## Final ISO
+
+| Field | Value |
+|---|---|
+| Path | `E:\LuminaOS-Artifacts\LuminaOS-1.1-amd64.iso` |
+| Size | 2,653,388,800 bytes |
+| SHA-256 | `795b7ae8a3d0d2522d0d298500c66be047e2dddc68dc1acc414f4c3bf8160993` |
+| Manifest gitRevision | `226bf531f3c5fbeed9d32e916b1178b696ef0e1c` |
+| Packages | 2069 |
+| Built | 2026-12-25T21:33:18+0500 |
+
+`LuminaOS-1.1-amd64.iso.sha256` and `LuminaOS-1.1-amd64.iso.manifest.json` sit
+alongside the ISO. Older builds are archived in `E:\LuminaOS-Artifacts\archive\`
+(the 2025-11-20 release and the earlier 1.1 builds `1fe92a0`, `42ed9f86`,
+`ea06af85`).
+
+Fixes in this ISO compared with the earlier `42ed9f86` build: `GRUB_GFXMODE`
+includes 1024x768 with `GRUB_GFXPAYLOAD_LINUX=keep` (installed boot),
+`lumina-live-cleanup` removes `/home/*/Desktop/Install LuminaOS.desktop`, and
+the polkit `allow_gui` annotation for `lumina-pkg` makes Store install/remove
+and Update Centre work on installed systems.
 
 ## Status (precise format — Assessment §20.2)
 
 ```
 Implementation:               In progress (all 7 implementation stages complete in source)
-Automated source tests:       Passed — 648 checks on Windows (last Debian 13 guest run: 389; re-run pending)
+Automated source tests:       Passed — 653 checks across 23 suites on Windows (at 226bf53;
+                              last Debian 13 guest run: 389, pre-fix-round; re-run pending)
 Linux runtime verification:   Partial — 6 .deb packages built, systemd units verified,
-                              /proc benchmarks + installed-system check run; no ISO rebuilt yet
-VM validation:                Partial — older installed VM booted over SSH; new ISO not built/booted
-Physical hardware validation: Pending
-Release approval:             Pending (71-check gate: 41 evidenced, 30 pending, 0 failed)
+                              /proc benchmarks + installed-system check run; final ISO
+                              795b7ae8 built and validated in VirtualBox
+VM validation:                BIOS + UEFI live desktop (validate-guest.py 38/38, Calculator
+                              opens, 65 apps); offline Calamares install 37/37 jobs in
+                              14m29s at 2048 MB; post-install boot from disk to the greeter
+                              at 1024x768 and desktop; media removal; verify-installed-system.py
+                              ok; UX checks F-02, F-08, F-09, F-10, F-11 and E-02, F-05 pass
+Physical hardware validation: Pending (A-08 physical installation, C-11 battery)
+Release approval:             Pending (71-check gate: 57 evidenced, 14 pending, 0 failed; 43 runtimePending)
 ```
 
 > **Correction (23 Dec 2026):** an earlier auto-generated report claimed "100%
@@ -28,8 +57,8 @@ Release approval:             Pending (71-check gate: 41 evidenced, 30 pending, 
 > **Independent audit (LUMI-4, 24 Dec 2026):** a read-only audit against the
 > Master Plan and Technical Assessment found 10 P1 and ~20 P2 issues. All code
 > items were fixed in commits `800a086` and `1adde57`; documentation items were
-> fixed in the follow-up documentation commit. The suite now reports 648 checks
-> across 17 suites.
+> fixed in the follow-up documentation commit. The suite now reports 653 checks
+> across 23 suites.
 
 ## Summary of what was fixed and built
 
@@ -45,20 +74,29 @@ Release approval:             Pending (71-check gate: 41 evidenced, 30 pending, 
 | Desktop & UX | Prism tokens + `L.ui` components; Spaces; local deterministic Lens (AST-safe calculator); Data Saver; accessibility backends; 2374-key English/Urdu catalogue + RTL/Nastaliq + `Name[ur]` desktop entries (data-i18n wired across all 26 pages; backend strings localized); Store verification records; Compatibility Centre; 18-field hardware certification DB |
 | Documentation | 11 ADRs, 10 security policies, Ownership/CODEOWNERS, Roadmap, Known Issues, Prism design system, Motion system, Graphics compatibility matrix, English + Urdu user guides, 15-deliverable traceability report |
 
-## Evidence (24 December 2026)
+## Evidence (25 December 2026)
 
 ```
-tools/run-tests.sh (Windows host)         648 checks passed across 23 suites
-tools/run-tests.sh (Debian 13 guest, last run) 389 checks (pre-fix-round; re-run on the new ISO pending)
-tools/test-security.py                    68 OK   tools/test-security-policy.py  24 OK
+Final ISO                                  E:\LuminaOS-Artifacts\LuminaOS-1.1-amd64.iso
+                                           2,653,388,800 bytes, sha256 795b7ae8…0993,
+                                           gitRevision 226bf53, 2069 packages,
+                                           built 2026-12-25T21:33:18+0500
+Live desktop (BIOS + UEFI, ISO 795b7ae8)   validate-guest.py 38/38; Calculator opens; 65 apps
+Offline Calamares install (ISO 795b7ae8)   37/37 jobs in 14 min 29 s at 2048 MB guest RAM
+Post-install boot (ISO 795b7ae8)           greeter at 1024x768, then desktop; media removed
+Installed-system check                     verify-installed-system.py ok: true
+Installed-system UX/update checks          F-02, F-08, F-09, F-10, F-11, E-02, F-05 pass
+tools/run-tests.sh (Windows host)          653 checks passed across 23 suites (at 226bf53)
+tools/run-tests.sh (Debian 13 guest, last run) 389 checks (pre-fix-round; re-run pending)
+tools/test-security.py                    68 OK   tools/test-security-policy.py  27 OK
 tools/test-features.py                    48 OK   tools/test-platform.py         52 OK
 tools/test-systemd-units.py                7 OK   tools/test-swap-setup.py       10 OK
 tools/test-stage2.py                      17 OK   tools/test-stage3.py           12 OK
 tools/test-stage4.py                      10 OK   tools/test-stage5.py           12 OK
-tools/test-stage6.py                      39 OK   tools/test-pyramid.py          17 OK
+tools/test-stage6.py                      39 OK   tools/test-pyramid.py          24 OK
 tools/test-ai.py                          23 OK   tools/test-installer.py         9 OK
 tools/test-release.py                      8 OK   tools/test-motion.py           23 OK
-tools/test-performance.py                136 OK   tools/test-performance.js     30 OK
+tools/test-performance.py                138 OK   tools/test-performance.js     30 OK
 tools/test-apps.py                        10 OK   tools/test-hardware.py         21 OK
 tools/a11y-audit.py                       15 OK   tools/test-stability.py        31 OK
 tools/test-i18n.py                        19 OK
@@ -66,27 +104,39 @@ packaging/build-packages.sh (Debian 13)   6 .deb packages built (dpkg-deb 1.22.2
 systemd-analyze verify                    3 units clean
 tools/luminabench.py --quick (real /proc) Idle CPU median 3.8%, p95 7.6%, RAM 39.2%
 tools/endurance.py --duration 3           inconclusive smoke (4 real /proc samples)
-tools/release-gate.py                     71 checks: 41 evidenced, 30 pending, 0 failed (59 runtimePending)
+tools/release-gate.py                     71 checks: 57 evidenced, 14 pending, 0 failed (43 runtimePending)
 ```
 
-Logs and JSON evidence: `release/evidence/`. Evidence records: `release/evidence/records/` (schema: `release/EVIDENCE_SCHEMA.md`).
-Full traceability: `docs/TECHNICAL-DELIVERABLES.md`.
+Logs and JSON evidence: `release/evidence/`. Gate evidence:
+`release/evidence/gate-evidence.json` (16 valid entries) and
+`release/evidence/records/` (1 valid record); schema:
+`release/EVIDENCE_SCHEMA.md`. Full traceability:
+`docs/TECHNICAL-DELIVERABLES.md`.
 
 ## Still open (must not be described as done)
 
-- Build a fresh ISO (`sudo bash build.sh` on Debian/Ubuntu) and verify BIOS/UEFI
-  boot, live desktop, installation and reboot; run `tools/validate-guest.py` and
-  `tools/verify-installed-system.py --root /` on the **newly** installed system
-  (the older installed VM still has 4 live-session leftovers).
+- Runtime performance, reliability and endurance evidence — 12 gate checks are
+  pending: C-01, C-02, C-03, C-05, C-06, C-07, C-08, C-10, D-07, D-08, D-09,
+  D-12. The measurement run on the installed VM is in progress; none of these
+  are recorded yet.
+- Physical hardware validation — A-08 (physical installation) and C-11
+  (battery behavior) require real hardware and remain pending; Wi-Fi,
+  Bluetooth, suspend/resume, battery/AC events, backlight keys and printers
+  have not been exercised on real laptops, and the hardware certification
+  database has no verified records yet. No physical hardware or battery testing
+  has been performed.
 - Runtime security validation (polkit prompts, light-locker crash/VT-switch,
-  two concurrent sessions).
-- Physical hardware, battery, Wi-Fi/Bluetooth, suspend/resume and printer
-  validation; populate the hardware certification database.
-- Full LuminaBench profiles and 2 h/8 h/24 h/72 h endurance runs on a declared
-  reference machine.
+  two concurrent sessions); the B checks are source-evidenced only.
+- Guest validation of LUKS, btrfs snapshots, Orca, Waydroid, CUPS printing,
+  Bluetooth pairing, audio output switching, user creation, Wine and the
+  daily-driver application launch flows on the final ISO.
+- Debian guest re-run of `tools/run-tests.sh` on the installed 1.1 system (the
+  last full guest run was 389 checks before the final fix rounds).
 - GPG-sign a release artifact and publish verification instructions.
 
-**Verdict:** NOT READY FOR STABLE — a measurable engineering candidate with a
-complete source implementation and passing local + Linux integration checks;
-release approval requires the remaining runtime, installation and hardware
-evidence listed above.
+**Verdict:** NOT READY FOR STABLE — the final ISO `795b7ae8` (gitRevision
+`226bf53`) is built and validated in VirtualBox for BIOS/UEFI live desktop,
+offline installation, post-install boot, media removal, installed-system
+checks and the UX/update checks listed above; release approval requires the
+remaining runtime performance/reliability/endurance evidence, physical hardware
+validation (A-08, C-11), runtime security validation and GPG signing.

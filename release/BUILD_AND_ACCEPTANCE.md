@@ -23,7 +23,18 @@ cd "E:\LuminaOS\Source\LuminaOS-1.1-tree"
 - Internet access for `debootstrap` and package installation.
 - VirtualBox 7.x or QEMU for guest validation.
 
-The Windows host used to prepare this release kit had only about **7 GiB free** on `C:` and no detected `VBoxManage`, so no ISO was built there.
+The Windows host used to prepare this release kit had only about **7 GiB free** on `C:` and no detected `VBoxManage`, so the ISO was built on a Debian 13 VirtualBox guest instead.
+
+## Current release artifact
+
+The final 1.1 ISO is built and validated:
+
+- `E:\LuminaOS-Artifacts\LuminaOS-1.1-amd64.iso` — 2,653,388,800 bytes, SHA-256 `795b7ae8a3d0d2522d0d298500c66be047e2dddc68dc1acc414f4c3bf8160993`, manifest gitRevision `226bf531f3c5fbeed9d32e916b1178b696ef0e1c`, 2069 packages, built 2026-12-25T21:33:18+0500.
+- `LuminaOS-1.1-amd64.iso.sha256` and `LuminaOS-1.1-amd64.iso.manifest.json` sit alongside the ISO; `sha256sum -c` passes.
+- Older builds are archived in `E:\LuminaOS-Artifacts\archive\` (the 2025-11-20 release and the earlier 1.1 builds `1fe92a0`, `42ed9f86`, `ea06af85`).
+- Validated on this ISO: BIOS and UEFI live desktop (`tools/validate-guest.py` 38/38, Calculator opens, 65 apps); offline Calamares installation (37/37 jobs in 14 min 29 s at 2048 MB guest RAM); post-install boot from disk to the greeter at 1024x768 and the desktop; installation media removal; `tools/verify-installed-system.py` reports `ok: true`; UX checks F-02, F-08, F-09, F-10, F-11 and E-02, F-05 pass on the installed system.
+- Fixes in this ISO compared with the earlier `42ed9f86` build: `GRUB_GFXMODE` includes 1024x768 with `GRUB_GFXPAYLOAD_LINUX=keep` (installed boot), `lumina-live-cleanup` removes `/home/*/Desktop/Install LuminaOS.desktop`, and the polkit `allow_gui` annotation for `lumina-pkg` makes Store install/remove and Update Centre work on installed systems.
+- Release gate: 71 checks — 57 evidenced, 14 pending, 0 failed (`NOT READY FOR STABLE`). Pending: A-08 (physical installation), C-01, C-02, C-03, C-05, C-06, C-07, C-08, C-10, C-11 (battery), D-07, D-08, D-09, D-12.
 
 ## Clean build
 
@@ -59,6 +70,7 @@ repository secrets; the tag build imports the key and publishes the `.asc`.
 
 - `LuminaOS-1.1-amd64.iso`
 - `LuminaOS-1.1-amd64.iso.sha256`
+- `LuminaOS-1.1-amd64.iso.manifest.json`
 - `LuminaOS-1.1-amd64.iso.asc` (when `LUMINA_GPG_KEY` is set)
 
 Verify manually:
@@ -97,13 +109,21 @@ Recommended VM profile:
 
 ## Guest validation
 
-Inside the installed guest:
+Inside the live guest:
 
 ```bash
 python3 tools/validate-guest.py
 ```
 
-The script is read-only, checks the local API and expected system files, prints JSON, and exits non-zero if any required check fails. It supports `--json` for machine-readable output only.
+The script is read-only, checks the local API and expected system files, prints JSON, and exits non-zero if any required check fails. It supports `--json` for machine-readable output only. On the final ISO `795b7ae8` it passes 38/38 in both BIOS and UEFI live sessions (`release/evidence/boot/validate-guest-live.json`).
+
+Inside the installed system:
+
+```bash
+python3 tools/verify-installed-system.py --root /
+```
+
+On the installed system from ISO `795b7ae8` it reports `{"ok": true, "violations": [], "autologin": null, "autologinDropins": []}` (`release/evidence/install/installed-check.json`).
 
 For performance comparison:
 
@@ -117,9 +137,14 @@ Record both JSON outputs in the release record. Do not publish a performance per
 
 ## Evidence records
 
-The release gate resolves runtime checks only from validated evidence records in
-`release/evidence/records/` (format: `release/EVIDENCE_SCHEMA.md`). After each
-validation step, record what was actually exercised:
+The release gate resolves runtime checks from validated evidence in
+`release/evidence/gate-evidence.json` (keyed by the exact requirement string,
+with the ISO SHA-256 and a real artifact) and from validated evidence records in
+`release/evidence/records/` (format: `release/EVIDENCE_SCHEMA.md` and
+`release/evidence/README.md`). The gate currently reads 16 valid gate-evidence
+entries and 1 valid evidence record: 71 checks — 57 evidenced, 14 pending,
+0 failed (`NOT READY FOR STABLE`). After each validation step, record what was
+actually exercised:
 
 ```bash
 # Build: revision, ISO hash and size are filled in automatically

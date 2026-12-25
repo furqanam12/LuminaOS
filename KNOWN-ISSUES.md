@@ -1,26 +1,44 @@
 # Known Issues and Limitations (honest disclosure)
 
-**Updated:** 24 December 2026. Every unchecked release gate is disclosed here,
+**Updated:** 25 December 2026. Every unchecked release gate is disclosed here,
 never hidden behind a "stable" label (Master Plan section 53, Assessment section 24).
 
 ## Release status
 LuminaOS 1.1 is **not a stable release**. The canonical source tree passes
-`tools/run-tests.sh` (648 local checks across 23 suites), but no ISO has been rebuilt or booted
-from this tree in this pass.
+`tools/run-tests.sh` (653 local checks across 23 suites at `226bf53`), and the
+final ISO `795b7ae8` (gitRevision `226bf53`, 2,653,388,800 bytes, 2069
+packages, built 2026-12-25T21:33:18+0500) was built and validated in
+VirtualBox: BIOS and UEFI live desktop (`tools/validate-guest.py` 38/38,
+Calculator opens, 65 apps), offline Calamares install (37/37 jobs in 14 min
+29 s at 2048 MB guest RAM), post-install boot from disk to the greeter at
+1024x768 and the desktop, media removal, `tools/verify-installed-system.py`
+`ok: true`, and UX checks F-02, F-08, F-09, F-10, F-11 and E-02, F-05 on the
+installed system. The release gate reports 71 checks — **57 evidenced, 14
+pending, 0 failed** (`NOT READY FOR STABLE`).
 
 ## P0 / release-blocking work still pending
-- **ISO rebuild and boot validation** — `sudo bash build.sh` on Debian/Ubuntu,
-  then BIOS + UEFI boot, live session, installed system and
-  `tools/validate-guest.py`.
-- **Runtime security validation** — polkit `manage-units` removal, LightDM
-  lock, live/install cleanup, and API token/session isolation on a real booted
-  image.
-- **Linux runtime integration on the new ISO** — re-run `tools/run-tests.sh`,
-  `packaging/build-packages.sh`, `systemd-analyze verify` and
-  `tools/verify-installed-system.py --root /` on the newly built and installed
-  image (the Debian 13 guest run covered the current source tree).
-- **Physical hardware validation** — Wi-Fi/Bluetooth/suspend/resume/battery/
-  printers on real laptops; hardware certification DB has no verified records yet.
+- **Runtime performance, reliability and endurance evidence** — 12 gate checks
+  are pending: C-01, C-02, C-03, C-05, C-06, C-07, C-08, C-10, D-07, D-08,
+  D-09, D-12. The measurement run on the installed VM is in progress; none of
+  these are recorded yet.
+- **Physical hardware validation** — A-08 (physical installation) and C-11
+  (battery behavior) require real hardware and remain pending. Wi-Fi,
+  Bluetooth, suspend/resume, battery/AC events, backlight keys and printers
+  have not been exercised on real laptops; the hardware certification DB has
+  no verified records yet. No physical hardware or battery testing has been
+  performed.
+- **Runtime security validation** — polkit prompts, light-locker crash/VT-switch,
+  live/install cleanup, and API token/session isolation on the booted image
+  (the B checks are source-evidenced; runtime verification is pending).
+- **GPG-signed release artifact** — signing/verification tooling exists, but no
+  signed ISO has been published.
+- **Debian guest test re-run** — the last full `tools/run-tests.sh` run on
+  Debian 13 was 389 checks before the final fix rounds; re-run it on the
+  installed 1.1 system.
+- **Guest validation of remaining features on the final ISO** — LUKS, btrfs
+  snapshots, Orca, Waydroid, CUPS printing, Bluetooth pairing, audio output
+  switching, user creation, Wine and the daily-driver application launch flows
+  were not exercised in the final ISO validation.
 
 ## Known architectural limitations
 - Native X11/GTK applications are not sandboxed; per-app camera/mic permissions
@@ -39,7 +57,8 @@ from this tree in this pass.
 - Reproducible binary builds are not yet verified; manifests record source
   revision, build time and SBOM for comparison.
 - Endurance milestones (2/8/24/72 h) and LuminaBench full profiles require a
-  booted reference machine and are reported Pending until measured.
+  booted reference machine and are reported Pending until measured; the
+  measurement run on the installed VM is in progress.
 - **API token bootstrap is not a local-process boundary.** `GET /api/auth/token`
   is gated only by browser same-origin headers (`Sec-Fetch-Site: same-origin` or
   a matching `Referer`), which stops cross-site pages and DNS rebinding, and the
@@ -88,19 +107,23 @@ from this tree in this pass.
   the old Nov-20 VM image predates it.
 
 ## Release gate and evidence tooling
-- `tools/release-gate.py` now labels every check with an `evidenceLevel`
+- `tools/release-gate.py` labels every check with an `evidenceLevel`
   (`source`, `runtime`, `source+runtime`, `none`) and a `runtimePending` flag, so
   source-verified checks are no longer presented as runtime passes. Runtime
-  checks are resolved only from validated, fresh evidence records in
+  checks are resolved from validated evidence in
+  `release/evidence/gate-evidence.json` (keyed by requirement, with the ISO
+  SHA-256 and a real artifact) and from validated, fresh evidence records in
   `release/evidence/records/` (schema: `release/EVIDENCE_SCHEMA.md`); a `fail`
   overrides a `pass`, and stale or invalid records are rejected and listed.
 - `tools/evidence.py validate` checks every record; `tools/evidence.py record`
   writes a schema-valid record with the current revision, host facts and
-  artifact hash. No evidence records exist yet, so the gate remains `NOT READY
-  FOR STABLE` (41 evidenced, 30 pending, 0 failed, 59 runtimePending).
-- The package check note now records that 6 `.deb` packages were built on
-  Debian 13 (`release/evidence/package-sha256.txt`); runtime install evidence is
-  still pending.
+  artifact hash. The gate currently reads 16 valid gate-evidence entries and 1
+  valid evidence record, and remains `NOT READY FOR STABLE` (57 evidenced, 14
+  pending, 0 failed, 43 runtimePending). The 14 pending checks are C-01, C-02,
+  C-03, C-05, C-06, C-07, C-08, C-10, C-11, D-07, D-08, D-09, D-12 and A-08.
+- The package check note records that 6 `.deb` packages were built on Debian 13
+  (`release/evidence/package-sha256.txt`); runtime install evidence is still
+  pending.
 
 ## Verification approach
 Run `python3 tools/release-gate.py` to see the full 71-check status with check

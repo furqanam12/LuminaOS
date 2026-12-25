@@ -1,5 +1,38 @@
 # Changelog
 
+## 1.1 "Aurora" — final ISO build and validation (25 December 2026)
+
+- **Final ISO built.** `E:\LuminaOS-Artifacts\LuminaOS-1.1-amd64.iso` —
+  2,653,388,800 bytes, SHA-256
+  `795b7ae8a3d0d2522d0d298500c66be047e2dddc68dc1acc414f4c3bf8160993`,
+  manifest gitRevision `226bf531f3c5fbeed9d32e916b1178b696ef0e1c`, 2069
+  packages, built 2026-12-25T21:33:18+0500. `.sha256` and `.manifest.json` sit
+  alongside it; older builds (`2025-11-20`, `1fe92a0`, `42ed9f86`, `ea06af85`)
+  are archived in `E:\LuminaOS-Artifacts\archive\`.
+- **Installed-boot fix.** `GRUB_GFXMODE` now includes 1024x768 and
+  `GRUB_GFXPAYLOAD_LINUX=keep` is set, so the installed system boots from disk
+  to the greeter at 1024x768 instead of falling back to 640x480.
+- **Installer shortcut cleanup.** `lumina-live-cleanup` removes
+  `/home/*/Desktop/Install LuminaOS.desktop`, so the live installer shortcut no
+  longer leaks into the installed desktop.
+- **Store and Update Centre on installed systems.** The polkit
+  `org.luminaos.pkg` action carries the `allow_gui` annotation, so Store
+  install/remove and Update Centre authenticate correctly on installed systems.
+- **Validated on the final ISO:** BIOS and UEFI live desktop
+  (`tools/validate-guest.py` 38/38, Calculator opens, 65 apps); offline
+  Calamares installation (37/37 jobs in 14 min 29 s at 2048 MB guest RAM);
+  post-install boot from disk to the greeter at 1024x768 and the desktop;
+  installation media removal; `tools/verify-installed-system.py` reports
+  `ok: true`; UX checks F-02, F-08, F-09, F-10, F-11 and E-02, F-05 pass on
+  the installed system.
+- **Tests and gate at `226bf53`:** `bash tools/run-tests.sh` passes 653 checks
+  across 23 suites. `tools/release-gate.py` reports 71 checks — 57 evidenced,
+  14 pending, 0 failed (`NOT READY FOR STABLE`); pending are C-01, C-02, C-03,
+  C-05, C-06, C-07, C-08, C-10, C-11, D-07, D-08, D-09, D-12 and A-08. The
+  runtime performance/reliability/endurance run on the installed VM is in
+  progress; C-11 (battery) and A-08 (physical installation) need real hardware
+  and stay pending.
+
 ## 1.1 daily-driver work suite (this tree, unreleased)
 
 - **Aurora lock screen (custom LightDM greeter).** The sign-in screen is now
