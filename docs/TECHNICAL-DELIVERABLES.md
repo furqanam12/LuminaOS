@@ -24,7 +24,7 @@
 | Real `/proc` LuminaBench (quick, 1.1 Balanced) | Idle CPU median **3.8%**, p95 **7.6%**, idle disk write **0.0 B/s**; RAM 39.2% of 4 GiB; FileBench 200 files create 24.5 ms, list 0.13 ms; other 10 families honestly `Pending` |
 | Endurance smoke (3 s, real `/proc`) | 4 samples, verdict `inconclusive` (2 h/8 h/24 h/72 h milestones pending) |
 | Installed-system check on the **older** installed VM | Detected 4 real live-only leftovers (`etc/sudoers.d/lumina`, `etc/live`, `usr/lib/live/config/2000-lumina`, autologin in `50-lumina.conf` + `60-lumina-autologin.conf`) — confirms the older installed image needs the new ISO build |
-| Release gate (`tools/release-gate.py`) | 71 checks: **41 evidenced, 30 pending, 0 failed** (59 `runtimePending`) — `NOT READY FOR STABLE`; runtime checks resolved only from validated evidence records in `release/evidence/records/` (`release/EVIDENCE_SCHEMA.md`) |
+| Release gate (`tools/release-gate.py`) | 71 checks: **57 evidenced, 14 pending, 0 failed** (43 `runtimePending`) — `NOT READY FOR STABLE`; runtime checks resolved only from validated evidence records in `release/evidence/records/` (`release/EVIDENCE_SCHEMA.md`) |
 
 Evidence files: `release/evidence/linux-integration*.log`, `package-build.log`,
 `package-sha256.txt`, `repo-build.log`, `installed-check.json`, `luminabench.json`,
@@ -85,7 +85,7 @@ Evidence files: `release/evidence/linux-integration*.log`, `package-build.log`,
 | 49–50 | Roadmap & 2.0 specification | `ROADMAP.md` (1.0→3.0), `README.md`, `docs/USER-GUIDE.md` | Implemented |
 | 51 | 90-day / 6-stage plan | `ROADMAP.md`, `docs/TECHNICAL-DELIVERABLES.md`, `KNOWN-ISSUES.md` | Mapped |
 | 52 | Avoid list (14 projects) | No custom kernel/browser/compositor/package manager/AI-first desktop; AI optional | Honoured |
-| 53 | 71-check stable release gate | `tools/release-gate.py`, `tools/evidence.py`, `release/EVIDENCE_SCHEMA.md`, `release/evidence/release-gate.md` | 41 evidenced / 30 pending / 0 failed (59 runtimePending) |
+| 53 | 71-check stable release gate | `tools/release-gate.py`, `tools/evidence.py`, `release/EVIDENCE_SCHEMA.md`, `release/evidence/release-gate.md` | 57 evidenced / 14 pending / 0 failed (43 runtimePending) |
 | 54–57 | Value, effort allocation, Ten Principles, next steps | `README.md`, `FINAL_SYSTEM_REPORT.md`, this document | Implemented |
 
 ## Technical Assessment section traceability (1–25)

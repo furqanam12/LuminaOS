@@ -44,7 +44,7 @@
   },
   "postInstallBoot": {
     "asInstalledGrub": "GRUB_GFXMODE=1920x1080,1280x800,1024x768,auto + GRUB_GFXPAYLOAD_LINUX=keep (build.sh 900f37a); installed grub.cfg has set linux_gfx_mode=keep and resume=UUID=a614cfb3-60ef-4e7b-b509-0656786e2b4f resume_offset=4489216 from lumina-swap-setup",
-    "result": "PASS — booted from disk with ISO detached to Aurora greeter at 1024x768 (44 s after start, 17:01:15Z); login furqan/1312 reached the Lumina desktop at 17:02:37Z (first-run setup wizard open)",
+    "result": "PASS — booted from disk with ISO detached to Aurora greeter at 1024x768 (44 s after start, 17:01:15Z); login furqan/<redacted> reached the Lumina desktop at 17:02:37Z (first-run setup wizard open)",
     "previousIso": "42ed9f86 failed post-install boot in VirtualBox BIOS (GM 1155 triple fault) because GRUB_GFXMODE lacked 1024x768; fixed in 900f37a"
   },
   "installedSystem": {

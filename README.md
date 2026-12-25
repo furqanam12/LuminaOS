@@ -16,7 +16,7 @@ build.sh                 reproducible ISO builder (Debian/Ubuntu host, sudo)
 packages.list            runtime packages added on top of the Debian base
 src/bin/                 lumina-shell, lumina-app, lumina-ctl, lumina-session,
                          lumina-install, lumina-terminal, lumina-android, lumina-snapshot
-src/lib/lumina/api.py    the local HTTP + SSE API (127.0.0.1:7700)
+src/lib/lumina/api.py    the local HTTP + SSE API (127.0.0.1, default port 7700)
 src/lib/lumina/          platform modules (ai_service, backup, catalog, data_saver,
                          display_backend, i18n, lens, lifecycle, live_policy,
                          luminabench, ops, privacy, rescue, spaces, updates)
@@ -63,7 +63,7 @@ performance checks and JavaScript performance checks, plus `bash -n` /
 
 ## Security model (short version)
 
-The shell UI and every app talk to a local API on `127.0.0.1:7700`.
+The shell UI and every app talk to a local API on `127.0.0.1` (default port 7700).
 
 - **Origin/Host policy** — requests with a non-loopback `Host` (DNS
   rebinding), a foreign `Origin`, `Sec-Fetch-Site: cross-site`, or a
@@ -111,11 +111,11 @@ asking them to install basics first:
 - **Documents & office** — LibreOffice Writer, Calc, Impress and Draw (with
   English (UK) language pack), Thunderbird with English (UK) language pack,
   Evince PDF viewer, Simple Scan with SANE and eSCL/AirScan drivers, GIMP.
-- **Media** — VLC (Qt UI), Transmission, GNOME image viewer and the built-in
-  Photos/Notepad apps.
+- **Media** — VLC (Qt UI), Transmission and the built-in Photos/Notepad apps.
 - **Development & remote** — Git, `build-essential`, Python `pip`/`venv`,
   Node.js and npm, vim, nano, tmux, htop, zip/unzip, OpenSSH client, Remmina
-  with RDP/VNC plugins, FileZilla, Samba and CIFS utilities.
+  with RDP/VNC plugins, FileZilla, CIFS/SMB client utilities (`cifs-utils`,
+  `smbclient`).
 - **Filesystems & network** — exFAT, NTFS (ntfs-3g), OpenVPN and WireGuard
   tools, NetworkManager OpenVPN editor, UFW helper.
 - **Hardware** — CUPS printing stack with `printer-driver-all` and

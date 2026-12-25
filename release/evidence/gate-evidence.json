@@ -15,7 +15,7 @@
   },
   "Correct personal account created": {
     "artifact": "release/evidence/install/installed-system-facts.log",
-    "evidence": "Installed system: furqan uid 1000 gid 1000 'Furqan Amin' /home/furqan /bin/bash, groups furqan lp dialout cdrom floppy sudo audio video plugdev users scanner bluetooth netdev vboxadd; no lumina user; no /etc/lumina/autologin-user; LightDM drop-ins 50-lumina.conf + 60-lumina-session.conf select lumina-greeter/lumina with no autologin; login as furqan/1312 verified at the greeter.",
+    "evidence": "Installed system: furqan uid 1000 gid 1000 'Furqan Amin' /home/furqan /bin/bash, groups furqan lp dialout cdrom floppy sudo audio video plugdev users scanner bluetooth netdev vboxadd; no lumina user; no /etc/lumina/autologin-user; LightDM drop-ins 50-lumina.conf + 60-lumina-session.conf select lumina-greeter/lumina with no autologin; login as furqan/<redacted> verified at the greeter.",
     "iso_sha256": "795b7ae8a3d0d2522d0d298500c66be047e2dddc68dc1acc414f4c3bf8160993",
     "recorded": "2026-12-25T17:04:06Z",
     "status": "evidenced"
@@ -85,7 +85,7 @@
   },
   "Post-installation boot verified": {
     "artifact": "release/evidence/install/13-installed-greeter.png",
-    "evidence": "As-installed GRUB config (GRUB_GFXMODE=1920x1080,1280x800,1024x768,auto + GRUB_GFXPAYLOAD_LINUX=keep, build.sh 900f37a) booted the installed system from disk with the ISO detached: Aurora greeter at 1024x768 (44 s after start, 17:01:15 UTC), login furqan/1312 reached the Lumina desktop at 17:02:37 UTC; grub.cfg includes resume=UUID=a614cfb3-60ef-4e7b-b509-0656786e2b4f resume_offset=4489216 from lumina-swap-setup and still boots.",
+    "evidence": "As-installed GRUB config (GRUB_GFXMODE=1920x1080,1280x800,1024x768,auto + GRUB_GFXPAYLOAD_LINUX=keep, build.sh 900f37a) booted the installed system from disk with the ISO detached: Aurora greeter at 1024x768 (44 s after start, 17:01:15 UTC), login furqan/<redacted> reached the Lumina desktop at 17:02:37 UTC; grub.cfg includes resume=UUID=a614cfb3-60ef-4e7b-b509-0656786e2b4f resume_offset=4489216 from lumina-swap-setup and still boots.",
     "iso_sha256": "795b7ae8a3d0d2522d0d298500c66be047e2dddc68dc1acc414f4c3bf8160993",
     "recorded": "2026-12-25T17:01:15Z",
     "status": "evidenced"

@@ -16,7 +16,7 @@ not against this ISO.
 | Step | Result | Artifact |
 |---|---|---|
 | Boot live ISO with NIC removed (`--nic1 none`) | Live desktop reached; only `lo`, no route, nmcli disconnected | `01-live-desktop.png`, `02-offline-proof.log` |
-| Calamares offline install to blank 20 GB VDI (erase disk, ext4, MBR bootloader, user `furqan` / password `1312`, hostname `lumina-installtest`, autologin unchecked) | **All 37/37 jobs completed**, "All done" at 09:34:16 UTC — 8 min 3 s from Install click (09:26:13 UTC). Job 36/37 `lumina-live-cleanup` ran before job 37/37 `umount` | `03`–`12-*.png`, `calamares-session.log`, `install-timing.log` |
+| Calamares offline install to blank 20 GB VDI (erase disk, ext4, MBR bootloader, user `furqan` / password `<redacted>`, hostname `lumina-installtest`, autologin unchecked) | **All 37/37 jobs completed**, "All done" at 09:34:16 UTC — 8 min 3 s from Install click (09:26:13 UTC). Job 36/37 `lumina-live-cleanup` ran before job 37/37 `umount` | `03`–`12-*.png`, `calamares-session.log`, `install-timing.log` |
 | Power off, eject ISO (`SATA-1-0=emptydrive`), boot from disk | **As-installed GRUB config fails in VirtualBox BIOS**: Guru Meditation 1155 (VINF_EM_TRIPLE_FAULT) at 7 s, RIP 0xa013e real mode | see "Root cause" below |
 | Apply GRUB fix, reboot, log in as `furqan` | Boots to Aurora greeter (1024x768) and Lumina desktop | `14-testD.png`, `17-reboot-greeter.png`, `15-installed-desktop.png` |
 | `tools/verify-installed-system.py --root / --json` (inside installed system) | `{"ok": true, "violations": [], "autologin": null, "autologinDropins": []}` | `installed-check.json` |
