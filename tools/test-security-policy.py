@@ -210,8 +210,9 @@ sequence:
         self.assertNotIn("/n", out)
         self.assertIn("instances:\n- id: lumina-cleanup\n  module: shellprocess\n  config: lumina-cleanup.conf\n", out)
         cleanup_at = out.index("  - shellprocess@lumina-cleanup\n")
-        self.assertLess(out.index("  - umount\n"), cleanup_at)
-        self.assertLess(cleanup_at, out.index("\n- show:\n", cleanup_at))
+        self.assertLess(cleanup_at, out.index("  - umount\n"),
+                        "cleanup must run before umount (it chroots into the target)")
+        self.assertLess(out.index("  - umount\n"), out.index("\n- show:\n", cleanup_at))
         try:
             import yaml
         except ImportError:
@@ -223,7 +224,7 @@ sequence:
         seq = doc["sequence"]
         exec_items = [item["exec"] for item in seq if isinstance(item, dict) and "exec" in item]
         self.assertEqual(len(exec_items), 1)
-        self.assertEqual(exec_items[0][-2:], ["umount", "shellprocess@lumina-cleanup"])
+        self.assertEqual(exec_items[0][-2:], ["shellprocess@lumina-cleanup", "umount"])
         self.assertEqual([item["show"] for item in seq if isinstance(item, dict) and "show" in item],
                          [["welcome", "locale", "keyboard", "partition", "users", "summary"], ["finished"]])
         self.assertEqual(doc["branding"], "debian")

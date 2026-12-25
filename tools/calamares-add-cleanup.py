@@ -10,11 +10,14 @@ This adds:
     module: shellprocess
     config: lumina-cleanup.conf
 
-and appends `shellprocess@lumina-cleanup` to the end of the `exec:` sequence.
-Handles both the indented mapping form (`  exec:` under `sequence:`) and the
-column-0 sequence-item form shipped by Debian 13's calamares-settings-debian
-(`- exec:` with `  - partition` items). Idempotent; exits non-zero when no
-exec sequence can be found instead of writing a broken file.
+and inserts `shellprocess@lumina-cleanup` into the `exec:` sequence right
+before `umount` (the cleanup runs inside the mounted target chroot, so it must
+run before the target is unmounted; appended at the end when there is no
+umount step). Handles both the indented mapping form (`  exec:` under
+`sequence:`) and the column-0 sequence-item form shipped by Debian 13's
+calamares-settings-debian (`- exec:` with `  - partition` items). Idempotent;
+exits non-zero when no exec sequence can be found instead of writing a broken
+file.
 """
 import re
 import sys
@@ -86,9 +89,15 @@ def patch_settings(text):
     if last_item is None:
         raise SystemExit("calamares-add-cleanup: exec: sequence is empty in settings.conf")
 
-    if not lines[last_item].endswith("\n"):
+    umount_item = None
+    for k in range(start + 1, end):
+        if re.match(r"^\s*-\s+umount\s*$", lines[k].rstrip("\r\n")):
+            umount_item = k
+            break
+    insert_at = umount_item if umount_item is not None else last_item + 1
+    if insert_at == last_item + 1 and not lines[last_item].endswith("\n"):
         lines[last_item] += "\n"
-    lines.insert(last_item + 1, "%s- %s\n" % (item_indent, INSTANCE_KEY))
+    lines.insert(insert_at, "%s- %s\n" % (item_indent, INSTANCE_KEY))
 
     inst_start = None
     for i, line in enumerate(lines):
