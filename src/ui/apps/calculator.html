@@ -128,7 +128,7 @@ function drawKeys() {
   $('#keys').style.gridTemplateColumns = `repeat(${sci ? 5 : 4}, 1fr)`;
 }
 function drawHist() {
-  $('#hl').innerHTML = history.length ? history.map((h, i) => `<div class="hi" data-i="${i}"><small>${L.esc(h.e)}</small><b>${L.esc(h.r)}</b></div>`).join('') : `<div class="empty">${L.esc(tr('calc.no_history', "There's no history yet"))}</div>`;
+  $('#hl').innerHTML = history.length ? history.map((h, i) => `<div class="hi" data-i="${i}" role="button" tabindex="0"><small>${L.esc(h.e)}</small><b>${L.esc(h.r)}</b></div>`).join('') : `<div class="empty">${L.esc(tr('calc.no_history', "There's no history yet"))}</div>`;
   $('#hl').querySelectorAll('.hi').forEach(h => h.onclick = () => { entry = history[+h.dataset.i].r; fresh = true; expr = []; justEval = false; draw(true); });
 }
 const tr = (k, en, vars) => L.tr(k, en, vars);

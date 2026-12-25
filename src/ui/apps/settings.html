@@ -71,7 +71,7 @@
 </style></head>
 <body>
 <div class="side">
-  <div class="me"><div class="av" id="av">U</div><div><b id="uname">User</b><small id="usub" data-i18n="settings.local_account_administrator">Local account · Administrator</small></div></div>
+  <div class="me"><div class="av" id="av">U</div><div><b id="uname" data-i18n="settings.user">User</b><small id="usub" data-i18n="settings.local_account_administrator">Local account · Administrator</small></div></div>
   <div class="search"><input id="find" placeholder="Find a setting" data-i18n-placeholder="settings.find_a_setting_ph"><span id="fic"></span></div>
   <div id="nav"></div>
 </div>
@@ -1215,7 +1215,7 @@ function resolvePage(args) {
   if (first === 'page') return PAGE_ARG[String(a[1] || '').replace(/^--/, '')] || '';
   return PAGE_ARG[first] || '';
 }
-const localizeSettings = () => { if (document.getElementById('tt')) LWin.setTitle(tr('settings', 'Settings')); renderNav(); const q = (($('#find') && $('#find').value) || '').trim(); if (q) search(q); else if (SYS && SYS.hostname && page) render(); };
+const localizeSettings = () => { if (document.getElementById('tt')) LWin.setTitle(tr('settings', 'Settings')); if (SYS && SYS.fullname) $('#uname').textContent = SYS.fullname; renderNav(); const q = (($('#find') && $('#find').value) || '').trim(); if (q) search(q); else if (SYS && SYS.hostname && page) render(); };
 L.on('i18n', localizeSettings);
 LWin.init({ icon: '/ui/img/apps/settings.svg', onArgs: a => { const p = resolvePage(a); if (p) go(p); } }).then(async () => {
   SYS = await L.get('/api/sys');

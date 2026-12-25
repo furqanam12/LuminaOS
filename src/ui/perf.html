@@ -18,13 +18,13 @@
   #fps-bar i { background: #30d158; }
   #up { margin-top: 6px; font-size: calc(11px * var(--ui-scale, 1)); color: var(--fg-3); }
 </style></head><body>
-<div id="card" role="region" aria-label="Performance">
+<div id="card" role="region" aria-label="Performance" data-i18n-aria="performance">
   <div class="row"><span class="k">CPU</span><span class="bar" aria-hidden="true"><i id="cpu-bar"></i></span><span class="v" id="cpu">–</span></div>
   <div class="row"><span class="k" data-i18n="desktop.memory">Memory</span><span class="bar" aria-hidden="true"><i id="mem-bar"></i></span><span class="v" id="mem">–</span></div>
   <div class="row"><span class="k" data-i18n="perf.disk">Disk</span><span class="bar" aria-hidden="true"><i id="disk-bar"></i></span><span class="v" id="disk">–</span></div>
   <div class="row"><span class="k" data-i18n="perf.net">Net</span><span class="bar" aria-hidden="true"><i id="net-bar"></i></span><span class="v" id="net">–</span></div>
   <div class="row"><span class="k">FPS</span><span class="bar" aria-hidden="true"><i id="fps-bar"></i></span><span class="v" id="fps">–</span></div>
-  <div id="up">Uptime –</div>
+  <div id="up" data-i18n="perf.uptime_placeholder">Uptime –</div>
 </div>
 <script src="js/lumina.js"></script>
 <script>

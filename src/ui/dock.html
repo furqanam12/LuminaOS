@@ -98,8 +98,8 @@
   .menu { position: fixed; }
 </style></head>
 <body data-blur-scale="0.5">
-<div id="dockwrap"><div id="dock" class="glass" data-hit role="toolbar" aria-label="Dock"></div></div>
-<div id="bell" class="glass" data-hit title="Notifications" role="button" aria-label="Notifications" data-i18n-title="notifications" data-i18n-aria="notifications"><span class="n" id="bn">0</span></div>
+<div id="dockwrap"><div id="dock" class="glass" data-hit role="toolbar" aria-label="Dock" data-i18n-aria="dock.dock"></div></div>
+<div id="bell" class="glass" data-hit title="Notifications" role="button" tabindex="0" aria-label="Notifications" data-i18n-title="notifications" data-i18n-aria="notifications"><span class="n" id="bn">0</span></div>
 <script src="js/lumina.js"></script>
 <script>
 const L = Lumina, $ = (s) => document.getElementById(s);
@@ -395,6 +395,7 @@ function updateGlass() {
 new ResizeObserver(() => updateGlass()).observe($('dock'));
 
 $('bell').onclick = () => L.ui('notifications');
+$('bell').onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); $('bell').click(); } };
 async function loadApps() { const list = await L.get('/api/apps').catch(() => []); apps = Array.isArray(list) ? list : []; appsById = {}; apps.forEach(a => appsById[a.id] = a); build(); }
 async function loadNotifs() { const n = await L.get('/api/notifications'); setCount((n.items || n).length); }
 function setCount(c) {

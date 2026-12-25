@@ -82,7 +82,7 @@
       const body = document.body;
       const content = Array.from(body.childNodes);
       body.innerHTML = `<div id="win"><div class="titlebar" id="tb">
-          ${opts.icon ? `<img class="ti" src="${opts.icon}">` : ''}<span class="tt" id="tt">${L.esc(opts.title || document.title)}</span>
+          ${opts.icon ? `<img class="ti" src="${opts.icon}" alt="">` : ''}<span class="tt" id="tt">${L.esc(opts.title || document.title)}</span>
           <div id="tbslot" style="display:contents"></div><div class="drag"></div>
           <div class="caps" role="group" aria-label="${tr('win.controls', 'Window controls')}"><button type="button" class="mn" title="${tr('win.minimise', 'Minimise')}" aria-label="${tr('win.minimise', 'Minimise')}">${L.icon('minus')}</button><button type="button" class="mx" title="${tr('win.maximise', 'Maximise')}" aria-label="${tr('win.maximise', 'Maximise')}">${L.icon('max')}</button><button type="button" class="cl" title="${tr('win.close', 'Close')}" aria-label="${tr('win.close', 'Close')}">${L.icon('x')}</button></div>
           <div class="snapfly" id="snapfly"></div>
@@ -122,11 +122,22 @@
 
       // snap layouts flyout (Win11)
       const fly = document.getElementById('snapfly');
-      const ZONE_NAMES = { left: 'Snap left', right: 'Snap right', left3: 'Snap left third', center3: 'Snap centre third', right3: 'Snap right third', tl: 'Snap top left', tr: 'Snap top right', bl: 'Snap bottom left', br: 'Snap bottom right', max: 'Maximise' };
+      const zoneNames = () => ({
+        left: tr('win.snap_left', 'Snap left'), right: tr('win.snap_right', 'Snap right'),
+        left3: tr('win.snap_left_third', 'Snap left third'), center3: tr('win.snap_centre_third', 'Snap centre third'),
+        right3: tr('win.snap_right_third', 'Snap right third'), tl: tr('win.snap_top_left', 'Snap top left'),
+        tr: tr('win.snap_top_right', 'Snap top right'), bl: tr('win.snap_bottom_left', 'Snap bottom left'),
+        br: tr('win.snap_bottom_right', 'Snap bottom right'), max: tr('win.maximise', 'Maximise'),
+      });
+      const ZONE_NAMES = zoneNames();
       fly.innerHTML = SNAP.map(s => `<div class="lay" style="grid-template-columns:${s.cols};grid-template-rows:${s.rows}">${s.cells.map(c => `<i data-z="${c[0]}" role="button" tabindex="0" aria-label="${ZONE_NAMES[c[0]] || 'Snap window'}" style="grid-column:${c[1]};grid-row:${c[2]}"></i>`).join('')}</div>`).join('');
       fly.querySelectorAll('i').forEach(i => {
         i.onclick = () => { fly.classList.remove('on'); L.native('snap', { zone: i.dataset.z }); };
         i.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); i.click(); } };
+      });
+      L.on('i18n', () => {
+        const names = zoneNames();
+        fly.querySelectorAll('i').forEach(i => { i.setAttribute('aria-label', names[i.dataset.z] || 'Snap window'); });
       });
       let ht, ot;
       const mx = tb.querySelector('.mx');

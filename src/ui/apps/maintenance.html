@@ -41,13 +41,13 @@
   </div>
   <div class="content">
     <div class="h2" id="h-personal"></div>
-    <p class="explain">A <b>personal backup</b> saves only the folders you choose into one verified <code>.tar.gz</code> archive. It is not a system snapshot and does not include the operating system. API keys and tokens are never included in backups.</p>
+    <p class="explain" data-i18n-html="maint.personal_backup_explain">A <b>personal backup</b> saves only the folders you choose into one verified <code>.tar.gz</code> archive. It is not a system snapshot and does not include the operating system. API keys and tokens are never included in backups.</p>
     <div class="card" style="padding:14px 16px">
       <div class="scope-grid" id="scopes"></div>
       <div class="destrow">
         <label for="dest" class="muted" style="font-size:12px" data-i18n="maintenance.save_to">Save to</label>
         <input class="input" id="dest" type="text" spellcheck="false" aria-label="Backup destination path" data-i18n-aria="maintenance.backup_destination_path_aria">
-        <button class="btn primary" id="mkb" type="button" aria-label="Create backup"></button>
+        <button class="btn primary" id="mkb" type="button" aria-label="Create backup" data-i18n-aria="maint.create_backup"></button>
         <button class="btn" id="rst" type="button" data-i18n="maintenance.restore_from_file">Restore from file…</button>
       </div>
       <div class="prog" id="prog" aria-live="polite">
@@ -62,7 +62,7 @@
     <div class="card" style="padding:0" id="backups"><div class="item"><span class="d" data-i18n="maintenance.loading_backups">Loading backups…</span></div></div>
 
     <div class="h2" id="h-snapshots"></div>
-    <p class="explain">System snapshots (btrfs) let you roll back operating-system files. They are <b data-i18n="maintenance.not">not</b> a backup of your Documents or Pictures — use a personal backup for those.</p>
+    <p class="explain" data-i18n-html="maint.snapshots_explain">System snapshots (btrfs) let you roll back operating-system files. They are <b data-i18n="maintenance.not">not</b> a backup of your Documents or Pictures — use a personal backup for those.</p>
     <div class="card" style="padding:0" id="snapshots"><div class="item"><span class="d" data-i18n="maintenance.loading_snapshots">Loading snapshots…</span></div></div>
 
     <div class="h2" id="h-updates"></div>
@@ -76,9 +76,9 @@
     <div class="h2" id="h-rescue"></div>
     <div class="card" style="padding:12px 14px">
       <div class="rowbtns">
-        <button class="btn" id="open-rescue" type="button" aria-label="Open Lumina Rescue"></button>
-        <button class="btn" id="diag" type="button" aria-label="Export diagnostics"></button>
-        <button class="btn" id="open-sec" type="button" aria-label="Security Centre"></button>
+        <button class="btn" id="open-rescue" type="button" aria-label="Open Lumina Rescue" data-i18n-aria="maint.open_rescue"></button>
+        <button class="btn" id="diag" type="button" aria-label="Export diagnostics" data-i18n-aria="maint.export_diag"></button>
+        <button class="btn" id="open-sec" type="button" aria-label="Security Centre" data-i18n-aria="maint.open_security"></button>
       </div>
     </div>
   </div>

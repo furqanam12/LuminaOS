@@ -32,9 +32,9 @@ textarea#ed.wrap { white-space: pre-wrap; }
     <button class="btn ghost" data-m="file" data-i18n="notepad.file">File</button><button class="btn ghost" data-m="edit" data-i18n="notepad.edit">Edit</button><button class="btn ghost" data-m="view" data-i18n="notepad.view">View</button>
     <div style="flex:1"></div><button class="icon-btn" id="mdb" title="Markdown preview" style="display:none" data-i18n-title="notepad.markdown_preview_title"></button>
   </div>
-  <div class="findbar" id="fb"><input class="input selectable" id="fq" placeholder="Find" data-i18n-placeholder="notepad.find_ph"><input class="input selectable" id="fr" placeholder="Replace" data-i18n-placeholder="notepad.replace"><button class="btn small" id="fn" data-i18n="notepad.next">Next</button><button class="btn small" id="frp" data-i18n="notepad.replace">Replace</button><button class="btn small" id="fra" data-i18n="notepad.replace_all">Replace all</button><span class="muted" id="fc" style="font-size:12px"></span><div style="flex:1"></div><button class="icon-btn" id="fx" aria-label="Close find bar" title="Close find bar"></button></div>
-  <textarea id="ed" spellcheck="false" class="selectable" aria-label="Document"></textarea><div id="md"></div>
-  <div class="statusbar"><span id="pos">Ln 1, Col 1</span><span id="cnt"></span><span style="margin-left:auto" id="zm">100%</span><span>UTF-8</span><span>Unix (LF)</span></div>
+  <div class="findbar" id="fb"><input class="input selectable" id="fq" placeholder="Find" data-i18n-placeholder="notepad.find_ph"><input class="input selectable" id="fr" placeholder="Replace" data-i18n-placeholder="notepad.replace"><button class="btn small" id="fn" data-i18n="notepad.next">Next</button><button class="btn small" id="frp" data-i18n="notepad.replace">Replace</button><button class="btn small" id="fra" data-i18n="notepad.replace_all">Replace all</button><span class="muted" id="fc" style="font-size:12px"></span><div style="flex:1"></div><button class="icon-btn" id="fx" aria-label="Close find bar" title="Close find bar" data-i18n-aria="notepad.close_find" data-i18n-title="notepad.close_find"></button></div>
+  <textarea id="ed" spellcheck="false" class="selectable" aria-label="Document" data-i18n-aria="notepad.document"></textarea><div id="md"></div>
+  <div class="statusbar"><span id="pos">Ln 1, Col 1</span><span id="cnt"></span><span id="draft" role="status" aria-live="polite"></span><span style="margin-left:auto" id="zm">100%</span><span data-i18n="notepad.utf8">UTF-8</span><span data-i18n="notepad.unix_lf">Unix (LF)</span></div>
 </div>
 <script src="/ui/js/lumina.js"></script><script src="/ui/js/window.js"></script>
 <script>
@@ -52,7 +52,7 @@ function show() {
 }
 function renderTabs() {
   $('#tabs').innerHTML = docs.map((d, i) => `<div class="tab ${i === cur ? 'on' : ''} ${d.text !== d.saved ? 'dirty' : ''}" data-i="${i}"><span>${L.esc(base(d.path))}</span><div class="tx" data-x="${i}">${L.icon('x')}</div></div>`).join('')
-    + `<button class="icon-btn" id="nt" style="width:26px;height:26px" aria-label="New document" title="New document">${L.icon('plus')}</button>`;
+    + `<button class="icon-btn" id="nt" style="width:26px;height:26px" aria-label="${L.esc(tr('notepad.new_document', 'New document'))}" title="${L.esc(tr('notepad.new_document', 'New document'))}">${L.icon('plus')}</button>`;
   document.querySelectorAll('.tab').forEach(t => t.onmousedown = e => { if (e.target.closest('.tx')) return; syncIn(); cur = +t.dataset.i; show(); });
   document.querySelectorAll('.tx').forEach(x => x.onclick = e => { e.stopPropagation(); closeDoc(+x.dataset.x); });
   $('#nt').onclick = () => newDoc();
@@ -60,19 +60,39 @@ function renderTabs() {
 }
 function newDoc(path, text) { syncIn(); docs.push({ path: path || null, text: text || '', saved: text || '' }); cur = docs.length - 1; show(); }
 // Autosave recovery drafts (Master Plan section 51 stage 3, Assessment 11.4)
-let draftTimer = null;
+let draftTimer = null, draftRetry = null, draftFailures = 0;
 const draftId = d => d.path || 'untitled-' + Math.max(0, docs.indexOf(d));
+function setDraftState(text, isErr) { const el = $('#draft'); if (!el) return; el.textContent = text || ''; el.style.color = isErr ? '#ff6b6b' : ''; }
+async function saveDraft(d) {
+  clearTimeout(draftRetry);
+  try {
+    const r = await L.post('/api/drafts', { action: 'save', id: draftId(d), path: d.path || '', text: d.text });
+    if (!r || r.ok !== true) throw new Error((r && r.error) || 'draft save failed');
+    draftFailures = 0;
+    setDraftState(tr('notepad.draft_saved', 'Draft saved'));
+  } catch (e) {
+    draftFailures++;
+    if (draftFailures < 3) {
+      setDraftState(tr('notepad.draft_failed', 'Draft not saved — retrying…'), true);
+      draftRetry = setTimeout(() => { if (docs.includes(d) && d.text !== d.saved && d.text.trim()) saveDraft(d); }, 3000 * draftFailures);
+    } else {
+      setDraftState(tr('notepad.draft_failed_final', 'Draft could not be saved. Save the file to keep your changes.'), true);
+    }
+  }
+}
 function scheduleDraft() {
-  clearTimeout(draftTimer);
-  draftTimer = setTimeout(async () => {
+  clearTimeout(draftTimer); clearTimeout(draftRetry);
+  draftTimer = setTimeout(() => {
     const d = D();
     if (!d || d.text === d.saved || !d.text.trim()) return;
-    try { await L.post('/api/drafts', { action: 'save', id: draftId(d), path: d.path || '', text: d.text }); } catch (_) {}
+    setDraftState(tr('notepad.draft_saving', 'Saving draft…'));
+    saveDraft(d);
   }, 1200);
 }
 async function deleteDraft(d) {
-  clearTimeout(draftTimer);
+  clearTimeout(draftTimer); clearTimeout(draftRetry);
   try { await L.post('/api/drafts', { action: 'delete', id: draftId(d) }); } catch (_) {}
+  setDraftState('');
 }
 async function checkDrafts() {
   const r = await L.get('/api/drafts').catch(() => ({ items: [] }));

@@ -58,8 +58,8 @@
 <body data-blur-scale="0.25">
 <div id="bar" class="glass">
   <div class="tb" id="logo" title="Start" aria-label="Start" data-i18n-title="start" data-i18n-aria="start"><img src="img/apps/logo.svg" alt=""></div>
-  <div class="tb" id="app"><span>Desktop</span></div>
-  <div class="tb" id="tsearch" role="button" aria-label="Search apps, files and the web" data-i18n-aria="overlay.search_apps_files_and_the_web_ph"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg><span class="ph" data-i18n="overlay.search_apps_files_and_the_web_ph">Search apps, files and the web</span></div>
+  <div class="tb" id="app"><span data-i18n="topbar.desktop">Desktop</span></div>
+  <div class="tb" id="tsearch" role="button" tabindex="0" aria-label="Search apps, files and the web" data-i18n-aria="overlay.search_apps_files_and_the_web_ph"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg><span class="ph" data-i18n="overlay.search_apps_files_and_the_web_ph">Search apps, files and the web</span></div>
   <div class="sp"></div>
   <div class="tb" id="tray-more" title="Hidden windows" aria-label="Hidden windows" data-i18n-title="topbar.hidden_windows_title" data-i18n-aria="topbar.hidden_windows_title"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg><span class="cnt" id="tray-cnt"></span></div>
   <div class="tb" id="bat" title="Battery" aria-label="Battery" data-i18n-title="battery" data-i18n-aria="battery" style="display:none"><span id="bat-ic"></span><span id="bat-txt"></span></div>
@@ -220,6 +220,9 @@ function appMenu(e) {
 $('tsearch').onclick = (e) => {
   const r = e.currentTarget.getBoundingClientRect();
   L.ui('search', { x: Math.round(r.left) });
+};
+$('tsearch').onkeydown = (e) => {
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); $('tsearch').click(); }
 };
 let pending = null;
 L.on('ui', m => {

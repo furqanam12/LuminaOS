@@ -26,11 +26,11 @@
 .strip img.on { opacity: 1; outline: 2px solid var(--accent); transform: scale(1.06); }
 </style></head>
 <body><div class="col" id="col">
-  <div class="bar"><button class="icon-btn" id="back" style="display:none" aria-label="Back to gallery" title="Back to gallery"></button><div class="ttl" id="ttl" data-i18n="photos.gallery">Gallery</div>
+  <div class="bar"><button class="icon-btn" id="back" style="display:none" aria-label="Back to gallery" title="Back to gallery" data-i18n-aria="photos.back_to_gallery" data-i18n-title="photos.back_to_gallery"></button><div class="ttl" id="ttl" data-i18n="photos.gallery">Gallery</div>
     <span id="vtools" style="display:none;gap:2px"><button class="icon-btn" id="zo" title="Zoom out" data-i18n-title="photos.zoom_out_title"></button><span id="zl" class="muted" style="font-size:12px;width:44px;text-align:center;display:inline-block" data-i18n="photos.fit">Fit</span><button class="icon-btn" id="zi" title="Zoom in" data-i18n-title="photos.zoom_in_title"></button>
     <button class="icon-btn" id="rot" title="Rotate (Ctrl+R)" data-i18n-title="photos.rotate_ctrl_r_title"></button><button class="icon-btn" id="wall" title="Set as wallpaper" data-i18n-title="photos.set_as_wallpaper_title"></button><button class="icon-btn" id="del" title="Delete" data-i18n-title="photos.delete_title"></button><button class="icon-btn" id="info" title="Open folder" data-i18n-title="photos.open_folder_title"></button><button class="icon-btn" id="play" title="Slideshow" data-i18n-title="photos.slideshow_title"></button></span></div>
   <div class="gal" id="gal"></div>
-  <div class="view" id="view"><img alt="" id="img"><button class="nav-a" id="pv" style="left:14px" aria-label="Previous photo" title="Previous photo"></button><button class="nav-a" id="nx" style="right:14px" aria-label="Next photo" title="Next photo"></button></div>
+  <div class="view" id="view"><img alt="" id="img"><button class="nav-a" id="pv" style="left:14px" aria-label="Previous photo" title="Previous photo" data-i18n-aria="photos.previous_photo" data-i18n-title="photos.previous_photo"></button><button class="nav-a" id="nx" style="right:14px" aria-label="Next photo" title="Next photo" data-i18n-aria="photos.next_photo" data-i18n-title="photos.next_photo"></button></div>
   <div class="strip" id="strip"></div>
 </div>
 <script src="/ui/js/lumina.js"></script><script src="/ui/js/window.js"></script>
@@ -62,7 +62,7 @@ async function openPath(p) {
 }
 function open(l, i) {
   list = l; idx = i; $('#col').classList.add('viewing'); $('#back').style.display = ''; $('#vtools').style.display = 'flex';
-  $('#strip').innerHTML = list.map((p, k) => `<img data-k="${k}" loading="lazy" alt="Photo ${k + 1}" src="${p.startsWith('/ui/') ? p : '/api/fs/thumb?path=' + encodeURIComponent(p)}">`).join('');
+  $('#strip').innerHTML = list.map((p, k) => `<img data-k="${k}" loading="lazy" alt="${L.esc(tr('a11y.photo_n', 'Photo {n}', { n: k + 1 }))}" src="${p.startsWith('/ui/') ? p : '/api/fs/thumb?path=' + encodeURIComponent(p)}">`).join('');
   $('#strip').querySelectorAll('img').forEach(im => im.onclick = () => { idx = +im.dataset.k; load(); });
   load();
 }

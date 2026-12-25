@@ -62,25 +62,25 @@
   </div>
 
   <div class="notice" id="privacy-note">
-    <b data-i18n="ai.optional_cloud_assistant">Optional cloud assistant.</b> Only the chat messages you send are transmitted to Nous Portal over HTTPS; nothing is uploaded automatically and the assistant is never required for LuminaOS features. You can remove the key at any time.
+    <b data-i18n="ai.optional_cloud_assistant">Optional cloud assistant.</b> <span data-i18n="ai.privacy_note_body">Only the chat messages you send are transmitted to Nous Portal over HTTPS; nothing is uploaded automatically and the assistant is never required for LuminaOS features. You can remove the key at any time.</span>
   </div>
 
   <div class="local" id="local-checks">
     <h2 data-i18n="ai.local_diagnostics_no_api_key_or_internet_nee">Local diagnostics &mdash; no API key or internet needed</h2>
     <div class="hint" data-i18n="ai.read_only_checks_run_by_luminaos_itself_each">Read-only checks run by LuminaOS itself. Each one asks for confirmation first and never changes your system.</div>
     <div class="local-row" id="local-btns">
-      <button class="btn small" type="button" data-action="system_info" aria-label="System summary"></button>
-      <button class="btn small" type="button" data-action="memory_info" aria-label="Memory usage"></button>
-      <button class="btn small" type="button" data-action="disk_usage" aria-label="Disk space"></button>
-      <button class="btn small" type="button" data-action="top_processes" aria-label="Top processes"></button>
-      <button class="btn small" type="button" data-action="update_check" aria-label="Pending updates"></button>
-      <button class="btn small" type="button" data-action="security_scan" aria-label="Security checks"></button>
+      <button class="btn small" type="button" data-action="system_info" aria-label="System summary" data-i18n-aria="ai.act_system"></button>
+      <button class="btn small" type="button" data-action="memory_info" aria-label="Memory usage" data-i18n-aria="ai.act_memory"></button>
+      <button class="btn small" type="button" data-action="disk_usage" aria-label="Disk space" data-i18n-aria="ai.act_disk"></button>
+      <button class="btn small" type="button" data-action="top_processes" aria-label="Top processes" data-i18n-aria="ai.act_top"></button>
+      <button class="btn small" type="button" data-action="update_check" aria-label="Pending updates" data-i18n-aria="updates.pending_updates"></button>
+      <button class="btn small" type="button" data-action="security_scan" aria-label="Security checks" data-i18n-aria="ai.act_security"></button>
     </div>
   </div>
 
   <div class="keyhint" id="api-warning">
-    <b data-i18n="ai.cloud_chat_needs_a_nous_portal_api_key">Cloud chat needs a Nous Portal API key.</b> Local diagnostics above still work without one.
-    Get a key from the Nous Portal, then click <b data-i18n="ai.set_up_key">Set up key</b>. Check current plan limits and pricing on the portal itself.
+    <span data-i18n-html="ai.keyhint_html"><b data-i18n="ai.cloud_chat_needs_a_nous_portal_api_key">Cloud chat needs a Nous Portal API key.</b> Local diagnostics above still work without one.
+    Get a key from the Nous Portal, then click <b data-i18n="ai.set_up_key">Set up key</b>. Check current plan limits and pricing on the portal itself.</span>
     <div class="row">
       <button class="btn small primary" id="open-portal" type="button" data-i18n="ai.open_nous_portal_api_keys">Open Nous Portal API keys</button>
       <button class="btn small" id="setup-api-2" type="button" data-i18n="ai.set_up_key">Set up key</button>
@@ -294,7 +294,9 @@ function paintLocal() {
   $('#setup-api').innerHTML = L.icon('gear') + ' ' + esc(tr('ai.set_up_key', 'Set up key'));
   $$('#local-btns [data-action]').forEach(btn => {
     const a = LOCAL_ACTIONS[btn.dataset.action];
-    btn.innerHTML = L.icon(a.icon) + ' ' + esc(actLabel(a));
+    const label = actLabel(a);
+    btn.innerHTML = L.icon(a.icon) + ' ' + esc(label);
+    btn.setAttribute('aria-label', label);
   });
 }
 async function init() {

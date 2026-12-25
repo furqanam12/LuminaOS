@@ -205,7 +205,7 @@ async function loadCentre() {
       <div style="margin-top:14px"><b>${esc(tr('compat.tested_profiles', 'Tested application profiles'))}</b>${profiles}
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">
           <input class="input" id="cp-name" placeholder="${esc(tr('compat.app_name_ph', 'Application name'))}" style="width:170px">
-          <select class="input" id="cp-status" style="width:140px" aria-label="Profile status">${['Verified','Mostly functional','Partial','Unknown','Unsupported'].map(x => `<option value="${esc(x)}">${esc(tr('compat.st.' + x, x))}</option>`).join('')}</select>
+          <select class="input" id="cp-status" style="width:140px" aria-label="${esc(tr('compat.profile_status', 'Profile status'))}">${['Verified','Mostly functional','Partial','Unknown','Unsupported'].map(x => `<option value="${esc(x)}">${esc(tr('compat.st.' + x, x))}</option>`).join('')}</select>
           <input class="input" id="cp-wine" placeholder="${esc(tr('compat.wine_ver_ph', 'Wine version (optional)'))}" style="width:150px">
           <button class="btn small" id="cp-add">${esc(tr('compat.add_profile', 'Add profile'))}</button>
         </div></div>

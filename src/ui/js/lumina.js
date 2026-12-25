@@ -152,6 +152,13 @@
     en: { welcome: 'Welcome', settings: 'Settings', cancel: 'Cancel', save: 'Save', ok: 'OK', yes: 'Yes', no: 'No' },
     ur: { welcome: 'خوش آمدید', settings: 'ترتیبات', cancel: 'منسوخ', save: 'محفوظ کریں', ok: 'ٹھیک ہے', yes: 'ہاں', no: 'نہیں' }
   };
+  // Internal runOp error strings are kept as stable English codes and
+  // localized on the way out so callers always receive translated text.
+  const OP_ERROR_KEYS = {
+    'Request failed': ['op.request_failed', 'Request failed'],
+    'The operation is taking too long. Check Activity Centre for its status.': ['op.timeout', 'The operation is taking too long. Check Activity Centre for its status.'],
+    'Lost track of the operation': ['op.lost_track', 'Lost track of the operation'],
+  };
   // App ids -> catalogue keys, so the shell can show app names in the chosen
   // language even though the desktop entries are read under the session locale.
   const APP_KEYS = {
@@ -212,6 +219,7 @@
       each('[data-i18n-title]', (el, v) => { el.title = v; });
       each('[data-i18n-placeholder]', (el, v) => { el.placeholder = v; });
       each('[data-i18n-aria]', (el, v) => { el.setAttribute('aria-label', v); });
+      refreshAutoLabels(scope);
     },
     _fetch(url, opts, ms) {
       // A hung API request used to leave spinners and pages waiting forever;
@@ -271,6 +279,14 @@
     },
     /* Start an Activity Centre operation and resolve with its final verified result. */
     async runOp(path, body, opts = {}) {
+      const r = await this._runOp(path, body, opts);
+      if (r && !r.ok && r.error) {
+        const k = OP_ERROR_KEYS[r.error];
+        if (k) r.error = this.tr(k[0], k[1]);
+      }
+      return r;
+    },
+    async _runOp(path, body, opts = {}) {
       const r = await this.post(path, body || {});
       if (!r || !r.ok) return r || { ok: false, error: 'Request failed' };
       if (!r.opId) return r; // already finished synchronously
@@ -346,7 +362,7 @@
       this.settings = optimistic; this.applySettings();
       try {
         const s = await this.post('/api/settings', patch);
-        if (!s || s.error || typeof s.theme !== 'string') throw new Error(s && s.error || 'Could not save settings');
+        if (!s || s.error || typeof s.theme !== 'string') throw new Error(s && s.error || this.tr('settings.save_failed', 'Could not save settings'));
         this.settings = s; this.applySettings(); this.emit('settings', s);
         return s;
       } catch (e) {
@@ -369,9 +385,9 @@
      *  path ("/home/me/Pictures/x.jpg", "~/Pictures/x.jpg").  Resolves with
      *  the applied name and rejects with a sentence that can be shown. */
     async wallpaper(target) {
-      if (!target) throw new Error('No picture selected');
+      if (!target) throw new Error(this.tr('wallpaper.no_picture', 'No picture selected'));
       let t = String(target).trim().replace(/^file:\/\//i, '');
-      if (!t) throw new Error('No picture selected');
+      if (!t) throw new Error(this.tr('wallpaper.no_picture', 'No picture selected'));
       const home = ((this.sys || {}).home || '').replace(/\/+$/, '');
       // Expand a leading ~ ourselves when we know the home folder; the API
       // also expands it, but routing needs the slash to see a file path.
@@ -388,7 +404,7 @@
       }
       if (home && !isAbs) t = home + '/' + t.replace(/^\.\//, '');
       const r = await this.post('/api/wallpaper/upload', { path: t });
-      if (!r || !r.ok) throw new Error((r && r.error) || 'Could not set that picture');
+      if (!r || !r.ok) throw new Error((r && r.error) || this.tr('wallpaper.set_failed', 'Could not set that picture'));
       const s = this.settings || {};
       this.settings = Object.assign({}, s, { wallpaper: r.wallpaper });
       this.applySettings();
@@ -462,6 +478,7 @@
       if (this._lang !== lang) {
         this._lang = lang;
         this.applyI18n();
+        if (this.i18nFailed) this.showI18nNotice();
         this.emit('i18n', { language: lang, rtl: lang === 'ur' });
       }
       const scale = Math.max(80, Math.min(150, Number(s.uiScale) || 100)) / 100;
@@ -596,21 +613,43 @@
           const b = document.createElement('div');
           b.id = 'api-down-banner';
           b.setAttribute('role', 'alert');
-          b.textContent = 'Lumina services are not responding. Some features may be unavailable.';
+          b.setAttribute('data-i18n', 'api.down');
+          b.textContent = this.tr('api.down', 'Lumina services are not responding. Some features may be unavailable.');
           b.style.cssText = 'position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:99999;background:#b3261e;color:#fff;padding:8px 14px;border-radius:10px;font:13px system-ui,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.35)';
           document.body.appendChild(b);
         } catch (_) {}
       }
       // Load full English + Urdu catalogues from the local API (Master Plan 41)
-      this.get('/api/i18n').then(b => {
-        if (b && b.languages) { Object.assign(TRANSLATIONS, b.languages); this.applyI18n(); this.emit('i18n', b); }
-      }).catch(() => {});
+      const loadI18n = (retried) => this.get('/api/i18n').then(b => {
+        if (b && b.languages) { Object.assign(TRANSLATIONS, b.languages); this.applyI18n(); this.emit('i18n', b); return; }
+        throw new Error('empty i18n bundle');
+      }).catch(() => {
+        if (!retried) { setTimeout(() => loadI18n(true), 1500); return; }
+        this.i18nFailed = true;
+        this.showI18nNotice();
+      });
+      loadI18n(false);
       this.applySettings();
       this.connect();
       this.native('ready');
       this.ready = true;
       this.get('/api/sys').then(s => { this.sys = s; this.applySys(); this.emit('sys', s); });
       return this.settings;
+    },
+
+    showI18nNotice() {
+      if (this._i18nNoticeShown || this.lang() === 'en') return;
+      this._i18nNoticeShown = true;
+      try {
+        const n = document.createElement('div');
+        n.id = 'i18n-notice';
+        n.setAttribute('role', 'status');
+        n.setAttribute('data-i18n', 'i18n.load_failed');
+        n.textContent = this.tr('i18n.load_failed', 'Translations could not be loaded. The interface will stay in English.');
+        n.style.cssText = 'position:fixed;left:50%;bottom:64px;transform:translateX(-50%);z-index:99998;background:#5c4400;color:#fff;padding:7px 12px;border-radius:9px;font:12px system-ui,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.35)';
+        document.body.appendChild(n);
+        setTimeout(() => { try { n.remove(); } catch (_) {} }, 12000);
+      } catch (_) {}
     },
 
     /* hit-testing for shell windows: send rectangles of interactive regions */
@@ -689,7 +728,7 @@
         d.className = 'mi' + (it.danger ? ' danger' : '') + (it.disabled ? ' dis' : '');
         d.setAttribute('role', 'menuitem');
         d.tabIndex = -1;
-        d.innerHTML = (it.img ? `<img class="mi-img" src="${L.esc(it.img)}" onerror="Lumina.imgFail(this,'/ui/img/apps/launchpad.svg')">` : it.icon ? icon(it.icon) : '<span style="width:15px"></span>') + `<span>${L.esc(it.label)}</span>` + (it.kbd ? `<kbd>${it.kbd}</kbd>` : '');
+        d.innerHTML = (it.img ? `<img class="mi-img" src="${L.esc(it.img)}" alt="" onerror="Lumina.imgFail(this,'/ui/img/apps/launchpad.svg')">` : it.icon ? icon(it.icon) : '<span style="width:15px"></span>') + `<span>${L.esc(it.label)}</span>` + (it.kbd ? `<kbd>${it.kbd}</kbd>` : '');
         d.onclick = (e) => { e.stopPropagation(); L.closeMenu(); it.action && it.action(); };
         m.appendChild(d);
       });
@@ -1099,7 +1138,7 @@
       if (e.key === 'Escape') { L.closeMenu(); return; }
       if (s && e.key.toLowerCase() === 'k') { e.preventDefault(); L.ui('command'); return; }
       if (s && e.key === '/') { e.preventDefault(); L.shortcuts(); return; }
-      if (e.metaKey && e.key.toLowerCase() === 'l') { e.preventDefault(); L.post('/api/power', { action: 'lock' }).then(r => { if (!r || !r.ok) L.notify('Could not lock the screen', (r && r.error) || 'No trusted session locker is available.', 'lock', 'LuminaOS'); }); return; }
+      if (e.metaKey && e.key.toLowerCase() === 'l') { e.preventDefault(); L.post('/api/power', { action: 'lock' }).then(r => { if (!r || !r.ok) L.notify(L.tr('power.lock_failed', 'Could not lock the screen'), (r && r.error) || L.tr('power.no_locker', 'No trusted session locker is available.'), 'lock', 'LuminaOS'); }); return; }
       if (e.metaKey && e.key === 'Tab') { e.preventDefault(); L.ui('taskview'); return; }
     });
   })();
@@ -1108,33 +1147,56 @@
   /* Keyboard accessibility: expose common clickable surfaces to Tab and
      activate them with Enter or Space. Native controls keep their own behavior. */
   const KEY_CLASSES = ['nav', 'tile', 'opt', 'swatch', 'wall', 'gi', 'pitem', 'it', 'di', 'ai', 'tab', 'lpi', 'ri2', 'tw', 'pb', 'tvd', 'q', 'switch-item',
-    'row', 'click', 'r', 'ac', 'chip', 'crumb', 'nitem', 'x', 'pill', 'user', 'dchip', 'theme', 'preset'];
+    'row', 'click', 'r', 'ac', 'chip', 'crumb', 'nitem', 'x', 'pill', 'user', 'dchip', 'theme', 'preset', 'hi'];
   const ROVING_GROUPS = '[role="tablist"], .tabs, #nav, #rail, .grid, #strip, .applist';
   const EXTRA_CONTROLS = [
-    ['.tab .tx', el => 'Close tab'],
-    ['.hdots i', el => 'Slide ' + (Number(el.dataset.k) + 1)],
-    ['#strip img', el => 'Photo ' + (Number(el.dataset.k) + 1)],
-    ['#gal [data-g]', el => (el.dataset.g === 'm' ? 'Open photo ' : 'Open wallpaper ') + (Number(el.dataset.i) + 1)],
-    ['.sw div[data-a]', el => 'Accent colour ' + el.dataset.a],
-    ['.walls img[data-n]', el => 'Wallpaper ' + String(el.dataset.n || '').replace(/\.[a-z0-9]+$/i, '')],
-    ['#addr', () => 'Edit location'],
-    ['#saddr', () => 'Edit location'],
-    ['th[data-k]', el => 'Sort by ' + (el.textContent || '').replace(/[↑↓]/g, '').trim()],
+    ['.tab .tx', el => L.tr('a11y.close_tab', 'Close tab')],
+    ['.hdots i', el => L.tr('a11y.slide_n', 'Slide {n}', { n: Number(el.dataset.k) + 1 })],
+    ['#strip img', el => L.tr('a11y.photo_n', 'Photo {n}', { n: Number(el.dataset.k) + 1 })],
+    ['#gal [data-g]', el => el.dataset.g === 'm' ? L.tr('a11y.open_photo_n', 'Open photo {n}', { n: Number(el.dataset.i) + 1 }) : L.tr('a11y.open_wallpaper_n', 'Open wallpaper {n}', { n: Number(el.dataset.i) + 1 })],
+    ['.sw div[data-a]', el => L.tr('a11y.accent_colour_n', 'Accent colour {name}', { name: el.dataset.a })],
+    ['.walls img[data-n]', el => L.tr('a11y.wallpaper_n', 'Wallpaper {name}', { name: String(el.dataset.n || '').replace(/\.[a-z0-9]+$/i, '') })],
+    ['#addr', () => L.tr('a11y.edit_location', 'Edit location')],
+    ['#saddr', () => L.tr('a11y.edit_location', 'Edit location')],
+    ['th[data-k]', el => L.tr('a11y.sort_by', 'Sort by {name}', { name: (el.textContent || '').replace(/[↑↓]/g, '').trim() })],
   ];
-  function controlLabel(el, cls) {
-    if (el.getAttribute('aria-label')) return;
-    if (cls === 'nav' && !(el.textContent || '').trim()) { el.setAttribute('aria-label', el.getAttribute('title') || 'Toggle navigation'); return; }
-    if (cls === 'swatch' && el.dataset.a) { el.setAttribute('aria-label', 'Accent colour ' + el.dataset.a); return; }
+  function autoLabel(el, cls) {
+    if (cls === 'nav' && !(el.textContent || '').trim()) return el.getAttribute('title') || L.tr('a11y.toggle_navigation', 'Toggle navigation');
+    if (cls === 'swatch' && el.dataset.a) return L.tr('a11y.accent_colour_n', 'Accent colour {name}', { name: el.dataset.a });
     if (cls === 'wall') {
       const im = el.querySelector('img'); const n = el.dataset.n || (im && (im.alt || im.dataset.n)) || '';
-      if (n) el.setAttribute('aria-label', 'Wallpaper ' + String(n).replace(/\.[a-z0-9]+$/i, ''));
-      return;
+      return n ? L.tr('a11y.wallpaper_n', 'Wallpaper {name}', { name: String(n).replace(/\.[a-z0-9]+$/i, '') }) : '';
     }
-    if (cls === 'theme' && el.dataset.t) { el.setAttribute('aria-label', el.dataset.t === 'light' ? 'Light theme' : 'Dark theme'); return; }
+    if (cls === 'theme' && el.dataset.t) return el.dataset.t === 'light' ? L.tr('settings.light_theme', 'Light theme') : L.tr('settings.dark_theme', 'Dark theme');
     if (['opt', 'gi', 'tile', 'pitem', 'it', 'di', 'ai', 'lpi', 'ri2', 'q', 'dchip', 'preset'].indexOf(cls) >= 0) {
       const t = (el.textContent || '').trim();
-      if (t) el.setAttribute('aria-label', t.slice(0, 80));
+      return t ? t.slice(0, 80) : '';
     }
+    return '';
+  }
+  function controlLabel(el, cls) {
+    if (el.getAttribute('aria-label')) return;
+    const label = autoLabel(el, cls);
+    if (label) { el.setAttribute('aria-label', label); el.setAttribute('data-auto-label', '1'); }
+  }
+  function refreshAutoLabels(root) {
+    if (!root || !root.querySelectorAll) return;
+    KEY_CLASSES.forEach(cls => {
+      root.querySelectorAll('.' + cls + '[data-auto-label]').forEach(el => {
+        const label = autoLabel(el, cls);
+        if (label) el.setAttribute('aria-label', label);
+      });
+    });
+    EXTRA_CONTROLS.forEach(([sel, label]) => {
+      root.querySelectorAll(sel + '[data-auto-label]').forEach(el => { el.setAttribute('aria-label', label(el)); });
+    });
+    root.querySelectorAll('.slide[data-id][data-auto-label]').forEach(el => {
+      const h = el.querySelector('h1');
+      el.setAttribute('aria-label', L.tr('a11y.featured', 'Featured: {name}', { name: h ? h.textContent.trim() : L.tr('common.app', 'App') }));
+    });
+    root.querySelectorAll('tr[data-pid][data-auto-label], tr[data-n][data-auto-label]').forEach(el => {
+      el.setAttribute('aria-label', L.tr('a11y.select_row', 'Select {name}', { name: (el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 60) }));
+    });
   }
   function syncState(el) {
     const role = el.getAttribute('role');
@@ -1173,7 +1235,7 @@
         el.setAttribute('data-kbd', '1');
         el.setAttribute('tabindex', '0');
         if (!el.hasAttribute('role')) el.setAttribute('role', 'button');
-        if (!el.getAttribute('aria-label')) el.setAttribute('aria-label', label(el));
+        if (!el.getAttribute('aria-label')) { el.setAttribute('aria-label', label(el)); el.setAttribute('data-auto-label', '1'); }
         if (el.closest(ROVING_GROUPS)) el.setAttribute('data-roving', '1');
       });
     });
@@ -1182,14 +1244,14 @@
       el.setAttribute('tabindex', '0');
       el.setAttribute('role', 'group');
       const h = el.querySelector('h1');
-      if (!el.getAttribute('aria-label')) el.setAttribute('aria-label', 'Featured: ' + (h ? h.textContent.trim() : 'app'));
+      if (!el.getAttribute('aria-label')) { el.setAttribute('aria-label', L.tr('a11y.featured', 'Featured: {name}', { name: h ? h.textContent.trim() : L.tr('common.app', 'App') })); el.setAttribute('data-auto-label', '1'); }
       el.onkeydown = e => { if (e.target === el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); el.click(); } };
     });
     root.querySelectorAll('tr[data-pid], tr[data-n]').forEach(el => {
       if (el.hasAttribute('tabindex')) return;
       el.setAttribute('tabindex', '0');
       el.setAttribute('aria-selected', el.classList.contains('sel') ? 'true' : 'false');
-      if (!el.getAttribute('aria-label')) el.setAttribute('aria-label', 'Select ' + (el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 60));
+      if (!el.getAttribute('aria-label')) { el.setAttribute('aria-label', L.tr('a11y.select_row', 'Select {name}', { name: (el.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 60) })); el.setAttribute('data-auto-label', '1'); }
       el.onkeydown = e => { if (e.target === el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); el.click(); } };
     });
     document.querySelectorAll(ROVING_GROUPS).forEach(syncRoving);
@@ -1220,15 +1282,20 @@
   }
   function addSkipLink() {
     if (document.querySelector('.skip-link')) return;
-    const main = document.querySelector('#main, #pane, #ct, .main, main');
-    const nav = document.querySelector('.side, #rail, #nav, .nav');
-    if (!main || !nav) return;
+    // App windows wrap their content in #win; shell chrome has no main region.
+    if (!document.querySelector('#win')) return;
+    const sels = ['#main', '#pane', '#ct', '.main', 'main', '.content', '.body', '.chat', '.c', '#stage', '.gal', '#ed', '.col', '.wrap'];
+    let main = null;
+    for (const s of sels) { main = document.querySelector(s); if (main) break; }
+    if (!main) return;
     if (!main.id) main.id = 'main';
-    if (!main.hasAttribute('tabindex')) main.setAttribute('tabindex', '-1');
+    const nativeFocus = ['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON', 'A'].indexOf(main.tagName) >= 0;
+    if (!nativeFocus && !main.hasAttribute('tabindex')) main.setAttribute('tabindex', '-1');
     const a = document.createElement('a');
     a.className = 'skip-link';
     a.href = '#' + main.id;
-    a.textContent = 'Skip to main content';
+    a.setAttribute('data-i18n', 'a11y.skip_to_main');
+    a.textContent = L.tr('a11y.skip_to_main', 'Skip to main content');
     a.addEventListener('click', e => { e.preventDefault(); main.focus(); if (main.scrollIntoView) main.scrollIntoView({ block: 'start' }); });
     document.body.insertBefore(a, document.body.firstChild);
   }
