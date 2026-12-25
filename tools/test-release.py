@@ -41,7 +41,9 @@ class ReleaseTests(unittest.TestCase):
         status = (RELEASE / "RELEASE_STATUS.md").read_text(encoding="utf-8")
         self.assertIn("Guest-pending", matrix)
         self.assertIn("[GUEST]", checklist)
-        self.assertIn("No ISO was built", status)
+        self.assertIn("795b7ae8a3d0d2522d0d298500c66be047e2dddc68dc1acc414f4c3bf8160993", status)
+        self.assertIn("Validated on the final ISO", status)
+        self.assertIn("57 evidenced, 14 pending, 0 failed", status)
 
         contributing = (ROOT / "CONTRIBUTING.md").read_text(encoding="utf-8")
         self.assertIn("tools/run-tests.sh", contributing)
@@ -155,15 +157,32 @@ class ReleaseTests(unittest.TestCase):
         manifest = (RELEASE / "ARTIFACT_MANIFEST.md").read_text(encoding="utf-8")
         pattern = r"`([0-9a-f]{64})`"
         hashes = re.findall(pattern, manifest)
-        self.assertEqual(len(hashes), 3)
+        self.assertGreaterEqual(len(hashes), 8)
         for h in hashes:
             self.assertEqual(len(h), 64)
+        self.assertIn("795b7ae8a3d0d2522d0d298500c66be047e2dddc68dc1acc414f4c3bf8160993", hashes)
+        self.assertIn("LuminaOS-1.1-amd64.iso", manifest)
+        self.assertIn("226bf531f3c5fbeed9d32e916b1178b696ef0e1c", manifest)
+        self.assertIn("package-sha256.txt", manifest)
+        for archived in (
+            "3b74fc2e00ba06ae890ccb610f263b29ef9f68a030048460785b7cb3235dc4a4",
+            "c8203781490040d8ab700e3f188ede3569187706d48abb4f47451f038d1d2dd2",
+            "42ed9f860e9baf42437d8aecf580f0a374fbbf0e47b69fa76964a9bc49aa8dbb",
+            "ea06af8510fc5fa201bbf51b94c7eee022844f4c17b3b3ec7bc8f4231ef541fb",
+        ):
+            self.assertIn(archived, hashes)
 
     def test_no_false_release_claim(self):
         status = (RELEASE / "RELEASE_STATUS.md").read_text(encoding="utf-8")
         self.assertIn("pending", status.lower())
-        self.assertIn("No ISO was built", status)
-        self.assertIn("No virtual machine was booted", status)
+        self.assertIn("NOT READY FOR STABLE", status)
+        self.assertNotIn("**READY FOR STABLE**", status)
+        self.assertIn("795b7ae8a3d0d2522d0d298500c66be047e2dddc68dc1acc414f4c3bf8160993", status)
+        self.assertIn("Validated on the final ISO", status)
+        self.assertIn("57 evidenced, 14 pending, 0 failed", status)
+        self.assertIn("Physical hardware", status)
+        self.assertIn("A-08", status)
+        self.assertIn("C-11", status)
 
     def test_gpg_signing_wired_into_build_release_and_ci(self):
         build = (ROOT / "build.sh").read_text(encoding="utf-8")
