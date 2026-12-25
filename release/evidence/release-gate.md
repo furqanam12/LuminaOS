@@ -2,15 +2,15 @@
 
 **Verdict:** NOT READY FOR STABLE (see pending/failed checks)
 
-**Generated:** 2026-12-25T13:05:02+0500  
-**Gate evidence:** `release/evidence/gate-evidence.json` — 2 valid entries, 0 problem(s)  
+**Generated:** 2026-12-25T14:18:22+0500  
+**Gate evidence:** `release/evidence/gate-evidence.json` — 5 valid entries, 0 problem(s)  
 **Evidence records:** 1 valid, 0 problem(s)  
-**Runtime verification pending:** 57 check(s)  
+**Runtime verification pending:** 54 check(s)  
 **Schema:** `release/evidence/schema/lumina-evidence.schema.json`
 
 | Group | Evidenced | Pending | Failed | Runtime pending |
 |---|---:|---:|---:|---:|
-| A. Build and installation | 6 | 8 | 0 | 12 |
+| A. Build and installation | 9 | 5 | 0 | 9 |
 | B. Security | 12 | 0 | 0 | 7 |
 | C. Performance | 3 | 9 | 0 | 11 |
 | D. Reliability | 8 | 4 | 0 | 12 |
@@ -23,9 +23,9 @@
 | ✓ | A-01 | Clean build succeeds | ISO assembled from the 8916ec5 rootfs (build-info.json gitRevision 8916ec5, built 2026-12-25T04:23:04Z) with build.sh's mksquashfs flags (xz, 1M blocks, 2 vCPUs, 06:01:29-07:47:42 UTC, SQUASH_RC=0) and grub-mkrescue (07:54:21-07:55:08 UTC, GRUB_RC=0); ISO 2,653,388,800 bytes sha256 42ed9f86...8dbb; manifest gitRevision 8916ec5 with 2069 packages; sha256sum -c OK on E:\LuminaOS-Artifacts. Reconstruction build: rootfs from the 04:23 UTC debootstrap/customize run, re-squashed after three VM interruptions; not a single uninterrupted build.sh run. | runtime |
 | ✓ | A-02 | Build manifest recorded | tools/build-manifest.py wired into build.sh; no completed build manifest yet | source |
 | ✓ | A-03 | Release artifacts authenticated | Signing/verification tooling present; no signed ISO built yet | source |
-| □ | A-04 | BIOS boot verified | Requires boot test of a freshly built ISO | none |
-| □ | A-05 | UEFI boot verified | Requires boot test of a freshly built ISO | none |
-| □ | A-06 | Live desktop functional | Requires live ISO boot and interaction | none |
+| ✓ | A-04 | BIOS boot verified | VirtualBox 7.2.22 BIOS (non-EFI) VM, DVD-only (no disk), 2048 MB / 2 vCPU / VBoxSVGA booted the final ISO 42ed9f86 (manifest gitRevision 8916ec5) from DVD: GRUB -> live session auto-login lumina -> LuminaOS 1.1 live desktop (topbar, dock, desktop icons, widgets, Welcome window). lumina-shell running and /api/sys HTTP 200 at 70 s after startvm; tools/validate-guest.py 38/38 checks passed; Calculator launched via POST /api/app/open and listed active in /api/windows; build-info.json gitRevision 8916ec592008322cab33540d3c5342bce9bb8413; live medium /dev/sr0 iso9660 + squashfs + tmpfs overlay. | runtime |
+| ✓ | A-05 | UEFI boot verified | VirtualBox 7.2.22 EFI-firmware VM, DVD-only (no disk), 2048 MB / 2 vCPU / VBoxSVGA booted the final ISO 42ed9f86 (manifest gitRevision 8916ec5) from DVD: EFI GRUB -> live session auto-login lumina -> LuminaOS 1.1 live desktop (topbar, dock, desktop icons, widgets, Welcome window). lumina-shell running and /api/sys HTTP 200 at 72 s after startvm; tools/validate-guest.py 38/38 checks passed; Calculator launched via POST /api/app/open and listed active in /api/windows; build-info.json gitRevision 8916ec592008322cab33540d3c5342bce9bb8413; live medium /dev/sr0 iso9660 + squashfs + tmpfs overlay. | runtime |
+| ✓ | A-06 | Live desktop functional | Live session on the final ISO 42ed9f86 (BIOS and UEFI boots): tools/validate-guest.py 38/38 checks passed in both boots (local API 127.0.0.1:7700, settings schema, 65-app catalogue, system checks 9/10 with only installed-system/bootloader checks deferred in live mode, files, GRUB safe graphics entry, shortcuts). POST /api/app/open {"id":"calculator"} returned {"ok":true} and /api/windows listed Welcome + Calculator (active) in both boots; desktop screenshots show topbar, dock, desktop icons, widgets, Welcome window and the Calculator window; /api/sys reports live=true, os=LuminaOS 1.1, hostname=luminaos, user=lumina. | runtime |
 | □ | A-07 | Installation to disposable disk verified | Requires Calamares install test | none |
 | □ | A-08 | Physical installation verified | Requires physical hardware test | none |
 | □ | A-09 | Offline installation verified | Requires offline ISO install test | none |
@@ -118,9 +118,12 @@
 |---|---|---|---|---|
 | Clean build succeeds | `release/evidence/iso-build.log` | 2026-12-25T08:04:37Z | `42ed9f860e9baf42` | ISO assembled from the 8916ec5 rootfs (build-info.json gitRevision 8916ec5, built 2026-12-25T04:23:04Z) with build.sh's mksquashfs flags (xz, 1M blocks, 2 vCPUs, 06:01:29-07:47:42 UTC, SQUASH_RC=0) and grub-mkrescue (07:54:21-07:55:08 UTC, GRUB_RC=0); ISO 2,653,388,800 bytes sha256 42ed9f86...8dbb; manifest gitRevision 8916ec5 with 2069 packages; sha256sum -c OK on E:\LuminaOS-Artifacts. Reconstruction build: rootfs from the 04:23 UTC debootstrap/customize run, re-squashed after three VM interruptions; not a single uninterrupted build.sh run. |
 | Previous release artifacts archived | `release/evidence/updates/archive-check.log` | 2026-12-25T08:03:00Z | `42ed9f860e9baf42` | E:\LuminaOS-Artifacts\archive holds the previous 2025-11-20 release (ISO 1298214912 bytes + sha256 + zip with release/build-manifest.json) and the earlier 1fe92a0 build of 1.1 (ISO 2653388800 bytes + sha256 + manifest). Computed sha256 of both archived ISOs matches their recorded checksums (3b74fc2e...dc4a4 and c8203781...d2dd2). The current release ISO 42ed9f86...8dbb (gitRevision 8916ec5) is the only ISO at the top level. |
+| BIOS boot verified | `release/evidence/boot/bios-desktop.png` | 2026-12-25T09:12:00Z | `42ed9f860e9baf42` | VirtualBox 7.2.22 BIOS (non-EFI) VM, DVD-only (no disk), 2048 MB / 2 vCPU / VBoxSVGA booted the final ISO 42ed9f86 (manifest gitRevision 8916ec5) from DVD: GRUB -> live session auto-login lumina -> LuminaOS 1.1 live desktop (topbar, dock, desktop icons, widgets, Welcome window). lumina-shell running and /api/sys HTTP 200 at 70 s after startvm; tools/validate-guest.py 38/38 checks passed; Calculator launched via POST /api/app/open and listed active in /api/windows; build-info.json gitRevision 8916ec592008322cab33540d3c5342bce9bb8413; live medium /dev/sr0 iso9660 + squashfs + tmpfs overlay. |
+| UEFI boot verified | `release/evidence/boot/uefi-desktop.png` | 2026-12-25T09:12:00Z | `42ed9f860e9baf42` | VirtualBox 7.2.22 EFI-firmware VM, DVD-only (no disk), 2048 MB / 2 vCPU / VBoxSVGA booted the final ISO 42ed9f86 (manifest gitRevision 8916ec5) from DVD: EFI GRUB -> live session auto-login lumina -> LuminaOS 1.1 live desktop (topbar, dock, desktop icons, widgets, Welcome window). lumina-shell running and /api/sys HTTP 200 at 72 s after startvm; tools/validate-guest.py 38/38 checks passed; Calculator launched via POST /api/app/open and listed active in /api/windows; build-info.json gitRevision 8916ec592008322cab33540d3c5342bce9bb8413; live medium /dev/sr0 iso9660 + squashfs + tmpfs overlay. |
+| Live desktop functional | `release/evidence/boot/validate-guest-live.json` | 2026-12-25T09:12:00Z | `42ed9f860e9baf42` | Live session on the final ISO 42ed9f86 (BIOS and UEFI boots): tools/validate-guest.py 38/38 checks passed in both boots (local API 127.0.0.1:7700, settings schema, 65-app catalogue, system checks 9/10 with only installed-system/bootloader checks deferred in live mode, files, GRUB safe graphics entry, shortcuts). POST /api/app/open {"id":"calculator"} returned {"ok":true} and /api/windows listed Welcome + Calculator (active) in both boots; desktop screenshots show topbar, dock, desktop icons, widgets, Welcome window and the Calculator window; /api/sys reports live=true, os=LuminaOS 1.1, hostname=luminaos, user=lumina. |
 
 ## Evidence records
 
 | Record | Generated | Revision | Freshness | Artifact | Results |
 |---|---|---|---|---|---:|
-| `release/evidence/records/iso-build-2026-12-25.json` | 2026-12-25T08:04:37Z | `8916ec592008` | current | verified | 1 |
+| `release/evidence/records/iso-build-2026-12-25.json` | 2026-12-25T08:04:37Z | `8916ec592008` | non-build-commits | verified | 1 |

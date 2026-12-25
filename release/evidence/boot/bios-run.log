@@ -1,0 +1,14 @@
+[14:01:08] vm=LuminaOS-1.1-BIOS label=final-bios-42ed9f86 iso=E:/LuminaOS-Artifacts/LuminaOS-1.1-amd64.iso state=poweroff
+[14:01:09] attached ISO
+Waiting for VM "LuminaOS-1.1-BIOS" to power on...
+VM "LuminaOS-1.1-BIOS" has been successfully started.
+[14:01:15] started headless
+[14:02:02] guestcontrol ready at 45s
+[14:02:29] desktop ready at 70s: SHELL API=200 
+[14:02:40] desktop screenshot saved (ready=1 painted=1 size=601506)
+[14:02:44] validate-guest rc=0 bytes=4440
+[14:03:00] functional probe bytes=622
+[14:03:06] guest-info bytes=3594
+[14:03:06] powering off
+0%...10%...20%...30%...40%...50%...60%...70%...80%...90%...100%
+[14:04:08] done state=running elapsed=173s

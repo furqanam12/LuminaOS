@@ -1,0 +1,196 @@
+{
+  "ok": true,
+  "summary": "38/38 checks passed",
+  "checks": [
+    {
+      "name": "Local API",
+      "ok": true,
+      "detail": "127.0.0.1:7700 responding"
+    },
+    {
+      "name": "Settings schema",
+      "ok": true,
+      "detail": "all keys present"
+    },
+    {
+      "name": "Performance preset",
+      "ok": true,
+      "detail": "custom"
+    },
+    {
+      "name": "Accessibility scale",
+      "ok": true,
+      "detail": "100"
+    },
+    {
+      "name": "System information",
+      "ok": true,
+      "detail": "LuminaOS 1.1"
+    },
+    {
+      "name": "First-run API",
+      "ok": true,
+      "detail": "live=True complete=False"
+    },
+    {
+      "name": "Installed mode",
+      "ok": true,
+      "detail": "live session (installed-mode check applies after installation)"
+    },
+    {
+      "name": "System checks",
+      "ok": true,
+      "detail": "9/10 checks OK (live session: installed-system/bootloader checks apply after install)"
+    },
+    {
+      "name": "Compatibility API",
+      "ok": true,
+      "detail": "{'apt': True, 'wine': True, 'wineVersion': 'wine-10.0 (Debian 10.0~repack-6)', 'winePrefix': False, 'bottles': False, 'proton': False, 'waydroid': False, 'waydr"
+    },
+    {
+      "name": "App catalogue",
+      "ok": true,
+      "detail": "65 apps"
+    },
+    {
+      "name": "Time zones",
+      "ok": true,
+      "detail": "Etc/UTC"
+    },
+    {
+      "name": "Notification centre",
+      "ok": true,
+      "detail": "0 notifications"
+    },
+    {
+      "name": "Readiness API",
+      "ok": true,
+      "detail": "25 checks"
+    },
+    {
+      "name": "Printers API",
+      "ok": true,
+      "detail": "0 printers"
+    },
+    {
+      "name": "Audio outputs API",
+      "ok": true,
+      "detail": "1 outputs"
+    },
+    {
+      "name": "Users API",
+      "ok": true,
+      "detail": "2 users"
+    },
+    {
+      "name": "Daily-driver apps installed",
+      "ok": true,
+      "detail": "office, media, printing, Bluetooth, audio"
+    },
+    {
+      "name": "File associations",
+      "ok": true,
+      "detail": "/etc/xdg/mimeapps.list"
+    },
+    {
+      "name": "Lumina shell",
+      "ok": true,
+      "detail": "/usr/bin/lumina-shell"
+    },
+    {
+      "name": "App host",
+      "ok": true,
+      "detail": "/usr/bin/lumina-app"
+    },
+    {
+      "name": "Installer helper",
+      "ok": true,
+      "detail": "/usr/bin/lumina-install"
+    },
+    {
+      "name": "Installer launcher",
+      "ok": true,
+      "detail": "/usr/share/applications/lumina-install.desktop"
+    },
+    {
+      "name": "Desktop installer shortcut",
+      "ok": true,
+      "detail": "/etc/skel/Desktop/Install LuminaOS.desktop"
+    },
+    {
+      "name": "Setup app",
+      "ok": true,
+      "detail": "/usr/share/lumina/ui/apps/setup.html"
+    },
+    {
+      "name": "Compatibility app",
+      "ok": true,
+      "detail": "/usr/share/lumina/ui/apps/compat.html"
+    },
+    {
+      "name": "Files app",
+      "ok": true,
+      "detail": "/usr/share/lumina/ui/apps/files.html"
+    },
+    {
+      "name": "Accessibility page",
+      "ok": true,
+      "detail": "/usr/share/lumina/ui/apps/settings.html"
+    },
+    {
+      "name": "Command palette overlay",
+      "ok": true,
+      "detail": "/usr/share/lumina/ui/overlay.html"
+    },
+    {
+      "name": "GRUB theme",
+      "ok": true,
+      "detail": "/boot/grub/themes/lumina/theme.txt"
+    },
+    {
+      "name": "Recovery hook",
+      "ok": true,
+      "detail": "/etc/grub.d/45_lumina_recovery"
+    },
+    {
+      "name": "Keyboard shortcuts",
+      "ok": true,
+      "detail": "/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-keyboard-shortcuts.xml"
+    },
+    {
+      "name": "System Check app",
+      "ok": true,
+      "detail": "/usr/share/lumina/ui/apps/check.html"
+    },
+    {
+      "name": "Android launcher",
+      "ok": true,
+      "detail": "/usr/bin/lumina-android"
+    },
+    {
+      "name": "Android launcher entry",
+      "ok": true,
+      "detail": "/usr/share/applications/lumina-android.desktop"
+    },
+    {
+      "name": "System Check entry",
+      "ok": true,
+      "detail": "/usr/share/applications/lumina-check.desktop"
+    },
+    {
+      "name": "MIME defaults",
+      "ok": true,
+      "detail": "/etc/xdg/mimeapps.list"
+    },
+    {
+      "name": "GRUB safe graphics entry",
+      "ok": true,
+      "detail": "/boot/grub/grub.cfg"
+    },
+    {
+      "name": "Command palette shortcut",
+      "ok": true,
+      "detail": "Ctrl+K"
+    }
+  ]
+}

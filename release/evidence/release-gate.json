@@ -2,18 +2,18 @@
  "ok": true,
  "format": "lumina-release-gate",
  "version": 1,
- "generated": "2026-12-25T13:05:02+0500",
+ "generated": "2026-12-25T14:18:22+0500",
  "total": 71,
- "evidenced": 43,
- "pending": 28,
+ "evidenced": 46,
+ "pending": 25,
  "failed": 0,
- "runtimePending": 57,
+ "runtimePending": 54,
  "groups": {
   "A. Build and installation": {
-   "evidenced": 6,
-   "pending": 8,
+   "evidenced": 9,
+   "pending": 5,
    "failed": 0,
-   "runtimePending": 12
+   "runtimePending": 9
   },
   "B. Security": {
    "evidenced": 12,
@@ -51,8 +51,8 @@
  "gateEvidence": {
   "path": "release/evidence/gate-evidence.json",
   "exists": true,
-  "entries": 2,
-  "valid": 2,
+  "entries": 5,
+  "valid": 5,
   "problems": [],
   "ignored": [],
   "isos": [
@@ -65,7 +65,7 @@
  "evidence": {
   "dir": "release/evidence",
   "schema": "release/evidence/schema/lumina-evidence.schema.json",
-  "head": "8916ec592008322cab33540d3c5342bce9bb8413",
+  "head": "6f213ab802e731a48214ecf8b645152a52cfb622",
   "freshnessChecked": true,
   "records": [
    {
@@ -73,7 +73,7 @@
     "id": "iso-build-2026-12-25",
     "generated": "2026-12-25T08:04:37Z",
     "gitRevision": "8916ec592008322cab33540d3c5342bce9bb8413",
-    "freshness": "current",
+    "freshness": "non-build-commits",
     "treeDirty": true,
     "artifact": "verified",
     "artifactDetail": "E:\\LuminaOS\\Source\\LuminaOS-1.1-tree\\release\\evidence\\iso-build.log",
@@ -102,7 +102,7 @@
      "status": "pass",
      "generated": "2026-12-25T08:04:37Z",
      "detail": "ISO assembled from the 8916ec5 rootfs (build-info.json gitRevision 8916ec592008322cab33540d3c5342bce9bb8413, built 2026-12-25T04:23:04Z) with build.sh mksquashfs flags (xz, 1M blocks, 2 vCPUs, 06:01:29-07:47:42 UTC, SQUASH_RC=0) and grub-mkrescue (07:54:21-07:55:08 UTC, GRUB_RC=0); ISO 2,653,388,800 bytes sha256 42ed9f860e9baf42437d8aecf580f0a374fbbf0e47b69fa76964a9bc49aa8dbb; manifest gitRevision 8916ec5, 2069 packages; sha256sum -c OK on E:\\LuminaOS-Artifacts",
-     "freshness": "current",
+     "freshness": "non-build-commits",
      "treeDirty": true
     }
    ],
@@ -143,40 +143,58 @@
    "id": "A-04",
    "group": "A. Build and installation",
    "requirement": "BIOS boot verified",
-   "status": "pending",
-   "evidence": "Requires boot test of a freshly built ISO",
+   "status": "evidenced",
+   "evidence": "VirtualBox 7.2.22 BIOS (non-EFI) VM, DVD-only (no disk), 2048 MB / 2 vCPU / VBoxSVGA booted the final ISO 42ed9f86 (manifest gitRevision 8916ec5) from DVD: GRUB -> live session auto-login lumina -> LuminaOS 1.1 live desktop (topbar, dock, desktop icons, widgets, Welcome window). lumina-shell running and /api/sys HTTP 200 at 70 s after startvm; tools/validate-guest.py 38/38 checks passed; Calculator launched via POST /api/app/open and listed active in /api/windows; build-info.json gitRevision 8916ec592008322cab33540d3c5342bce9bb8413; live medium /dev/sr0 iso9660 + squashfs + tmpfs overlay.",
    "sourceOk": null,
-   "runtime": "missing",
+   "runtime": "pass",
    "runtimeRequired": true,
-   "runtimePending": true,
-   "evidenceLevel": "none",
-   "evidenceRefs": []
+   "runtimePending": false,
+   "evidenceLevel": "runtime",
+   "evidenceRefs": [],
+   "gateEvidence": {
+    "file": "release/evidence/gate-evidence.json",
+    "artifact": "release/evidence/boot/bios-desktop.png",
+    "recorded": "2026-12-25T09:12:00Z",
+    "iso_sha256": "42ed9f860e9baf42437d8aecf580f0a374fbbf0e47b69fa76964a9bc49aa8dbb"
+   }
   },
   {
    "id": "A-05",
    "group": "A. Build and installation",
    "requirement": "UEFI boot verified",
-   "status": "pending",
-   "evidence": "Requires boot test of a freshly built ISO",
+   "status": "evidenced",
+   "evidence": "VirtualBox 7.2.22 EFI-firmware VM, DVD-only (no disk), 2048 MB / 2 vCPU / VBoxSVGA booted the final ISO 42ed9f86 (manifest gitRevision 8916ec5) from DVD: EFI GRUB -> live session auto-login lumina -> LuminaOS 1.1 live desktop (topbar, dock, desktop icons, widgets, Welcome window). lumina-shell running and /api/sys HTTP 200 at 72 s after startvm; tools/validate-guest.py 38/38 checks passed; Calculator launched via POST /api/app/open and listed active in /api/windows; build-info.json gitRevision 8916ec592008322cab33540d3c5342bce9bb8413; live medium /dev/sr0 iso9660 + squashfs + tmpfs overlay.",
    "sourceOk": null,
-   "runtime": "missing",
+   "runtime": "pass",
    "runtimeRequired": true,
-   "runtimePending": true,
-   "evidenceLevel": "none",
-   "evidenceRefs": []
+   "runtimePending": false,
+   "evidenceLevel": "runtime",
+   "evidenceRefs": [],
+   "gateEvidence": {
+    "file": "release/evidence/gate-evidence.json",
+    "artifact": "release/evidence/boot/uefi-desktop.png",
+    "recorded": "2026-12-25T09:12:00Z",
+    "iso_sha256": "42ed9f860e9baf42437d8aecf580f0a374fbbf0e47b69fa76964a9bc49aa8dbb"
+   }
   },
   {
    "id": "A-06",
    "group": "A. Build and installation",
    "requirement": "Live desktop functional",
-   "status": "pending",
-   "evidence": "Requires live ISO boot and interaction",
+   "status": "evidenced",
+   "evidence": "Live session on the final ISO 42ed9f86 (BIOS and UEFI boots): tools/validate-guest.py 38/38 checks passed in both boots (local API 127.0.0.1:7700, settings schema, 65-app catalogue, system checks 9/10 with only installed-system/bootloader checks deferred in live mode, files, GRUB safe graphics entry, shortcuts). POST /api/app/open {\"id\":\"calculator\"} returned {\"ok\":true} and /api/windows listed Welcome + Calculator (active) in both boots; desktop screenshots show topbar, dock, desktop icons, widgets, Welcome window and the Calculator window; /api/sys reports live=true, os=LuminaOS 1.1, hostname=luminaos, user=lumina.",
    "sourceOk": null,
-   "runtime": "missing",
+   "runtime": "pass",
    "runtimeRequired": true,
-   "runtimePending": true,
-   "evidenceLevel": "none",
-   "evidenceRefs": []
+   "runtimePending": false,
+   "evidenceLevel": "runtime",
+   "evidenceRefs": [],
+   "gateEvidence": {
+    "file": "release/evidence/gate-evidence.json",
+    "artifact": "release/evidence/boot/validate-guest-live.json",
+    "recorded": "2026-12-25T09:12:00Z",
+    "iso_sha256": "42ed9f860e9baf42437d8aecf580f0a374fbbf0e47b69fa76964a9bc49aa8dbb"
+   }
   },
   {
    "id": "A-07",
