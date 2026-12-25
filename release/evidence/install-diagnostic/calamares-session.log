@@ -1,0 +1,639 @@
+=== START CALAMARES 3.3.14
+2026-12-25 - 09:20:17 [6]: void CalamaresApplication::init()
+2026-12-25 - 09:20:17 [6]:     Calamares version: 3.3.14 
+2026-12-25 - 09:20:17 [6]:     .. Using Qt version: 6.8.2 
+2026-12-25 - 09:20:17 [6]:     .. Build type: None 
+2026-12-25 - 09:20:17 [6]:     .. Using PyBind11 
+2026-12-25 - 09:20:17 [6]:     .. Using settings: "/etc/calamares/settings.conf" 
+2026-12-25 - 09:20:17 [6]:     .. Using log file: "/home/lumina/.cache/calamares/session.log" 
+2026-12-25 - 09:20:17 [6]:     .. Languages: QList("ar", "as", "ast", "az", "az_AZ", "be", "bg", "bn", "ca", "ca@valencia", "cs_CZ", "da", "de", "el", "en", "en_GB", "eo", "es", "es_AR", "es_MX", "et", "eu", "fa", "fi_FI", "fr", "fur", "gl", "he", "hi", "hr", "hu", "id", "is", "it_IT", "ja", "ka", "ko", "lt", "ml", "mr", "nb", "nl", "oc", "pl", "pt_BR", "pt_PT", "ro", "ru", "si", "sk", "sl", "sq", "sr", "sr@latin", "sv", "tg", "th", "tr_TR", "uk", "vi", "zh_CN", "zh_TW") 
+2026-12-25 - 09:20:17 [6]: bool Calamares::initQmlModulesDir()
+2026-12-25 - 09:20:17 [6]:     Using Calamares QML directory "/usr/share/calamares/qml" 
+2026-12-25 - 09:20:17 [6]: Calamares::Branding::Branding(const QString&, QObject*, qreal)
+2026-12-25 - 09:20:17 [6]:     Using Calamares branding file at "/etc/calamares/branding/debian/branding.desc" 
+2026-12-25 - 09:20:17 [2]: Calamares::Branding::Branding(const QString&, QObject*, qreal)
+2026-12-25 - 09:20:17 [2]:     WARNING: the branding component "/etc/calamares/branding/debian" does not ship translations. 
+2026-12-25 - 09:20:17 [6]: Calamares::Branding::Branding(const QString&, QObject*, qreal)
+2026-12-25 - 09:20:17 [6]:     Loaded branding component "debian" 
+2026-12-25 - 09:20:17 [6]:     .. Loaded QRC translation "tz_" "en_US" 
+2026-12-25 - 09:20:17 [6]:     .. Loaded QRC translation "calamares_" "en_US" 
+2026-12-25 - 09:20:18 [6]:     .. STARTUP: initSettings, initQmlPath, initBranding done 
+2026-12-25 - 09:20:18 [6]:     .. STARTUP: initModuleManager: module init started 
+2026-12-25 - 09:20:18 [6]: void Calamares::ModuleManager::doInit()
+2026-12-25 - 09:20:18 [6]:     Found 65 modules 
+2026-12-25 - 09:20:18 [6]: void CalamaresApplication::initView()
+2026-12-25 - 09:20:18 [6]:     STARTUP: initModuleManager: all modules init done 
+2026-12-25 - 09:20:18 [6]: void CalamaresApplication::initView()
+2026-12-25 - 09:20:18 [6]:     STARTUP: initJobQueue done 
+2026-12-25 - 09:20:18 [6]: CalamaresWindow::CalamaresWindow(QWidget*)
+2026-12-25 - 09:20:18 [6]:     Available desktop QSize(1024, 662) minimum size QSize(1024, 520) 
+2026-12-25 - 09:20:18 [6]:     .. Proposed window size: 1024 580 
+2026-12-25 - 09:20:18 [2]: QString Calamares::_stylesheet(const QDir&)
+2026-12-25 - 09:20:18 [2]:     WARNING: The branding component "/etc/calamares/branding/debian" does not ship stylesheet.qss. 
+2026-12-25 - 09:20:18 [6]: void CalamaresApplication::initView()
+2026-12-25 - 09:20:18 [6]:     STARTUP: CalamaresWindow created; loadModules started 
+2026-12-25 - 09:20:18 [6]: void Config::initLanguages()
+2026-12-25 - 09:20:18 [6]:     Trying to match locale "en_US" 
+2026-12-25 - 09:20:18 [6]: void Config::initLanguages()
+2026-12-25 - 09:20:18 [6]:     Trying to match locale QLocale(English, Latin, United States) 
+2026-12-25 - 09:20:18 [6]: void Config::setLocaleIndex(int)
+2026-12-25 - 09:20:18 [6]:     Index 14 Selected locale "en" 
+2026-12-25 - 09:20:18 [6]:     .. Loaded QRC translation "tz_" "en" 
+2026-12-25 - 09:20:18 [6]:     .. Loaded QRC translation "calamares_" "en" 
+2026-12-25 - 09:20:19 [2]: bool getCheckInternetUrls(const QVariantMap&)
+2026-12-25 - 09:20:19 [2]:     WARNING: GeneralRequirements entry 'internetCheckUrl' is undefined in welcome.conf, reverting to default ( "http://example.com" ). 
+2026-12-25 - 09:20:19 [2]: void GeneralRequirements::setConfigurationMap(const QVariantMap&)
+2026-12-25 - 09:20:19 [2]:     WARNING: GeneralRequirements configuration map: 
+     check :   storage, ram, power, root 
+     required :   storage, ram, root 
+     requiredRam :   1 
+     requiredStorage :   15 
+2026-12-25 - 09:20:19 [6]: virtual void Calamares::ViewModule::loadSelf()
+2026-12-25 - 09:20:19 [6]:     ViewModule "welcome@welcome" loading complete. 
+2026-12-25 - 09:20:19 [2]: void Calamares::Module::loadConfigurationFile(const QString&)
+2026-12-25 - 09:20:19 [2]:     WARNING: No config file for "locale" found anywhere at 
+     "/etc/calamares/modules/locale.conf" 
+     "/usr/share/calamares/modules/locale.conf" 
+2026-12-25 - 09:20:19 [6]: QStringList loadLocales(const QString&)
+2026-12-25 - 09:20:19 [6]:     Loading locales from "/usr/share/i18n/SUPPORTED" 
+2026-12-25 - 09:20:19 [6]: QStringList loadLocales(const QString&)
+2026-12-25 - 09:20:19 [6]:     Read 510 lines 
+2026-12-25 - 09:20:19 [6]: QStringList loadLocales(const QString&)
+2026-12-25 - 09:20:19 [6]:     After filtering 327 lines 
+2026-12-25 - 09:20:19 [6]: virtual void Calamares::ViewModule::loadSelf()
+2026-12-25 - 09:20:19 [6]:     ViewModule "locale@locale" loading complete. 
+2026-12-25 - 09:20:19 [2]: void Calamares::Module::loadConfigurationFile(const QString&)
+2026-12-25 - 09:20:19 [2]:     WARNING: No config file for "keyboard" found anywhere at 
+     "/etc/calamares/modules/keyboard.conf" 
+     "/usr/share/calamares/modules/keyboard.conf" 
+2026-12-25 - 09:20:19 [6]: KeyboardModelsModel::KeyboardModelsModel(QObject*)
+2026-12-25 - 09:20:19 [6]:     Loaded 180 keyboard models 
+2026-12-25 - 09:20:19 [6]: KeyboardGroupsSwitchersModel::KeyboardGroupsSwitchersModel(QObject*)
+2026-12-25 - 09:20:19 [6]:     Loaded 45 keyboard groups 
+2026-12-25 - 09:20:19 [6]: KeyboardPage::KeyboardPage(Config*, QWidget*)
+2026-12-25 - 09:20:19 [6]:     Variants now total= 0 selected= -1 
+2026-12-25 - 09:20:19 [6]: KeyboardPage::KeyboardPage(Config*, QWidget*)
+2026-12-25 - 09:20:19 [6]:     Groups now total= 45 selected= -1 
+2026-12-25 - 09:20:19 [6]:     .. Loaded QRC translation "kb_" "en" 
+2026-12-25 - 09:20:19 [6]: void Config::getCurrentKeyboardLayoutXkb(QString&, QString&, QString&)
+2026-12-25 - 09:20:19 [6]:     QList("pc", "us", "inet(evdev)", "group(alt_shift_toggle)\"") 
+2026-12-25 - 09:20:20 [6]: virtual void Calamares::ViewModule::loadSelf()
+2026-12-25 - 09:20:20 [6]:     ViewModule "keyboard@keyboard" loading complete. 
+2026-12-25 - 09:20:20 [6]: Calamares::Partition::InternalManager::InternalManager()
+2026-12-25 - 09:20:20 [6]:     KPMCore backend starting .. 
+2026-12-25 - 09:20:20 [6]: DEBUG (Qt): Loaded backend plugin:  "pmsfdiskbackendplugin"
+2026-12-25 - 09:20:20 [6]:     .. Backend @0x55627e7f10f0 "pmsfdiskbackendplugin" "1" 
+2026-12-25 - 09:20:20 [2]: virtual void PartitionViewStep::setConfigurationMap(const QVariantMap&)
+2026-12-25 - 09:20:20 [2]:     WARNING: Partition-module setting *defaultPartitionTableType* is unset, will use gpt for efi or msdos for bios 
+2026-12-25 - 09:20:20 [6]: virtual void Calamares::ViewModule::loadSelf()
+2026-12-25 - 09:20:20 [6]:     ViewModule "partition@partition" loading complete. 
+2026-12-25 - 09:20:20 [6]: virtual void Calamares::ViewModule::loadSelf()
+2026-12-25 - 09:20:20 [6]:     ViewModule "users@users" loading complete. 
+2026-12-25 - 09:20:20 [6]: virtual void Calamares::ViewModule::loadSelf()
+2026-12-25 - 09:20:20 [6]:     ViewModule "summary@summary" loading complete. 
+2026-12-25 - 09:20:20 [6]: void Calamares::ModuleManager::loadModules()
+2026-12-25 - 09:20:20 [6]:     Module "partition@partition" already loaded. 
+2026-12-25 - 09:20:20 [6]: Calamares::SlideshowQML::SlideshowQML(QWidget*)
+2026-12-25 - 09:20:20 [6]:     QML import paths: 
+     "/usr/share/calamares/qml" 
+     "/usr/bin" 
+     "qrc:/qt-project.org/imports" 
+     "qrc:/qt/qml" 
+     "/usr/lib/x86_64-linux-gnu/qt6/qml" 
+2026-12-25 - 09:20:20 [6]: Calamares::SlideshowQML::SlideshowQML(QWidget*)
+2026-12-25 - 09:20:20 [6]:     QML load on startup, API 2. 
+2026-12-25 - 09:20:20 [2]: void Calamares::Module::loadConfigurationFile(const QString&)
+2026-12-25 - 09:20:20 [2]:     WARNING: No config file for "luksbootkeyfile" found anywhere at 
+     "/etc/calamares/modules/luksbootkeyfile.conf" 
+     "/usr/share/calamares/modules/luksbootkeyfile.conf" 
+2026-12-25 - 09:20:20 [6]: virtual void Calamares::CppJobModule::loadSelf()
+2026-12-25 - 09:20:20 [6]:     CppJobModule "luksbootkeyfile@luksbootkeyfile" loading complete. 
+2026-12-25 - 09:20:20 [2]: void Calamares::Module::loadConfigurationFile(const QString&)
+2026-12-25 - 09:20:20 [2]:     WARNING: No config file for "dpkg-unsafe-io" found anywhere at 
+     "/etc/calamares/modules/dpkg-unsafe-io.conf" 
+     "/usr/share/calamares/modules/dpkg-unsafe-io.conf" 
+2026-12-25 - 09:20:20 [2]: virtual void MachineIdJob::setConfigurationMap(const QVariantMap&)
+2026-12-25 - 09:20:20 [2]:     WARNING: MachineId: configuration setting *symlink* is deprecated, use *dbus-symlink*. 
+2026-12-25 - 09:20:20 [6]: virtual void Calamares::CppJobModule::loadSelf()
+2026-12-25 - 09:20:20 [6]:     CppJobModule "machineid@machineid" loading complete. 
+2026-12-25 - 09:20:20 [6]: void Calamares::ModuleManager::loadModules()
+2026-12-25 - 09:20:20 [6]:     Module "locale@locale" already loaded. 
+2026-12-25 - 09:20:20 [6]: void Calamares::ModuleManager::loadModules()
+2026-12-25 - 09:20:20 [6]:     Module "keyboard@keyboard" already loaded. 
+2026-12-25 - 09:20:20 [6]: void Calamares::ModuleManager::loadModules()
+2026-12-25 - 09:20:20 [6]:     Module "users@users" already loaded. 
+2026-12-25 - 09:20:20 [2]: void Calamares::Module::loadConfigurationFile(const QString&)
+2026-12-25 - 09:20:20 [2]:     WARNING: No config file for "services-systemd" found anywhere at 
+     "/etc/calamares/modules/services-systemd.conf" 
+     "/usr/share/calamares/modules/services-systemd.conf" 
+2026-12-25 - 09:20:20 [2]: void Calamares::Module::loadConfigurationFile(const QString&)
+2026-12-25 - 09:20:20 [2]:     WARNING: No config file for "bootloader-config" found anywhere at 
+     "/etc/calamares/modules/bootloader-config.conf" 
+     "/usr/share/calamares/modules/bootloader-config.conf" 
+2026-12-25 - 09:20:20 [2]: void Calamares::Module::loadConfigurationFile(const QString&)
+2026-12-25 - 09:20:20 [2]:     WARNING: No config file for "grubcfg" found anywhere at 
+     "/etc/calamares/modules/grubcfg.conf" 
+     "/usr/share/calamares/modules/grubcfg.conf" 
+2026-12-25 - 09:20:20 [2]: void Calamares::Module::loadConfigurationFile(const QString&)
+2026-12-25 - 09:20:20 [2]:     WARNING: No config file for "plymouthcfg" found anywhere at 
+     "/etc/calamares/modules/plymouthcfg.conf" 
+     "/usr/share/calamares/modules/plymouthcfg.conf" 
+2026-12-25 - 09:20:20 [2]: void Calamares::Module::loadConfigurationFile(const QString&)
+2026-12-25 - 09:20:20 [2]:     WARNING: No config file for "initramfs" found anywhere at 
+     "/etc/calamares/modules/initramfs.conf" 
+     "/usr/share/calamares/modules/initramfs.conf" 
+2026-12-25 - 09:20:20 [6]: virtual void Calamares::CppJobModule::loadSelf()
+2026-12-25 - 09:20:20 [6]:     CppJobModule "initramfs@initramfs" loading complete. 
+2026-12-25 - 09:20:20 [2]: void Calamares::Module::loadConfigurationFile(const QString&)
+2026-12-25 - 09:20:20 [2]:     WARNING: No config file for "dpkg-unsafe-io-undo" found anywhere at 
+     "/etc/calamares/modules/dpkg-unsafe-io-undo.conf" 
+     "/usr/share/calamares/modules/dpkg-unsafe-io-undo.conf" 
+2026-12-25 - 09:20:20 [6]: virtual void Calamares::CppJobModule::loadSelf()
+2026-12-25 - 09:20:20 [6]:     CppJobModule "shellprocess@lumina-cleanup" loading complete. 
+2026-12-25 - 09:20:20 [2]: void Calamares::Module::loadConfigurationFile(const QString&)
+2026-12-25 - 09:20:20 [2]:     WARNING: No config file for "umount" found anywhere at 
+     "/etc/calamares/modules/umount.conf" 
+     "/usr/share/calamares/modules/umount.conf" 
+2026-12-25 - 09:20:20 [6]: virtual void Calamares::CppJobModule::loadSelf()
+2026-12-25 - 09:20:20 [6]:     CppJobModule "umount@umount" loading complete. 
+2026-12-25 - 09:20:20 [2]: void Config::setConfigurationMap(const QVariantMap&)
+2026-12-25 - 09:20:20 [2]:     WARNING: Configuring the finished module with deprecated restartNowEnabled settings 
+2026-12-25 - 09:20:20 [6]: virtual void Calamares::ViewModule::loadSelf()
+2026-12-25 - 09:20:20 [6]:     ViewModule "finished@finished" loading complete. 
+2026-12-25 - 09:20:20 [6]: void Calamares::SlideshowQML::loadQmlV2Complete()
+2026-12-25 - 09:20:20 [6]:     QML component complete, API 2 
+2026-12-25 - 09:20:21 [6]:     .. Loading "/etc/calamares/branding/debian/show.qml" 
+2026-12-25 - 09:20:21 [6]: void applyXkb(const BasicLayoutInfo&, AdditionalLayoutInfo&)
+2026-12-25 - 09:20:21 [6]:     xkbmap selection changed to:  "us" - "" 
+2026-12-25 - 09:20:21 [6]: void CalamaresApplication::initViewSteps()
+2026-12-25 - 09:20:21 [6]:     STARTUP: loadModules for all modules done 
+2026-12-25 - 09:20:21 [6]: void Calamares::ModuleManager::checkRequirements()
+2026-12-25 - 09:20:21 [6]:     Checking module requirements .. 
+2026-12-25 - 09:20:21 [6]: void CalamaresApplication::initViewSteps()
+2026-12-25 - 09:20:21 [6]:     STARTUP: Window now visible and ProgressTreeView populated 
+2026-12-25 - 09:20:21 [6]:     .. 8 view steps loaded. 
+2026-12-25 - 09:20:21 [6]: DEBUG (Qt): smartctl initialization failed for  "/dev/sda" :  No such file or directory
+2026-12-25 - 09:20:21 [6]: DEBUG (Qt): error during smart output parsing for  "/dev/sda" :  No such file or directory
+2026-12-25 - 09:20:21 [2]: WARNING (Qt): unknown file system type  ""  on  "/dev/sda"
+2026-12-25 - 09:20:21 [6]: QList<Device*> PartUtils::getDevices(DeviceType)
+2026-12-25 - 09:20:21 [6]:     Removing unsuitable devices: 1 candidates. 
+2026-12-25 - 09:20:21 [6]:     .. Running QList("blkid", "/dev/sda") 
+2026-12-25 - 09:20:21 [6]:     .. Target cmd: QList("blkid", "/dev/sda") Exit code: 2 (no output) 
+2026-12-25 - 09:20:21 [6]:     .. there are 1 devices left. 
+2026-12-25 - 09:20:21 [6]: void PartitionCoreModule::doInit()
+2026-12-25 - 09:20:21 [6]:     LIST OF DETECTED DEVICES: 
+2026-12-25 - 09:20:21 [6]:     .. node	capacity	name	prettyName 
+2026-12-25 - 09:20:21 [6]:     .. "/dev/sda" 21474836480 DevName$39e8dfcf DevNamePretty$543a1ee7 
+2026-12-25 - 09:20:21 [6]:     .. 1 devices detected. 
+2026-12-25 - 09:20:21 [6]:     .. Loaded QRC translation "kb_" "en" 
+2026-12-25 - 09:20:23 [6]: void Calamares::RequirementsChecker::reportProgress()
+2026-12-25 - 09:20:23 [6]:     Remaining modules: 9 
+     "partition" 
+     "plymouthcfg" 
+     "services-systemd" 
+     "shellprocess" 
+     "summary" 
+     "umount" 
+     "unpackfs" 
+     "users" 
+     "welcome" 
+2026-12-25 - 09:20:23 [6]: OsproberEntryList PartUtils::runOsprober(DeviceModel*)
+2026-12-25 - 09:20:23 [6]:     os-prober gave no output. 
+2026-12-25 - 09:20:23 [2]: WARNING (Qt): beginResetModel called on BootLoaderModel(0x55627e7e1e00) without calling endResetModel first
+2026-12-25 - 09:20:23 [2]: WARNING (Qt): endResetModel called on BootLoaderModel(0x55627e7e1e00) without calling beginResetModel first
+2026-12-25 - 09:20:23 [2]: void ChoicePage::updateActionDescriptionsTr()
+2026-12-25 - 09:20:23 [2]:     WARNING: Invalid osprober count, labels and buttons not updated. 
+2026-12-25 - 09:20:23 [6]: bool ChoicePage::calculateNextEnabled() const
+2026-12-25 - 09:20:23 [6]:     No partitioning choice has been made yet 
+2026-12-25 - 09:20:23 [6]: void Calamares::RequirementsChecker::addCheckedRequirements(Calamares::Module*)
+2026-12-25 - 09:20:23 [6]:     Got 1 requirement results from "partition" 
+2026-12-25 - 09:20:23 [6]: bool GeneralRequirements::checkHasPower()
+2026-12-25 - 09:20:23 [6]:     A battery exists, checking for mains power. 
+2026-12-25 - 09:20:23 [6]: Calamares::RequirementsList GeneralRequirements::checkRequirements()
+2026-12-25 - 09:20:23 [6]:     GeneralRequirements output: 
+     storage :   16106127360 
+     enoughStorage :   true 
+     RAM :   1073741824 
+     enoughRam :   true 
+     hasPower :   true 
+     hasInternet :   unchecked 
+     isRoot :   true 
+2026-12-25 - 09:20:23 [6]: void Calamares::RequirementsChecker::addCheckedRequirements(Calamares::Module*)
+2026-12-25 - 09:20:23 [6]:     Got 4 requirement results from "welcome" 
+2026-12-25 - 09:20:23 [6]: void ChoicePage::updateDeviceStatePreview()
+2026-12-25 - 09:20:23 [6]:     Updating partitioning state widgets. 
+2026-12-25 - 09:20:23 [6]: void ChoicePage::setupActions()
+2026-12-25 - 09:20:23 [6]:     Setting up actions for "/dev/sda" with 0 entries. 
+2026-12-25 - 09:20:23 [6]: void ChoicePage::updateActionDescriptionsTr()
+2026-12-25 - 09:20:23 [6]:     Setting texts for 0 osprober entries 
+2026-12-25 - 09:20:23 [6]: void ChoicePage::setupActions()
+2026-12-25 - 09:20:23 [6]:     No partitions available for replace-action. 
+2026-12-25 - 09:20:23 [6]: void ChoicePage::setupActions()
+2026-12-25 - 09:20:23 [6]:     No partitions available for resize-action. 
+2026-12-25 - 09:20:23 [6]: void ChoicePage::continueApplyDeviceChoice()
+2026-12-25 - 09:20:23 [6]:     Previous device -1 new device 0 
+2026-12-25 - 09:20:23 [6]: void ChoicePage::applyActionChoice(InstallChoice)
+2026-12-25 - 09:20:23 [6]:     InstallChoice Config::NoChoice "none" 
+2026-12-25 - 09:20:23 [6]: bool ChoicePage::calculateNextEnabled() const
+2026-12-25 - 09:20:23 [6]:     No partitioning choice has been made yet 
+2026-12-25 - 09:20:23 [6]: void ChoicePage::updateActionChoicePreview(InstallChoice)
+2026-12-25 - 09:20:23 [6]:     Updating partitioning preview widgets. 
+2026-12-25 - 09:20:23 [6]: bool ChoicePage::calculateNextEnabled() const
+2026-12-25 - 09:20:23 [6]:     No partitioning choice has been made yet 
+2026-12-25 - 09:20:23 [6]: bool ChoicePage::calculateNextEnabled() const
+2026-12-25 - 09:20:23 [6]:     No partitioning choice has been made yet 
+2026-12-25 - 09:20:23 [6]: void Calamares::RequirementsChecker::finished()
+2026-12-25 - 09:20:23 [6]:     All requirements have been checked. 
+2026-12-25 - 09:20:23 [6]: void Calamares::RequirementsModel::describe() const
+2026-12-25 - 09:20:23 [6]:     Requirements model has 5 items 
+2026-12-25 - 09:20:23 [6]:     .. requirement 0 "partitions" satisfied? true mandatory? true 
+2026-12-25 - 09:20:23 [6]:     .. requirement 1 "storage" satisfied? true mandatory? true 
+2026-12-25 - 09:20:23 [6]:     .. requirement 2 "ram" satisfied? true mandatory? true 
+2026-12-25 - 09:20:23 [6]:     .. requirement 3 "power" satisfied? true mandatory? false 
+2026-12-25 - 09:20:23 [6]:     .. requirement 4 "root" satisfied? true mandatory? true 
+2026-12-25 - 09:24:40 [6]: static LocaleConfiguration LocaleConfiguration::fromLanguageAndLocation(const QString&, const QStringList&, const QString&)
+2026-12-25 - 09:24:40 [6]:     Mapping "en" in "US" to locale. 
+2026-12-25 - 09:24:40 [6]:     .. Got best match for "en" as "en_AU.UTF-8" 
+2026-12-25 - 09:24:40 [6]:     .. Got best match for "en_US" as "en_US.UTF-8" 
+2026-12-25 - 04:24:40 [6]: static LocaleConfiguration LocaleConfiguration::fromLanguageAndLocation(const QString&, const QStringList&, const QString&)
+2026-12-25 - 04:24:40 [6]:     Mapping "en" in "US" to locale. 
+2026-12-25 - 04:24:40 [6]:     .. Got best match for "en" as "en_AU.UTF-8" 
+2026-12-25 - 04:24:40 [6]:     .. Got best match for "en_US" as "en_US.UTF-8" 
+2026-12-25 - 04:24:40 [6]: static LocaleConfiguration LocaleConfiguration::fromLanguageAndLocation(const QString&, const QStringList&, const QString&)
+2026-12-25 - 04:24:40 [6]:     Mapping "en" in "US" to locale. 
+2026-12-25 - 04:24:40 [6]:     .. Got best match for "en" as "en_AU.UTF-8" 
+2026-12-25 - 04:24:40 [6]:     .. Got best match for "en_US" as "en_US.UTF-8" 
+2026-12-25 - 04:25:01 [6]: void Config::guessLocaleKeyboardLayout()
+2026-12-25 - 04:25:01 [6]:     Got locale language "en_US.UTF-8" 
+2026-12-25 - 04:25:01 [6]:     .. looking for locale part "US" 
+2026-12-25 - 04:25:01 [6]:     .. matched "us" 
+2026-12-25 - 04:25:01 [6]: void guessLayout(const QStringList&, KeyboardLayoutModel*, KeyboardVariantsModel*)
+2026-12-25 - 04:25:01 [6]:     Next level: "en" 
+2026-12-25 - 04:25:18 [6]: void ChoicePage::applyActionChoice(InstallChoice)
+2026-12-25 - 04:25:18 [6]:     InstallChoice Config::Erase "erase" 
+2026-12-25 - 04:25:18 [6]: PartitionTable* CreatePartitionTableJob::createTable()
+2026-12-25 - 04:25:18 [6]:     CreatePartitionTableJob::createTable trying to make table for device "/dev/sda" 
+2026-12-25 - 04:25:18 [2]: WARNING (Qt): beginResetModel called on BootLoaderModel(0x55627e7e1e00) without calling endResetModel first
+2026-12-25 - 04:25:18 [2]: WARNING (Qt): endResetModel called on BootLoaderModel(0x55627e7e1e00) without calling beginResetModel first
+2026-12-25 - 04:25:18 [2]: WARNING (Qt): beginResetModel called on BootLoaderModel(0x55627e7e1e00) without calling endResetModel first
+2026-12-25 - 04:25:18 [2]: WARNING (Qt): endResetModel called on BootLoaderModel(0x55627e7e1e00) without calling beginResetModel first
+2026-12-25 - 04:25:18 [6]: void PartitionCoreModule::dumpQueue() const
+2026-12-25 - 04:25:18 [6]:     # Queue: 
+2026-12-25 - 04:25:18 [6]:     .. ## Device: "/dev/sda" 
+2026-12-25 - 04:25:18 [6]:     .. - CreatePartitionTableJob 
+2026-12-25 - 04:25:18 [6]:     .. - CreatePartitionJob 
+2026-12-25 - 04:25:18 [6]:     .. - SetPartFlagsJob 
+2026-12-25 - 04:25:18 [6]: void ChoicePage::updateActionChoicePreview(InstallChoice)
+2026-12-25 - 04:25:18 [6]:     Updating partitioning preview widgets. 
+2026-12-25 - 04:25:21 [6]: void PartitionCoreModule::setBootLoaderInstallPath(const QString&)
+2026-12-25 - 04:25:21 [6]:     PCM::setBootLoaderInstallPath "/dev/sda" 
+2026-12-25 - 04:25:59 [2]: WARNING (Qt): QObject::setParent: Cannot set parent, new parent is in a different thread
+2026-12-25 - 04:25:59 [6]: virtual QString PartitionViewStep::prettyStatus() const
+2026-12-25 - 04:25:59 [6]:     Summary for Partition 1 Config::Erase 
+2026-12-25 - 04:25:59 [6]: QStringList findEssentialLVs(const QList<PartitionCoreModule::DeviceInfo*>&)
+2026-12-25 - 04:25:59 [6]:     Checking LVM use on 1 devices 
+2026-12-25 - 04:25:59 [6]: QVariantList FillGlobalStorageJob::createPartitionList() const
+2026-12-25 - 04:25:59 [6]:     Building partition information map 
+2026-12-25 - 04:25:59 [6]:     .. partitions on "/dev/sda" 
+2026-12-25 - 04:25:59 [6]:     ..  mapping for "" "New Partition" 
+     partlabel :   "root" 
+     partition-uuid (partuuid) :   "PartUUID$f4e59828" 
+     parttype :   "" 
+     partattrs :   "0" 
+     mountPoint: :   "/" 
+     fs: :   "ext4" 
+     fsName :   "ext4" 
+     filesystem-uuid (uuid) :   "FSUUID$93e2179a" 
+     claimed :   "true" 
+2026-12-25 - 04:25:59 [2]: WARNING (Qt): QLayout: Attempting to add QLayout "" to QWidget "", which already has a layout
+2026-12-25 - 04:25:59 [2]: WARNING (Qt): QObject::setParent: Cannot set parent, new parent is in a different thread
+2026-12-25 - 04:25:59 [6]: QStringList findEssentialLVs(const QList<PartitionCoreModule::DeviceInfo*>&)
+2026-12-25 - 04:25:59 [6]:     Checking LVM use on 1 devices 
+2026-12-25 - 04:25:59 [6]: QVariantList FillGlobalStorageJob::createPartitionList() const
+2026-12-25 - 04:25:59 [6]:     Building partition information map 
+2026-12-25 - 04:25:59 [6]:     .. partitions on "/dev/sda" 
+2026-12-25 - 04:25:59 [6]:     ..  mapping for "" "New Partition" 
+     partlabel :   "root" 
+     partition-uuid (partuuid) :   "PartUUID$f4e59828" 
+     parttype :   "" 
+     partattrs :   "0" 
+     mountPoint: :   "/" 
+     fs: :   "ext4" 
+     fsName :   "ext4" 
+     filesystem-uuid (uuid) :   "FSUUID$93e2179a" 
+     claimed :   "true" 
+2026-12-25 - 04:25:59 [6]: void ensureSize(QWidget*, QScrollArea*, Calamares::ViewStep*)
+2026-12-25 - 04:25:59 [6]:     Summary widget is larger than viewport, enlarge by 36 to QSize(834, 585) 
+2026-12-25 - 04:26:13 [6]: void Calamares::callQmlFunction(QQuickItem*, const char*)
+2026-12-25 - 04:26:13 [6]:     QML "onActivate()" is missing. 
+2026-12-25 - 04:26:13 [6]: QStringList findEssentialLVs(const QList<PartitionCoreModule::DeviceInfo*>&)
+2026-12-25 - 04:26:13 [6]:     Checking LVM use on 1 devices 
+2026-12-25 - 04:26:13 [6]: void Calamares::JobThread::finalize()
+2026-12-25 - 04:26:13 [6]:     There are 37 jobs, total weight 36 
+2026-12-25 - 04:26:13 [6]:     .. Job 1 "Managing auto-mount settings…" +wt 0.125 tot.wt 0.125 
+2026-12-25 - 04:26:13 [6]:     .. Job 2 "Clearing all temporary mounts…" +wt 0.125 tot.wt 0.25 
+2026-12-25 - 04:26:13 [6]:     .. Job 3 "Clear mounts for partitioning operations on /dev/sda" +wt 0.125 tot.wt 0.375 
+2026-12-25 - 04:26:13 [6]:     .. Job 4 "Creating new msdos partition table on /dev/sda…" +wt 0.125 tot.wt 0.5 
+2026-12-25 - 04:26:13 [6]:     .. Job 5 "Create new 20479MiB partition on /dev/sda (VBOX HARDDISK) with file system ext4" +wt 0.125 tot.wt 0.625 
+2026-12-25 - 04:26:13 [6]:     .. Job 6 "Set flags on 20479MiB ext4 partition" +wt 0.125 tot.wt 0.75 
+2026-12-25 - 04:26:13 [6]:     .. Job 7 "Set partition information" +wt 0.125 tot.wt 0.875 
+2026-12-25 - 04:26:13 [6]:     .. Job 8 "Managing auto-mount settings…" +wt 0.125 tot.wt 1 
+2026-12-25 - 04:26:13 [6]:     .. Job 9 "mount" +wt 1 tot.wt 2 
+2026-12-25 - 04:26:13 [6]:     .. Job 10 "unpackfs" +wt 12 tot.wt 14 
+2026-12-25 - 04:26:13 [6]:     .. Job 11 "Configuring LUKS key file." +wt 1 tot.wt 15 
+2026-12-25 - 04:26:13 [6]:     .. Job 12 "Run command '/usr/share/calamares/helpers/calamares-dpkg-unsafe-io'" +wt 1 tot.wt 16 
+2026-12-25 - 04:26:13 [6]:     .. Job 13 "Generate machine-id." +wt 1 tot.wt 17 
+2026-12-25 - 04:26:13 [6]:     .. Job 14 "fstab" +wt 1 tot.wt 18 
+2026-12-25 - 04:26:13 [6]:     .. Job 15 "Setting timezone to America/New_York…" +wt 1 tot.wt 19 
+2026-12-25 - 04:26:13 [6]:     .. Job 16 "Setting keyboard model to pc105, layout as us-…" +wt 1 tot.wt 20 
+2026-12-25 - 04:26:13 [6]:     .. Job 17 "localecfg" +wt 1 tot.wt 21 
+2026-12-25 - 04:26:13 [6]:     .. Job 18 "Configuring <pre>sudo</pre> users…" +wt 0.166667 tot.wt 21.1667 
+2026-12-25 - 04:26:13 [6]:     .. Job 19 "Preparing groups…" +wt 0.166667 tot.wt 21.3333 
+2026-12-25 - 04:26:13 [6]:     .. Job 20 "Create user furqan" +wt 0.166667 tot.wt 21.5 
+2026-12-25 - 04:26:13 [6]:     .. Job 21 "Set password for user furqan" +wt 0.166667 tot.wt 21.6667 
+2026-12-25 - 04:26:13 [6]:     .. Job 22 "Set password for user root" +wt 0.166667 tot.wt 21.8333 
+2026-12-25 - 04:26:13 [6]:     .. Job 23 "Set hostname lumina-installtest" +wt 0.166667 tot.wt 22 
+2026-12-25 - 04:26:13 [6]:     .. Job 24 "displaymanager" +wt 1 tot.wt 23 
+2026-12-25 - 04:26:13 [6]:     .. Job 25 "networkcfg" +wt 1 tot.wt 24 
+2026-12-25 - 04:26:13 [6]:     .. Job 26 "hwclock" +wt 1 tot.wt 25 
+2026-12-25 - 04:26:13 [6]:     .. Job 27 "services-systemd" +wt 1 tot.wt 26 
+2026-12-25 - 04:26:13 [6]:     .. Job 28 "Run command '/usr/share/calamares/helpers/calamares-bootloader-config'" +wt 1 tot.wt 27 
+2026-12-25 - 04:26:13 [6]:     .. Job 29 "grubcfg" +wt 1 tot.wt 28 
+2026-12-25 - 04:26:13 [6]:     .. Job 30 "bootloader" +wt 1 tot.wt 29 
+2026-12-25 - 04:26:13 [6]:     .. Job 31 "packages" +wt 1 tot.wt 30 
+2026-12-25 - 04:26:13 [6]:     .. Job 32 "plymouthcfg" +wt 1 tot.wt 31 
+2026-12-25 - 04:26:13 [6]:     .. Job 33 "initramfscfg" +wt 1 tot.wt 32 
+2026-12-25 - 04:26:13 [6]:     .. Job 34 "Creating initramfs…" +wt 1 tot.wt 33 
+2026-12-25 - 04:26:13 [6]:     .. Job 35 "Run command '/usr/share/calamares/helpers/calamares-dpkg-unsafe-io -u'" +wt 1 tot.wt 34 
+2026-12-25 - 04:26:13 [6]:     .. Job 36 "Running shell processes…" +wt 1 tot.wt 35 
+2026-12-25 - 04:26:13 [6]:     .. Job 37 "Unmounting file systems…" +wt 1 tot.wt 36 
+2026-12-25 - 04:26:13 [6]: virtual void Calamares::JobThread::run()
+2026-12-25 - 04:26:13 [6]:     Starting job "Managing auto-mount settings…" ( 1 / 37 ) 
+2026-12-25 - 04:26:13 [6]: virtual Calamares::JobResult AutoMountManagementJob::exec()
+2026-12-25 - 04:26:13 [6]:     Set automount to disable 
+2026-12-25 - 04:26:13 [1]: void {anonymous}::PowerManagementInterface::inhibitDBusCallFinished(QDBusPendingCallWatcher*)
+2026-12-25 - 04:26:13 [1]:     ERROR: Could not inhibit sleep: QDBusError("org.freedesktop.DBus.Error.ServiceUnknown", "The name org.freedesktop.PowerManagement.Inhibit was not provided by any .service files") 
+2026-12-25 - 04:26:14 [6]: std::shared_ptr<Calamares::Partition::AutoMountInfo> Calamares::Partition::automountDisable(bool)
+2026-12-25 - 04:26:14 [6]:     Setting Solid automount to disabled 
+2026-12-25 - 04:26:14 [6]:     .. 2 reply QList() 
+2026-12-25 - 04:26:14 [6]:     .. 2 reply QList(QVariant(bool, false)) 
+2026-12-25 - 04:26:14 [6]: virtual void Calamares::JobThread::run()
+2026-12-25 - 04:26:14 [6]:     Starting job "Clearing all temporary mounts…" ( 2 / 37 ) 
+2026-12-25 - 04:26:14 [6]: virtual void Calamares::JobThread::run()
+2026-12-25 - 04:26:14 [6]:     Starting job "Clear mounts for partitioning operations on /dev/sda" ( 3 / 37 ) 
+2026-12-25 - 04:26:14 [2]: QStringList getLVMVolumes()
+2026-12-25 - 04:26:14 [2]:     WARNING: this system does not seem to have LVM2 tools. 
+2026-12-25 - 04:26:14 [2]: QStringList getPVGroups(const QString&)
+2026-12-25 - 04:26:14 [2]:     WARNING: this system does not seem to have LVM2 tools. 
+2026-12-25 - 04:26:14 [6]: QStringList getPartitionsForDevice(const QString&)
+2026-12-25 - 04:26:14 [6]:     Reading from "/proc/partitions" looking for "sda" 
+2026-12-25 - 04:26:14 [6]: virtual Calamares::JobResult ClearMountsJob::exec()
+2026-12-25 - 04:26:14 [6]:     ClearMountsJob finished. Here's what was done: 
+2026-12-25 - 04:26:14 [6]:     .. Running QList("udevadm", "settle") 
+2026-12-25 - 04:26:14 [6]:     .. Running QList("sync") 
+2026-12-25 - 04:26:14 [6]: virtual void Calamares::JobThread::run()
+2026-12-25 - 04:26:14 [6]:     Starting job "Creating new msdos partition table on /dev/sda…" ( 4 / 37 ) 
+2026-12-25 - 04:26:14 [6]: virtual void Calamares::JobThread::run()
+2026-12-25 - 04:26:14 [6]:     Starting job "Create new 20479MiB partition on /dev/sda (VBOX HARDDISK) with file system ext4" ( 5 / 37 ) 
+2026-12-25 - 04:26:16 [6]: virtual void Calamares::JobThread::run()
+2026-12-25 - 04:26:16 [6]:     Starting job "Set flags on partition /dev/sda1" ( 6 / 37 ) 
+2026-12-25 - 04:26:16 [6]: virtual Calamares::JobResult SetPartFlagsJob::exec()
+2026-12-25 - 04:26:16 [6]:     Setting flags on "/dev/sda" partition "/dev/sda1" 
+     "boot" 
+2026-12-25 - 04:26:17 [6]: virtual void Calamares::JobThread::run()
+2026-12-25 - 04:26:17 [6]:     Starting job "Set partition information" ( 7 / 37 ) 
+2026-12-25 - 04:26:17 [6]: QVariantList FillGlobalStorageJob::createPartitionList() const
+2026-12-25 - 04:26:17 [6]:     Building partition information map 
+2026-12-25 - 04:26:17 [6]:     .. partitions on "/dev/sda" 
+2026-12-25 - 04:26:17 [6]:     ..  mapping for "/dev/sda1" "/dev/sda1" 
+     partlabel :   "root" 
+     partition-uuid (partuuid) :   "PartUUID$f4e59828" 
+     parttype :   "" 
+     partattrs :   "0" 
+     mountPoint: :   "/" 
+     fs: :   "ext4" 
+     fsName :   "ext4" 
+     filesystem-uuid (uuid) :   "FSUUID$aca5f425" 
+     claimed :   "true" 
+2026-12-25 - 04:26:17 [6]: virtual Calamares::JobResult FillGlobalStorageJob::exec()
+2026-12-25 - 04:26:17 [6]:     Saving partition information map to GlobalStorage["partitions"] 
+2026-12-25 - 04:26:17 [6]: virtual Calamares::JobResult FillGlobalStorageJob::exec()
+2026-12-25 - 04:26:17 [6]:     FillGlobalStorageJob writing bootLoader path: QVariant(QVariantMap, QMap(("installPath", QVariant(QString, "/dev/sda")))) 
+2026-12-25 - 04:26:17 [6]: virtual void Calamares::JobThread::run()
+2026-12-25 - 04:26:17 [6]:     Starting job "Managing auto-mount settings…" ( 8 / 37 ) 
+2026-12-25 - 04:26:17 [6]: virtual Calamares::JobResult AutoMountManagementJob::exec()
+2026-12-25 - 04:26:17 [6]:     Restore automount settings 
+2026-12-25 - 04:26:17 [6]:     .. 2 reply QList() 
+2026-12-25 - 04:26:17 [6]:     .. 2 reply QList(QVariant(bool, false)) 
+2026-12-25 - 04:26:17 [6]: virtual void Calamares::JobThread::run()
+2026-12-25 - 04:26:17 [6]:     Starting job "mount" ( 9 / 37 ) 
+2026-12-25 - 04:26:18 [6]: [PYTHON JOB]: Found gettext "en_US" in "/usr/share/locale/en_US" 
+2026-12-25 - 04:26:18 [6]:     .. Running QList("mount", "-t", "ext4", "-o", "defaults", "/dev/sda1", "/tmp/calamares-root-ximvpphp/") 
+2026-12-25 - 04:26:18 [6]:     .. Running QList("udevadm", "settle") 
+2026-12-25 - 04:26:18 [6]:     .. Running QList("sync") 
+2026-12-25 - 04:26:18 [6]:     .. Running QList("mount", "-o", "bind", "/dev", "/tmp/calamares-root-ximvpphp/dev") 
+2026-12-25 - 04:26:18 [6]:     .. Running QList("udevadm", "settle") 
+2026-12-25 - 04:26:18 [6]:     .. Running QList("sync") 
+2026-12-25 - 04:26:18 [6]:     .. Running QList("mount", "-o", "bind", "/dev/pts", "/tmp/calamares-root-ximvpphp/dev/pts") 
+2026-12-25 - 04:26:18 [6]:     .. Running QList("udevadm", "settle") 
+2026-12-25 - 04:26:18 [6]:     .. Running QList("sync") 
+2026-12-25 - 04:26:18 [6]:     .. Running QList("mount", "-t", "proc", "-o", "defaults", "proc", "/tmp/calamares-root-ximvpphp/proc") 
+2026-12-25 - 04:26:18 [6]:     .. Running QList("udevadm", "settle") 
+2026-12-25 - 04:26:18 [6]:     .. Running QList("sync") 
+2026-12-25 - 04:26:18 [6]:     .. Running QList("mount", "-t", "tmpfs", "-o", "defaults", "tmpfs", "/tmp/calamares-root-ximvpphp/run") 
+2026-12-25 - 04:26:18 [6]:     .. Running QList("udevadm", "settle") 
+2026-12-25 - 04:26:18 [6]:     .. Running QList("sync") 
+2026-12-25 - 04:26:18 [6]:     .. Running QList("mount", "-o", "bind", "/run/udev", "/tmp/calamares-root-ximvpphp/run/udev") 
+2026-12-25 - 04:26:18 [6]:     .. Running QList("udevadm", "settle") 
+2026-12-25 - 04:26:18 [6]:     .. Running QList("sync") 
+2026-12-25 - 04:26:18 [6]:     .. Running QList("mount", "-t", "sysfs", "-o", "defaults", "sys", "/tmp/calamares-root-ximvpphp/sys") 
+2026-12-25 - 04:26:18 [6]:     .. Running QList("udevadm", "settle") 
+2026-12-25 - 04:26:18 [6]:     .. Running QList("sync") 
+2026-12-25 - 04:26:18 [6]: virtual void Calamares::JobThread::run()
+2026-12-25 - 04:26:18 [6]:     Starting job "unpackfs" ( 10 / 37 ) 
+2026-12-25 - 04:26:18 [6]: [PYTHON JOB]: Found gettext "en_US" in "/usr/share/locale/en_US" 
+2026-12-25 - 04:26:18 [6]:     .. Running QList("mount", "-t", "squashfs", "-o", "loop", "/run/live/medium/live/filesystem.squashfs", "/tmp/tmpq567h85a/filesystem") 
+2026-12-25 - 04:26:18 [6]:     .. Running QList("udevadm", "settle") 
+2026-12-25 - 04:26:18 [6]:     .. Running QList("sync") 
+2026-12-25 - 04:26:18 [6]:     .. Running QList("unsquashfs", "-l", "/run/live/medium/live/filesystem.squashfs") 
+2026-12-25 - 04:26:19 [6]:     .. Running QList("rsync", "-aHAXSr", "--filter=-x trusted.overlay.*", "--exclude", "/proc/", "--exclude", "/sys/", "--exclude", "/dev/", "--exclude", "/run/", "--exclude", "/run/udev/", "--exclude", "/dev/pts/", "--progress", "/tmp/tmpq567h85a/filesystem/", "/tmp/calamares-root-ximvpphp") 
+2026-12-25 - 04:32:48 [6]: virtual void Calamares::JobThread::run()
+2026-12-25 - 04:32:48 [6]:     Starting job "Configuring LUKS key file." ( 11 / 37 ) 
+2026-12-25 - 04:32:49 [6]: virtual Calamares::JobResult LuksBootKeyFileJob::exec()
+2026-12-25 - 04:32:49 [6]:     There are 0 LUKS partitions 
+2026-12-25 - 04:32:49 [6]:     .. Nothing to do for LUKS. 
+2026-12-25 - 04:32:49 [6]: virtual void Calamares::JobThread::run()
+2026-12-25 - 04:32:49 [6]:     Starting job "Run command '/usr/share/calamares/helpers/calamares-dpkg-unsafe-io'" ( 12 / 37 ) 
+2026-12-25 - 04:32:49 [6]:     .. Running QList("/bin/sh", "-c", "/usr/share/calamares/helpers/calamares-dpkg-unsafe-io") 
+2026-12-25 - 04:32:49 [6]: virtual void Calamares::JobThread::run()
+2026-12-25 - 04:32:49 [6]:     Starting job "Generate machine-id." ( 13 / 37 ) 
+2026-12-25 - 04:32:49 [2]: Calamares::JobResult createEntropy(EntropyGeneration, const QString&, const QString&)
+2026-12-25 - 04:32:49 [2]:     WARNING: Host system entropy does not exist at "/var/lib/urandom/random-seed" 
+2026-12-25 - 04:32:49 [6]:     .. Running QList("systemd-machine-id-setup", "--root=/tmp/calamares-root-ximvpphp") 
+2026-12-25 - 04:32:49 [6]:     .. Running QList("ln", "-sf", "/etc/machine-id", "/var/lib/dbus/machine-id") 
+2026-12-25 - 04:32:49 [6]: virtual void Calamares::JobThread::run()
+2026-12-25 - 04:32:49 [6]:     Starting job "fstab" ( 14 / 37 ) 
+2026-12-25 - 04:32:51 [6]: [PYTHON JOB]: Found gettext "en_US" in "/usr/share/locale/en_US" 
+2026-12-25 - 04:32:51 [6]: virtual void Calamares::JobThread::run()
+2026-12-25 - 04:32:51 [6]:     Starting job "Setting timezone to America/New_York…" ( 15 / 37 ) 
+2026-12-25 - 04:32:51 [6]:     .. Running QList("rm", "-f", "/etc/localtime") 
+2026-12-25 - 04:32:51 [6]:     .. Running QList("ln", "-s", "/usr/share/zoneinfo/America/New_York", "/etc/localtime") 
+2026-12-25 - 04:32:51 [6]: virtual void Calamares::JobThread::run()
+2026-12-25 - 04:32:51 [6]:     Starting job "Setting keyboard model to pc105, layout as us-…" ( 16 / 37 ) 
+2026-12-25 - 04:32:51 [6]: virtual Calamares::JobResult SetKeyboardLayoutJob::exec()
+2026-12-25 - 04:32:51 [6]:     Executing SetKeyboardLayoutJob 
+2026-12-25 - 04:32:51 [6]: bool SetKeyboardLayoutJob::writeVConsoleData(const QString&, const QString&) const
+2026-12-25 - 04:32:51 [6]:     Writing vconsole data to "/tmp/calamares-root-ximvpphp/etc/vconsole.conf" 
+2026-12-25 - 04:32:51 [6]: QString SetKeyboardLayoutJob::findConvertedKeymap(const QString&) const
+2026-12-25 - 04:32:51 [6]:     Looking for converted keymap in "" 
+2026-12-25 - 04:32:51 [6]: QString findLegacyKeymap(const QString&, const QString&, const QString&)
+2026-12-25 - 04:32:51 [6]:     Looking for legacy keymap "us" "pc105" "" in QRC 
+2026-12-25 - 04:32:51 [6]:     .. Found legacy keymap "us" with score 11 
+2026-12-25 - 04:32:51 [6]:     .. Found legacy keymap "us-acentos" with score 11 
+2026-12-25 - 04:32:51 [6]:     .. Found legacy keymap "dvorak" with score 11 
+2026-12-25 - 04:32:51 [6]:     .. Found legacy keymap "dvorak" with score 11 
+2026-12-25 - 04:32:51 [6]:     .. Written KEYMAP= "us" to vconsole.conf 0 
+2026-12-25 - 04:32:51 [6]: bool SetKeyboardLayoutJob::writeX11Data(const QString&) const
+2026-12-25 - 04:32:51 [6]:     Writing X11 configuration to "/tmp/calamares-root-ximvpphp/etc/X11/xorg.conf.d/00-keyboard.conf" 
+2026-12-25 - 04:32:51 [6]:     .. Written XkbLayout "us" ; XkbModel "pc105" ; XkbVariant "" to X.org file "/tmp/calamares-root-ximvpphp/etc/X11/xorg.conf.d/00-keyboard.conf" 0 
+2026-12-25 - 04:32:51 [6]: bool SetKeyboardLayoutJob::writeDefaultKeyboardData(const QString&) const
+2026-12-25 - 04:32:51 [6]:     Writing default keyboard data to "/tmp/calamares-root-ximvpphp/etc/default/keyboard" 
+2026-12-25 - 04:32:51 [6]:     .. Written XKBMODEL "pc105" ; XKBLAYOUT "us" ; XKBVARIANT "" to /etc/default/keyboard file "/tmp/calamares-root-ximvpphp/etc/default/keyboard" 0 
+2026-12-25 - 04:32:51 [6]: virtual void Calamares::JobThread::run()
+2026-12-25 - 04:32:51 [6]:     Starting job "localecfg" ( 17 / 37 ) 
+2026-12-25 - 04:32:52 [6]: [PYTHON JOB]: Found gettext "en_US" in "/usr/share/locale/en_US" 
+2026-12-25 - 04:32:52 [6]:     .. Running QList("locale-gen") 
+2026-12-25 - 04:32:55 [6]: [PYTHON JOB]: "/tmp/calamares-root-ximvpphp/etc/locale.gen done" 
+2026-12-25 - 04:32:55 [6]: [PYTHON JOB]: "/tmp/calamares-root-ximvpphp/etc/locale.conf done" 
+2026-12-25 - 04:32:55 [6]: [PYTHON JOB]: "/tmp/calamares-root-ximvpphp/etc/default done" 
+2026-12-25 - 04:32:55 [6]: virtual void Calamares::JobThread::run()
+2026-12-25 - 04:32:55 [6]:     Starting job "Configuring <pre>sudo</pre> users…" ( 18 / 37 ) 
+2026-12-25 - 04:32:55 [6]: virtual void Calamares::JobThread::run()
+2026-12-25 - 04:32:55 [6]:     Starting job "Preparing groups…" ( 19 / 37 ) 
+2026-12-25 - 04:32:55 [6]: virtual void Calamares::JobThread::run()
+2026-12-25 - 04:32:55 [6]:     Starting job "Create user furqan" ( 20 / 37 ) 
+2026-12-25 - 04:32:55 [6]: virtual Calamares::JobResult CreateUserJob::exec()
+2026-12-25 - 04:32:55 [6]:     [CREATEUSER]: creating user 
+2026-12-25 - 04:32:55 [6]:     .. Running QList("useradd", "-m", "-U", "-s", "/bin/bash", "-c", "Furqan Amin", "furqan") 
+2026-12-25 - 04:32:55 [6]:     .. Running "usermod" "-aG" "sudo,audio,video,plugdev,netdev,bluetooth,lp,dialout,cdrom,floppy,scanner,users,vboxadd" "furqan" 
+2026-12-25 - 04:32:56 [6]:     .. Running QList("chown", "-R", "furqan:furqan", "/home/furqan") 
+2026-12-25 - 04:32:56 [6]: virtual void Calamares::JobThread::run()
+2026-12-25 - 04:32:56 [6]:     Starting job "Set password for user furqan" ( 21 / 37 ) 
+2026-12-25 - 04:32:56 [6]:     .. Running "usermod" "-p" "$y$j9T$eLNsnn5KEMIg2A8aR55M11$Z5Ht.JmyNgzATh/g/nU2gLrP/juCj.Tudh5BZqDDaXA" "furqan" 
+2026-12-25 - 04:32:56 [6]: virtual void Calamares::JobThread::run()
+2026-12-25 - 04:32:56 [6]:     Starting job "Set password for user root" ( 22 / 37 ) 
+2026-12-25 - 04:32:56 [6]:     .. Running "usermod" "-p" "!" "root" 
+2026-12-25 - 04:32:56 [6]: virtual void Calamares::JobThread::run()
+2026-12-25 - 04:32:56 [6]:     Starting job "Set hostname lumina-installtest" ( 23 / 37 ) 
+2026-12-25 - 04:32:56 [6]: virtual void Calamares::JobThread::run()
+2026-12-25 - 04:32:56 [6]:     Starting job "displaymanager" ( 24 / 37 ) 
+2026-12-25 - 04:32:56 [6]: [PYTHON JOB]: Found gettext "en_US" in "/usr/share/locale/en_US" 
+2026-12-25 - 04:32:56 [6]: [PYTHON JOB]: "slim selected but not installed" 
+2026-12-25 - 04:32:56 [6]: [PYTHON JOB]: "sddm selected but not installed" 
+2026-12-25 - 04:32:56 [6]: [PYTHON JOB]: "gdm selected but not installed" 
+2026-12-25 - 04:32:56 [6]: [PYTHON JOB]: "mdm selected but not installed" 
+2026-12-25 - 04:32:56 [6]: [PYTHON JOB]: "lxdm selected but not installed" 
+2026-12-25 - 04:32:56 [6]: [PYTHON JOB]: "kdm has 0 implementation classes." 
+2026-12-25 - 04:32:56 [6]: [PYTHON JOB]: "kdm selected but not installed" 
+2026-12-25 - 04:32:56 [6]: [PYTHON JOB]: "Using rootMountPoint '/tmp/calamares-root-ximvpphp'" 
+2026-12-25 - 04:32:56 [2]: Calamares::Python::Object Calamares::Python::GlobalStorageProxy::value(const std::string&) const
+2026-12-25 - 04:32:56 [2]:     WARNING: Unknown GS key autoLoginUser 
+2026-12-25 - 04:32:56 [6]: [PYTHON JOB]: "Unsetting autologin." 
+2026-12-25 - 04:32:56 [6]: [PYTHON JOB]: "found greeter lumina-greeter" 
+2026-12-25 - 04:32:56 [6]: [PYTHON JOB]: "lumina-greeter configured as greeter." 
+2026-12-25 - 04:32:56 [6]: virtual void Calamares::JobThread::run()
+2026-12-25 - 04:32:56 [6]:     Starting job "networkcfg" ( 25 / 37 ) 
+2026-12-25 - 04:32:56 [6]: [PYTHON JOB]: Found gettext "en_US" in "/usr/share/locale/en_US" 
+2026-12-25 - 04:32:56 [6]: virtual void Calamares::JobThread::run()
+2026-12-25 - 04:32:56 [6]:     Starting job "hwclock" ( 26 / 37 ) 
+2026-12-25 - 04:32:56 [6]: [PYTHON JOB]: Found gettext "en_US" in "/usr/share/locale/en_US" 
+2026-12-25 - 04:32:56 [6]:     .. Running QList("hwclock", "--systohc", "--utc") 
+2026-12-25 - 04:32:56 [6]:     .. Target cmd: QList("hwclock", "--systohc", "--utc") Exit code: 127 output:
+chroot: failed to run command 'hwclock': No such file or directory
+2026-12-25 - 04:32:56 [6]: [PYTHON JOB]: "Hwclock returned error code 127" 
+2026-12-25 - 04:32:56 [6]: [PYTHON JOB]: "  .. RTC method failed, trying ISA bus method." 
+2026-12-25 - 04:32:56 [6]:     .. Running QList("hwclock", "--systohc", "--utc", "--directisa") 
+2026-12-25 - 04:32:56 [6]:     .. Target cmd: QList("hwclock", "--systohc", "--utc", "--directisa") Exit code: 127 output:
+chroot: failed to run command 'hwclock': No such file or directory
+2026-12-25 - 04:32:56 [6]: [PYTHON JOB]: "Hwclock returned error code 127" 
+2026-12-25 - 04:32:56 [6]: [PYTHON JOB]: "  .. ISA bus method failed." 
+2026-12-25 - 04:32:56 [6]: [PYTHON JOB]: "BIOS or Kernel BUG: Setting hwclock failed." 
+2026-12-25 - 04:32:56 [6]: virtual void Calamares::JobThread::run()
+2026-12-25 - 04:32:56 [6]:     Starting job "services-systemd" ( 27 / 37 ) 
+2026-12-25 - 04:32:56 [6]: [PYTHON JOB]: Found gettext "en_US" in "/usr/share/locale/en_US" 
+2026-12-25 - 04:32:57 [6]: virtual void Calamares::JobThread::run()
+2026-12-25 - 04:32:57 [6]:     Starting job "Run command '/usr/share/calamares/helpers/calamares-bootloader-config'" ( 28 / 37 ) 
+2026-12-25 - 04:32:57 [6]:     .. Running QList("/bin/sh", "-c", "/usr/share/calamares/helpers/calamares-bootloader-config") 
+2026-12-25 - 04:33:03 [6]: virtual void Calamares::JobThread::run()
+2026-12-25 - 04:33:03 [6]:     Starting job "grubcfg" ( 29 / 37 ) 
+2026-12-25 - 04:33:03 [6]: [PYTHON JOB]: Found gettext "en_US" in "/usr/share/locale/en_US" 
+2026-12-25 - 04:33:03 [6]:     .. Running QList("sh", "-c", "which dracut") 
+2026-12-25 - 04:33:03 [6]:     .. Target cmd: QList("sh", "-c", "which dracut") Exit code: 1 (no output) 
+2026-12-25 - 04:33:03 [6]:     .. Running QList("sh", "-c", "which plymouth") 
+2026-12-25 - 04:33:03 [6]:     .. Running QList("sh", "-c", "grep -q \"^HOOKS.*systemd\" /etc/mkinitcpio.conf") 
+2026-12-25 - 04:33:03 [6]:     .. Target cmd: QList("sh", "-c", "grep -q \"^HOOKS.*systemd\" /etc/mkinitcpio.conf") Exit code: 2 output:
+grep: /etc/mkinitcpio.conf: No such file or directory
+2026-12-25 - 04:33:03 [6]: virtual void Calamares::JobThread::run()
+2026-12-25 - 04:33:03 [6]:     Starting job "bootloader" ( 30 / 37 ) 
+2026-12-25 - 04:33:03 [6]: [PYTHON JOB]: Found gettext "en_US" in "/usr/share/locale/en_US" 
+2026-12-25 - 04:33:03 [6]: [PYTHON JOB]: "Bootloader: grub (bios)" 
+2026-12-25 - 04:33:03 [6]:     .. Running QList("grub-install", "--target=i386-pc", "--recheck", "--force", "/dev/sda") 
+2026-12-25 - 04:33:07 [6]:     .. Running QList("grub-mkconfig", "-o", "/boot/grub/grub.cfg") 
+2026-12-25 - 04:33:07 [6]: virtual void Calamares::JobThread::run()
+2026-12-25 - 04:33:07 [6]:     Starting job "packages" ( 31 / 37 ) 
+2026-12-25 - 04:33:07 [6]: [PYTHON JOB]: Found gettext "en_US" in "/usr/share/locale/en_US" 
+2026-12-25 - 04:33:07 [6]: [PYTHON JOB]: "Install packages." 
+2026-12-25 - 04:33:07 [6]:     .. Running QList("apt-get", "--purge", "-q", "-y", "remove", "live-boot", "live-boot-initramfs-tools", "live-config", "live-config-systemd", "calamares-settings-debian") 
+2026-12-25 - 04:33:39 [6]:     .. Running QList("apt-get", "--purge", "-q", "-y", "autoremove") 
+2026-12-25 - 04:33:47 [6]: [PYTHON JOB]: "Pretty name: Install packages., setting progress.." 
+2026-12-25 - 04:33:47 [6]: virtual void Calamares::JobThread::run()
+2026-12-25 - 04:33:47 [6]:     Starting job "plymouthcfg" ( 32 / 37 ) 
+2026-12-25 - 04:33:47 [6]: [PYTHON JOB]: Found gettext "en_US" in "/usr/share/locale/en_US" 
+2026-12-25 - 04:33:47 [6]:     .. Running QList("sh", "-c", "which plymouth") 
+2026-12-25 - 04:33:47 [6]: virtual void Calamares::JobThread::run()
+2026-12-25 - 04:33:47 [6]:     Starting job "initramfscfg" ( 33 / 37 ) 
+2026-12-25 - 04:33:47 [6]: [PYTHON JOB]: Found gettext "en_US" in "/usr/share/locale/en_US" 
+2026-12-25 - 04:33:47 [6]: virtual void Calamares::JobThread::run()
+2026-12-25 - 04:33:47 [6]:     Starting job "Creating initramfs…" ( 34 / 37 ) 
+2026-12-25 - 04:33:47 [6]: virtual Calamares::JobResult InitramfsJob::exec()
+2026-12-25 - 04:33:47 [6]:     Updating initramfs with kernel "all" 
+2026-12-25 - 04:33:47 [6]:     .. Running QList("update-initramfs", "-k", "all", "-c", "-t") 
+2026-12-25 - 04:34:14 [6]: virtual void Calamares::JobThread::run()
+2026-12-25 - 04:34:14 [6]:     Starting job "Run command '/usr/share/calamares/helpers/calamares-dpkg-unsafe-io -u'" ( 35 / 37 ) 
+2026-12-25 - 04:34:14 [6]:     .. Running QList("/bin/sh", "-c", "/usr/share/calamares/helpers/calamares-dpkg-unsafe-io -u") 
+2026-12-25 - 04:34:14 [6]: virtual void Calamares::JobThread::run()
+2026-12-25 - 04:34:14 [6]:     Starting job "Running shell processes…" ( 36 / 37 ) 
+2026-12-25 - 04:34:14 [6]:     .. Running QList("/bin/sh", "-c", "/usr/libexec/lumina/lumina-live-cleanup") 
+2026-12-25 - 04:34:14 [6]: virtual void Calamares::JobThread::run()
+2026-12-25 - 04:34:14 [6]:     Starting job "Unmounting file systems…" ( 37 / 37 ) 
+2026-12-25 - 04:34:14 [6]: Calamares::JobResult unmountTargetMounts(const QString&)
+2026-12-25 - 04:34:14 [6]:     Read 6 entries from "/tmp/calamares-root-ximvpphp/" 
+2026-12-25 - 04:34:14 [6]:     .. Running QList("umount", "-lv", "/tmp/calamares-root-ximvpphp/sys") 
+2026-12-25 - 04:34:14 [6]:     .. Running QList("udevadm", "settle") 
+2026-12-25 - 04:34:14 [6]:     .. Running QList("sync") 
+2026-12-25 - 04:34:14 [6]:     .. Running QList("umount", "-lv", "/tmp/calamares-root-ximvpphp/run/udev") 
+2026-12-25 - 04:34:14 [6]:     .. Running QList("udevadm", "settle") 
+2026-12-25 - 04:34:14 [6]:     .. Running QList("sync") 
+2026-12-25 - 04:34:14 [6]:     .. Running QList("umount", "-lv", "/tmp/calamares-root-ximvpphp/run") 
+2026-12-25 - 04:34:14 [6]:     .. Running QList("udevadm", "settle") 
+2026-12-25 - 04:34:14 [6]:     .. Running QList("sync") 
+2026-12-25 - 04:34:14 [6]:     .. Running QList("umount", "-lv", "/tmp/calamares-root-ximvpphp/proc") 
+2026-12-25 - 04:34:14 [6]:     .. Running QList("udevadm", "settle") 
+2026-12-25 - 04:34:14 [6]:     .. Running QList("sync") 
+2026-12-25 - 04:34:14 [6]:     .. Running QList("umount", "-lv", "/tmp/calamares-root-ximvpphp/dev/pts") 
+2026-12-25 - 04:34:14 [6]:     .. Running QList("udevadm", "settle") 
+2026-12-25 - 04:34:14 [6]:     .. Running QList("sync") 
+2026-12-25 - 04:34:14 [6]:     .. Running QList("umount", "-lv", "/tmp/calamares-root-ximvpphp/dev") 
+2026-12-25 - 04:34:14 [6]:     .. Running QList("udevadm", "settle") 
+2026-12-25 - 04:34:14 [6]:     .. Running QList("sync") 
+2026-12-25 - 04:34:14 [6]:     .. Running QList("umount", "-lv", "/tmp/calamares-root-ximvpphp") 
+2026-12-25 - 04:34:15 [6]:     .. Running QList("udevadm", "settle") 
+2026-12-25 - 04:34:15 [6]:     .. Running QList("sync") 
+2026-12-25 - 04:34:16 [6]: void Calamares::callQmlFunction(QQuickItem*, const char*)
+2026-12-25 - 04:34:16 [6]:     QML "onLeave()" is missing. 
+2026-12-25 - 04:34:16 [6]: void Config::doNotify(bool, bool)
+2026-12-25 - 04:34:16 [6]:     Notification not sent; completion: succeeded 
+2026-12-25 - 04:34:16 [6]: void {anonymous}::PowerManagementInterface::uninhibitSleep()
+2026-12-25 - 04:34:16 [6]:     Sleep was never inhibited. 
+
+[rc=0]

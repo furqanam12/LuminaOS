@@ -1,0 +1,9 @@
+Generating grub configuration file ...
+Found theme: /boot/grub/themes/lumina/theme.txt
+Found linux image: /boot/vmlinuz-6.12.122+deb13-amd64
+Found initrd image: /boot/initrd.img-6.12.122+deb13-amd64
+Warning: os-prober will not be executed to detect other bootable partitions.
+Systems on them will not be added to the GRUB boot configuration.
+Check GRUB_DISABLE_OS_PROBER documentation entry.
+Adding boot menu entry for UEFI Firmware Settings ...
+done

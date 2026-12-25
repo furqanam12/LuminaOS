@@ -1,0 +1,143 @@
+=== whoami / id
+uid=1000(furqan) gid=1000(furqan) groups=1000(furqan),7(lp),20(dialout),24(cdrom),25(floppy),27(sudo),29(audio),44(video),46(plugdev),100(users),101(scanner),104(bluetooth),105(netdev),987(vboxadd)
+furqan
+lumina-installtest
+=== os-release
+NAME="Debian GNU/Linux"
+VERSION_ID="13"
+VERSION="13 (trixie)"
+VERSION_CODENAME=trixie
+DEBIAN_VERSION_FULL=13.8
+ID=debian
+PRETTY_NAME="LuminaOS 1.1"
+LUMINA_VERSION="1.1"
+LUMINA_CODENAME="Aurora"
+HOME_URL="https://www.debian.org/"
+SUPPORT_URL="https://www.debian.org/support"
+BUG_REPORT_URL="https://bugs.debian.org/"
+=== uname
+Linux lumina-installtest 6.12.122+deb13-amd64 #1 SMP PREEMPT_DYNAMIC Debian 6.12.122-1 (2026-12-15) x86_64 GNU/Linux
+=== build-info
+cat: /etc/lumina/build-info: No such file or directory
+=== installed marker
+ls: cannot open directory '/var/lib/lumina/': Permission denied
+--- installed:
+cat: /var/lib/lumina/installed: Permission denied
+=== install-cleanup.log
+cat: /var/lib/lumina/install-cleanup.log: Permission denied
+=== passwd furqan
+furqan:x:1000:1000:Furqan Amin:/home/furqan:/bin/bash
+=== group memberships furqan
+uid=1000(furqan) gid=1000(furqan) groups=1000(furqan),7(lp),20(dialout),24(cdrom),25(floppy),27(sudo),29(audio),44(video),46(plugdev),100(users),101(scanner),104(bluetooth),105(netdev),987(vboxadd)
+furqan : furqan lp dialout cdrom floppy sudo audio video plugdev users scanner bluetooth netdev vboxadd
+=== passwd lumina (must be absent)
+ABSENT: no lumina user
+=== /home
+total 12
+drwxr-xr-x  3 root   root   4096 Dec 25 04:32 .
+drwxr-xr-x 18 root   root   4096 Dec 25 05:06 ..
+drwx------ 12 furqan furqan 4096 Dec 25 05:25 furqan
+=== /home/furqan
+total 120
+drwx------ 12 furqan furqan 4096 Dec 25 05:25 .
+drwxr-xr-x  3 root   root   4096 Dec 25 04:32 ..
+-rw-r--r--  1 furqan furqan  220 Jul 12 12:58 .bash_logout
+-rw-r--r--  1 furqan furqan 3526 Jul 12 12:58 .bashrc
+drwxrwxr-x  9 furqan furqan 4096 Dec 25 05:26 .cache
+drwxrwxr-x  6 furqan furqan 4096 Dec 25 05:06 .config
+drwx------  3 furqan furqan 4096 Dec 25 05:06 .dbus
+drwxr-xr-x  2 furqan furqan 4096 Dec 24 17:27 Desktop
+-rw-r--r--  1 furqan furqan   25 Dec 25 05:06 .dmrc
+drwxr-xr-x  3 furqan furqan 4096 Dec 24 15:21 Documents
+drwxrwxr-x  2 furqan furqan 4096 Dec 25 05:07 Downloads
+drwxrwxr-x  4 furqan furqan 4096 Dec 25 05:06 .local
+drwxrwxr-x  2 furqan furqan 4096 Dec 25 05:07 Music
+drwxrwxr-x  2 furqan furqan 4096 Dec 25 05:07 Pictures
+-rw-r--r--  1 furqan furqan  807 Jul 12 12:58 .profile
+-rw-r-----  1 furqan furqan    5 Dec 25 05:25 .vboxclient-clipboard-tty7-control.pid
+-rw-r-----  1 furqan furqan    5 Dec 25 05:25 .vboxclient-clipboard-tty7-service.pid
+-rw-r-----  1 furqan furqan    5 Dec 25 05:25 .vboxclient-display-svga-x11-tty7-control.pid
+-rw-r-----  1 furqan furqan    5 Dec 25 05:25 .vboxclient-draganddrop-tty7-control.pid
+-rw-r-----  1 furqan furqan    5 Dec 25 05:25 .vboxclient-draganddrop-tty7-service.pid
+-rw-r-----  1 furqan furqan    5 Dec 25 05:25 .vboxclient-hostversion-tty7-control.pid
+-rw-r-----  1 furqan furqan    5 Dec 25 05:25 .vboxclient-seamless-tty7-control.pid
+-rw-r-----  1 furqan furqan    5 Dec 25 05:25 .vboxclient-seamless-tty7-service.pid
+-rw-r-----  1 furqan furqan    5 Dec 25 05:25 .vboxclient-vmsvga-session-tty7-control.pid
+=== /home/furqan/Desktop
+total 12
+drwxr-xr-x  2 furqan furqan 4096 Dec 24 17:27 .
+drwx------ 12 furqan furqan 4096 Dec 25 05:25 ..
+-rw-r--r--  1 furqan furqan  405 Dec 24 17:27 Install LuminaOS.desktop
+=== lightdm drop-ins
+total 16
+drwxr-xr-x 2 root root 4096 Dec 25 05:05 .
+drwxr-xr-x 3 root root 4096 Dec 25 05:24 ..
+-rw-r--r-- 1 root root  209 Dec 25 04:34 50-lumina.conf
+-rw-r--r-- 1 root root   60 Dec 25 05:24 60-lumina-session.conf
+--- /etc/lightdm/lightdm.conf.d/50-lumina.conf
+[Seat:*]
+greeter-session=lumina-greeter
+user-session=lumina
+greeter-hide-users=false
+display-setup-script=/usr/libexec/lumina/lumina-display-setup
+greeter-setup-script=/usr/libexec/lumina/lumina-display-setup
+--- /etc/lightdm/lightdm.conf.d/60-lumina-session.conf
+[Seat:*]
+greeter-session=lumina-greeter
+user-session=lumina
+=== live-only paths (must be absent)
+absent: /etc/live
+absent: /usr/lib/live/config/2000-lumina
+absent: /etc/sudoers.d/lumina
+absent: /etc/sudoers.d/lumina-live
+absent: /home/lumina
+absent: /usr/share/applications/lumina-install.desktop
+absent: /etc/skel/Desktop/Install LuminaOS.desktop
+absent: /etc/lightdm/lightdm.conf.d/55-lumina-live.conf
+=== sudoers.d
+ls: cannot open directory '/etc/sudoers.d/': Permission denied
+=== autologin opt-in
+ls: cannot access '/etc/lumina/autologin-user': No such file or directory
+=== block devices
+NAME    SIZE FSTYPE LABEL MOUNTPOINT
+sda      20G              
+└─sda1   20G ext4         /
+sr0    1024M              
+=== df
+Filesystem      Size  Used Avail Use% Mounted on
+/dev/sda1        20G   11G  7.9G  58% /
+/dev/sda1        20G   11G  7.9G  58% /
+=== mounts
+/dev/sda1 on / type ext4 (rw,relatime)
+=== systemd
+enabled
+active
+inactive
+=== lumina api
+{"error": "authentication required"}
+=== first-run
+{"error": "authentication required"}
+=== users api
+{"error": "authentication required"}
+=== grub
+-rw-r--r-- 1 root root      8421 Dec 25 05:24 /boot/grub/grub.cfg
+-rw------- 1 root root 108921607 Dec 25 05:06 /boot/initrd.img-6.12.122+deb13-amd64
+-rw-r--r-- 1 root root  12199872 Dec 15 08:50 /boot/vmlinuz-6.12.122+deb13-amd64
+=== network
+1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue state UNKNOWN group default qlen 1000
+    inet 127.0.0.1/8 scope host lo
+2: enp0s3: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc fq_codel state UP group default qlen 1000
+    inet 10.0.2.15/24 brd 10.0.2.255 scope global dynamic noprefixroute enp0s3
+default via 10.0.2.2 dev enp0s3 proto dhcp src 10.0.2.15 metric 100 
+10.0.2.0/24 dev enp0s3 proto kernel scope link src 10.0.2.15 metric 100 
+=== packages
+2058
+dpkg-query: no packages found matching live-boot
+dpkg-query: no packages found matching live-config
+dpkg-query: no packages found matching calamares-settings-debian
+=== installed tools
+-rwxr-xr-x 1 root root 30456 Dec 24 17:27 /usr/bin/lumina-app
+-rwxr-xr-x 1 root root   570 Dec 24 17:27 /usr/bin/lumina-install
+-rwxr-xr-x 1 root root 80254 Dec 24 17:27 /usr/bin/lumina-shell
+-rwxr-xr-x 1 root root  3476 Dec 24 17:27 /usr/libexec/lumina/lumina-live-cleanup
+=== DONE
