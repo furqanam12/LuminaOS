@@ -1,0 +1,15 @@
+VMState = poweroff
+SATA-0-0 = E:\\LuminaOS-InstallTest\\install20-900f37a.vdi
+SATA-1-0 = emptydrive
+nic1 = nat
+cableconnected1 = on
+Forwarding(0) = ssh,tcp,127.0.0.1,2226,,22
+memory = 4096
+cpus = 2
+boot1="disk"
+boot2="dvd"
+VMState="poweroff"
+"SATA-0-0"="E:\\LuminaOS-InstallTest\\install20-900f37a.vdi"
+"SATA-1-0"="emptydrive"
+"SATA-IsEjected-1-0"="off"
+nic1="nat"

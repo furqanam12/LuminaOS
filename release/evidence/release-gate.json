@@ -2,18 +2,18 @@
  "ok": true,
  "format": "lumina-release-gate",
  "version": 1,
- "generated": "2026-12-25T17:27:25+0500",
+ "generated": "2026-12-25T17:43:06+0500",
  "total": 71,
- "evidenced": 46,
- "pending": 25,
+ "evidenced": 50,
+ "pending": 21,
  "failed": 0,
- "runtimePending": 54,
+ "runtimePending": 50,
  "groups": {
   "A. Build and installation": {
-   "evidenced": 9,
-   "pending": 5,
+   "evidenced": 13,
+   "pending": 1,
    "failed": 0,
-   "runtimePending": 9
+   "runtimePending": 5
   },
   "B. Security": {
    "evidenced": 12,
@@ -51,10 +51,13 @@
  "gateEvidence": {
   "path": "release/evidence/gate-evidence.json",
   "exists": true,
-  "entries": 5,
-  "valid": 5,
+  "entries": 11,
+  "valid": 9,
   "problems": [],
-  "ignored": [],
+  "ignored": [
+   "Live-session defaults absent from installed system",
+   "Correct personal account created"
+  ],
   "isos": [
    {
     "path": "../../../LuminaOS-Artifacts/LuminaOS-1.1-amd64.iso",
@@ -65,7 +68,7 @@
  "evidence": {
   "dir": "release/evidence",
   "schema": "release/evidence/schema/lumina-evidence.schema.json",
-  "head": "0fd792be3ea0cd9f226232e72210e9d051a377b0",
+  "head": "ae0ca91b9aac2df49f53fbd8791bf7e4a673f65d",
   "freshnessChecked": true,
   "records": [
    {
@@ -200,14 +203,20 @@
    "id": "A-07",
    "group": "A. Build and installation",
    "requirement": "Installation to disposable disk verified",
-   "status": "pending",
-   "evidence": "Requires Calamares install test",
+   "status": "evidenced",
+   "evidence": "Calamares (Debian 13) installed LuminaOS 1.1 from ISO ea06af85 to a blank 20 GB VDI (VBOX HARDDISK /dev/sda, erase disk, MSDOS table, 20479 MiB ext4, bootloader /dev/sda): all 37/37 jobs completed, 'All done' at 12:39:07 UTC (7 min 42 s from Install click at 12:31:25 UTC); lumina-live-cleanup ran as job 36/37 before umount (job 37/37).",
    "sourceOk": null,
-   "runtime": "missing",
+   "runtime": "pass",
    "runtimeRequired": true,
-   "runtimePending": true,
-   "evidenceLevel": "none",
-   "evidenceRefs": []
+   "runtimePending": false,
+   "evidenceLevel": "runtime",
+   "evidenceRefs": [],
+   "gateEvidence": {
+    "file": "release/evidence/gate-evidence.json",
+    "artifact": "release/evidence/install/12-install-finished.png",
+    "recorded": "2026-12-25T12:39:07Z",
+    "iso_sha256": "ea06af8510fc5fa201bbf51b94c7eee022844f4c17b3b3ec7bc8f4231ef541fb"
+   }
   },
   {
    "id": "A-08",
@@ -226,27 +235,39 @@
    "id": "A-09",
    "group": "A. Build and installation",
    "requirement": "Offline installation verified",
-   "status": "pending",
-   "evidence": "Requires offline ISO install test",
+   "status": "evidenced",
+   "evidence": "Install ran with the VM network adapter removed (VBoxManage modifyvm --nic1 none): live session had only lo (no IPv4, no route, nmcli disconnected); Calamares completed all 37/37 jobs offline and the installed system booted with no network during install.",
    "sourceOk": null,
-   "runtime": "missing",
+   "runtime": "pass",
    "runtimeRequired": true,
-   "runtimePending": true,
-   "evidenceLevel": "none",
-   "evidenceRefs": []
+   "runtimePending": false,
+   "evidenceLevel": "runtime",
+   "evidenceRefs": [],
+   "gateEvidence": {
+    "file": "release/evidence/gate-evidence.json",
+    "artifact": "release/evidence/install/02-offline-proof.log",
+    "recorded": "2026-12-25T12:30:01Z",
+    "iso_sha256": "ea06af8510fc5fa201bbf51b94c7eee022844f4c17b3b3ec7bc8f4231ef541fb"
+   }
   },
   {
    "id": "A-10",
    "group": "A. Build and installation",
    "requirement": "Post-installation boot verified",
-   "status": "pending",
-   "evidence": "Requires reboot after installation",
+   "status": "evidenced",
+   "evidence": "As-installed GRUB config (GRUB_GFXMODE=1920x1080,1280x800,1024x768,auto + GRUB_GFXPAYLOAD_LINUX=keep, build.sh 900f37a) booted the installed system from disk with the ISO detached: Aurora greeter at 1024x768 (16 X11 events, 45 s after start), login furqan/1312 reached the Lumina desktop at 12:41:03 UTC; grub.cfg includes resume=UUID=... resume_offset=161792 from lumina-swap-setup and still boots.",
    "sourceOk": null,
-   "runtime": "missing",
+   "runtime": "pass",
    "runtimeRequired": true,
-   "runtimePending": true,
-   "evidenceLevel": "none",
-   "evidenceRefs": []
+   "runtimePending": false,
+   "evidenceLevel": "runtime",
+   "evidenceRefs": [],
+   "gateEvidence": {
+    "file": "release/evidence/gate-evidence.json",
+    "artifact": "release/evidence/install/13-installed-greeter.png",
+    "recorded": "2026-12-25T12:40:27Z",
+    "iso_sha256": "ea06af8510fc5fa201bbf51b94c7eee022844f4c17b3b3ec7bc8f4231ef541fb"
+   }
   },
   {
    "id": "A-11",
@@ -278,14 +299,20 @@
    "id": "A-13",
    "group": "A. Build and installation",
    "requirement": "Installation media removal verified",
-   "status": "pending",
-   "evidence": "Requires installation test",
+   "status": "evidenced",
+   "evidence": "ISO ejected from the VM (SATA-1-0=emptydrive, showvminfo saved) and the VM booted from the 20 GB disk (boot1=disk, boot2=dvd) to the installed Aurora greeter and furqan desktop; no ISO attached.",
    "sourceOk": null,
-   "runtime": "missing",
+   "runtime": "pass",
    "runtimeRequired": true,
-   "runtimePending": true,
-   "evidenceLevel": "none",
-   "evidenceRefs": []
+   "runtimePending": false,
+   "evidenceLevel": "runtime",
+   "evidenceRefs": [],
+   "gateEvidence": {
+    "file": "release/evidence/gate-evidence.json",
+    "artifact": "release/evidence/install/media-removal.log",
+    "recorded": "2026-12-25T12:39:35Z",
+    "iso_sha256": "ea06af8510fc5fa201bbf51b94c7eee022844f4c17b3b3ec7bc8f4231ef541fb"
+   }
   },
   {
    "id": "A-14",
