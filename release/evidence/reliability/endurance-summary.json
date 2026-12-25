@@ -1,0 +1,140 @@
+{
+ "format": "lumina-endurance-summary",
+ "version": 1,
+ "source": "endurance-2h.json",
+ "generated": "2026-12-25T14:14:07-0500",
+ "durationSeconds": 7200.01,
+ "sampleCount": 241,
+ "intervalSeconds": 30,
+ "verdict": "observed",
+ "note": "Observed for 2.0 h; review sustained memory/FD growth and responsiveness before accepting this run as an endurance pass.",
+ "milestones": [
+  {
+   "name": "2h",
+   "seconds": 7200,
+   "reached": true
+  },
+  {
+   "name": "8h",
+   "seconds": 28800,
+   "reached": false
+  },
+  {
+   "name": "24h",
+   "seconds": 86400,
+   "reached": false
+  },
+  {
+   "name": "72h",
+   "seconds": 259200,
+   "reached": false
+  }
+ ],
+ "startedAt": 1798218847.67,
+ "endedAt": 1798226047.67,
+ "memoryMiB": {
+  "start": 1413.3,
+  "end": 983.2,
+  "min": 850.1,
+  "max": 1681.2,
+  "median": 956.3,
+  "growthMiB": -430.1,
+  "trendMiBPerHour": -316.95
+ },
+ "cpuPercent": {
+  "median": 1.85,
+  "mean": 7.71,
+  "p95": 48.23,
+  "max": 91.44
+ },
+ "processCount": {
+  "start": 144,
+  "end": 141,
+  "min": 140,
+  "max": 176
+ },
+ "fdCount": {
+  "start": 4608,
+  "end": 4480,
+  "min": 4480,
+  "max": 9248
+ },
+ "tmpStorageBytes": {
+  "start": 22067393,
+  "end": 30135472,
+  "max": 30135472
+ },
+ "logVolumeBytes": {
+  "start": 31073,
+  "end": 462150,
+  "max": 462150
+ },
+ "backgroundNetworkBytesPerSample": {
+  "median": 0.0,
+  "max": 37908732
+ },
+ "phases": {
+  "earlyWithPerfAndProbes": {
+   "samples": 92,
+   "from": "17:14:07Z",
+   "to": "17:59:38Z",
+   "memoryMiB": {
+    "start": 1413.3,
+    "end": 914.3,
+    "min": 850.1,
+    "max": 1681.2,
+    "median": 1448.8,
+    "growthMiB": -499.1
+   },
+   "cpuPercent": {
+    "median": 5.29,
+    "mean": 16.64,
+    "p95": 64.53,
+    "max": 91.44
+   },
+   "processCount": {
+    "min": 141,
+    "max": 176,
+    "start": 144,
+    "end": 144
+   },
+   "fdCount": {
+    "min": 4480,
+    "max": 9248,
+    "start": 4608,
+    "end": 4640
+   }
+  },
+  "quiet": {
+   "samples": 149,
+   "from": "18:00:08Z",
+   "to": "19:14:07Z",
+   "memoryMiB": {
+    "start": 914.2,
+    "end": 983.2,
+    "min": 905.7,
+    "max": 987.2,
+    "median": 951.3,
+    "growthMiB": 69.0
+   },
+   "cpuPercent": {
+    "median": 1.63,
+    "mean": 2.26,
+    "p95": 4.09,
+    "max": 30.22
+   },
+   "processCount": {
+    "min": 140,
+    "max": 144,
+    "start": 144,
+    "end": 141
+   },
+   "fdCount": {
+    "min": 4480,
+    "max": 4640,
+    "start": 4608,
+    "end": 4480
+   }
+  }
+ }
+}

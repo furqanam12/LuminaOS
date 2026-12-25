@@ -1,0 +1,36 @@
+{
+  "label": "1.1-balanced",
+  "recorded_at": "2026-12-25T17:18:46.990706+00:00",
+  "scope": "Idle system CPU/RAM and statistics API latency; not boot time, app startup or FPS",
+  "samples": 60,
+  "elapsed_seconds": 63.07,
+  "sample_interval_seconds": 1.05,
+  "performance_settings": {
+    "performancePreset": "custom",
+    "reduceMotion": false,
+    "transparency": true,
+    "dockMagnify": true,
+    "perfShadows": true,
+    "widgets": true
+  },
+  "system_cpu_percent": {
+    "mean": 1.98,
+    "median": 1.0,
+    "min": 0.0,
+    "max": 10.7
+  },
+  "system_ram_used_mib": {
+    "mean": 1418.41,
+    "median": 1418.38,
+    "min": 1416.68,
+    "max": 1418.8
+  },
+  "stats_api_latency_ms": {
+    "mean": 8.87,
+    "median": 6.24,
+    "min": 4.02,
+    "max": 64.66
+  },
+  "systemd_boot_timing": "Startup finished in 6.127s (kernel) + 1min 25.038s (userspace) = 1min 31.165s \ngraphical.target reached after 14.670s in userspace.",
+  "boot_timing_note": "systemd service-start timing; not time until the desktop is usable"
+}

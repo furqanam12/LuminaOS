@@ -1,0 +1,3 @@
+phase=offline ifaces={'enp0s3': {'operstate': 'down', 'carrier': '0'}} curlGateway=000 curlInternet=000 dns=2 apiHealth=True shell=[7787]
+updatesCheck ok=True error=None count=0
+written /tmp/lumi56/out/net_offline.json

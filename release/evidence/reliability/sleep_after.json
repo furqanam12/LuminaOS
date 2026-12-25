@@ -1,0 +1,103 @@
+{
+ "format": "lumina-sleep-probe",
+ "version": 1,
+ "phase": "after",
+ "generated": "2026-12-25T15:26:00-0500",
+ "bootId": "be866f25-afe5-485e-81d1-94f712518277",
+ "uptimeSeconds": 12323.2,
+ "shellPids": [
+  7787
+ ],
+ "windows": [
+  "Lumina desktop",
+  "\"Terminal\"",
+  "Lumina topbar",
+  "Lumina dock",
+  "",
+  "",
+  "",
+  "",
+  "light-locker",
+  "xfwm4",
+  "lumina-shell"
+ ],
+ "powerState": "freeze mem disk",
+ "swap": "Mem:            1973         642        1066          25         434        1331\nSwap:           1973         971        1002",
+ "locker": "7687 light-locker\n1381 /usr/sbin/lightdm\n1833 lightdm --session-child 13 20\n46217 lightdm --session-child 20 24\n7688 xss-lock --transfer-sleep-lock -- lumina-ctl lock",
+ "session": "2 1000 furqan seat0 1833 user    - no -\n3 1000 furqan -     7530 manager - no -",
+ "api": {
+  "/api/health": {
+   "ok": true,
+   "latencyMs": 32.7,
+   "data": {
+    "ok": true,
+    "service": "lumina-api",
+    "version": "1.0"
+   }
+  },
+  "/api/stats": {
+   "ok": true,
+   "latencyMs": 3.4,
+   "data": {
+    "cpu": 16.6,
+    "percpu": [
+     15.6,
+     17.9
+    ],
+    "cpuReady": true,
+    "cpuAvailable": true,
+    "ioReady": true,
+    "mem": {
+     "used": 675098624,
+     "total": 2069516288,
+     "percent": 32.6
+    },
+    "swap": {
+     "used": 1018359808,
+     "total": 2069884928
+    },
+    "diskRead": 921467.2116771513,
+    "diskWrite": 10311.433701371987,
+    "netRecv": 32069.895342978885,
+    "netSent": 3135.585785300462,
+    "disk": {
+     "used": 11043233792,
+     "total": 20956397568
+    },
+    "procs": 169,
+    "uptime": 12324.292479038239,
+    "freq": 2904.002,
+    "battery": {
+     "percent": 61.0,
+     "plugged": false
+    }
+   }
+  },
+  "/api/settings": {
+   "ok": true,
+   "latencyMs": 2.0,
+   "data": {
+    "performancePreset": "balanced"
+   }
+  }
+ },
+ "launchAfterResume": {
+  "ok": true,
+  "apiMs": 4.6,
+  "windowMappedMs": 739.5
+ },
+ "kernelLog": "",
+ "logs": {
+  "lumina-shell.log": {
+   "bytes": 629,
+   "tail": [
+    "[boot] + 8207ms splash assets built 1024x768",
+    "[boot] +15183ms desktop booted",
+    "[boot] +19204ms chrome windows created",
+    "[boot] +27851ms desktop boot-lifted",
+    "",
+    "(xfce4-terminal:8993): xfce4-terminal-WARNING **: 12:03:31.825: Failed to connect to session manager: Failed to connect to the session manager: SESSION_MANAGER environment variable not defined"
+   ]
+  }
+ }
+}
