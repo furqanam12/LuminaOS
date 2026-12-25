@@ -189,7 +189,11 @@ sequence:
         self.assertIn("lumina-cleanup", out)
         self.assertIn("module: shellprocess", out)
         self.assertIn("config: lumina-cleanup.conf", out)
-        # Still inside exec block, before branding
+        # Calamares 3.3 sequences take instance keys, not inline mappings.
+        self.assertIn("    - shellprocess@lumina-cleanup\n", out)
+        self.assertIn("instances:\n- id: lumina-cleanup\n  module: shellprocess\n  config: lumina-cleanup.conf\n", out)
+        # Declared before the sequence and before branding
+        self.assertLess(out.index("instances:"), out.index("sequence:"))
         self.assertLess(out.index("lumina-cleanup"), out.index("branding:"))
         out2, changed2 = mod.patch_settings(out)
         self.assertFalse(changed2)
@@ -204,8 +208,8 @@ sequence:
         out, changed = mod.patch_settings(fixture)
         self.assertTrue(changed)
         self.assertNotIn("/n", out)
-        self.assertIn("  - id: lumina-cleanup\n    module: shellprocess\n    config: lumina-cleanup.conf\n", out)
-        cleanup_at = out.index("  - id: lumina-cleanup")
+        self.assertIn("instances:\n- id: lumina-cleanup\n  module: shellprocess\n  config: lumina-cleanup.conf\n", out)
+        cleanup_at = out.index("  - shellprocess@lumina-cleanup\n")
         self.assertLess(out.index("  - umount\n"), cleanup_at)
         self.assertLess(cleanup_at, out.index("\n- show:\n", cleanup_at))
         try:
@@ -213,12 +217,13 @@ sequence:
         except ImportError:
             self.skipTest("PyYAML is not installed; cannot parse the patched settings.conf")
         doc = yaml.safe_load(out)
+        self.assertEqual(doc["instances"],
+                         [{"id": "lumina-cleanup", "module": "shellprocess",
+                           "config": "lumina-cleanup.conf"}])
         seq = doc["sequence"]
         exec_items = [item["exec"] for item in seq if isinstance(item, dict) and "exec" in item]
         self.assertEqual(len(exec_items), 1)
-        self.assertEqual(exec_items[0][-2:],
-                         ["umount", {"id": "lumina-cleanup", "module": "shellprocess",
-                                     "config": "lumina-cleanup.conf"}])
+        self.assertEqual(exec_items[0][-2:], ["umount", "shellprocess@lumina-cleanup"])
         self.assertEqual([item["show"] for item in seq if isinstance(item, dict) and "show" in item],
                          [["welcome", "locale", "keyboard", "partition", "users", "summary"], ["finished"]])
         self.assertEqual(doc["branding"], "debian")

@@ -1,28 +1,59 @@
 #!/usr/bin/env python3
 """Insert the lumina-cleanup shellprocess instance into Calamares settings.conf.
 
-Pure stdlib text manipulation (Calamares settings.conf is simple YAML). Adds:
+Calamares 3.3 sequences only accept instance keys (strings) in exec/show
+lists; custom instances are declared in a top-level `instances:` section.
+This adds:
 
+  instances:
   - id: lumina-cleanup
     module: shellprocess
     config: lumina-cleanup.conf
 
-to the end of the `exec:` sequence. Handles both the indented mapping form
-(`  exec:` under `sequence:`) and the column-0 sequence-item form shipped by
-Debian 13's calamares-settings-debian (`- exec:` with `  - partition` items).
-Idempotent; exits non-zero when no exec sequence can be found instead of
-writing a broken file.
+and appends `shellprocess@lumina-cleanup` to the end of the `exec:` sequence.
+Handles both the indented mapping form (`  exec:` under `sequence:`) and the
+column-0 sequence-item form shipped by Debian 13's calamares-settings-debian
+(`- exec:` with `  - partition` items). Idempotent; exits non-zero when no
+exec sequence can be found instead of writing a broken file.
 """
 import re
 import sys
+
+INSTANCE_ID = "lumina-cleanup"
+INSTANCE_KEY = "shellprocess@" + INSTANCE_ID
+INSTANCE_BLOCK = ("instances:\n"
+                  "- id: %s\n"
+                  "  module: shellprocess\n"
+                  "  config: lumina-cleanup.conf\n" % INSTANCE_ID)
 
 
 def _indent_of(raw):
     return len(raw) - len(raw.lstrip(" \t"))
 
 
+def _exec_block_end(lines, start, exec_indent):
+    for j in range(start + 1, len(lines)):
+        raw = lines[j].rstrip("\r\n")
+        if not raw.strip() or raw.lstrip().startswith("#"):
+            continue
+        if _indent_of(raw) <= exec_indent:
+            return j
+    return len(lines)
+
+
+def _instances_block_end(lines, start):
+    for j in range(start + 1, len(lines)):
+        raw = lines[j].rstrip("\r\n")
+        if not raw.strip() or raw.lstrip().startswith("#"):
+            continue
+        ind = _indent_of(raw)
+        if ind < 0 or (ind == 0 and not raw.lstrip().startswith("- ")):
+            return j
+    return len(lines)
+
+
 def patch_settings(text):
-    if "lumina-cleanup" in text:
+    if INSTANCE_ID in text:
         return text, False
     lines = text.splitlines(keepends=True)
     start = None
@@ -41,21 +72,7 @@ def patch_settings(text):
             raise SystemExit("calamares-add-cleanup: unsupported inline exec: syntax in settings.conf")
         raise SystemExit("calamares-add-cleanup: no exec: sequence found in settings.conf")
 
-    # End of the exec list: next non-empty, non-comment line whose indentation
-    # is <= exec_indent (a sibling key such as `branding:` or the next
-    # sequence item `- show:`) or EOF.
-    end = len(lines)
-    for j in range(start + 1, len(lines)):
-        raw = lines[j].rstrip("\r\n")
-        if not raw.strip() or raw.lstrip().startswith("#"):
-            continue
-        if _indent_of(raw) <= exec_indent:
-            end = j
-            break
-
-    # Detect indentation used by existing list items (default exec indent + 2)
-    # and the last content line of the block (the end of the last item, which
-    # may be a multi-line mapping).
+    end = _exec_block_end(lines, start, exec_indent)
     item_indent = " " * (exec_indent + 2)
     last_item = None
     for k in range(start + 1, end):
@@ -69,12 +86,48 @@ def patch_settings(text):
     if last_item is None:
         raise SystemExit("calamares-add-cleanup: exec: sequence is empty in settings.conf")
 
-    block = (f"{item_indent}- id: lumina-cleanup\n"
-             f"{item_indent}  module: shellprocess\n"
-             f"{item_indent}  config: lumina-cleanup.conf\n")
     if not lines[last_item].endswith("\n"):
         lines[last_item] += "\n"
-    lines.insert(last_item + 1, block)
+    lines.insert(last_item + 1, "%s- %s\n" % (item_indent, INSTANCE_KEY))
+
+    inst_start = None
+    for i, line in enumerate(lines):
+        if re.match(r"^instances\s*:\s*(#.*)?$", line.rstrip("\r\n")):
+            inst_start = i
+            break
+    if inst_start is not None:
+        inst_end = _instances_block_end(lines, inst_start)
+        last = None
+        inst_indent = ""
+        for k in range(inst_start + 1, inst_end):
+            raw = lines[k].rstrip("\r\n")
+            if not raw.strip() or raw.lstrip().startswith("#"):
+                continue
+            m = re.match(r"^(\s*)-\s", raw)
+            if m and last is None:
+                inst_indent = m.group(1)
+            last = k
+        block = ("%s- id: %s\n%s  module: shellprocess\n%s  config: lumina-cleanup.conf\n"
+                 % (inst_indent, INSTANCE_ID, inst_indent, inst_indent))
+        if last is None:
+            lines.insert(inst_start + 1, block)
+        else:
+            if not lines[last].endswith("\n"):
+                lines[last] += "\n"
+            lines.insert(last + 1, block)
+    else:
+        seq = None
+        for i, line in enumerate(lines):
+            if re.match(r"^sequence\s*:\s*(#.*)?$", line.rstrip("\r\n")):
+                seq = i
+                break
+        block = INSTANCE_BLOCK + "\n"
+        if seq is not None:
+            lines.insert(seq, block)
+        else:
+            if lines and not lines[-1].endswith("\n"):
+                lines[-1] += "\n"
+            lines.append(block)
     return "".join(lines), True
 
 
