@@ -1,6 +1,6 @@
 == app/open calculator
 {"ok": true}
 == windows
-[{"xid": 39845903, "title": "Welcome", "appId": "lumina-welcome.desktop", "geom": "66,78,892,612", "app": "Welcome", "icon": "/api/icon?name=lumina-welcome", "active": false, "minimized": false, "maximized": false, "workspace": 0, "pid": 2662, "class": "lumina-welcome"}, {"xid": 41943055, "title": "Calculator", "appId": "lumina-calculator.desktop", "geom": "326,85,372,552", "app": "Calculator", "icon": "/api/icon?name=lumina-calculator", "active": true, "minimized": false, "maximized": false, "workspace": 0, "pid": 3558, "class": "lumina-calculator"}]
+[{"xid": 39845903, "title": "Welcome", "appId": "lumina-welcome.desktop", "geom": "66,78,892,612", "app": "Welcome", "icon": "/api/icon?name=lumina-welcome", "active": false, "minimized": false, "maximized": false, "workspace": 0, "pid": 2640, "class": "lumina-welcome"}, {"xid": 41943055, "title": "Calculator", "appId": "lumina-calculator.desktop", "geom": "326,85,372,552", "app": "Calculator", "icon": "/api/icon?name=lumina-calculator", "active": true, "minimized": false, "maximized": false, "workspace": 0, "pid": 3583, "class": "lumina-calculator"}]
 == apps count
 65
