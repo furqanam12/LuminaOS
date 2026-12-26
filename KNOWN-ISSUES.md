@@ -1,6 +1,6 @@
 # Known Issues and Limitations (honest disclosure)
 
-**Updated:** 25 December 2026. Every unchecked release gate is disclosed here,
+**Updated:** 26 December 2026. Every unchecked release gate is disclosed here,
 never hidden behind a "stable" label (Master Plan section 53, Assessment section 24).
 
 ## Release status
@@ -13,20 +13,29 @@ Calculator opens, 65 apps), offline Calamares install (37/37 jobs in 14 min
 29 s at 2048 MB guest RAM), post-install boot from disk to the greeter at
 1024x768 and the desktop, media removal, `tools/verify-installed-system.py`
 `ok: true`, and UX checks F-02, F-08, F-09, F-10, F-11 and E-02, F-05 on the
-installed system. The release gate reports 71 checks — **57 evidenced, 14
-pending, 0 failed** (`NOT READY FOR STABLE`).
+installed system. The release gate reports 71 checks — **69 evidenced, 2
+pending, 0 failed** (`NOT READY FOR STABLE`); the two pending checks are A-08
+(physical installation) and C-11 (battery behavior).
+
+**Release state:** `master` is the release state — the final ISO `795b7ae8`
+(gitRevision `226bf53`) plus evidence, documentation and test updates only.
+Branch `1.1.1` (commits `24f6ca4`, `a56ac72`, `5e6d425`) carries post-ISO
+deep-test polish fixes (i18n strings, accessibility, backend error handling)
+that are **not** in the 1.1 ISO.
+
+The 12 runtime performance/reliability/endurance checks (C-01, C-02, C-03,
+C-05, C-06, C-07, C-08, C-10, D-07, D-08, D-09, D-12) are evidenced from runs
+on the installed system from the final ISO (`release/evidence/perf/`,
+`release/evidence/reliability/`); 31 checks remain `runtimePending`
+(source-evidenced only).
 
 ## P0 / release-blocking work still pending
-- **Runtime performance, reliability and endurance evidence** — 12 gate checks
-  are pending: C-01, C-02, C-03, C-05, C-06, C-07, C-08, C-10, D-07, D-08,
-  D-09, D-12. The measurement run on the installed VM is in progress; none of
-  these are recorded yet.
 - **Physical hardware validation** — A-08 (physical installation) and C-11
-  (battery behavior) require real hardware and remain pending. Wi-Fi,
-  Bluetooth, suspend/resume, battery/AC events, backlight keys and printers
-  have not been exercised on real laptops; the hardware certification DB has
-  no verified records yet. No physical hardware or battery testing has been
-  performed.
+  (battery behavior) are the only pending gate checks; they require real
+  hardware and remain pending. Wi-Fi, Bluetooth, suspend/resume, battery/AC
+  events, backlight keys and printers have not been exercised on real laptops;
+  the hardware certification DB has no verified records yet. No physical
+  hardware or battery testing has been performed.
 - **Runtime security validation** — polkit prompts, light-locker crash/VT-switch,
   live/install cleanup, and API token/session isolation on the booted image
   (the B checks are source-evidenced; runtime verification is pending).
@@ -56,9 +65,15 @@ pending, 0 failed** (`NOT READY FOR STABLE`).
 - Full-screen screen magnification is partial (`xmag` window only).
 - Reproducible binary builds are not yet verified; manifests record source
   revision, build time and SBOM for comparison.
-- Endurance milestones (2/8/24/72 h) and LuminaBench full profiles require a
-  booted reference machine and are reported Pending until measured; the
-  measurement run on the installed VM is in progress.
+- Endurance milestones (8/24/72 h) and the remaining LuminaBench families
+  (BootBench, LoginBench, LaunchBench, FrameBench, SearchBench, StoreBench,
+  RecoveryBench, BatteryBench, SuspendBench, StabilityBench) require a declared
+  reference machine and are reported Pending until measured; the 2 h endurance
+  run and the balanced/low-power IdleBench, MemoryBench and FileBench profiles
+  were measured on the installed VM from the final ISO
+  (`release/evidence/perf/`, `release/evidence/reliability/`), and application
+  launch and frame consistency were measured by the separate launch/frame
+  probes (C-07, C-08).
 - **API token bootstrap is not a local-process boundary.** `GET /api/auth/token`
   is gated only by browser same-origin headers (`Sec-Fetch-Site: same-origin` or
   a matching `Referer`), which stops cross-site pages and DNS rebinding, and the
@@ -117,10 +132,10 @@ pending, 0 failed** (`NOT READY FOR STABLE`).
   overrides a `pass`, and stale or invalid records are rejected and listed.
 - `tools/evidence.py validate` checks every record; `tools/evidence.py record`
   writes a schema-valid record with the current revision, host facts and
-  artifact hash. The gate currently reads 16 valid gate-evidence entries and 1
-  valid evidence record, and remains `NOT READY FOR STABLE` (57 evidenced, 14
-  pending, 0 failed, 43 runtimePending). The 14 pending checks are C-01, C-02,
-  C-03, C-05, C-06, C-07, C-08, C-10, C-11, D-07, D-08, D-09, D-12 and A-08.
+  artifact hash. The gate currently reads 28 valid gate-evidence entries and 1
+  valid evidence record, and remains `NOT READY FOR STABLE` (69 evidenced, 2
+  pending, 0 failed, 31 runtimePending). The 2 pending checks are A-08
+  (physical installation) and C-11 (battery behavior).
 - The package check note records that 6 `.deb` packages were built on Debian 13
   (`release/evidence/package-sha256.txt`); runtime install evidence is still
   pending.

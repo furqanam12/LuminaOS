@@ -1,6 +1,6 @@
 # LuminaOS 1.1 "Aurora" — Engineering Status Report
 
-**Updated:** 25 December 2026
+**Updated:** 26 December 2026
 **Scope:** canonical source tree `Source/LuminaOS-1.1-tree` and final ISO `795b7ae8`
 (gitRevision `226bf53`), verified on Windows and on Debian 13 VirtualBox guests
 (Linux 6.12.117+deb13-amd64 / 6.12.122+deb13-amd64).
@@ -42,7 +42,7 @@ VM validation:                BIOS + UEFI live desktop (validate-guest.py 38/38,
                               at 1024x768 and desktop; media removal; verify-installed-system.py
                               ok; UX checks F-02, F-08, F-09, F-10, F-11 and E-02, F-05 pass
 Physical hardware validation: Pending (A-08 physical installation, C-11 battery)
-Release approval:             Pending (71-check gate: 57 evidenced, 14 pending, 0 failed; 43 runtimePending)
+Release approval:             Pending (71-check gate: 69 evidenced, 2 pending, 0 failed; 31 runtimePending)
 ```
 
 > **Correction (23 Dec 2026):** an earlier auto-generated report claimed "100%
@@ -104,27 +104,37 @@ packaging/build-packages.sh (Debian 13)   6 .deb packages built (dpkg-deb 1.22.2
 systemd-analyze verify                    3 units clean
 tools/luminabench.py --quick (real /proc) Idle CPU median 3.8%, p95 7.6%, RAM 39.2%
 tools/endurance.py --duration 3           inconclusive smoke (4 real /proc samples)
-tools/release-gate.py                     71 checks: 57 evidenced, 14 pending, 0 failed (43 runtimePending)
+tools/release-gate.py                     71 checks: 69 evidenced, 2 pending, 0 failed (31 runtimePending)
+Installed-system perf/reliability          C-01, C-02, C-03, C-05, C-06, C-07, C-08, C-10, D-07, D-08,
+(ISO 795b7ae8)                             D-09, D-12 evidenced (release/evidence/perf/, reliability/)
 ```
 
 Logs and JSON evidence: `release/evidence/`. Gate evidence:
-`release/evidence/gate-evidence.json` (16 valid entries) and
+`release/evidence/gate-evidence.json` (28 valid entries) and
 `release/evidence/records/` (1 valid record); schema:
 `release/EVIDENCE_SCHEMA.md`. Full traceability:
 `docs/TECHNICAL-DELIVERABLES.md`.
 
+**Release state:** `master` is the release state — the final ISO `795b7ae8`
+(gitRevision `226bf53`) plus evidence, documentation and test updates only.
+Branch `1.1.1` (commits `24f6ca4`, `a56ac72`, `5e6d425`) carries post-ISO
+deep-test polish fixes (i18n strings, accessibility, backend error handling)
+that are **not** in the 1.1 ISO.
+
+The 12 runtime performance/reliability/endurance checks (C-01, C-02, C-03,
+C-05, C-06, C-07, C-08, C-10, D-07, D-08, D-09, D-12) are evidenced from runs
+on the installed system from the final ISO (`release/evidence/perf/`,
+`release/evidence/reliability/`); 31 checks remain `runtimePending`
+(source-evidenced only).
+
 ## Still open (must not be described as done)
 
-- Runtime performance, reliability and endurance evidence — 12 gate checks are
-  pending: C-01, C-02, C-03, C-05, C-06, C-07, C-08, C-10, D-07, D-08, D-09,
-  D-12. The measurement run on the installed VM is in progress; none of these
-  are recorded yet.
 - Physical hardware validation — A-08 (physical installation) and C-11
-  (battery behavior) require real hardware and remain pending; Wi-Fi,
-  Bluetooth, suspend/resume, battery/AC events, backlight keys and printers
-  have not been exercised on real laptops, and the hardware certification
-  database has no verified records yet. No physical hardware or battery testing
-  has been performed.
+  (battery behavior) are the only two pending gate checks; they require real
+  hardware and remain pending. Wi-Fi, Bluetooth, suspend/resume, battery/AC
+  events, backlight keys and printers have not been exercised on real laptops,
+  and the hardware certification database has no verified records yet. No
+  physical hardware or battery testing has been performed.
 - Runtime security validation (polkit prompts, light-locker crash/VT-switch,
   two concurrent sessions); the B checks are source-evidenced only.
 - Guest validation of LUKS, btrfs snapshots, Orca, Waydroid, CUPS printing,
@@ -137,6 +147,6 @@ Logs and JSON evidence: `release/evidence/`. Gate evidence:
 **Verdict:** NOT READY FOR STABLE — the final ISO `795b7ae8` (gitRevision
 `226bf53`) is built and validated in VirtualBox for BIOS/UEFI live desktop,
 offline installation, post-install boot, media removal, installed-system
-checks and the UX/update checks listed above; release approval requires the
-remaining runtime performance/reliability/endurance evidence, physical hardware
-validation (A-08, C-11), runtime security validation and GPG signing.
+checks, the UX/update checks and the installed-system performance/reliability
+runs listed above; release approval requires physical hardware validation
+(A-08, C-11), runtime security validation and GPG signing.

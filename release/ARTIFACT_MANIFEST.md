@@ -25,9 +25,10 @@ Built on Debian 13 with `build.sh`; artifacts are in `E:\LuminaOS-Artifacts\`:
 | Build manifest | `E:\LuminaOS-Artifacts\LuminaOS-1.1-amd64.iso.manifest.json` | Present — ISO digest, source revision, SBOM summary (2069 packages) |
 | Guest validation output | `release/evidence/boot/validate-guest-live.json` | Present — 38/38 on the live ISO (BIOS and UEFI) |
 | Installed-system check | `release/evidence/install/installed-check.json` | Present — `verify-installed-system.py` `ok: true` |
-| Balanced benchmark | `release/evidence/records/` | Pending — runtime measurement in progress |
-| Low-power benchmark | `release/evidence/records/` | Pending — runtime measurement in progress |
-| Completed sign-off | `release/SIGNOFF.md` | Pending — release gate is `NOT READY FOR STABLE` (57 evidenced, 14 pending, 0 failed) |
+| Balanced benchmark | `release/evidence/perf/luminabench-balanced.{json,md}` | Present — measured on the installed system from ISO `795b7ae8` |
+| Low-power benchmark | `release/evidence/perf/luminabench-lowpower.{json,md}` | Present — measured on the installed system from ISO `795b7ae8` |
+| Performance and reliability evidence | `release/evidence/perf/`, `release/evidence/reliability/` | Present — C-01, C-02, C-03, C-05, C-06, C-07, C-08, C-10, D-07, D-08, D-09, D-12 |
+| Completed sign-off | `release/SIGNOFF.md` | Pending — release gate is `NOT READY FOR STABLE` (69 evidenced, 2 pending, 0 failed; pending: A-08, C-11) |
 
 `release/build-manifest.json` is written by the `tools/build-release.sh` wrapper; the final ISO was built with `build.sh`, which writes the manifest alongside the ISO.
 

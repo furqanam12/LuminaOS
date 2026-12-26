@@ -34,7 +34,7 @@ The final 1.1 ISO is built and validated:
 - Older builds are archived in `E:\LuminaOS-Artifacts\archive\` (the 2025-11-20 release and the earlier 1.1 builds `1fe92a0`, `42ed9f86`, `ea06af85`).
 - Validated on this ISO: BIOS and UEFI live desktop (`tools/validate-guest.py` 38/38, Calculator opens, 65 apps); offline Calamares installation (37/37 jobs in 14 min 29 s at 2048 MB guest RAM); post-install boot from disk to the greeter at 1024x768 and the desktop; installation media removal; `tools/verify-installed-system.py` reports `ok: true`; UX checks F-02, F-08, F-09, F-10, F-11 and E-02, F-05 pass on the installed system.
 - Fixes in this ISO compared with the earlier `42ed9f86` build: `GRUB_GFXMODE` includes 1024x768 with `GRUB_GFXPAYLOAD_LINUX=keep` (installed boot), `lumina-live-cleanup` removes `/home/*/Desktop/Install LuminaOS.desktop`, and the polkit `allow_gui` annotation for `lumina-pkg` makes Store install/remove and Update Centre work on installed systems.
-- Release gate: 71 checks — 57 evidenced, 14 pending, 0 failed (`NOT READY FOR STABLE`). Pending: A-08 (physical installation), C-01, C-02, C-03, C-05, C-06, C-07, C-08, C-10, C-11 (battery), D-07, D-08, D-09, D-12.
+- Release gate: 71 checks — 69 evidenced, 2 pending, 0 failed (`NOT READY FOR STABLE`). Pending: A-08 (physical installation) and C-11 (battery), which require real hardware. The 12 runtime performance/reliability/endurance checks (C-01, C-02, C-03, C-05, C-06, C-07, C-08, C-10, D-07, D-08, D-09, D-12) are evidenced from runs on the installed system from this ISO (`release/evidence/perf/`, `release/evidence/reliability/`).
 
 ## Clean build
 
@@ -141,9 +141,9 @@ The release gate resolves runtime checks from validated evidence in
 `release/evidence/gate-evidence.json` (keyed by the exact requirement string,
 with the ISO SHA-256 and a real artifact) and from validated evidence records in
 `release/evidence/records/` (format: `release/EVIDENCE_SCHEMA.md` and
-`release/evidence/README.md`). The gate currently reads 16 valid gate-evidence
-entries and 1 valid evidence record: 71 checks — 57 evidenced, 14 pending,
-0 failed (`NOT READY FOR STABLE`). After each validation step, record what was
+`release/evidence/README.md`). The gate currently reads 28 valid gate-evidence
+entries and 1 valid evidence record: 71 checks — 69 evidenced, 2 pending,
+0 failed (`NOT READY FOR STABLE`; pending: A-08, C-11). After each validation step, record what was
 actually exercised:
 
 ```bash

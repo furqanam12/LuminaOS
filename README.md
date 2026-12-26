@@ -189,7 +189,7 @@ VM validation:                BIOS + UEFI live desktop (validate-guest.py 38/38,
                               at 1024x768 and desktop; media removal; verify-installed-system.py
                               ok; UX checks F-02, F-08, F-09, F-10, F-11 and E-02, F-05 pass
 Physical hardware validation: Pending (A-08 physical installation, C-11 battery)
-Release approval:             Pending (71-check gate: 57 evidenced, 14 pending, 0 failed; 43 runtimePending)
+Release approval:             Pending (71-check gate: 69 evidenced, 2 pending, 0 failed; 31 runtimePending)
 ```
 
 Final ISO: `E:\LuminaOS-Artifacts\LuminaOS-1.1-amd64.iso` — 2,653,388,800 bytes,
@@ -197,6 +197,15 @@ SHA-256 `795b7ae8a3d0d2522d0d298500c66be047e2dddc68dc1acc414f4c3bf8160993`,
 manifest gitRevision `226bf531f3c5fbeed9d32e916b1178b696ef0e1c`, 2069 packages,
 built 2026-12-25T21:33:18+0500. `.sha256` and `.manifest.json` sit alongside it;
 older builds are archived in `E:\LuminaOS-Artifacts\archive\`.
+
+The only pending gate checks are A-08 (physical installation) and C-11
+(battery behavior), which require real hardware; the 12 runtime
+performance/reliability/endurance checks are evidenced from runs on the
+installed system from the final ISO (`release/evidence/perf/`,
+`release/evidence/reliability/`). Branch `1.1.1` (commits `24f6ca4`,
+`a56ac72`, `5e6d425`) carries post-ISO deep-test polish fixes (i18n strings,
+accessibility, backend error handling) that are **not** in the 1.1 ISO;
+`master` is the release state (`226bf53` plus evidence, docs and tests only).
 
 See `KNOWN-ISSUES.md` for honest disclosure of every open gate.
 

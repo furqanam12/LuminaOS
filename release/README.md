@@ -34,13 +34,17 @@ F-09, F-10, F-11 and E-02, F-05 pass on the installed system.
 
 Source implementation and automated validation are complete (653 checks across
 23 suites at `226bf53`; 6 versioned `.deb` packages built on Debian 13). The
-release gate reports 71 checks — **57 evidenced, 14 pending, 0 failed**
-(`NOT READY FOR STABLE`). Pending: A-08 (physical installation), C-01, C-02,
-C-03, C-05, C-06, C-07, C-08, C-10, C-11 (battery), D-07, D-08, D-09, D-12.
-A-08 and C-11 require real hardware; the other 12 are runtime
-performance/reliability/endurance checks whose measurement run on the installed
-VM is in progress. See `RELEASE_STATUS.md` for the current status and required
-next steps.
+release gate reports 71 checks — **69 evidenced, 2 pending, 0 failed**
+(`NOT READY FOR STABLE`). Pending: A-08 (physical installation) and C-11
+(battery), which require real hardware. The 12 runtime
+performance/reliability/endurance checks (C-01, C-02, C-03, C-05, C-06, C-07,
+C-08, C-10, D-07, D-08, D-09, D-12) are evidenced from runs on the installed
+system from the final ISO (`release/evidence/perf/`,
+`release/evidence/reliability/`); 31 checks remain `runtimePending`. Branch
+`1.1.1` (commits `24f6ca4`, `a56ac72`, `5e6d425`) carries post-ISO deep-test
+polish fixes (i18n strings, accessibility, backend error handling) that are
+**not** in the 1.1 ISO; `master` is the release state. See `RELEASE_STATUS.md`
+for the current status and required next steps.
 
 The release gate (`tools/release-gate.py`) reads evidence from
 `release/evidence/gate-evidence.json` and evidence records from

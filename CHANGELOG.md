@@ -26,12 +26,19 @@
   `ok: true`; UX checks F-02, F-08, F-09, F-10, F-11 and E-02, F-05 pass on
   the installed system.
 - **Tests and gate at `226bf53`:** `bash tools/run-tests.sh` passes 653 checks
-  across 23 suites. `tools/release-gate.py` reports 71 checks — 57 evidenced,
-  14 pending, 0 failed (`NOT READY FOR STABLE`); pending are C-01, C-02, C-03,
-  C-05, C-06, C-07, C-08, C-10, C-11, D-07, D-08, D-09, D-12 and A-08. The
-  runtime performance/reliability/endurance run on the installed VM is in
-  progress; C-11 (battery) and A-08 (physical installation) need real hardware
-  and stay pending.
+  across 23 suites. `tools/release-gate.py` reports 71 checks — 69 evidenced,
+  2 pending, 0 failed (`NOT READY FOR STABLE`); the two pending checks are
+  A-08 (physical installation) and C-11 (battery behavior), which need real
+  hardware. The 12 runtime performance/reliability/endurance checks (C-01,
+  C-02, C-03, C-05, C-06, C-07, C-08, C-10, D-07, D-08, D-09, D-12) are
+  evidenced from runs on the installed system from this ISO (artifacts in
+  `release/evidence/perf/` and `release/evidence/reliability/`); 31 checks
+  remain `runtimePending` and the gate evidence holds 28 valid entries.
+- **Post-ISO polish on branch `1.1.1`.** Commits `24f6ca4`, `a56ac72` and
+  `5e6d425` on branch `1.1.1` carry post-ISO deep-test polish fixes (i18n
+  strings, accessibility, backend error handling) that are **not** in the 1.1
+  ISO; `master` is the release state (`226bf53` plus evidence, docs and tests
+  only).
 
 ## 1.1 daily-driver work suite (this tree, unreleased)
 

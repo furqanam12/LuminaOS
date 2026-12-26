@@ -1,8 +1,8 @@
 # LuminaOS 1.1 release status
 
-**Status:** final ISO built and validated in VirtualBox; release gate **NOT READY FOR STABLE** (57 evidenced, 14 pending, 0 failed).
+**Status:** final ISO built and validated in VirtualBox; release gate **NOT READY FOR STABLE** (69 evidenced, 2 pending, 0 failed; pending: A-08 physical installation, C-11 battery behavior).
 
-**Updated:** 25 December 2026
+**Updated:** 26 December 2026
 
 ## Final ISO
 
@@ -17,6 +17,12 @@
 
 `LuminaOS-1.1-amd64.iso.sha256` and `LuminaOS-1.1-amd64.iso.manifest.json` sit alongside the ISO. Older builds are archived in `E:\LuminaOS-Artifacts\archive\`: the 2025-11-20 release and the earlier 1.1 builds `1fe92a0`, `42ed9f86` and `ea06af85`.
 
+**Release state:** `master` is the release state — the final ISO `795b7ae8`
+(gitRevision `226bf53`) plus evidence, documentation and test updates only.
+Branch `1.1.1` (commits `24f6ca4`, `a56ac72`, `5e6d425`) carries post-ISO
+deep-test polish fixes (i18n strings, accessibility, backend error handling)
+that are **not** in the 1.1 ISO.
+
 Fixes in this ISO compared with the earlier `42ed9f86` build:
 
 - `GRUB_GFXMODE` includes 1024x768 and `GRUB_GFXPAYLOAD_LINUX=keep` is set, so the installed system boots from disk to the greeter at 1024x768.
@@ -30,6 +36,9 @@ Fixes in this ISO compared with the earlier `42ed9f86` build:
 - Post-install boot from disk to the greeter at 1024x768 and the desktop.
 - Installation media removal; `tools/verify-installed-system.py` reports `ok: true`.
 - UX checks F-02, F-08, F-09, F-10, F-11 and E-02, F-05 pass on the installed system.
+- Installed-system performance and reliability: C-01, C-02, C-03, C-05, C-06,
+  C-07, C-08, C-10, D-07, D-08, D-09 and D-12 evidenced from runs on the
+  installed system (`release/evidence/perf/`, `release/evidence/reliability/`).
 
 ## Completed
 
@@ -59,24 +68,21 @@ Fixes in this ISO compared with the earlier `42ed9f86` build:
   across 23 suites on Windows (at `226bf53`). The last full Debian 13 guest run
   (`Linux luminaos-pc 6.12.117+deb13-amd64`) passed 389 checks and predates the
   final fix rounds; a re-run on the installed 1.1 system is still pending.
-- Release gate (`tools/release-gate.py`): 71 checks — **57 evidenced, 14
-  pending, 0 failed** (`NOT READY FOR STABLE`); 43 checks are flagged
+- Release gate (`tools/release-gate.py`): 71 checks — **69 evidenced, 2
+  pending, 0 failed** (`NOT READY FOR STABLE`); 31 checks are flagged
   `runtimePending`. Runtime checks are resolved from validated evidence in
-  `release/evidence/gate-evidence.json` (16 valid entries) and
+  `release/evidence/gate-evidence.json` (28 valid entries) and
   `release/evidence/records/` (1 valid record); schema and guide in
   `release/EVIDENCE_SCHEMA.md` and `release/evidence/README.md`.
 - Evidence logs, screenshots and JSON are in `release/evidence/`.
 
 ## Pending (not completed)
 
-- **Runtime performance, reliability and endurance evidence** — 12 checks:
-  C-01, C-02, C-03, C-05, C-06, C-07, C-08, C-10, D-07, D-08, D-09, D-12. The
-  measurement run on the installed VM is in progress; none of these are
-  recorded yet.
 - **Physical hardware** — A-08 (physical installation) and C-11 (battery
-  behavior) require real hardware and remain pending. Physical hardware
-  validation is pending; the hardware certification database has no verified
-  records yet.
+  behavior) are the only pending gate checks; they require real hardware and
+  remain pending. Physical hardware validation is pending; the hardware
+  certification database has no verified records yet. No physical hardware or
+  battery testing has been performed.
 - **Runtime security validation** — polkit prompts, light-locker crash/VT-switch
   and two concurrent sessions (the B checks are source-evidenced; runtime
   verification is pending).
@@ -87,13 +93,13 @@ Fixes in this ISO compared with the earlier `42ed9f86` build:
 
 ## Required next action
 
-Record the remaining runtime evidence from the perf/reliability/endurance run
-(`python3 tools/evidence.py record ...` or `release/evidence/gate-evidence.json`,
-see `release/EVIDENCE_SCHEMA.md`), validate with
-`python3 tools/evidence.py validate`, then re-run
-`python3 tools/release-gate.py --json release/evidence/release-gate.json --markdown release/evidence/release-gate.md`.
-A-08 and C-11 need physical hardware; GPG-sign the ISO before publication;
+A-08 (physical installation) and C-11 (battery behavior) need physical
+hardware; GPG-sign the ISO before publication; complete runtime security
+validation, re-run `tools/run-tests.sh` on the installed 1.1 system, and
 complete `release/RELEASE_CHECKLIST.md` and `release/SIGNOFF_TEMPLATE.md`.
+After any new evidence, validate with `python3 tools/evidence.py validate` and
+re-run
+`python3 tools/release-gate.py --json release/evidence/release-gate.json --markdown release/evidence/release-gate.md`.
 
 A non-destructive WSL2-on-E: workflow is available under `release/wsl2/` if a
 Linux build host is needed.
