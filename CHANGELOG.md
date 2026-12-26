@@ -34,11 +34,15 @@
   evidenced from runs on the installed system from this ISO (artifacts in
   `release/evidence/perf/` and `release/evidence/reliability/`); 31 checks
   remain `runtimePending` and the gate evidence holds 28 valid entries.
-- **Post-ISO polish on branch `1.1.1`.** Commits `24f6ca4`, `a56ac72` and
-  `5e6d425` on branch `1.1.1` carry post-ISO deep-test polish fixes (i18n
-  strings, accessibility, backend error handling) that are **not** in the 1.1
-  ISO; `master` is the release state (`226bf53` plus evidence, docs and tests
-  only).
+- **Post-ISO fixes on branch `1.1.1`.** Branch `1.1.1` carries the post-ISO
+  fixes for the next build, which are **not** in the 1.1 ISO: `24f6ca4`
+  (surface swallowed backend error-handling failures), `a56ac72` (release test
+  assertions for the final ISO docs), `5e6d425` (localize UI strings, fix
+  accessibility gaps, surface UI errors), `a3356de` (Task Manager Processes
+  page blank fix), and `07465fc` (Kali Terminal first-run sudo journal noise;
+  misplaced greeter `lightdm_greeter_set_resettable()` call that logged a
+  CRITICAL on every greeter start); `master` is the release state (`226bf53`
+  plus evidence, docs and tests only).
 
 ## 1.1 daily-driver work suite (this tree, unreleased)
 

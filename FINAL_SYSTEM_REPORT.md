@@ -117,9 +117,14 @@ Logs and JSON evidence: `release/evidence/`. Gate evidence:
 
 **Release state:** `master` is the release state — the final ISO `795b7ae8`
 (gitRevision `226bf53`) plus evidence, documentation and test updates only.
-Branch `1.1.1` (commits `24f6ca4`, `a56ac72`, `5e6d425`) carries post-ISO
-deep-test polish fixes (i18n strings, accessibility, backend error handling)
-that are **not** in the 1.1 ISO.
+Branch `1.1.1` carries the post-ISO fixes for the next build, which are
+**not** in the 1.1 ISO: `24f6ca4` (surface swallowed backend error-handling
+failures), `a56ac72` (release test assertions for the final ISO docs),
+`5e6d425` (localize UI strings, fix accessibility gaps, surface UI errors),
+`a3356de` (Task Manager Processes page blank fix), and `07465fc` (Kali
+Terminal first-run sudo journal noise; misplaced greeter
+`lightdm_greeter_set_resettable()` call that logged a CRITICAL on every
+greeter start).
 
 The 12 runtime performance/reliability/endurance checks (C-01, C-02, C-03,
 C-05, C-06, C-07, C-08, C-10, D-07, D-08, D-09, D-12) are evidenced from runs

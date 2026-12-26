@@ -41,9 +41,14 @@ performance/reliability/endurance checks (C-01, C-02, C-03, C-05, C-06, C-07,
 C-08, C-10, D-07, D-08, D-09, D-12) are evidenced from runs on the installed
 system from the final ISO (`release/evidence/perf/`,
 `release/evidence/reliability/`); 31 checks remain `runtimePending`. Branch
-`1.1.1` (commits `24f6ca4`, `a56ac72`, `5e6d425`) carries post-ISO deep-test
-polish fixes (i18n strings, accessibility, backend error handling) that are
-**not** in the 1.1 ISO; `master` is the release state. See `RELEASE_STATUS.md`
+`1.1.1` carries the post-ISO fixes for the next build, which are **not** in
+the 1.1 ISO: `24f6ca4` (surface swallowed backend error-handling failures),
+`a56ac72` (release test assertions for the final ISO docs), `5e6d425`
+(localize UI strings, fix accessibility gaps, surface UI errors), `a3356de`
+(Task Manager Processes page blank fix), and `07465fc` (Kali Terminal
+first-run sudo journal noise; misplaced greeter
+`lightdm_greeter_set_resettable()` call that logged a CRITICAL on every
+greeter start); `master` is the release state. See `RELEASE_STATUS.md`
 for the current status and required next steps.
 
 The release gate (`tools/release-gate.py`) reads evidence from
