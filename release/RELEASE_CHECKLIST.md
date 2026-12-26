@@ -9,7 +9,7 @@ Use this file as the go/no-go record for the 1.1 “Aurora” release. Source-le
 | Source implementation            | **Complete** | Combined source tree under `src/`, `system/`, `tools/`         |
 | Automated Python/syntax tests    | **Pass**     | `bash tools/run-tests.sh` (653 checks / 23 suites at `226bf53`) |
 | Automated desktop behavior tests | **Pass**     | `test-performance.js` (30/30)                                  |
-| ISO build                        | **Done**     | `E:\LuminaOS-Artifacts\LuminaOS-1.1-amd64.iso` — `795b7ae8`, gitRevision `226bf53`, 2,653,388,800 bytes, `.sha256` + `.manifest.json` alongside; older builds in `E:\LuminaOS-Artifacts\archive\` |
+| ISO build                        | **Done**     | `E:\LuminaOS\Artifacts\LuminaOS-1.1-amd64.iso` — `795b7ae8`, gitRevision `226bf53`, 2,653,388,800 bytes, `.sha256` + `.manifest.json` alongside; older builds in `E:\LuminaOS\Artifacts\archive\` |
 | Guest VM acceptance              | **Partial**  | BIOS/UEFI live desktop, offline install, post-install boot, media removal, installed-system checks and UX/update checks pass on `795b7ae8`; see `QA_MATRIX.md` and `release/evidence/release-gate.md` |
 | Release gate                     | **Not ready** | 71 checks — 69 evidenced, 2 pending, 0 failed (`NOT READY FOR STABLE`; pending: A-08, C-11) |
 | Release sign-off                 | **Pending**  | See `SIGNOFF_TEMPLATE.md`                                      |

@@ -5,7 +5,7 @@ directed that the six install gate checks (A-07, A-09, A-10, A-11, A-12, A-13)
 be recorded against the rebuilt ISO that carries the GRUB and cleanup fixes,
 not against this ISO.
 
-- ISO: `E:\LuminaOS-Artifacts\LuminaOS-1.1-amd64.iso` (before rebuild)
+- ISO: `E:\LuminaOS\Artifacts\LuminaOS-1.1-amd64.iso` (before rebuild)
 - sha256: `42ed9f860e9baf42437d8aecf580f0a374fbbf0e47b69fa76964a9bc49aa8dbb`
 - manifest gitRevision: `8916ec592008322cab33540d3c5342bce9bb8413`
 - VM: `LuminaOS-1.1-InstallTest` — BIOS, 4096 MB, 2 vCPU, VBoxSVGA 128 MB,

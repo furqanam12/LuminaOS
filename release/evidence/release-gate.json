@@ -2,7 +2,7 @@
  "ok": true,
  "format": "lumina-release-gate",
  "version": 1,
- "generated": "2026-12-26T01:27:43+0500",
+ "generated": "2026-12-26T10:31:44+0500",
  "total": 71,
  "evidenced": 69,
  "pending": 2,
@@ -60,7 +60,7 @@
   ],
   "isos": [
    {
-    "path": "../../../LuminaOS-Artifacts/LuminaOS-1.1-amd64.iso",
+    "path": "../../Artifacts/LuminaOS-1.1-amd64.iso",
     "sha256": "795b7ae8a3d0d2522d0d298500c66be047e2dddc68dc1acc414f4c3bf8160993"
    }
   ]
@@ -68,7 +68,7 @@
  "evidence": {
   "dir": "release/evidence",
   "schema": "release/evidence/schema/lumina-evidence.schema.json",
-  "head": "d8cbce1f318e8a9c4bad30e372276d8543ba00cf",
+  "head": "8dce1bad463622fe7b71df2c1341ef1b0c9a61a7",
   "freshnessChecked": true,
   "records": [
    {

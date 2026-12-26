@@ -77,7 +77,7 @@ These release-gate checks are evidenced with artifacts from runs on the final IS
 | D-09 | Network disconnection tested | Evidenced — NIC link off/on, graceful offline |
 | D-12 | Extended endurance test passed | Evidenced — 2 h endurance run (241 samples) |
 | E-02 | Upgrade workflow tested | Evidenced — Update Centre upgraded 3 packages on the installed system |
-| E-06 | Previous release artifacts archived | Evidenced — `2025-11-20`, `1fe92a0`, `42ed9f86`, `ea06af85` in `E:\LuminaOS-Artifacts\archive\` |
+| E-06 | Previous release artifacts archived | Evidenced — `2025-11-20`, `1fe92a0`, `42ed9f86`, `ea06af85` in `E:\LuminaOS\Artifacts\archive\` |
 | F-02 | Desktop shortcuts function correctly | Evidenced — Calculator shortcut launched from the desktop |
 | F-05 | Store installation and removal verified | Evidenced — Store install/remove/restore on the installed system |
 | F-08 | Keyboard navigation verified | Evidenced — keyboard-only traversal on the installed system |

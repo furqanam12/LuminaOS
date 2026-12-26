@@ -50,14 +50,14 @@ The wrapper runs:
 - a timestamped source staging copy inside the WSL ext4 filesystem,
 - the full local test suite (`tools/run-tests.sh`),
 - `tools/build-release.sh`,
-- artifact copy-back to `E:\LuminaOS-Artifacts`.
+- artifact copy-back to `E:\LuminaOS\Artifacts`.
 
 Expected outputs:
 
 ```text
-E:\LuminaOS-Artifacts\LuminaOS-1.1-amd64.iso
-E:\LuminaOS-Artifacts\LuminaOS-1.1-amd64.iso.sha256
-E:\LuminaOS-Artifacts\build-manifest.json
+E:\LuminaOS\Artifacts\LuminaOS-1.1-amd64.iso
+E:\LuminaOS\Artifacts\LuminaOS-1.1-amd64.iso.sha256
+E:\LuminaOS\Artifacts\build-manifest.json
 ```
 
 ## Step 3 — VirtualBox acceptance

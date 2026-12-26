@@ -2,13 +2,13 @@
 
 ## 1.1 "Aurora" — final ISO build and validation (25 December 2026)
 
-- **Final ISO built.** `E:\LuminaOS-Artifacts\LuminaOS-1.1-amd64.iso` —
+- **Final ISO built.** `E:\LuminaOS\Artifacts\LuminaOS-1.1-amd64.iso` —
   2,653,388,800 bytes, SHA-256
   `795b7ae8a3d0d2522d0d298500c66be047e2dddc68dc1acc414f4c3bf8160993`,
   manifest gitRevision `226bf531f3c5fbeed9d32e916b1178b696ef0e1c`, 2069
   packages, built 2026-12-25T21:33:18+0500. `.sha256` and `.manifest.json` sit
   alongside it; older builds (`2025-11-20`, `1fe92a0`, `42ed9f86`, `ea06af85`)
-  are archived in `E:\LuminaOS-Artifacts\archive\`.
+  are archived in `E:\LuminaOS\Artifacts\archive\`.
 - **Installed-boot fix.** `GRUB_GFXMODE` now includes 1024x768 and
   `GRUB_GFXPAYLOAD_LINUX=keep` is set, so the installed system boots from disk
   to the greeter at 1024x768 instead of falling back to 640x480.

@@ -19,11 +19,11 @@ This directory contains the release-readiness material for LuminaOS 1.1 “Auror
 ## Current status
 
 The final 1.1 ISO is built and validated in VirtualBox:
-`E:\LuminaOS-Artifacts\LuminaOS-1.1-amd64.iso` — 2,653,388,800 bytes, SHA-256
+`E:\LuminaOS\Artifacts\LuminaOS-1.1-amd64.iso` — 2,653,388,800 bytes, SHA-256
 `795b7ae8a3d0d2522d0d298500c66be047e2dddc68dc1acc414f4c3bf8160993`, manifest
 gitRevision `226bf531f3c5fbeed9d32e916b1178b696ef0e1c`, 2069 packages, built
 2026-12-25T21:33:18+0500; `.sha256` and `.manifest.json` sit alongside it, and
-older builds are archived in `E:\LuminaOS-Artifacts\archive\`.
+older builds are archived in `E:\LuminaOS\Artifacts\archive\`.
 
 Validated on this ISO: BIOS and UEFI live desktop (`tools/validate-guest.py`
 38/38, Calculator opens, 65 apps); offline Calamares installation (37/37 jobs

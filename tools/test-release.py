@@ -151,7 +151,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertNotIn("wsl.exe --unregister", prepare)
         self.assertNotIn("Remove-Item", prepare)
         self.assertIn("LuminaBuild", build)
-        self.assertIn("E:\\LuminaOS-Artifacts", build)
+        self.assertIn("E:\\LuminaOS\\Artifacts", build)
 
     def test_manifest_checksums(self):
         manifest = (RELEASE / "ARTIFACT_MANIFEST.md").read_text(encoding="utf-8")

@@ -8,14 +8,14 @@
 
 | Field | Value |
 |---|---|
-| Path | `E:\LuminaOS-Artifacts\LuminaOS-1.1-amd64.iso` |
+| Path | `E:\LuminaOS\Artifacts\LuminaOS-1.1-amd64.iso` |
 | Size | 2,653,388,800 bytes |
 | SHA-256 | `795b7ae8a3d0d2522d0d298500c66be047e2dddc68dc1acc414f4c3bf8160993` |
 | Manifest gitRevision | `226bf531f3c5fbeed9d32e916b1178b696ef0e1c` |
 | Packages | 2069 |
 | Built | 2026-12-25T21:33:18+0500 |
 
-`LuminaOS-1.1-amd64.iso.sha256` and `LuminaOS-1.1-amd64.iso.manifest.json` sit alongside the ISO. Older builds are archived in `E:\LuminaOS-Artifacts\archive\`: the 2025-11-20 release and the earlier 1.1 builds `1fe92a0`, `42ed9f86` and `ea06af85`.
+`LuminaOS-1.1-amd64.iso.sha256` and `LuminaOS-1.1-amd64.iso.manifest.json` sit alongside the ISO. Older builds are archived in `E:\LuminaOS\Artifacts\archive\`: the 2025-11-20 release and the earlier 1.1 builds `1fe92a0`, `42ed9f86` and `ea06af85`.
 
 **Release state:** `master` is the release state — the final ISO `795b7ae8`
 (gitRevision `226bf53`) plus evidence, documentation and test updates only.
