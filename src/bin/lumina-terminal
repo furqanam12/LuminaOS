@@ -27,14 +27,33 @@ done
 # If Kali mode requested, prepare the Kali environment
 if [ "$MODE" = "kali" ]; then
     export KALI_TERMINAL=1
-    export PATH="/usr/local/sbin:/usr/sbin:/sbin:/usr/share/kali-menu:$PATH"
-    
+    export PATH="$HOME/.local/bin:/usr/local/sbin:/usr/sbin:/sbin:/usr/share/kali-menu:$PATH"
+
+    # Create the kali-tools helper in the user's own bin directory.  The
+    # launcher may start without a TTY, so never call sudo here: a password
+    # prompt cannot be answered and PAM logs an authentication failure.
+    if ! command -v kali-tools >/dev/null 2>&1; then
+        mkdir -p "$HOME/.local/bin" 2>/dev/null || true
+        cat > "$HOME/.local/bin/kali-tools" << 'TOOL_EOF'
+#!/bin/bash
+echo "=== LuminaOS Kali Linux Tools Manager ==="
+echo "1) Check Kali Repositories"
+echo "2) Install Top 10 Security Tools (nmap, wireshark, john, aircrack, etc.)"
+echo "3) Install Metasploit Framework"
+echo "4) Install Web Security Pack (burpsuite, sqlmap, nikto)"
+echo "5) Install Password Auditing Pack (hashcat, hydra, medusa)"
+echo "----------------------------------------"
+echo "For GUI management, open Lumina Compatibility Wizard or Lumina Store."
+TOOL_EOF
+        chmod +x "$HOME/.local/bin/kali-tools" 2>/dev/null || true
+    fi
+
     # Setup Kali environment profile if not exists
     if [ ! -f "$USER_KALI_RC" ]; then
         cat > "$USER_KALI_RC" << 'KALI_EOF'
 # Kali Linux environment for LuminaOS
 export KALI_ENV=1
-export PATH="/usr/local/sbin:/usr/sbin:/sbin:/opt/metasploit-framework/bin:$PATH"
+export PATH="$HOME/.local/bin:/usr/local/sbin:/usr/sbin:/sbin:/opt/metasploit-framework/bin:$PATH"
 
 # Signature Kali Linux colored prompt
 if [ -n "$BASH_VERSION" ]; then
@@ -63,23 +82,6 @@ if [ -t 1 ] && [ -z "$KALI_BANNER_SHOWN" ]; then
     echo -e "\033[00;33m[*] Type 'kali-tools' to view and install available security toolsets.\033[00m\n"
 fi
 KALI_EOF
-    fi
-
-    # Create helper command kali-tools
-    if [ ! -f "/usr/local/bin/kali-tools" ]; then
-        sudo mkdir -p /usr/local/bin 2>/dev/null || true
-        cat << 'TOOL_EOF' | sudo tee /usr/local/bin/kali-tools >/dev/null 2>&1 || true
-#!/bin/bash
-echo "=== LuminaOS Kali Linux Tools Manager ==="
-echo "1) Check Kali Repositories"
-echo "2) Install Top 10 Security Tools (nmap, wireshark, john, aircrack, etc.)"
-echo "3) Install Metasploit Framework"
-echo "4) Install Web Security Pack (burpsuite, sqlmap, nikto)"
-echo "5) Install Password Auditing Pack (hashcat, hydra, medusa)"
-echo "----------------------------------------"
-echo "For GUI management, open Lumina Compatibility Wizard or Lumina Store."
-TOOL_EOF
-        sudo chmod +x /usr/local/bin/kali-tools 2>/dev/null || true
     fi
 fi
 

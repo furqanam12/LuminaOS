@@ -1496,7 +1496,6 @@ class LightDMBridge:
         L.lightdm_greeter_get_authentication_user.restype = cp
         L.lightdm_greeter_start_session_sync.argtypes = [vp, cp, ctypes.POINTER(vp)]
         L.lightdm_greeter_start_session_sync.restype = ci
-        L.lightdm_greeter_set_resettable.argtypes = [vp, ci]
         L.lightdm_user_list_get_instance.restype = vp
         L.lightdm_user_list_get_users.argtypes = [vp]
         L.lightdm_user_list_get_users.restype = ctypes.POINTER(self._GList)
@@ -1637,7 +1636,8 @@ class LightDMBridge:
             log("connect to LightDM failed: %s" % self._err(err))
             return False
         self.connected = True
-        self.lib.lightdm_greeter_set_resettable(self.greeter, 1)
+        # Non-resettable on purpose: LightDM stops the greeter and reuses its X
+        # server for the user session (the VBoxClient display helper follows it).
         self.session_key = self._s(self.lib.lightdm_greeter_get_default_session_hint(self.greeter)) or "lumina"
         self.lock_hint = bool(self.lib.lightdm_greeter_get_lock_hint(self.greeter))
         self.select_hint = self._s(self.lib.lightdm_greeter_get_select_user_hint(self.greeter))
