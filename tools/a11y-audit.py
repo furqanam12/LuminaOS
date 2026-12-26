@@ -192,8 +192,10 @@ class StaticAccessibilityAudit(unittest.TestCase):
 
     def test_high_contrast_widget_glass_and_accent_solid(self):
         desktop = read(os.path.join(UI, "desktop.html"))
-        self.assertIn(".wg.glass { --glass: rgba(14,14,20,.86);", desktop)
-        self.assertIn(".light .wg.glass { --glass: rgba(250,250,252,.9);", desktop)
+        self.assertIn(".wg.glass { --glass: rgba(14,14,20,.55);", desktop)
+        self.assertIn(".light .wg.glass { --glass: rgba(250,250,252,.6);", desktop)
+        self.assertIn(".high-contrast .wg.glass { --glass: rgba(0,0,0,.9); }", desktop)
+        self.assertIn(".high-contrast.light .wg.glass { --glass: rgba(255,255,255,.96); }", desktop)
         for page in ("apps/store.html", "apps/check.html", "apps/compat.html", "apps/calculator.html",
                      "apps/ai-assistant.html", "apps/rescue.html"):
             source = read(os.path.join(UI, page))

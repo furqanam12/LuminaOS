@@ -60,15 +60,18 @@
   [dir="rtl"] body.widgets-on #icons { right: 14px; left: 360px; }
   [dir="rtl"] #widgets.shift { transform: translateX(calc(-1 * var(--wg-shift, -372px))); }
   .wg { border-radius: 22px; padding: 15px 18px 17px; color: var(--fg); animation: riseIn 360ms var(--ease-enter) backwards; }
-  /* Widget text must stay readable over any wallpaper: stronger glass + a
-     soft shadow on dark, near-opaque light glass on light.  The shared .glass
-     shadow (50px blur) bleeds across the gap between cards and makes the
-     stack read as one card, so widgets use a tighter card-sized shadow of
-     their own; .glass still adds the inset highlight. */
-  .wg.glass { --glass: rgba(14,14,20,.86); text-shadow: 0 1px 2px rgba(0,0,0,.45);
+  /* Widget cards use the same frosted glass as the top bar (translucent, so
+     the blurred wallpaper shows through and tints them like the taskbar),
+     with a tighter card-sized shadow of their own so the shared .glass
+     shadow (50px blur) does not bleed across the gap between cards; .glass
+     still adds the inset highlight.  High contrast keeps near-opaque glass
+     for readable text. */
+  .wg.glass { --glass: rgba(14,14,20,.55); text-shadow: 0 1px 2px rgba(0,0,0,.45);
     --shadow: 0 8px 20px rgba(0,0,0,.32), 0 1px 3px rgba(0,0,0,.22); }
-  .light .wg.glass { --glass: rgba(250,250,252,.9); text-shadow: 0 1px 0 rgba(255,255,255,.6);
+  .light .wg.glass { --glass: rgba(250,250,252,.6); text-shadow: 0 1px 0 rgba(255,255,255,.6);
     --shadow: 0 4px 12px rgba(0,0,0,.10), 0 1px 3px rgba(0,0,0,.08); }
+  .high-contrast .wg.glass { --glass: rgba(0,0,0,.9); }
+  .high-contrast.light .wg.glass { --glass: rgba(255,255,255,.96); }
   .no-shadows .wg.glass { --shadow: 0 0 0 transparent; }
   .light .cal-grid span.o { color: var(--fg-3); opacity: .8; }
   .wg:nth-child(2) { animation-delay: 40ms; }
