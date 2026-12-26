@@ -207,15 +207,15 @@ The only pending gate checks are A-08 (physical installation) and C-11
 performance/reliability/endurance checks are evidenced from runs on the
 installed system from the final ISO (`release/evidence/perf/`,
 `release/evidence/reliability/`). Branch `1.1.1` carries the post-ISO fixes
-for the next build, which are **not** in the 1.1 ISO: `24f6ca4` (surface
-swallowed backend error-handling failures), `a56ac72` (release test
-assertions for the final ISO docs), `5e6d425` (localize UI strings, fix
-accessibility gaps, surface UI errors), `a3356de` (Task Manager Processes
-page blank fix), `07465fc` (Kali Terminal first-run sudo journal noise;
+for the next build, which are **not** in the 1.1 ISO: `e52045d` (surface
+swallowed backend error-handling failures), `ca6169d` (release test
+assertions for the final ISO docs), `713300d` (localize UI strings, fix
+accessibility gaps, surface UI errors), `3109216` (Task Manager Processes
+page blank fix), `1ab5885` (Kali Terminal first-run sudo journal noise;
 misplaced greeter `lightdm_greeter_set_resettable()` call that logged a
-CRITICAL on every greeter start), `535681f` (separate desktop widget cards:
-tighter card shadow, wider gap), `e630481` (redesigned This PC and Trash
-desktop icons), and `4fd59e6` (match widget glass to the taskbar: translucent
+CRITICAL on every greeter start), `de889e3` (separate desktop widget cards:
+tighter card shadow, wider gap), `9da96df` (redesigned This PC and Trash
+desktop icons), and `1327c82` (match widget glass to the taskbar: translucent
 blurred glass); `master` is the release state (`226bf53` plus evidence, docs
 and tests only).
 

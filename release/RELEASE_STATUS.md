@@ -20,15 +20,15 @@
 **Release state:** `master` is the release state — the final ISO `795b7ae8`
 (gitRevision `226bf53`) plus evidence, documentation and test updates only.
 Branch `1.1.1` carries the post-ISO fixes for the next build, which are
-**not** in the 1.1 ISO: `24f6ca4` (surface swallowed backend error-handling
-failures), `a56ac72` (release test assertions for the final ISO docs),
-`5e6d425` (localize UI strings, fix accessibility gaps, surface UI errors),
-`a3356de` (Task Manager Processes page blank fix), `07465fc` (Kali Terminal
+**not** in the 1.1 ISO: `e52045d` (surface swallowed backend error-handling
+failures), `ca6169d` (release test assertions for the final ISO docs),
+`713300d` (localize UI strings, fix accessibility gaps, surface UI errors),
+`3109216` (Task Manager Processes page blank fix), `1ab5885` (Kali Terminal
 first-run sudo journal noise; misplaced greeter
 `lightdm_greeter_set_resettable()` call that logged a CRITICAL on every
-greeter start), `535681f` (separate desktop widget cards: tighter card
-shadow, wider gap), `e630481` (redesigned This PC and Trash desktop icons),
-and `4fd59e6` (match widget glass to the taskbar: translucent blurred glass).
+greeter start), `de889e3` (separate desktop widget cards: tighter card
+shadow, wider gap), `9da96df` (redesigned This PC and Trash desktop icons),
+and `1327c82` (match widget glass to the taskbar: translucent blurred glass).
 
 Fixes in this ISO compared with the earlier `42ed9f86` build:
 
@@ -53,8 +53,8 @@ system 58/65 apps pass, 28/28 Settings pages pass, and notifications, search,
 Start, Control Centre and the command palette pass; on the live session 53/65
 apps pass (the 12 live fails are slow-start / harness-limit cases on the 2 GB
 live VM, no crashes). One real shipped defect was found — Task Manager ->
-Processes page blank (`a3356de` on branch `1.1.1`) — plus minor Kali Terminal
-first-run sudo journal noise and a greeter CRITICAL log line (`07465fc` on
+Processes page blank (`3109216` on branch `1.1.1`) — plus minor Kali Terminal
+first-run sudo journal noise and a greeter CRITICAL log line (`1ab5885` on
 branch `1.1.1`); none of these fixes are in the 1.1 ISO.
 
 ## Completed

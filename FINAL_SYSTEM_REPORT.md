@@ -56,7 +56,7 @@ Release approval:             Pending (71-check gate: 69 evidenced, 2 pending, 0
 >
 > **Independent audit (LUMI-4, 24 Dec 2026):** a read-only audit against the
 > Master Plan and Technical Assessment found 10 P1 and ~20 P2 issues. All code
-> items were fixed in commits `800a086` and `1adde57`; documentation items were
+> items were fixed in commits `834c3ee` and `2676616`; documentation items were
 > fixed in the follow-up documentation commit. The suite now reports 653 checks
 > across 23 suites.
 
@@ -118,15 +118,15 @@ Logs and JSON evidence: `release/evidence/`. Gate evidence:
 **Release state:** `master` is the release state — the final ISO `795b7ae8`
 (gitRevision `226bf53`) plus evidence, documentation and test updates only.
 Branch `1.1.1` carries the post-ISO fixes for the next build, which are
-**not** in the 1.1 ISO: `24f6ca4` (surface swallowed backend error-handling
-failures), `a56ac72` (release test assertions for the final ISO docs),
-`5e6d425` (localize UI strings, fix accessibility gaps, surface UI errors),
-`a3356de` (Task Manager Processes page blank fix), `07465fc` (Kali Terminal
+**not** in the 1.1 ISO: `e52045d` (surface swallowed backend error-handling
+failures), `ca6169d` (release test assertions for the final ISO docs),
+`713300d` (localize UI strings, fix accessibility gaps, surface UI errors),
+`3109216` (Task Manager Processes page blank fix), `1ab5885` (Kali Terminal
 first-run sudo journal noise; misplaced greeter
 `lightdm_greeter_set_resettable()` call that logged a CRITICAL on every
-greeter start), `535681f` (separate desktop widget cards: tighter card
-shadow, wider gap), `e630481` (redesigned This PC and Trash desktop icons),
-and `4fd59e6` (match widget glass to the taskbar: translucent blurred glass).
+greeter start), `de889e3` (separate desktop widget cards: tighter card
+shadow, wider gap), `9da96df` (redesigned This PC and Trash desktop icons),
+and `1327c82` (match widget glass to the taskbar: translucent blurred glass).
 
 The 12 runtime performance/reliability/endurance checks (C-01, C-02, C-03,
 C-05, C-06, C-07, C-08, C-10, D-07, D-08, D-09, D-12) are evidenced from runs

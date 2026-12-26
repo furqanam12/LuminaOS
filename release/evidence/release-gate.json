@@ -68,7 +68,7 @@
  "evidence": {
   "dir": "release/evidence",
   "schema": "release/evidence/schema/lumina-evidence.schema.json",
-  "head": "8dce1bad463622fe7b71df2c1341ef1b0c9a61a7",
+  "head": "dcad3833971f8ddcf890d41769fd00342b55efe3",
   "freshnessChecked": true,
   "records": [
    {
