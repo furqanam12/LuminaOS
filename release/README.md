@@ -45,10 +45,13 @@ system from the final ISO (`release/evidence/perf/`,
 the 1.1 ISO: `24f6ca4` (surface swallowed backend error-handling failures),
 `a56ac72` (release test assertions for the final ISO docs), `5e6d425`
 (localize UI strings, fix accessibility gaps, surface UI errors), `a3356de`
-(Task Manager Processes page blank fix), and `07465fc` (Kali Terminal
-first-run sudo journal noise; misplaced greeter
-`lightdm_greeter_set_resettable()` call that logged a CRITICAL on every
-greeter start); `master` is the release state. See `RELEASE_STATUS.md`
+(Task Manager Processes page blank fix), `07465fc` (Kali Terminal first-run
+sudo journal noise; misplaced greeter `lightdm_greeter_set_resettable()` call
+that logged a CRITICAL on every greeter start), `535681f` (separate desktop
+widget cards: tighter card shadow, wider gap), `e630481` (redesigned This PC
+and Trash desktop icons), and `4fd59e6` (match widget glass to the taskbar:
+translucent blurred glass); `master` is the release state. See
+`RELEASE_STATUS.md`
 for the current status and required next steps.
 
 The release gate (`tools/release-gate.py`) reads evidence from
