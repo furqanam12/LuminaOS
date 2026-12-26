@@ -76,12 +76,12 @@ const R = {
     const cmp = (a, b) => sortD * (sortK === 'name' ? nameOf(a).localeCompare(nameOf(b)) : (a[sortK] - b[sortK]));
     const apps = list.filter(p => p.app).sort(cmp), bg = list.filter(p => !p.app).sort(cmp);
     const maxMem = Math.max(...procs.map(p => p.mem), 1);
-    const tr = p => `<tr data-pid="${p.pid}" class="${sel === p.pid ? 'sel' : ''}"><td><img alt="" src="${iconOf(p)}" onerror="Lumina.imgFail(this,'/ui/img/app-generic.svg')">${L.esc(nameOf(p))}</td>
+    const row = p => `<tr data-pid="${p.pid}" class="${sel === p.pid ? 'sel' : ''}"><td><img alt="" src="${iconOf(p)}" onerror="Lumina.imgFail(this,'/ui/img/app-generic.svg')">${L.esc(nameOf(p))}</td>
       <td class="muted">${p.nice >= 19 ? L.esc(tr('tm.efficiency', 'Efficiency mode')) : p.status === 'stopped' ? L.esc(tr('tm.suspended', 'Suspended')) : ''}</td><td class="num heat" style="${heat(p.cpu, 25)}">${p.cpu.toFixed(1)}%</td>
       <td class="num heat" style="${heat(p.mem, maxMem)}">${L.bytes(p.mem)}</td><td class="num">${L.bytes(p.io).replace(/ B$/, ' B')}</td></tr>`;
     const th = (k, t, sub) => `<th class="${['cpu', 'mem', 'io'].includes(k) ? 'num' : ''} ${sortK === k ? 'sorted' : ''}" data-k="${k}">${sub != null ? `<b>${sub}</b>` : ''}${t}${sortK === k ? (sortD > 0 ? ' ↑' : ' ↓') : ''}</th>`;
     const body = `<table class="list"><thead><tr>${th('name', L.esc(tr('tm.name', 'Name')))}<th style="width:130px">${L.esc(tr('tm.status', 'Status'))}</th>${th('cpu', 'CPU', cpuKnown ? tot.cpu.toFixed(1) + '%' : L.esc(tr('measuring', 'Measuring…')))}${th('mem', L.esc(tr('desktop.memory', 'Memory')), Math.round(tot.mem) + '%')}${th('io', L.esc(tr('perf.disk', 'Disk')), '')}</tr></thead><tbody>
-      <tr><td class="grp" colspan="5">${L.esc(tr('tm.apps_n', 'Apps ({n})', { n: apps.length }))}</td></tr>${apps.map(tr).join('')}<tr><td class="grp" colspan="5">${L.esc(tr('tm.bg_n', 'Background processes ({n})', { n: bg.length }))}</td></tr>${bg.map(tr).join('')}</tbody></table>`;
+      <tr><td class="grp" colspan="5">${L.esc(tr('tm.apps_n', 'Apps ({n})', { n: apps.length }))}</td></tr>${apps.map(row).join('')}<tr><td class="grp" colspan="5">${L.esc(tr('tm.bg_n', 'Background processes ({n})', { n: bg.length }))}</td></tr>${bg.map(row).join('')}</tbody></table>`;
     let sc = $('.scroll'), st = sc ? sc.scrollTop : 0;
     if (fresh || !$('#ptab')) {
       $('#main').innerHTML = header(L.esc(tr('tm.page_proc', 'Processes')), `<button class="btn ghost" id="run">${I('plus')}${L.esc(tr('tm.run_new', 'Run new task'))}</button><button class="btn ghost" id="end" ${sel ? '' : 'disabled'}>${I('x')}${L.esc(tr('tm.end_task', 'End task'))}</button>
