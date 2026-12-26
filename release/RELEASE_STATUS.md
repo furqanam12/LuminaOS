@@ -19,9 +19,14 @@
 
 **Release state:** `master` is the release state — the final ISO `795b7ae8`
 (gitRevision `226bf53`) plus evidence, documentation and test updates only.
-Branch `1.1.1` (commits `24f6ca4`, `a56ac72`, `5e6d425`) carries post-ISO
-deep-test polish fixes (i18n strings, accessibility, backend error handling)
-that are **not** in the 1.1 ISO.
+Branch `1.1.1` carries the post-ISO fixes for the next build, which are
+**not** in the 1.1 ISO: `24f6ca4` (surface swallowed backend error-handling
+failures), `a56ac72` (release test assertions for the final ISO docs),
+`5e6d425` (localize UI strings, fix accessibility gaps, surface UI errors),
+`a3356de` (Task Manager Processes page blank fix), and `07465fc` (Kali
+Terminal first-run sudo journal noise; misplaced greeter
+`lightdm_greeter_set_resettable()` call that logged a CRITICAL on every
+greeter start).
 
 Fixes in this ISO compared with the earlier `42ed9f86` build:
 
@@ -39,6 +44,16 @@ Fixes in this ISO compared with the earlier `42ed9f86` build:
 - Installed-system performance and reliability: C-01, C-02, C-03, C-05, C-06,
   C-07, C-08, C-10, D-07, D-08, D-09 and D-12 evidenced from runs on the
   installed system (`release/evidence/perf/`, `release/evidence/reliability/`).
+
+**Runtime deep test** (report `LUMI-63`,
+`~/.capy/artifacts/captain-captain/reports/LUMI-63.md`): on the installed
+system 58/65 apps pass, 28/28 Settings pages pass, and notifications, search,
+Start, Control Centre and the command palette pass; on the live session 53/65
+apps pass (the 12 live fails are slow-start / harness-limit cases on the 2 GB
+live VM, no crashes). One real shipped defect was found — Task Manager ->
+Processes page blank (`a3356de` on branch `1.1.1`) — plus minor Kali Terminal
+first-run sudo journal noise and a greeter CRITICAL log line (`07465fc` on
+branch `1.1.1`); none of these fixes are in the 1.1 ISO.
 
 ## Completed
 
