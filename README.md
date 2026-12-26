@@ -9,6 +9,10 @@ installer, and a one-click VirtualBox experience.
 This repository is the **single canonical tree**. Releases are git tags; the
 CI pipeline builds the ISO from a tag. No more patch zips.
 
+The 1.1 release briefing — a 15-slide interactive deck, a 40-slide master deck,
+reports and the evidence pack — lives in
+[LuminaOS-Presentation](https://github.com/furqanam12/LuminaOS-Presentation).
+
 ## Layout
 
 ```
