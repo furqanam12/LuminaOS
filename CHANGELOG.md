@@ -33,12 +33,18 @@
   `ok: true`; UX checks F-02, F-08, F-09, F-10, F-11 and E-02, F-05 pass on
   the installed system.
 - **Tests and gate at `226bf53`:** `bash tools/run-tests.sh` passes 653 checks
-  across 23 suites. `tools/release-gate.py` reports 71 checks — 69 evidenced,
-  2 pending, 0 failed (`NOT READY FOR STABLE`); the two pending checks are
-  A-08 (physical installation) and C-11 (battery behavior), which need real
-  hardware. The 12 runtime performance/reliability/endurance checks (C-01,
-  C-02, C-03, C-05, C-06, C-07, C-08, C-10, D-07, D-08, D-09, D-12) are
-  evidenced from runs on the installed system from this ISO (artifacts in
+  across 23 suites. `tools/release-gate.py` reports 71 checks with an honest
+  three-number headline: **40 closed** (a recorded passing result exists),
+  **29 implemented but untested** (code/spec exists, runtime test pending) and
+  **2 pending hardware** (A-08 physical installation, C-11 battery behavior).
+  69 of 71 checks have some recorded evidence (97.18%); of those, 40 are closed
+  with a passing result and 29 are implemented but still waiting on a runtime
+  test; 2 need physical hardware. The compatibility fields read 69 evidenced,
+  2 pending, 0 failed (`NOT READY FOR STABLE`); `evidenced` means some recorded
+  evidence exists — source-level or runtime — not a runtime pass. The 12
+  runtime performance/reliability/endurance checks (C-01, C-02, C-03, C-05,
+  C-06, C-07, C-08, C-10, D-07, D-08, D-09, D-12) are closed with passing
+  results from runs on the installed system from this ISO (artifacts in
   `release/evidence/perf/` and `release/evidence/reliability/`); 31 checks
   remain `runtimePending` and the gate evidence holds 28 valid entries.
 - **Post-ISO fixes on branch `1.1.1`.** Branch `1.1.1` carries the post-ISO

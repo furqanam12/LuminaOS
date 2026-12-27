@@ -34,17 +34,23 @@ F-09, F-10, F-11 and E-02, F-05 pass on the installed system.
 
 Source implementation and automated validation are complete (653 checks across
 23 suites at `226bf53`; 6 versioned `.deb` packages built on Debian 13). The
-release gate reports 71 checks — **69 evidenced, 2 pending, 0 failed**
-(`NOT READY FOR STABLE`). Pending: A-08 (physical installation) and C-11
-(battery), which require real hardware. The 12 runtime
-performance/reliability/endurance checks (C-01, C-02, C-03, C-05, C-06, C-07,
-C-08, C-10, D-07, D-08, D-09, D-12) are evidenced from runs on the installed
-system from the final ISO (`release/evidence/perf/`,
-`release/evidence/reliability/`); 31 checks remain `runtimePending`. Branch
-`1.1.1` carries the post-ISO fixes for the next build, which are **not** in
-the 1.1 ISO: `e52045d` (surface swallowed backend error-handling failures),
-`ca6169d` (release test assertions for the final ISO docs), `713300d`
-(localize UI strings, fix accessibility gaps, surface UI errors), `3109216`
+release gate's honest headline is three numbers: **40 closed** (a recorded
+passing result exists), **29 implemented but untested** (code/spec exists,
+runtime test pending) and **2 pending hardware** (A-08 physical installation,
+C-11 battery behavior). 69 of 71 checks have some recorded evidence (97.18%);
+of those, 40 are closed with a passing result and 29 are implemented but still
+waiting on a runtime test; 2 need physical hardware. The compatibility fields
+read 69 evidenced, 2 pending, 0 failed (`NOT READY FOR STABLE`); `evidenced`
+means some recorded evidence exists — source-level or runtime — not a runtime
+pass. The 12 runtime performance/reliability/endurance checks (C-01, C-02,
+C-03, C-05, C-06, C-07, C-08, C-10, D-07, D-08, D-09, D-12) are closed with
+passing results from runs on the installed system from the final ISO
+(`release/evidence/perf/`, `release/evidence/reliability/`); 31 checks remain
+`runtimePending`. Branch `1.1.1` carries the post-ISO fixes for the next
+build, which are **not** in the 1.1 ISO: `e52045d` (surface swallowed backend
+error-handling failures), `ca6169d` (release test assertions for the final ISO
+docs), `713300d` (localize UI strings, fix accessibility gaps, surface UI
+errors), `3109216`
 (Task Manager Processes page blank fix), `1ab5885` (Kali Terminal first-run
 sudo journal noise; misplaced greeter `lightdm_greeter_set_resettable()` call
 that logged a CRITICAL on every greeter start), `de889e3` (separate desktop

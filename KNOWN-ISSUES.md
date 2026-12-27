@@ -1,6 +1,6 @@
 # Known Issues and Limitations (honest disclosure)
 
-**Updated:** 26 December 2026. Every unchecked release gate is disclosed here,
+**Updated:** 27 December 2026. Every unchecked release gate is disclosed here,
 never hidden behind a "stable" label (Master Plan section 53, Assessment section 24).
 
 ## Release status
@@ -13,9 +13,16 @@ Calculator opens, 65 apps), offline Calamares install (37/37 jobs in 14 min
 29 s at 2048 MB guest RAM), post-install boot from disk to the greeter at
 1024x768 and the desktop, media removal, `tools/verify-installed-system.py`
 `ok: true`, and UX checks F-02, F-08, F-09, F-10, F-11 and E-02, F-05 on the
-installed system. The release gate reports 71 checks — **69 evidenced, 2
-pending, 0 failed** (`NOT READY FOR STABLE`); the two pending checks are A-08
-(physical installation) and C-11 (battery behavior).
+installed system. The release gate's honest headline is three numbers:
+**40 closed** (a recorded passing result exists), **29 implemented but
+untested** (code/spec exists, runtime test pending), and **2 pending
+hardware** (A-08 physical installation, C-11 battery behavior). 69 of 71
+checks have some recorded evidence (97.18%); of those, 40 are closed with a
+passing result and 29 are implemented but still waiting on a runtime test;
+2 need physical hardware. The gate's compatibility fields read 69 evidenced,
+2 pending, 0 failed (`NOT READY FOR STABLE`); `evidenced` there means some
+recorded evidence exists — source-level or runtime — not that every check
+has a passing runtime result.
 
 **Release state:** `master` is the release state — the final ISO `795b7ae8`
 (gitRevision `226bf53`) plus evidence, documentation and test updates only.
@@ -31,10 +38,11 @@ shadow, wider gap), `9da96df` (redesigned This PC and Trash desktop icons),
 and `1327c82` (match widget glass to the taskbar: translucent blurred glass).
 
 The 12 runtime performance/reliability/endurance checks (C-01, C-02, C-03,
-C-05, C-06, C-07, C-08, C-10, D-07, D-08, D-09, D-12) are evidenced from runs
-on the installed system from the final ISO (`release/evidence/perf/`,
-`release/evidence/reliability/`); 31 checks remain `runtimePending`
-(source-evidenced only).
+C-05, C-06, C-07, C-08, C-10, D-07, D-08, D-09, D-12) are closed with passing
+results from runs on the installed system from the final ISO
+(`release/evidence/perf/`, `release/evidence/reliability/`); 31 checks remain
+`runtimePending` — 29 are implemented but still waiting on a runtime test, and
+2 (A-08, C-11) need physical hardware.
 
 **Runtime deep test** (report `LUMI-63`,
 `~/.capy/artifacts/captain-captain/reports/LUMI-63.md`): on the installed
@@ -69,7 +77,7 @@ live VM, no crashes). The one real shipped defect found is listed below.
   hardware or battery testing has been performed.
 - **Runtime security validation** — polkit prompts, light-locker crash/VT-switch,
   live/install cleanup, and API token/session isolation on the booted image
-  (the B checks are source-evidenced; runtime verification is pending).
+  (the B checks are implemented but untested; runtime verification is pending).
 - **GPG-signed release artifact** — signing/verification tooling exists, but no
   signed ISO has been published.
 - **Debian guest test re-run** — the last full `tools/run-tests.sh` run on
@@ -154,24 +162,34 @@ live VM, no crashes). The one real shipped defect found is listed below.
 
 ## Release gate and evidence tooling
 - `tools/release-gate.py` labels every check with an `evidenceLevel`
-  (`source`, `runtime`, `source+runtime`, `none`) and a `runtimePending` flag, so
-  source-verified checks are no longer presented as runtime passes. Runtime
-  checks are resolved from validated evidence in
-  `release/evidence/gate-evidence.json` (keyed by requirement, with the ISO
-  SHA-256 and a real artifact) and from validated, fresh evidence records in
-  `release/evidence/records/` (schema: `release/EVIDENCE_SCHEMA.md`); a `fail`
-  overrides a `pass`, and stale or invalid records are rejected and listed.
+  (`source`, `runtime`, `source+runtime`, `none`), a `runtimePending` flag and a
+  `readiness` bucket (`closed`, `implemented_untested`, `pending_hardware`), so
+  source-verified checks are no longer presented as runtime passes. The honest
+  headline is three numbers — **40 closed**, **29 implemented but untested**,
+  **2 pending hardware** — while the compatibility fields read 69 evidenced,
+  2 pending, 0 failed (`NOT READY FOR STABLE`, 31 runtimePending). `evidenced`
+  only means some recorded evidence exists (source-level or runtime); 69 of 71
+  checks have some recorded evidence (97.18%). Runtime checks are resolved from
+  validated evidence in `release/evidence/gate-evidence.json` (keyed by
+  requirement, with the ISO SHA-256 and a real artifact) and from validated,
+  fresh evidence records in `release/evidence/records/` (schema:
+  `release/EVIDENCE_SCHEMA.md`); a `fail` overrides a `pass`, and stale or
+  invalid records are rejected and listed.
 - `tools/evidence.py validate` checks every record; `tools/evidence.py record`
   writes a schema-valid record with the current revision, host facts and
-  artifact hash. The gate currently reads 28 valid gate-evidence entries and 1
-  valid evidence record, and remains `NOT READY FOR STABLE` (69 evidenced, 2
-  pending, 0 failed, 31 runtimePending). The 2 pending checks are A-08
-  (physical installation) and C-11 (battery behavior).
+  artifact hash. The gate currently reads 28 valid gate-evidence entries; the
+  ISO build record (`release/evidence/records/iso-build-2026-12-25.json`) is
+  reported stale on this branch because its recorded revision `226bf53` is the
+  pre-rewrite hash of `591c482` (same tree) and the 1.1.1 post-ISO fixes
+  changed source after the ISO was built, so A-01 is evidenced from
+  `gate-evidence.json` (keyed to the ISO SHA-256). The 2 pending checks are
+  A-08 (physical installation) and C-11 (battery behavior).
 - The package check note records that 6 `.deb` packages were built on Debian 13
   (`release/evidence/package-sha256.txt`); runtime install evidence is still
   pending.
 
 ## Verification approach
 Run `python3 tools/release-gate.py` to see the full 71-check status with check
-IDs, evidence levels and evidence paths; pending items are listed explicitly.
+IDs, evidence levels, readiness buckets (`closed`, `implemented_untested`,
+`pending_hardware`) and evidence paths; pending items are listed explicitly.
 Run `python3 tools/evidence.py validate` to validate evidence records.

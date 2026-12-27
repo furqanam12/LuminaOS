@@ -1,8 +1,8 @@
 # LuminaOS 1.1 release status
 
-**Status:** final ISO built and validated in VirtualBox; release gate **NOT READY FOR STABLE** (69 evidenced, 2 pending, 0 failed; pending: A-08 physical installation, C-11 battery behavior).
+**Status:** final ISO built and validated in VirtualBox; release gate **NOT READY FOR STABLE** — **40 closed** (a recorded passing result exists), **29 implemented but untested** (code/spec exists, runtime test pending), **2 pending hardware** (A-08 physical installation, C-11 battery behavior). 69 of 71 checks have some recorded evidence (97.18%); of those, 40 are closed with a passing result and 29 are implemented but still waiting on a runtime test; 2 need physical hardware. Compatibility fields: 69 evidenced, 2 pending, 0 failed (`evidenced` means some recorded evidence exists — source-level or runtime — not a runtime pass).
 
-**Updated:** 26 December 2026
+**Updated:** 27 December 2026
 
 ## Final ISO
 
@@ -44,8 +44,9 @@ Fixes in this ISO compared with the earlier `42ed9f86` build:
 - Installation media removal; `tools/verify-installed-system.py` reports `ok: true`.
 - UX checks F-02, F-08, F-09, F-10, F-11 and E-02, F-05 pass on the installed system.
 - Installed-system performance and reliability: C-01, C-02, C-03, C-05, C-06,
-  C-07, C-08, C-10, D-07, D-08, D-09 and D-12 evidenced from runs on the
-  installed system (`release/evidence/perf/`, `release/evidence/reliability/`).
+  C-07, C-08, C-10, D-07, D-08, D-09 and D-12 closed with passing results from
+  runs on the installed system (`release/evidence/perf/`,
+  `release/evidence/reliability/`).
 
 **Runtime deep test** (report `LUMI-63`,
 `~/.capy/artifacts/captain-captain/reports/LUMI-63.md`): on the installed
@@ -85,24 +86,30 @@ branch `1.1.1`); none of these fixes are in the 1.1 ISO.
   across 23 suites on Windows (at `226bf53`). The last full Debian 13 guest run
   (`Linux luminaos-pc 6.12.117+deb13-amd64`) passed 389 checks and predates the
   final fix rounds; a re-run on the installed 1.1 system is still pending.
-- Release gate (`tools/release-gate.py`): 71 checks — **69 evidenced, 2
-  pending, 0 failed** (`NOT READY FOR STABLE`); 31 checks are flagged
-  `runtimePending`. Runtime checks are resolved from validated evidence in
-  `release/evidence/gate-evidence.json` (28 valid entries) and
-  `release/evidence/records/` (1 valid record); schema and guide in
-  `release/EVIDENCE_SCHEMA.md` and `release/evidence/README.md`.
+- Release gate (`tools/release-gate.py`): 71 checks — **40 closed**, **29
+  implemented but untested**, **2 pending hardware**; 69 of 71 checks have some
+  recorded evidence (97.18%). Compatibility fields: **69 evidenced, 2 pending,
+  0 failed** (`NOT READY FOR STABLE`); 31 checks are flagged `runtimePending`.
+  `evidenced` means some recorded evidence exists (source-level or runtime),
+  not that every check has a passing runtime result. Runtime checks are
+  resolved from validated evidence in `release/evidence/gate-evidence.json`
+  (28 valid entries); the ISO build record in `release/evidence/records/` is
+  reported stale on this branch (recorded revision `226bf53` is the pre-rewrite
+  hash of `591c482`, and the 1.1.1 post-ISO fixes changed source after the ISO
+  was built), so A-01 is evidenced from `gate-evidence.json`; schema and guide
+  in `release/EVIDENCE_SCHEMA.md` and `release/evidence/README.md`.
 - Evidence logs, screenshots and JSON are in `release/evidence/`.
 
 ## Pending (not completed)
 
 - **Physical hardware** — A-08 (physical installation) and C-11 (battery
-  behavior) are the only pending gate checks; they require real hardware and
-  remain pending. Physical hardware validation is pending; the hardware
+  behavior) are the 2 pending-hardware gate checks; they require real hardware
+  and remain pending. Physical hardware validation is pending; the hardware
   certification database has no verified records yet. No physical hardware or
   battery testing has been performed.
 - **Runtime security validation** — polkit prompts, light-locker crash/VT-switch
-  and two concurrent sessions (the B checks are source-evidenced; runtime
-  verification is pending).
+  and two concurrent sessions (the B checks are implemented but untested;
+  runtime verification is pending).
 - **GPG-signed release artifact** — signing/verification tooling exists, but no
   signed ISO has been published.
 - **Debian guest test re-run** — the last full `tools/run-tests.sh` run on
@@ -110,10 +117,11 @@ branch `1.1.1`); none of these fixes are in the 1.1 ISO.
 
 ## Required next action
 
-A-08 (physical installation) and C-11 (battery behavior) need physical
-hardware; GPG-sign the ISO before publication; complete runtime security
-validation, re-run `tools/run-tests.sh` on the installed 1.1 system, and
-complete `release/RELEASE_CHECKLIST.md` and `release/SIGNOFF_TEMPLATE.md`.
+Close the 29 implemented-but-untested runtime checks; validate A-08 (physical
+installation) and C-11 (battery behavior) on physical hardware; GPG-sign the
+ISO before publication; complete runtime security validation, re-run
+`tools/run-tests.sh` on the installed 1.1 system, and complete
+`release/RELEASE_CHECKLIST.md` and `release/SIGNOFF_TEMPLATE.md`.
 After any new evidence, validate with `python3 tools/evidence.py validate` and
 re-run
 `python3 tools/release-gate.py --json release/evidence/release-gate.json --markdown release/evidence/release-gate.md`.

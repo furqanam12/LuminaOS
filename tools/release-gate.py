@@ -10,6 +10,13 @@ Runtime checks are resolved from evidence records in ``release/evidence/``
 only counted when it validates against the schema, was generated from the
 current source revision (or a revision whose only later commits touch
 ``release/evidence/``), and any recorded artifact hash still matches.
+
+The honest headline is three readiness numbers, not one "evidenced" count:
+``closed`` (a recorded passing result exists), ``implementedUntested`` (code
+or spec exists and the source condition holds, but the runtime test is still
+pending) and ``pendingHardware`` (needs physical hardware).  ``evidenced`` is
+kept for compatibility and only means some recorded evidence exists
+(source-level or runtime), not that every check has a passing runtime result.
 """
 import argparse
 import json
@@ -201,6 +208,125 @@ def check_ids():
     return [cid for checks in CHECKS.values() for cid, _req, _fn, _note in checks]
 
 
+# Honest readiness classification for every check, keyed by check id.  The
+# gate's compatibility fields (evidenced/pending/failed) do not distinguish a
+# check with a passing runtime result from one whose evidence text still says
+# the runtime test is pending; these three buckets do:
+#   closed               - a recorded passing result exists (runtime pass, or a
+#                          source-only check whose requirement is fully satisfied)
+#   implemented_untested - code/spec exists and the source condition holds, but
+#                          the runtime test is still pending
+#   pending_hardware     - requires physical hardware (A-08, C-11)
+# Update this mapping when new runtime evidence closes a check.
+READINESS = {
+    # A. Build and installation
+    "A-01": "closed",
+    "A-02": "implemented_untested",
+    "A-03": "implemented_untested",
+    "A-04": "closed",
+    "A-05": "closed",
+    "A-06": "closed",
+    "A-07": "closed",
+    "A-08": "pending_hardware",
+    "A-09": "closed",
+    "A-10": "closed",
+    "A-11": "implemented_untested",
+    "A-12": "implemented_untested",
+    "A-13": "closed",
+    "A-14": "closed",
+    # B. Security
+    "B-01": "closed",
+    "B-02": "implemented_untested",
+    "B-03": "closed",
+    "B-04": "implemented_untested",
+    "B-05": "implemented_untested",
+    "B-06": "implemented_untested",
+    "B-07": "implemented_untested",
+    "B-08": "implemented_untested",
+    "B-09": "closed",
+    "B-10": "implemented_untested",
+    "B-11": "closed",
+    "B-12": "closed",
+    # C. Performance
+    "C-01": "closed",
+    "C-02": "closed",
+    "C-03": "closed",
+    "C-04": "implemented_untested",
+    "C-05": "closed",
+    "C-06": "closed",
+    "C-07": "closed",
+    "C-08": "closed",
+    "C-09": "implemented_untested",
+    "C-10": "closed",
+    "C-11": "pending_hardware",
+    "C-12": "closed",
+    # D. Reliability
+    "D-01": "implemented_untested",
+    "D-02": "implemented_untested",
+    "D-03": "implemented_untested",
+    "D-04": "implemented_untested",
+    "D-05": "implemented_untested",
+    "D-06": "implemented_untested",
+    "D-07": "closed",
+    "D-08": "closed",
+    "D-09": "closed",
+    "D-10": "implemented_untested",
+    "D-11": "implemented_untested",
+    "D-12": "closed",
+    # E. Updates and maintenance
+    "E-01": "implemented_untested",
+    "E-02": "closed",
+    "E-03": "closed",
+    "E-04": "implemented_untested",
+    "E-05": "closed",
+    "E-06": "closed",
+    "E-07": "closed",
+    "E-08": "implemented_untested",
+    "E-09": "implemented_untested",
+    # F. User experience
+    "F-01": "implemented_untested",
+    "F-02": "closed",
+    "F-03": "implemented_untested",
+    "F-04": "closed",
+    "F-05": "closed",
+    "F-06": "implemented_untested",
+    "F-07": "implemented_untested",
+    "F-08": "closed",
+    "F-09": "closed",
+    "F-10": "closed",
+    "F-11": "closed",
+    "F-12": "closed",
+}
+
+READINESS_KEYS = {
+    "closed": "closed",
+    "implemented_untested": "implementedUntested",
+    "pending_hardware": "pendingHardware",
+}
+
+
+def validate_readiness():
+    ids = set(check_ids())
+    missing = sorted(ids - set(READINESS))
+    extra = sorted(set(READINESS) - ids)
+    if missing or extra:
+        raise ValueError("READINESS mapping mismatch: missing=%s extra=%s" % (missing, extra))
+    bad = sorted(cid for cid, bucket in READINESS.items() if bucket not in READINESS_KEYS)
+    if bad:
+        raise ValueError("READINESS has unknown bucket for: %s" % ", ".join(bad))
+
+
+validate_readiness()
+
+
+def readiness_counts(items):
+    """Return the three readiness totals for evaluated items."""
+    counts = {"closed": 0, "implementedUntested": 0, "pendingHardware": 0}
+    for item in items:
+        counts[READINESS_KEYS[READINESS[item["id"]]]] += 1
+    return counts
+
+
 def evaluate_with_evidence(evidence_dir=None, check_freshness=True,
                            gate_evidence=None, iso_paths=None):
     """Return (items, evidence_summary)."""
@@ -293,6 +419,7 @@ def evaluate_with_evidence(evidence_dir=None, check_freshness=True,
                 "runtimeRequired": runtime_required,
                 "runtimePending": runtime_pending,
                 "evidenceLevel": level,
+                "readiness": READINESS[cid],
                 "evidenceRefs": [{
                     "file": r["file"], "id": r["id"], "status": r["status"],
                     "generated": r["generated"], "detail": r["detail"],
@@ -336,21 +463,39 @@ def main():
     groups = {}
     for it in items:
         g = groups.setdefault(it["group"], {"evidenced": 0, "pending": 0, "failed": 0,
-                                            "runtimePending": 0})
+                                            "runtimePending": 0, "closed": 0,
+                                            "implementedUntested": 0, "pendingHardware": 0})
         g[it["status"]] += 1
         if it["runtimePending"]:
             g["runtimePending"] += 1
+        g[READINESS_KEYS[it["readiness"]]] += 1
     n_ev = sum(1 for i in items if i["status"] == "evidenced")
     n_pe = sum(1 for i in items if i["status"] == "pending")
     n_fa = sum(1 for i in items if i["status"] == "failed")
     n_rp = sum(1 for i in items if i["runtimePending"])
+    readiness = readiness_counts(items)
+    n_closed = readiness["closed"]
+    n_impl = readiness["implementedUntested"]
+    n_hw = readiness["pendingHardware"]
     n_ge_valid = ge.get("valid", 0)
     ready = (n_pe == 0 and n_fa == 0)
+    pct = (100.0 * n_ev / len(items)) if items else 0.0
     result = {
         "ok": True, "format": "lumina-release-gate", "version": 1,
         "generated": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
         "total": len(items), "evidenced": n_ev, "pending": n_pe, "failed": n_fa,
         "runtimePending": n_rp,
+        "closed": n_closed, "implementedUntested": n_impl, "pendingHardware": n_hw,
+        "readiness": {
+            "closed": n_closed,
+            "implementedUntested": n_impl,
+            "pendingHardware": n_hw,
+            "definitions": {
+                "closed": "a recorded passing result exists (runtime pass, or a source-only check whose requirement is fully satisfied)",
+                "implementedUntested": "code/spec exists and the source condition holds, but the runtime test is still pending",
+                "pendingHardware": "requires physical hardware (A-08 physical installation, C-11 battery behavior)",
+            },
+        },
         "groups": groups, "readyForStable": ready,
         "verdict": "READY FOR STABLE" if ready else "NOT READY FOR STABLE (see pending/failed checks)",
         "gateEvidence": {
@@ -373,16 +518,29 @@ def main():
         "checks": items,
         "note": ("Pending runtime/installation/hardware checks are not failures; they mean the "
                  "evidence does not yet exist and the release must be labelled honestly. "
+                 "The honest headline is three readiness numbers: closed=%d (a recorded passing "
+                 "result exists), implementedUntested=%d (code/spec exists and the source "
+                 "condition holds, but the runtime test is still pending) and pendingHardware=%d "
+                 "(requires physical hardware). 'evidenced' (%d of %d, %.2f%%) only means some "
+                 "recorded evidence exists (source-level or runtime), not that every check has a "
+                 "passing runtime result. "
                  "Runtime checks are resolved only from valid entries in "
                  "release/evidence/gate-evidence.json (artifact exists, iso_sha256 matches a "
                  "found ISO) and valid, fresh records in release/evidence/records/ "
-                 "(see release/evidence/README.md and release/EVIDENCE_SCHEMA.md)."),
+                 "(see release/evidence/README.md and release/EVIDENCE_SCHEMA.md)." % (
+                     n_closed, n_impl, n_hw, n_ev, len(items), pct)),
     }
     if args.json_out:
         with open(args.json_out, "w", encoding="utf-8") as f:
             json.dump(result, f, indent=1)
     if args.md_out:
         lines = ["# LuminaOS Release Gate", "", "**Verdict:** %s" % result["verdict"], "",
+                 "**Readiness:** **%d closed** (recorded passing result) · **%d implemented, "
+                 "untested** (runtime test pending) · **%d pending hardware** (physical test "
+                 "required)" % (n_closed, n_impl, n_hw), "",
+                 "**Evidenced (compatibility count):** %d of %d checks have some recorded "
+                 "evidence (%.2f%%) — source-level or runtime; this is not a runtime-pass count."
+                 % (n_ev, len(items), pct), "",
                  "**Generated:** %s  " % result["generated"],
                  "**Gate evidence:** `%s` — %d valid entr%s, %d problem(s)  " % (
                      ge["path"], n_ge_valid, "y" if n_ge_valid == 1 else "ies",
@@ -391,21 +549,28 @@ def main():
                      len(ev["records"]), len(ev["problems"])),
                  "**Runtime verification pending:** %d check(s)  " % n_rp,
                  "**Schema:** `release/evidence/schema/lumina-evidence.schema.json`", "",
-                 "| Group | Evidenced | Pending | Failed | Runtime pending |",
-                 "|---|---:|---:|---:|---:|"]
+                 "| Readiness | Checks | Meaning |",
+                 "|---|---:|---|",
+                 "| Closed | %d | a recorded passing result exists (runtime pass, or a source-only check whose requirement is fully satisfied) |" % n_closed,
+                 "| Implemented, untested | %d | code/spec exists and the source condition holds, but the runtime test is still pending |" % n_impl,
+                 "| Pending hardware | %d | requires physical hardware (A-08 physical installation, C-11 battery behavior) |" % n_hw,
+                 "",
+                 "| Group | Closed | Implemented, untested | Pending hardware | Evidenced | Pending | Failed | Runtime pending |",
+                 "|---|---:|---:|---:|---:|---:|---:|---:|"]
         for g, c in groups.items():
-            lines.append("| %s | %d | %d | %d | %d |" % (
-                g, c["evidenced"], c["pending"], c["failed"], c["runtimePending"]))
+            lines.append("| %s | %d | %d | %d | %d | %d | %d | %d |" % (
+                g, c["closed"], c["implementedUntested"], c["pendingHardware"],
+                c["evidenced"], c["pending"], c["failed"], c["runtimePending"]))
         lines.append("")
         for g in CHECKS:
             lines.append("## %s" % g)
-            lines.append("| Done | ID | Requirement | Evidence | Level |")
-            lines.append("|---|---|---|---|---|")
+            lines.append("| Done | ID | Requirement | Evidence | Level | Readiness |")
+            lines.append("|---|---|---|---|---|---|")
             for it in [x for x in items if x["group"] == g]:
                 mark = {"evidenced": "✓", "pending": "□", "failed": "✗"}[it["status"]]
-                lines.append("| %s | %s | %s | %s | %s |" % (
+                lines.append("| %s | %s | %s | %s | %s | %s |" % (
                     mark, it["id"], it["requirement"],
-                    it["evidence"].replace("|", "/"), it["evidenceLevel"]))
+                    it["evidence"].replace("|", "/"), it["evidenceLevel"], it["readiness"]))
             lines.append("")
         lines.append("## Gate evidence (`%s`)" % ge["path"])
         lines.append("")
@@ -448,9 +613,14 @@ def main():
             f.write("\n".join(lines))
     print("Release gate: %d checks — %d evidenced, %d pending, %d failed" % (
         len(items), n_ev, n_pe, n_fa))
+    print("Readiness: %d closed, %d implemented but untested, %d pending hardware" % (
+        n_closed, n_impl, n_hw))
+    print("Evidenced: %d of %d checks have some recorded evidence (%.2f%%)" % (
+        n_ev, len(items), pct))
     for g, c in groups.items():
-        print("  %-28s %2d evidenced, %2d pending, %2d failed" % (
-            g, c["evidenced"], c["pending"], c["failed"]))
+        print("  %-28s %2d evidenced, %2d pending, %2d failed  (%d closed, %d implemented/untested, %d pending hardware)" % (
+            g, c["evidenced"], c["pending"], c["failed"],
+            c["closed"], c["implementedUntested"], c["pendingHardware"]))
     print("Runtime verification pending: %d check(s)" % n_rp)
     print("Gate evidence: %d valid entr%s, %d problem(s) (%s)" % (
         n_ge_valid, "y" if n_ge_valid == 1 else "ies", len(ge["problems"]), ge["path"]))
