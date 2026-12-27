@@ -48,6 +48,19 @@ class DisplayBackend:
         raise NotSupportedError("%s is not supported by the %s backend" % (op, self.name))
 
 
+def _workspace_index(index):
+    """Validate a workspace index (0-255) before passing it to the shell."""
+    if isinstance(index, bool):
+        raise ValueError("workspace index must be an integer between 0 and 255")
+    try:
+        idx = int(index)
+    except (TypeError, ValueError):
+        raise ValueError("workspace index must be an integer between 0 and 255")
+    if idx < 0 or idx > 255:
+        raise ValueError("workspace index must be an integer between 0 and 255")
+    return idx
+
+
 class X11Backend(DisplayBackend):
     """X11 + Xfwm4 backend delegating to the shell's Wnck operations."""
 
@@ -57,12 +70,15 @@ class X11Backend(DisplayBackend):
     def __init__(self, shell=None, env=None, tools=None):
         self.shell = shell
         self.env = env if env is not None else os.environ
-        self._tools = tools if tools is not None else {
+        defaults = {
             "xrandr": bool(shutil.which("xrandr")),
             "xdotool": bool(shutil.which("xdotool")),
             "maim": bool(shutil.which("maim")),
             "xfconf-query": bool(shutil.which("xfconf-query")),
         }
+        if isinstance(tools, dict):
+            defaults.update({k: bool(v) for k, v in tools.items() if k in defaults})
+        self._tools = defaults
 
     def _has(self, method):
         return self.shell is not None and callable(getattr(self.shell, method, None))
@@ -109,7 +125,8 @@ class X11Backend(DisplayBackend):
     def move_to_workspace(self, xid, index):
         if not self.capabilities()["move_between_workspaces"]:
             self._unsupported("move_between_workspaces")
-        return self.shell.window_action(xid, "ws:%d" % int(index))
+        idx = _workspace_index(index)
+        return self.shell.window_action(xid, "ws:%d" % idx)
 
     def workspaces(self):
         if not self._has("workspaces"):
@@ -119,7 +136,7 @@ class X11Backend(DisplayBackend):
     def set_workspace(self, index):
         if not self._has("set_workspace"):
             self._unsupported("move_between_workspaces")
-        return self.shell.set_workspace(index)
+        return self.shell.set_workspace(_workspace_index(index))
 
     def capture_screen(self, mode="full", delay=0.0):
         if not self.capabilities()["capture_screen"]:
@@ -194,7 +211,7 @@ FALLBACK_LEVELS = {
 
 def level_for_settings(settings=None, cmdline=None, safe_mode=None):
     """Map current configuration to the validated fallback level (1-5)."""
-    settings = settings or {}
+    settings = settings if isinstance(settings, dict) else {}
     if safe_mode is None:
         safe_mode = os.environ.get("LUMINA_SAFE_MODE") == "1"
     if safe_mode:
@@ -205,7 +222,7 @@ def level_for_settings(settings=None, cmdline=None, safe_mode=None):
                 cmdline = f.read()
         except OSError:
             cmdline = ""
-    if "nomodeset" in (cmdline or ""):
+    if "nomodeset" in str(cmdline or ""):
         return 4
     if settings.get("performancePreset") == "low-power":
         return 3

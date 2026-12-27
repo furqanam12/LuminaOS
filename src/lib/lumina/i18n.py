@@ -9,9 +9,23 @@ from __future__ import annotations
 import glob
 import json
 import os
+import sys
+import threading
 
 DEFAULT_LANG = "en"
 SUPPORTED = ("en", "ur")
+
+
+def _log(context, exc=None):
+    """Record a swallowed failure on stderr (captured in the shell log)."""
+    try:
+        detail = ""
+        if exc is not None:
+            detail = ": %s: %s" % (type(exc).__name__, str(exc)[:300])
+        sys.stderr.write("[i18n] %s%s\n" % (context, detail))
+        sys.stderr.flush()
+    except Exception:
+        pass
 
 
 def catalog_dir():
@@ -28,8 +42,11 @@ def load(lang=DEFAULT_LANG, base=None):
             data = json.load(f)
         if isinstance(data, dict):
             return data
-    except Exception:
+        _log("translation catalogue is not a JSON object: %s" % path)
+    except FileNotFoundError:
         pass
+    except (OSError, ValueError) as e:
+        _log("could not read translation catalogue %s" % path, e)
     return {}
 
 
@@ -62,6 +79,7 @@ def rtl(lang):
 
 
 _CACHE = {}
+_CACHE_LOCK = threading.Lock()
 
 
 def _load_cached(lang, base=None):
@@ -75,11 +93,16 @@ def _load_cached(lang, base=None):
     except OSError:
         return {}
     key = (path, mtime)
-    hit = _CACHE.get(key)
+    with _CACHE_LOCK:
+        hit = _CACHE.get(key)
     if hit is not None:
         return hit
     data = load(lang, base)
-    _CACHE[key] = data
+    with _CACHE_LOCK:
+        # Keep only the newest entry per catalogue path so edits do not grow the cache.
+        for old_key in [k for k in _CACHE if k[0] == path and k != key]:
+            _CACHE.pop(old_key, None)
+        _CACHE[key] = data
     return data
 
 
@@ -97,7 +120,9 @@ def translate(lang, key, default=None, vars=None, base=None):
         s = _load_cached(DEFAULT_LANG, base).get(key)
     if s is None:
         s = default if default is not None else key
-    if vars:
+    if not isinstance(s, str):
+        s = str(s)
+    if isinstance(vars, dict):
         for k, v in vars.items():
-            s = str(s).replace("{" + str(k) + "}", str(v))
+            s = s.replace("{" + str(k) + "}", str(v))
     return s

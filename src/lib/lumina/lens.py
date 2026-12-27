@@ -15,11 +15,26 @@ import json
 import math
 import os
 import re
+import sys
+import threading
 import time
 
 DEFAULT_EXCLUDED = ("~/.cache", "~/.local/share/Trash", ".git", "node_modules", "__pycache__")
 MAX_RESULTS = 40
 MAX_FILE_SCAN = 4000
+MAX_QUERY_LEN = 256
+
+
+def _log(context, exc=None):
+    """Record a swallowed failure on stderr (captured in the shell log)."""
+    try:
+        detail = ""
+        if exc is not None:
+            detail = ": %s: %s" % (type(exc).__name__, str(exc)[:300])
+        sys.stderr.write("[lens] %s%s\n" % (context, detail))
+        sys.stderr.flush()
+    except Exception:
+        pass
 
 SETTINGS_ACTIONS = [
     ("Change wallpaper", "Open personalisation → Background", "settings", {"page": "walls"}, "wallpaper background picture theme"),
@@ -115,7 +130,11 @@ def _convert_units(q):
     """Parse simple '125 x 16' arithmetic or '10 km to mi' conversions."""
     m = re.match(r"^\s*(-?[\d.]+)\s*([a-zA-Z/]+)\s+(?:to|in|as)\s+([a-zA-Z/]+)\s*$", q, re.I)
     if m:
-        val, a, b = float(m.group(1)), m.group(2).lower(), m.group(3).lower()
+        try:
+            val = float(m.group(1))
+        except ValueError:
+            return None
+        a, b = m.group(2).lower(), m.group(3).lower()
         for group in _UNITS.values():
             if a in group and b in group:
                 result = val * group[a] / group[b]
@@ -131,24 +150,38 @@ def _excluded_paths(settings, home):
     extras = settings.get("lensExcludedDirs") if isinstance(settings.get("lensExcludedDirs"), list) else []
     out = []
     for p in list(DEFAULT_EXCLUDED) + [str(x) for x in extras]:
+        p = p.strip()
+        if not p:
+            continue
         if p.startswith("~"):
             resolved = os.path.join(home, p[1:].lstrip("/\\"))
-        else:
+        elif os.path.isabs(p) or "/" in p or "\\" in p:
             resolved = os.path.expanduser(p)
+        else:
+            # Bare directory names (".git", "node_modules") match at any depth.
+            out.append(p)
+            continue
         out.append(os.path.abspath(resolved))
     return out
 
 
 def _is_excluded(path, excluded):
     rp = os.path.abspath(path)
+    parts = rp.split(os.sep)
     for e in excluded:
-        if rp == e or rp.startswith(e + os.sep):
+        if not e:
+            continue
+        if os.path.isabs(e) or os.sep in e or "/" in e:
+            if rp == e or rp.startswith(e + os.sep):
+                return True
+        elif e in parts:
             return True
     return False
 
 
 _FILE_INDEX = {"key": None, "t": 0.0, "items": None}
 _FILE_INDEX_TTL = 10.0
+_FILE_INDEX_LOCK = threading.Lock()
 
 
 def _file_index(home, excluded):
@@ -159,10 +192,11 @@ def _file_index(home, excluded):
     query filters the cached names in memory instead.
     """
     key = (os.path.abspath(home), tuple(sorted(excluded)))
-    cache = globals().get("_FILE_INDEX")
+    cache = _FILE_INDEX
     now = time.time()
-    if cache and cache.get("items") is not None and cache.get("key") == key and now - cache.get("t", 0) < globals().get("_FILE_INDEX_TTL", 10.0):
-        return cache["items"]
+    with _FILE_INDEX_LOCK:
+        if cache.get("items") is not None and cache.get("key") == key and now - cache.get("t", 0) < _FILE_INDEX_TTL:
+            return cache["items"]
     roots = [os.path.join(home, d) for d in ("Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos")
              if os.path.isdir(os.path.join(home, d))]
     items = []
@@ -179,7 +213,7 @@ def _file_index(home, excluded):
                 items.append((name, name.lower(), os.path.relpath(dp, home), os.path.join(dp, name)))
             if scanned > MAX_FILE_SCAN:
                 break
-    if cache is not None:
+    with _FILE_INDEX_LOCK:
         cache.update(key=key, t=now, items=items)
     return items
 
@@ -203,7 +237,10 @@ def _recent_files(q, home, recent_fn=None):
         return []
     try:
         items = recent_fn(30) or []
-    except Exception:
+    except Exception as e:
+        _log("recent-documents lookup failed during Lens search", e)
+        return []
+    if not isinstance(items, list):
         return []
     qq = q.lower()
     return [{"kind": "recent", "title": i.get("name") or os.path.basename(i.get("path", "")),
@@ -212,14 +249,17 @@ def _recent_files(q, home, recent_fn=None):
 
 
 def status(settings=None, conf=None):
-    settings = settings or {}
+    settings = settings if isinstance(settings, dict) else {}
+    excluded = settings.get("lensExcludedDirs")
+    if not isinstance(excluded, list):
+        excluded = list(DEFAULT_EXCLUDED)
     return {
         "ok": True,
         "localFirst": True,
         "onlineSearch": "Not configured (separate, optional capability; never required for local actions)",
         "searchHistory": bool(settings.get("lensHistory", False)),
         "contentIndexing": bool(settings.get("lensContentIndexing", False)),
-        "excludedDirs": list(settings.get("lensExcludedDirs") or DEFAULT_EXCLUDED),
+        "excludedDirs": list(excluded),
         "privacyNote": ("Queries are not saved and no background content indexing runs by default. "
                         "File permissions are respected; other users' documents are never indexed."),
     }
@@ -228,8 +268,8 @@ def status(settings=None, conf=None):
 def query(q, home=None, settings=None, recent_fn=None, catalog_fn=None, apps_fn=None, conf=None):
     """Run a local deterministic Lens query."""
     home = home or os.path.expanduser("~")
-    settings = settings or {}
-    q = str(q or "").strip()
+    settings = settings if isinstance(settings, dict) else {}
+    q = str(q or "").strip()[:MAX_QUERY_LEN]
     if not q:
         return {"ok": True, "query": "", "results": [], "privacy": status(settings, conf)}
     ql = q.lower()
@@ -251,11 +291,19 @@ def query(q, home=None, settings=None, recent_fn=None, catalog_fn=None, apps_fn=
 
     # Applications
     if apps_fn:
-        for app in (apps_fn() or [])[:300]:
-            nm = str(app.get("name") or app.get("id") or "")
-            if ql in nm.lower() or ql in str(app.get("keywords") or "").lower():
-                results.append({"kind": "app", "title": nm, "subtitle": app.get("comment") or "Application",
-                                "action": "launch", "payload": {"id": app.get("id") or app.get("desktop")}, "score": 80})
+        try:
+            apps = apps_fn() or []
+        except Exception as e:
+            _log("application list lookup failed during Lens search", e)
+            apps = []
+        if isinstance(apps, list):
+            for app in apps[:300]:
+                if not isinstance(app, dict):
+                    continue
+                nm = str(app.get("name") or app.get("id") or "")
+                if ql in nm.lower() or ql in str(app.get("keywords") or "").lower():
+                    results.append({"kind": "app", "title": nm, "subtitle": app.get("comment") or "Application",
+                                    "action": "launch", "payload": {"id": app.get("id") or app.get("desktop")}, "score": 80})
 
     # Recent documents & files (only when content indexing / file search enabled)
     results.extend(_recent_files(q, home, recent_fn))
@@ -270,11 +318,13 @@ def query(q, home=None, settings=None, recent_fn=None, catalog_fn=None, apps_fn=
         try:
             cat = catalog_fn() or {}
             for a in (cat.get("apps") or []):
+                if not isinstance(a, dict):
+                    continue
                 if ql in str(a.get("name") or "").lower() and len(results) < MAX_RESULTS:
                     results.append({"kind": "store", "title": a.get("name"), "subtitle": "Lumina Store",
                                     "action": "store", "payload": {"id": a.get("id")}, "score": 60})
-        except Exception:
-            pass
+        except Exception as e:
+            _log("store catalogue lookup failed during Lens search", e)
 
     # Stable deterministic ordering
     results.sort(key=lambda r: (-r.get("score", 50), r.get("title", "").lower()))

@@ -65,7 +65,8 @@ def has_autologin_dropins(root):
         if not name.endswith(".conf"):
             continue
         try:
-            text = open(os.path.join(d, name), encoding="utf-8", errors="replace").read()
+            with open(os.path.join(d, name), encoding="utf-8", errors="replace") as f:
+                text = f.read()
         except OSError:
             continue
         if re.search(r"^\s*autologin-user\s*=\s*\S+", text, re.M):
@@ -79,7 +80,10 @@ def check_installed_root(root):
     Returns {"ok": bool, "violations": [{"path", "reason"}], "autologin": user|None,
              "autologinDropins": [...]}
     """
-    root = os.path.abspath(root)
+    if not root:
+        return {"ok": False, "violations": [], "autologin": None, "autologinDropins": [],
+                "error": "An installed root directory is required"}
+    root = os.path.abspath(str(root))
     violations = []
     for rel, reason in LIVE_ONLY_PATHS:
         if os.path.lexists(os.path.join(root, rel)):
@@ -98,7 +102,8 @@ def check_installed_root(root):
             # Drop-ins may only reference the opted-in user, never the live demo account.
             for rel in dropins:
                 try:
-                    text = open(os.path.join(root, rel), encoding="utf-8", errors="replace").read()
+                    with open(os.path.join(root, rel), encoding="utf-8", errors="replace") as f:
+                        text = f.read()
                 except OSError:
                     continue
                 for m in re.finditer(r"^\s*autologin-user\s*=\s*(\S+)", text, re.M):

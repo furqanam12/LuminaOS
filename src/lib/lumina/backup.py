@@ -18,8 +18,11 @@ import os
 import re
 import shutil
 import socket
+import stat as _st
+import sys
 import tarfile
 import tempfile
+import threading
 import time
 
 MANIFEST_NAME = "lumina-backup-manifest.json"
@@ -56,6 +59,39 @@ EXCLUDED_REL_PATHS = {".config/lumina/nous.key", ".config/lumina/config.json"}
 REGISTRY_NAME = "backups.json"
 
 
+def _log(context, exc=None):
+    """Record a swallowed failure on stderr (captured in the shell log)."""
+    try:
+        detail = ""
+        if exc is not None:
+            detail = ": %s: %s" % (type(exc).__name__, str(exc)[:300])
+        sys.stderr.write("[backup] %s%s\n" % (context, detail))
+        sys.stderr.flush()
+    except Exception:
+        pass
+
+
+def _atomic_write_text(path, text, mode=0o600):
+    """Write text via a unique temp file + fsync + atomic replace."""
+    parent = os.path.dirname(path) or "."
+    os.makedirs(parent, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=os.path.basename(path) + ".tmp-", dir=parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        if os.name == "posix":
+            os.chmod(tmp, mode)
+        os.replace(tmp, path)
+    except Exception:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
 def registry_path(home=None):
     home = home or os.path.expanduser("~")
     return os.path.join(home, ".config", "lumina", REGISTRY_NAME)
@@ -68,8 +104,11 @@ def read_registry(home=None):
             d = json.load(f)
             if isinstance(d, dict):
                 return d
-    except Exception:
+            _log("backup registry is not a JSON object: %s" % p)
+    except FileNotFoundError:
         pass
+    except (OSError, ValueError) as e:
+        _log("could not read backup registry %s" % p, e)
     return {"history": []}
 
 
@@ -82,13 +121,15 @@ def _write_registry(home, entry):
     if entry.get("kind") == "backup" and entry.get("ok"):
         d["lastBackup"] = entry.get("time")
         d["lastDest"] = entry.get("dest")
-    os.makedirs(os.path.dirname(p), exist_ok=True)
-    tmp = "%s.tmp-%d" % (p, os.getpid())
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(d, f, indent=1)
-    if os.name == "posix":
-        os.chmod(tmp, 0o600)
-    os.replace(tmp, p)
+    _atomic_write_text(p, json.dumps(d, indent=1), 0o600)
+
+
+def _record_registry(home, entry):
+    """Best-effort registry update: a history write must never fail a backup/restore."""
+    try:
+        _write_registry(home, entry)
+    except Exception as e:
+        _log("could not update backup registry in %s" % home, e)
 
 
 class UnsafeArchiveError(ValueError):
@@ -104,6 +145,8 @@ def normalize_scopes(scopes):
         return ("settings",)
     if isinstance(scopes, str):
         scopes = [scopes]
+    if not isinstance(scopes, (list, tuple, set)):
+        return ("settings",)
     out = []
     for s in scopes or []:
         s = str(s).strip()
@@ -161,10 +204,10 @@ def _walk_scope_files(home, scopes):
                         if os.path.islink(full):
                             continue
                         st = os.stat(full, follow_symlinks=False)
-                    except OSError:
+                    except OSError as e:
+                        _log("skipping unreadable file during backup scan: %s" % full, e)
                         continue
                     # Regular files only (no fifos/sockets/devices).
-                    import stat as _st
                     if not _st.S_ISREG(st.st_mode):
                         continue
                     found.append((full, rel, st.st_size))
@@ -194,10 +237,10 @@ def create_backup(dest=None, scopes=None, progress=None, cancel_event=None, home
     scopes = normalize_scopes(scopes)
     default_name = "lumina-backup-%s.tar.gz" % time.strftime("%Y-%m-%d")
     dest_in = dest or os.path.join(home, default_name)
-    dest = os.path.abspath(os.path.expanduser(str(dest_in)))
+    dest = os.path.abspath(os.path.expanduser(str(dest_in).strip()))
     if not dest.lower().endswith(".tar.gz"):
         dest += ".tar.gz"
-    tmp = "%s.part-%d" % (dest, os.getpid())
+    tmp = None
 
     try:
         if os.path.isdir(dest) or os.path.islink(dest):
@@ -256,6 +299,7 @@ def create_backup(dest=None, scopes=None, progress=None, cancel_event=None, home
                 progress(done_bytes, total_bytes or 1)
 
         try:
+            tmp = "%s.part-%d-%d" % (dest, os.getpid(), threading.get_ident())
             fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
             with os.fdopen(fd, "wb") as raw, tarfile.open(fileobj=raw, mode="w:gz", compresslevel=6) as tf:
                 minfo = tarfile.TarInfo(MANIFEST_NAME)
@@ -269,8 +313,9 @@ def create_backup(dest=None, scopes=None, progress=None, cancel_event=None, home
                     check_cancel()
                     try:
                         info = tf.gettarinfo(full, arcname=rel)
-                    except OSError:
-                        continue  # vanished while backing up
+                    except OSError as e:
+                        _log("skipping file that vanished during backup: %s" % full, e)
+                        continue
                     if not info.isreg():
                         continue
                     try:
@@ -279,64 +324,70 @@ def create_backup(dest=None, scopes=None, progress=None, cancel_event=None, home
                         written_files += 1
                     except BackupCancelled:
                         raise
-                    except OSError:
+                    except OSError as e:
                         # Skip files that disappeared or became unreadable mid-run.
+                        _log("skipping unreadable file during backup: %s" % full, e)
                         continue
         except BackupCancelled:
-            try:
-                if os.path.exists(tmp):
-                    os.unlink(tmp)
-            except OSError:
-                pass
+            if tmp:
+                try:
+                    if os.path.exists(tmp):
+                        os.unlink(tmp)
+                except OSError as e:
+                    _log("could not remove cancelled backup temp file %s" % tmp, e)
             res = {"ok": False, "cancelled": True,
                    "error": "Backup cancelled before finishing",
                    "preserved": "The incomplete temporary file was deleted; no partial backup replaced any existing file."}
-            _write_registry(home, {"kind": "backup", "ok": False, "time": time.time(), "detail": "cancelled"})
+            _record_registry(home, {"kind": "backup", "ok": False, "time": time.time(), "detail": "cancelled"})
             return res
         except Exception as e:
-            try:
-                if os.path.exists(tmp):
-                    os.unlink(tmp)
-            except OSError:
-                pass
+            if tmp:
+                try:
+                    if os.path.exists(tmp):
+                        os.unlink(tmp)
+                except OSError as ue:
+                    _log("could not remove failed backup temp file %s" % tmp, ue)
             res = {"ok": False, "error": "Backup failed: %s" % e,
                    "preserved": "Your original files were only read and are unchanged; any partial temporary archive was removed."}
-            _write_registry(home, {"kind": "backup", "ok": False, "time": time.time(), "detail": str(e)[:200]})
+            _record_registry(home, {"kind": "backup", "ok": False, "time": time.time(), "detail": str(e)[:200]})
             return res
 
         # Atomic finalize only after tar closed cleanly.
         os.replace(tmp, dest)
+        tmp = None
         if os.name == "posix":
-            os.chmod(dest, 0o600)
+            try:
+                os.chmod(dest, 0o600)
+            except OSError as e:
+                _log("could not set permissions on backup %s" % dest, e)
         final_size = os.path.getsize(dest)
         manifest["archive_bytes"] = final_size
         manifest["files"] = written_files
         sidecar = dest + ".manifest.json"
         try:
-            with open(sidecar, "w", encoding="utf-8") as f:
-                json.dump(manifest, f, indent=1)
-            if os.name == "posix":
-                os.chmod(sidecar, 0o600)
-        except OSError:
-            pass
+            _atomic_write_text(sidecar, json.dumps(manifest, indent=1), 0o600)
+        except OSError as e:
+            _log("could not write backup manifest sidecar %s" % sidecar, e)
 
         entry = {"kind": "backup", "ok": True, "time": time.time(), "dest": dest,
                  "size": final_size, "files": written_files, "scopes": list(scopes)}
-        _write_registry(home, entry)
+        _record_registry(home, entry)
         return {"ok": True, "dest": dest, "size": final_size, "bytes": total_bytes,
                 "files": written_files, "scopes": list(scopes), "includes": manifest["includes"],
                 "note": manifest["note"]}
     except Exception as e:
-        try:
-            if os.path.exists(tmp):
-                os.unlink(tmp)
-        except OSError:
-            pass
+        if tmp:
+            try:
+                if os.path.exists(tmp):
+                    os.unlink(tmp)
+            except OSError as ue:
+                _log("could not remove failed backup temp file %s" % tmp, ue)
         return {"ok": False, "error": str(e)[:300]}
 
 
 def verify_backup(src, home=None, max_bytes=MAX_EXPANDED_BYTES):
     """Validate member paths, types, limits and gzip/CRC integrity without extracting."""
+    src = str(src or "")
     if not src or not os.path.isfile(src):
         return {"ok": False, "error": "Backup file was not found"}
     count = 0
@@ -357,7 +408,8 @@ def verify_backup(src, home=None, max_bytes=MAX_EXPANDED_BYTES):
                         if f:
                             try:
                                 manifest = json.loads(f.read().decode("utf-8"))
-                            except Exception:
+                            except (ValueError, UnicodeDecodeError) as e:
+                                _log("invalid manifest inside backup %s" % src, e)
                                 manifest = None
                     continue
                 if not _allowed_restore(rel):
@@ -400,7 +452,12 @@ def restore_backup(src, progress=None, cancel_event=None, home=None, on_phase=No
                 "error": "Not enough free disk space to stage this restore safely (%d MiB needed)" % (needed // 1024 ** 2),
                 "preserved": "No files were changed."}
 
-    stage = tempfile.mkdtemp(prefix=".lumina-restore-", dir=home)
+    try:
+        stage = tempfile.mkdtemp(prefix=".lumina-restore-", dir=home)
+    except OSError as e:
+        _log("could not create restore staging directory in %s" % home, e)
+        return {"ok": False, "error": "Could not create a staging folder for the restore: %s" % str(e)[:200],
+                "preserved": "No files were changed."}
     applied = []  # list of (target_path, rollback_path_or_None)
     manifest_seen = False
 
@@ -410,19 +467,35 @@ def restore_backup(src, progress=None, cancel_event=None, home=None, on_phase=No
 
     try:
         done_bytes = 0
+        member_count = 0
+        total_bytes = 0
         with tarfile.open(src, "r:gz") as tf:
             for m in tf:
                 if cancel_event is not None and cancel_event.is_set():
                     raise BackupCancelled()
                 rel = _safe_rel_path(m.name)
+                # Re-validate every member here too: the archive could change
+                # between verify_backup() and this pass (TOCTOU).
+                if m.issym() or m.islnk() or m.isdev() or not (m.isfile() or m.isdir()):
+                    raise UnsafeArchiveError("Backup contains links or special files (%s)" % rel[:60])
                 if rel == MANIFEST_NAME:
                     manifest_seen = True
                     continue
+                member_count += 1
+                if member_count > MAX_MEMBERS:
+                    raise UnsafeArchiveError("Backup has too many entries")
+                total_bytes += int(m.size or 0)
+                if total_bytes > MAX_EXPANDED_BYTES:
+                    raise UnsafeArchiveError("Backup expands to more data than the safety limit")
                 if not _allowed_restore(rel):
                     raise UnsafeArchiveError("Unsafe target path: %s" % rel)
                 target = os.path.realpath(os.path.join(stage, *rel.split("/")))
                 stage_real = os.path.realpath(stage)
-                if os.path.commonpath([target, stage_real]) != stage_real:
+                try:
+                    inside_stage = os.path.commonpath([target, stage_real]) == stage_real
+                except ValueError:
+                    inside_stage = False
+                if not inside_stage:
                     raise UnsafeArchiveError("Path escaped staging directory")
                 if m.isdir():
                     os.makedirs(target, exist_ok=True)
@@ -445,8 +518,8 @@ def restore_backup(src, progress=None, cancel_event=None, home=None, on_phase=No
                 if os.name == "posix":
                     try:
                         os.chmod(target, (m.mode & 0o777) | 0o600)
-                    except OSError:
-                        pass
+                    except OSError as e:
+                        _log("could not set permissions on staged file %s" % target, e)
 
         if on_phase:
             on_phase("apply", False)  # entering apply: cancellation disabled
@@ -478,15 +551,21 @@ def restore_backup(src, progress=None, cancel_event=None, home=None, on_phase=No
                 # Keep apply progress on its own 0..100 scale so UI moves forward.
                 progress(idx, total_apply)
 
-        _write_registry(home, {"kind": "restore", "ok": True, "time": time.time(),
-                               "src": src, "files": len(staged_files)})
-        shutil.rmtree(stage, ignore_errors=True)
+        _record_registry(home, {"kind": "restore", "ok": True, "time": time.time(),
+                                "src": src, "files": len(staged_files)})
+        try:
+            shutil.rmtree(stage)
+        except OSError as e:
+            _log("could not remove restore staging directory %s" % stage, e)
         note = ("Restored %d files from the backup. This is a personal configuration/file restore, "
                 "not a system snapshot rollback." % len(staged_files))
         return {"ok": True, "src": src, "files": len(staged_files), "msg": note}
 
     except BackupCancelled:
-        shutil.rmtree(stage, ignore_errors=True)
+        try:
+            shutil.rmtree(stage)
+        except OSError as e:
+            _log("could not remove cancelled restore staging directory %s" % stage, e)
         return {"ok": False, "cancelled": True,
                 "error": "Restore cancelled during preparation",
                 "preserved": "No existing files were touched; everything staged so far was deleted."}
@@ -502,12 +581,18 @@ def restore_backup(src, progress=None, cancel_event=None, home=None, on_phase=No
                     os.replace(rb, target)
                 elif rb is None and os.path.lexists(target):
                     os.unlink(target)
-            except Exception:
+            except Exception as re_err:
                 rollback_errors += 1
-        shutil.rmtree(stage, ignore_errors=True)
-        preserved = ("All overwritten files were restored from the rollback copy."
-                     if rollback_errors == 0 else
-                     "%d file(s) could not be rolled back automatically; staging rollback info was in %s" % (rollback_errors, stage))
+                _log("rollback failed for %s" % target, re_err)
+        if rollback_errors == 0:
+            try:
+                shutil.rmtree(stage)
+            except OSError as re_err:
+                _log("could not remove restore staging directory %s" % stage, re_err)
+            preserved = "All overwritten files were restored from the rollback copy."
+        else:
+            # Keep the staging folder: it holds the rollback copies still needed.
+            preserved = ("%d file(s) could not be rolled back automatically; staging rollback info was in %s" % (rollback_errors, stage))
         return {"ok": False, "error": "Restore stopped: %s" % str(e)[:240],
                 "preserved": preserved,
                 "rollbackErrors": rollback_errors}
@@ -543,8 +628,8 @@ def list_backups(home=None, extra_dir=None):
                     if isinstance(mf, dict):
                         entry["scopes"] = mf.get("scopes")
                         entry["includes"] = mf.get("includes")
-                except Exception:
-                    pass
+                except (OSError, ValueError) as e:
+                    _log("could not read backup manifest sidecar %s" % sidecar, e)
             items.append(entry)
     items.sort(key=lambda x: x["mtime"], reverse=True)
     return {"ok": True, "items": items[:50], "home": home,

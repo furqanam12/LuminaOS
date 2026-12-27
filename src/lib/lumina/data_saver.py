@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import os
 import re
+import sys
 import time
 
 CONTROLS = (
@@ -25,6 +26,18 @@ CONTROLS = (
 )
 
 
+def _log(context, exc=None):
+    """Record a swallowed failure on stderr (captured in the shell log)."""
+    try:
+        detail = ""
+        if exc is not None:
+            detail = ": %s: %s" % (type(exc).__name__, str(exc)[:300])
+        sys.stderr.write("[data_saver] %s%s\n" % (context, detail))
+        sys.stderr.flush()
+    except Exception:
+        pass
+
+
 def metered_interfaces(sh_fn=None):
     """Read NetworkManager's metered flags, or return None when unknown."""
     if sh_fn is None:
@@ -33,7 +46,13 @@ def metered_interfaces(sh_fn=None):
         import subprocess
         def sh_fn(cmd, timeout=5, inp=None):
             return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout).stdout.strip()
-    out = sh_fn(["nmcli", "-t", "-f", "DEVICE,METERED,TYPE", "device", "status"], 5)
+    try:
+        out = sh_fn(["nmcli", "-t", "-f", "DEVICE,METERED,TYPE", "device", "status"], 5)
+    except Exception as e:
+        _log("nmcli metered-status query failed", e)
+        return None
+    if isinstance(out, bytes):
+        out = out.decode("utf-8", "replace")
     items = []
     for line in (out or "").splitlines():
         p = line.split(":")
@@ -68,7 +87,7 @@ def traffic_counters(proc_net="/proc/net/dev"):
 
 
 def report(settings=None, sh_fn=None, security_updates=None):
-    settings = settings or {}
+    settings = settings if isinstance(settings, dict) else {}
     ifaces = metered_interfaces(sh_fn)
     known = ifaces is not None
     ifaces = ifaces or []

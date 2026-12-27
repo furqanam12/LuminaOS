@@ -89,7 +89,7 @@ def _min_motion(*levels):
 
 def user_motion(settings):
     """Return the user's saved accessibility motion preference (never altered by power)."""
-    settings = settings or {}
+    settings = settings if isinstance(settings, dict) else {}
     lv = settings.get("motionLevel")
     if lv in MOTION_RANK:
         return lv
@@ -98,8 +98,8 @@ def user_motion(settings):
 
 def detect_states(settings=None, stats_data=None, locked=False, idle_seconds=0, safe_mode=None):
     """Derive active operating states from real inputs only."""
-    settings = settings or {}
-    stats_data = stats_data or {}
+    settings = settings if isinstance(settings, dict) else {}
+    stats_data = stats_data if isinstance(stats_data, dict) else {}
     if safe_mode is None:
         safe_mode = os.environ.get("LUMINA_SAFE_MODE") == "1"
     active = []
@@ -109,19 +109,25 @@ def detect_states(settings=None, stats_data=None, locked=False, idle_seconds=0, 
         active.append("locked")
     if settings.get("focus") or settings.get("presentationMode"):
         active.append("presentation")
-    battery = stats_data.get("battery") or {}
+    battery = stats_data.get("battery")
+    battery = battery if isinstance(battery, dict) else {}
     pct = battery.get("percent")
     plugged = battery.get("plugged", True)
     if settings.get("performancePreset") == "low-power" or (
-            isinstance(pct, (int, float)) and pct <= 20 and not plugged):
+            isinstance(pct, (int, float)) and not isinstance(pct, bool) and pct <= 20 and not plugged):
         active.append("battery_saving")
-    mem_pct = (stats_data.get("mem") or {}).get("percent")
-    if isinstance(mem_pct, (int, float)) and mem_pct >= 90:
+    mem = stats_data.get("mem")
+    mem_pct = mem.get("percent") if isinstance(mem, dict) else None
+    if isinstance(mem_pct, (int, float)) and not isinstance(mem_pct, bool) and mem_pct >= 90:
         active.append("memory_pressure")
     temp = stats_data.get("temp")
-    if isinstance(temp, (int, float)) and temp >= 80:
+    if isinstance(temp, (int, float)) and not isinstance(temp, bool) and temp >= 80:
         active.append("thermal_pressure")
-    if idle_seconds >= 300:
+    try:
+        idle_num = float(idle_seconds or 0)
+    except (TypeError, ValueError):
+        idle_num = 0.0
+    if idle_num >= 300:
         active.append("idle")
     if not active:
         active = ["normal"]
@@ -131,7 +137,7 @@ def detect_states(settings=None, stats_data=None, locked=False, idle_seconds=0, 
 
 
 def compute_policy(settings=None, stats_data=None, locked=False, idle_seconds=0, safe_mode=None):
-    settings = settings or {}
+    settings = settings if isinstance(settings, dict) else {}
     states = detect_states(settings, stats_data, locked=locked, idle_seconds=idle_seconds, safe_mode=safe_mode)
     primary = states[0]
     # Combine the most restrictive settings from every active state.
