@@ -3,7 +3,7 @@
 Dry-run of `git merge --no-commit --no-ff <branch>` for every `fix/*` branch against `1.1.1`, run in a scratch worktree (`E:/LuminaOS/Source/wt-merge-dryrun`, branch `fix/merge-dryrun`). Every merge was aborted afterwards; no branch was modified and nothing was pushed.
 
 - **Base:** `1.1.1` at `2375239` (worktree fast-forwarded to `1.1.1` before the run)
-- **Snapshot:** 2026-12-27T09:01:09Z – 2026-12-27T09:01:25Z UTC (2026-12-27)
+- **Snapshot:** 2026-12-27T09:01:09Z – 2026-12-27T09:01:25Z UTC (2026-12-27); `fix/infra-tail` committed afterwards and was re-tested at `76e916b` at 09:02 UTC
 - **Branches checked:** 40 (`fix/*` except `fix/merge-dryrun`)
 
 `1.1.1` is moving while fix branches land, so this is a point-in-time snapshot: each row records the branch head SHA that was tested. Re-run the loop at the bottom after new commits or merges.
@@ -12,9 +12,9 @@ Dry-run of `git merge --no-commit --no-ff <branch>` for every `fix/*` branch aga
 
 | Result | Count | Branches |
 |---|---:|---|
-| CONFLICT | 5 | `fix/backup-review`, `fix/cross-review`, `fix/js-errors`, `fix/runtime-hardening`, `fix/updates-review` |
+| CONFLICT | 6 | `fix/backup-review`, `fix/cross-review`, `fix/infra-tail`, `fix/js-errors`, `fix/runtime-hardening`, `fix/updates-review` |
 | CLEAN | 1 | `fix/real-tests` |
-| NO COMMITS AHEAD | 34 | already merged into `1.1.1` or not yet committed |
+| NO COMMITS AHEAD | 33 | already merged into `1.1.1` or not yet committed |
 
 ## Results
 
@@ -22,6 +22,7 @@ Dry-run of `git merge --no-commit --no-ff <branch>` for every `fix/*` branch aga
 |---|---|---|---|
 | `fix/backup-review` | `e48aa29` | **CONFLICT** | `src/lib/lumina/backup.py` |
 | `fix/cross-review` | `13183df` | **CONFLICT** | `FINAL_SYSTEM_REPORT.md`, `docs/TECHNICAL-DELIVERABLES.md`, `release/evidence/README.md`, `release/evidence/release-gate.json`, `release/evidence/release-gate.md` |
+| `fix/infra-tail` | `76e916b` | **CONFLICT** | `packaging/build-packages.sh`, `tools/build-manifest.py` |
 | `fix/js-errors` | `5e550cd` | **CONFLICT** | `src/ui/apps/about.html`, `src/ui/apps/ai-assistant.html`, `src/ui/apps/calculator.html`, `src/ui/apps/compat.html`, `src/ui/apps/files.html`, `src/ui/apps/maintenance.html`, `src/ui/apps/notepad.html`, `src/ui/apps/photos.html`, `src/ui/apps/rescue.html`, `src/ui/apps/security.html`, `src/ui/apps/settings.html`, `src/ui/apps/setup.html`, `src/ui/apps/snip.html`, `src/ui/apps/store.html`, `src/ui/apps/taskmgr.html`, `src/ui/apps/updates.html`, `src/ui/apps/welcome.html`, `src/ui/desktop.html`, `src/ui/dock.html`, `src/ui/overlay.html`, `src/ui/taskview.html`, `src/ui/topbar.html` |
 | `fix/runtime-hardening` | `a15b9f5` | **CONFLICT** | `src/bin/lumina-shell` |
 | `fix/updates-review` | `d5325ff` | **CONFLICT** | `packaging/build-packages.sh`, `src/lib/lumina/updates.py`, `src/ui/apps/updates.html` |
@@ -42,7 +43,6 @@ Dry-run of `git merge --no-commit --no-ff <branch>` for every `fix/*` branch aga
 | `fix/evidence-tooling` | `61d7df2` | NO COMMITS AHEAD | — |
 | `fix/final-verify` | `0931ea4` | NO COMMITS AHEAD | — |
 | `fix/gate-honesty` | `90fdf8b` | NO COMMITS AHEAD | — |
-| `fix/infra-tail` | `1327c82` | NO COMMITS AHEAD | — |
 | `fix/installer-review` | `5861d1e` | NO COMMITS AHEAD | — |
 | `fix/lib-modules` | `35eced7` | NO COMMITS AHEAD | — |
 | `fix/memory` | `68ec1fb` | NO COMMITS AHEAD | — |
@@ -91,6 +91,20 @@ the backup-review changes, then run `tools/test-platform.py`.
 Suggested resolution: take 1.1.1's current numbers and fold in cross-review's
 doc corrections, then regenerate the gate with
 `python tools/release-gate.py --json release/evidence/release-gate.json --markdown release/evidence/release-gate.md`.
+
+### `fix/infra-tail` (`76e916b`) — 2 files
+
+- `packaging/build-packages.sh` (3 hunks) — 1.1.1 has `fix/packaging-review`
+  (`5256fe1`), which rewrote `make_pkg`/`build_deb`; the branch hardens
+  `build_deb` (atomic `.deb` temp file, `fakeroot` fallback, error capture).
+- `tools/build-manifest.py` (1 hunk) — 1.1.1 writes the manifest with
+  `open(args.out, "w")` and adds `pool`/`note` fields; the branch writes via
+  `write_json_atomic(args.out, data)`.
+
+Suggested resolution: keep `packaging-review`'s `make_pkg`/`build_deb`
+structure and fold in the atomic build + `fakeroot` fallback; in
+`build-manifest.py` keep the `pool`/`note` fields and write through
+`write_json_atomic`.
 
 ### `fix/js-errors` (`5e550cd`) — 22 UI files
 
