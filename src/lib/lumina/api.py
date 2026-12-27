@@ -1674,6 +1674,60 @@ def sysinfo():
     }
 
 
+def drivers_status():
+    """Real graphics, VirtualBox Guest Additions and CPU microcode state."""
+    gpu = lspci_gpu()
+    render = gpu_renderer()
+    software = any(k in render.lower() for k in ("llvmpipe", "swrast", "softpipe", "swiftshader"))
+    driver = ""
+    try:
+        for link in sorted(glob.glob("/sys/class/drm/card*/device/driver")):
+            if os.path.islink(link):
+                driver = os.path.basename(os.path.realpath(link))
+                break
+    except Exception:
+        driver = ""
+    if not driver and shutil.which("lspci"):
+        in_gpu = False
+        for line in sh(["lspci", "-k"], 5).splitlines():
+            if not line[:1].isspace():
+                in_gpu = bool(re.search(r"VGA|3D|Display", line))
+            elif in_gpu and "Kernel driver in use:" in line:
+                driver = line.split("Kernel driver in use:", 1)[1].strip()
+                break
+
+    def dmi(key):
+        try:
+            return open("/sys/class/dmi/id/" + key).read().strip()
+        except Exception:
+            return ""
+
+    vbox_vm = bool(re.search(r"virtualbox|innotek", dmi("sys_vendor") + " " + dmi("product_name"), re.I))
+    ga_dirs = sorted(glob.glob("/opt/VBoxGuestAdditions-*"))
+    ga_version = os.path.basename(ga_dirs[-1]).split("-", 1)[-1] if ga_dirs else ""
+    ga_installed = bool(ga_dirs) or os.path.exists("/usr/sbin/VBoxService") or bool(shutil.which("VBoxClient"))
+    ga_running = bool(sh(["pgrep", "-x", "VBoxClient"], 3)) or bool(sh(["pgrep", "-x", "VBoxService"], 3))
+
+    microcode = ""
+    try:
+        for line in open("/proc/cpuinfo"):
+            if line.startswith("microcode"):
+                microcode = line.split(":", 1)[1].strip()
+                break
+    except Exception:
+        microcode = ""
+    mc_pkgs = []
+    for pkg in ("intel-microcode", "amd64-microcode"):
+        rc, out = sh_rc(["dpkg-query", "-W", "-f=${Status}", pkg], 5)
+        if rc == 0 and "install ok installed" in out:
+            mc_pkgs.append(pkg)
+    return {
+        "gpu": gpu, "renderer": render, "driver": driver, "softwareGL": software,
+        "vbox": {"vm": vbox_vm, "installed": ga_installed, "running": ga_running, "version": ga_version},
+        "microcode": {"revision": microcode, "packages": mc_pkgs},
+    }
+
+
 def session_user():
     try:
         return pwd.getpwuid(os.getuid()).pw_name
@@ -2733,6 +2787,7 @@ def compat_info():
         "darling": bool(shutil.which("darling")),
         "alien": bool(shutil.which("alien")),
         "kali": kali_repo or bool(tools),
+        "kaliRepo": kali_repo,
         "kaliTools": tools,
         "touchpad": any(d["touchpad"] for d in ptr),
         "pointerDevices": len(ptr),
@@ -3695,6 +3750,17 @@ def update_recovery_needed():
     return (not live), journal
 
 
+def cursor_size_state():
+    """Current pointer size: Xfce xsettings (what the session uses), then gsettings."""
+    if shutil.which("xfconf-query"):
+        v = sh(["xfconf-query", "-c", "xsettings", "-p", "/Gtk/CursorThemeSize"], 3).strip()
+        if v.isdigit():
+            return v
+    if shutil.which("gsettings"):
+        return sh(["gsettings", "get", "org.gnome.desktop.interface", "cursor-size"], 3).strip()
+    return "Unavailable"
+
+
 def accessibility_status():
     """Report real accessibility backends and running state (never fake switches)."""
     def _running(name):
@@ -3744,8 +3810,7 @@ def accessibility_status():
         "keyboard": {"layout": layout, "toggle": "Alt+Shift when us,pk is active",
                      "layouts": (["us", "us,ur", "ur"] if _urdu_layout_available() else ["us", "us,pk", "pk"]),
                      "urduSymbols": _urdu_layout_available(), "variant": "urd-phonetic"},
-        "cursorSize": (sh(["gsettings", "get", "org.gnome.desktop.interface", "cursor-size"], 3)
-                       if shutil.which("gsettings") else "Unavailable"),
+        "cursorSize": cursor_size_state(),
         "accessibilityIndependentOfPower": True,
         "note": "Accessibility preferences are never overwritten by power profiles (Master Plan section 39.2).",
     }
@@ -4922,6 +4987,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, snapshots_info())
         if p == "/api/compat":
             return self._send(200, compat_info())
+        if p == "/api/drivers":
+            return self._send(200, drivers_status())
         if p == "/api/compat/centre":
             return self._send(200, _catalog.compat_overview(compat_info(), CONF_DIR, is_live_session()))
         if p == "/api/compat/report":
@@ -6100,12 +6167,25 @@ class Handler(BaseHTTPRequestHandler):
                 size = max(16, min(96, int(b.get("size", 24))))
             except (TypeError, ValueError):
                 return self._send(400, {"ok": False, "error": "size must be 16-96"})
-            if not shutil.which("gsettings"):
-                return self._send(400, {"ok": False, "error": "gsettings is not available"})
-            rc, out = sh_rc(["gsettings", "set", "org.gnome.desktop.interface", "cursor-size", str(size)], 10)
-            ok = rc == 0
-            return self._send(200 if ok else 400, {"ok": ok, "size": size, "msg": out,
-                                                   "error": "" if ok else (out or "Could not change the pointer size")})
+            applied, errors = [], []
+            if shutil.which("xfconf-query"):
+                rc, out = sh_rc(["xfconf-query", "-c", "xsettings", "-p", "/Gtk/CursorThemeSize",
+                                 "-n", "-t", "int", "-s", str(size)], 10)
+                if rc == 0:
+                    applied.append("xfconf")
+                else:
+                    errors.append(out)
+            if shutil.which("gsettings"):
+                rc, out = sh_rc(["gsettings", "set", "org.gnome.desktop.interface", "cursor-size", str(size)], 10)
+                if rc == 0:
+                    applied.append("gsettings")
+                else:
+                    errors.append(out)
+            if shutil.which("xrdb"):
+                sh_rc(["xrdb", "-merge"], 5, inp="Xcursor.size: %d\n" % size)
+            ok = bool(applied)
+            return self._send(200 if ok else 400, {"ok": ok, "size": size, "applied": applied, "msg": "; ".join(errors),
+                                                   "error": "" if ok else ("; ".join(errors) or "Could not change the pointer size")})
         if p == "/api/ops/cancel":
             r = OPS.cancel(str(b.get("id") or ""))
             return self._send(200 if r.get("ok") else 400, r)
