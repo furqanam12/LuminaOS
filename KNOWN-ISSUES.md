@@ -1,6 +1,6 @@
 # Known Issues and Limitations (honest disclosure)
 
-**Updated:** 25 December 2026. Every unchecked release gate is disclosed here,
+**Updated:** 26 December 2026. Every unchecked release gate is disclosed here,
 never hidden behind a "stable" label (Master Plan section 53, Assessment section 24).
 
 ## Release status
@@ -13,20 +13,60 @@ Calculator opens, 65 apps), offline Calamares install (37/37 jobs in 14 min
 29 s at 2048 MB guest RAM), post-install boot from disk to the greeter at
 1024x768 and the desktop, media removal, `tools/verify-installed-system.py`
 `ok: true`, and UX checks F-02, F-08, F-09, F-10, F-11 and E-02, F-05 on the
-installed system. The release gate reports 71 checks — **57 evidenced, 14
-pending, 0 failed** (`NOT READY FOR STABLE`).
+installed system. The release gate reports 71 checks — **69 evidenced, 2
+pending, 0 failed** (`NOT READY FOR STABLE`); the two pending checks are A-08
+(physical installation) and C-11 (battery behavior).
+
+**Release state:** `master` is the release state — the final ISO `795b7ae8`
+(gitRevision `226bf53`) plus evidence, documentation and test updates only.
+Branch `1.1.1` carries the post-ISO fixes for the next build, which are
+**not** in the 1.1 ISO: `e52045d` (surface swallowed backend error-handling
+failures), `ca6169d` (release test assertions for the final ISO docs),
+`713300d` (localize UI strings, fix accessibility gaps, surface UI errors),
+`3109216` (Task Manager Processes page blank fix), `1ab5885` (Kali Terminal
+first-run sudo journal noise; misplaced greeter
+`lightdm_greeter_set_resettable()` call that logged a CRITICAL on every
+greeter start), `de889e3` (separate desktop widget cards: tighter card
+shadow, wider gap), `9da96df` (redesigned This PC and Trash desktop icons),
+and `1327c82` (match widget glass to the taskbar: translucent blurred glass).
+
+The 12 runtime performance/reliability/endurance checks (C-01, C-02, C-03,
+C-05, C-06, C-07, C-08, C-10, D-07, D-08, D-09, D-12) are evidenced from runs
+on the installed system from the final ISO (`release/evidence/perf/`,
+`release/evidence/reliability/`); 31 checks remain `runtimePending`
+(source-evidenced only).
+
+**Runtime deep test** (report `LUMI-63`,
+`~/.capy/artifacts/captain-captain/reports/LUMI-63.md`): on the installed
+system 58/65 apps pass, 28/28 Settings pages pass, and notifications, search,
+Start, Control Centre and the command palette pass; on the live session 53/65
+apps pass (the 12 live fails are slow-start / harness-limit cases on the 2 GB
+live VM, no crashes). The one real shipped defect found is listed below.
+
+## Known issues in the shipped 1.1 ISO (fixed on branch `1.1.1`)
+
+- **Task Manager -> Processes page is blank in the 1.1 ISO (`795b7ae8`).**
+  The row renderer inside `R.proc` in `src/ui/apps/taskmgr.html` was named
+  `tr`, shadowing the `tr()` translation helper, so every poll threw a
+  `TypeError` and no process rows rendered. Fixed on branch `1.1.1`
+  (`3109216`); not in the shipped ISO; will ship in the next build.
+- **Kali Terminal first-run sudo journal noise.** `lumina-terminal --kali`
+  ran `sudo` without a TTY to install `/usr/local/bin/kali-tools`, adding
+  `pam_unix(sudo:auth)` error lines to the journal on first launch. Fixed on
+  branch `1.1.1` (`1ab5885`): the helper is written to `~/.local/bin` with no
+  sudo; not in the shipped ISO.
+- **Greeter CRITICAL log line.** A misplaced
+  `lightdm_greeter_set_resettable()` call in
+  `system/usr/libexec/lumina/lumina-greeter.py` logged a CRITICAL on every
+  greeter start. Fixed on branch `1.1.1` (`1ab5885`); not in the shipped ISO.
 
 ## P0 / release-blocking work still pending
-- **Runtime performance, reliability and endurance evidence** — 12 gate checks
-  are pending: C-01, C-02, C-03, C-05, C-06, C-07, C-08, C-10, D-07, D-08,
-  D-09, D-12. The measurement run on the installed VM is in progress; none of
-  these are recorded yet.
 - **Physical hardware validation** — A-08 (physical installation) and C-11
-  (battery behavior) require real hardware and remain pending. Wi-Fi,
-  Bluetooth, suspend/resume, battery/AC events, backlight keys and printers
-  have not been exercised on real laptops; the hardware certification DB has
-  no verified records yet. No physical hardware or battery testing has been
-  performed.
+  (battery behavior) are the only pending gate checks; they require real
+  hardware and remain pending. Wi-Fi, Bluetooth, suspend/resume, battery/AC
+  events, backlight keys and printers have not been exercised on real laptops;
+  the hardware certification DB has no verified records yet. No physical
+  hardware or battery testing has been performed.
 - **Runtime security validation** — polkit prompts, light-locker crash/VT-switch,
   live/install cleanup, and API token/session isolation on the booted image
   (the B checks are source-evidenced; runtime verification is pending).
@@ -56,9 +96,15 @@ pending, 0 failed** (`NOT READY FOR STABLE`).
 - Full-screen screen magnification is partial (`xmag` window only).
 - Reproducible binary builds are not yet verified; manifests record source
   revision, build time and SBOM for comparison.
-- Endurance milestones (2/8/24/72 h) and LuminaBench full profiles require a
-  booted reference machine and are reported Pending until measured; the
-  measurement run on the installed VM is in progress.
+- Endurance milestones (8/24/72 h) and the remaining LuminaBench families
+  (BootBench, LoginBench, LaunchBench, FrameBench, SearchBench, StoreBench,
+  RecoveryBench, BatteryBench, SuspendBench, StabilityBench) require a declared
+  reference machine and are reported Pending until measured; the 2 h endurance
+  run and the balanced/low-power IdleBench, MemoryBench and FileBench profiles
+  were measured on the installed VM from the final ISO
+  (`release/evidence/perf/`, `release/evidence/reliability/`), and application
+  launch and frame consistency were measured by the separate launch/frame
+  probes (C-07, C-08).
 - **API token bootstrap is not a local-process boundary.** `GET /api/auth/token`
   is gated only by browser same-origin headers (`Sec-Fetch-Site: same-origin` or
   a matching `Referer`), which stops cross-site pages and DNS rebinding, and the
@@ -117,10 +163,10 @@ pending, 0 failed** (`NOT READY FOR STABLE`).
   overrides a `pass`, and stale or invalid records are rejected and listed.
 - `tools/evidence.py validate` checks every record; `tools/evidence.py record`
   writes a schema-valid record with the current revision, host facts and
-  artifact hash. The gate currently reads 16 valid gate-evidence entries and 1
-  valid evidence record, and remains `NOT READY FOR STABLE` (57 evidenced, 14
-  pending, 0 failed, 43 runtimePending). The 14 pending checks are C-01, C-02,
-  C-03, C-05, C-06, C-07, C-08, C-10, C-11, D-07, D-08, D-09, D-12 and A-08.
+  artifact hash. The gate currently reads 28 valid gate-evidence entries and 1
+  valid evidence record, and remains `NOT READY FOR STABLE` (69 evidenced, 2
+  pending, 0 failed, 31 runtimePending). The 2 pending checks are A-08
+  (physical installation) and C-11 (battery behavior).
 - The package check note records that 6 `.deb` packages were built on Debian 13
   (`release/evidence/package-sha256.txt`); runtime install evidence is still
   pending.

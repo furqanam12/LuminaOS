@@ -1,6 +1,6 @@
 # Create and start a VirtualBox acceptance VM for the built ISO
 param(
-  [string]$Iso = "E:\LuminaOS-Artifacts\LuminaOS-1.1-amd64.iso",
+  [string]$Iso = "E:\LuminaOS\Artifacts\LuminaOS-1.1-amd64.iso",
   [string]$VMName = "LuminaOS-1.1-Acceptance",
   [string]$Source = "C:\Users\Muhammad Furqan Amin\Downloads\New folder\LuminaOS-performance"
 )

@@ -1,0 +1,1661 @@
+{
+ "format": "lumina-frame-summary",
+ "version": 1,
+ "profiles": {
+  "balanced": {
+   "source": "frame-balanced.json",
+   "generated": "2026-12-25T13:11:49-0500",
+   "screen": "1024x768",
+   "method": "XDamage (XDamageReportNonEmpty) on every mapped top-level window; frame timestamps are X server times in ms; a frame over 20 ms is counted as dropped (60 fps budget, same rule as the Performance overlay)",
+   "scenarios": {
+    "start_open_close": {
+     "elapsedMs": 3054.8,
+     "eventCount": 285,
+     "shellCombined": {
+      "frames": 70,
+      "durationMs": 2373,
+      "fps": 29.1,
+      "intervals": {
+       "medianMs": 15,
+       "p95Ms": 111,
+       "maxMs": 602,
+       "minMs": 1,
+       "meanMs": 34.4
+      },
+      "droppedOver20ms": 20,
+      "droppedOver33ms": 10,
+      "droppedOver50ms": 7
+     },
+     "keyWindow": "Lumina overlay",
+     "keyWindowBursts": [
+      {
+       "frames": 4,
+       "durationMs": 94,
+       "fps": 31.9,
+       "intervals": {
+        "medianMs": 21,
+        "p95Ms": 55,
+        "maxMs": 55,
+        "minMs": 18,
+        "meanMs": 31.3
+       },
+       "droppedOver20ms": 2,
+       "droppedOver33ms": 1,
+       "droppedOver50ms": 1
+      },
+      {
+       "frames": 6,
+       "durationMs": 166,
+       "fps": 30.1,
+       "intervals": {
+        "medianMs": 0,
+        "p95Ms": 147,
+        "maxMs": 147,
+        "minMs": 0,
+        "meanMs": 33.2
+       },
+       "droppedOver20ms": 1,
+       "droppedOver33ms": 1,
+       "droppedOver50ms": 1
+      },
+      {
+       "frames": 7,
+       "durationMs": 77,
+       "fps": 77.9,
+       "intervals": {
+        "medianMs": 10.0,
+        "p95Ms": 35,
+        "maxMs": 35,
+        "minMs": 0,
+        "meanMs": 12.8
+       },
+       "droppedOver20ms": 2,
+       "droppedOver33ms": 1,
+       "droppedOver50ms": 0
+      }
+     ],
+     "keyWindowMainBurst": {
+      "frames": 6,
+      "durationMs": 166,
+      "fps": 30.1,
+      "intervals": {
+       "medianMs": 0,
+       "p95Ms": 147,
+       "maxMs": 147,
+       "minMs": 0,
+       "meanMs": 33.2
+      },
+      "droppedOver20ms": 1,
+      "droppedOver33ms": 1,
+      "droppedOver50ms": 1
+     },
+     "windows": {
+      "\"Terminal\"": {
+       "frames": 150,
+       "durationMs": 2548,
+       "fps": 58.5,
+       "intervals": {
+        "medianMs": 0,
+        "p95Ms": 20,
+        "maxMs": 1427,
+        "minMs": 0,
+        "meanMs": 17.1
+       },
+       "droppedOver20ms": 5,
+       "droppedOver33ms": 2,
+       "droppedOver50ms": 2
+      },
+      "Lumina dock": {
+       "frames": 64,
+       "durationMs": 2091,
+       "fps": 30.1,
+       "intervals": {
+        "medianMs": 0,
+        "p95Ms": 52,
+        "maxMs": 1309,
+        "minMs": 0,
+        "meanMs": 33.2
+       },
+       "droppedOver20ms": 12,
+       "droppedOver33ms": 5,
+       "droppedOver50ms": 4
+      },
+      "Lumina topbar": {
+       "frames": 50,
+       "durationMs": 2072,
+       "fps": 23.6,
+       "intervals": {
+        "medianMs": 1,
+        "p95Ms": 22,
+        "maxMs": 1687,
+        "minMs": 0,
+        "meanMs": 42.3
+       },
+       "droppedOver20ms": 4,
+       "droppedOver33ms": 1,
+       "droppedOver50ms": 1
+      },
+      "Lumina overlay": {
+       "frames": 19,
+       "durationMs": 1899,
+       "fps": 9.5,
+       "intervals": {
+        "medianMs": 19.5,
+        "p95Ms": 500,
+        "maxMs": 602,
+        "minMs": 0,
+        "meanMs": 105.5
+       },
+       "droppedOver20ms": 8,
+       "droppedOver33ms": 6,
+       "droppedOver50ms": 5
+      },
+      "Lumina desktop": {
+       "frames": 2,
+       "durationMs": 0,
+       "fps": null,
+       "intervals": {
+        "medianMs": 0,
+        "p95Ms": 0,
+        "maxMs": 0,
+        "minMs": 0,
+        "meanMs": 0.0
+       },
+       "droppedOver20ms": 0,
+       "droppedOver33ms": 0,
+       "droppedOver50ms": 0
+      }
+     }
+    },
+    "control_centre_open_close": {
+     "elapsedMs": 3167.8,
+     "eventCount": 289,
+     "shellCombined": {
+      "frames": 77,
+      "durationMs": 2479,
+      "fps": 30.7,
+      "intervals": {
+       "medianMs": 13.0,
+       "p95Ms": 101,
+       "maxMs": 812,
+       "minMs": 1,
+       "meanMs": 32.6
+      },
+      "droppedOver20ms": 19,
+      "droppedOver33ms": 13,
+      "droppedOver50ms": 9
+     },
+     "keyWindow": "Lumina overlay",
+     "keyWindowBursts": [
+      {
+       "frames": 7,
+       "durationMs": 271,
+       "fps": 22.1,
+       "intervals": {
+        "medianMs": 32.5,
+        "p95Ms": 105,
+        "maxMs": 105,
+        "minMs": 0,
+        "meanMs": 45.2
+       },
+       "droppedOver20ms": 3,
+       "droppedOver33ms": 3,
+       "droppedOver50ms": 3
+      },
+      {
+       "frames": 6,
+       "durationMs": 132,
+       "fps": 37.9,
+       "intervals": {
+        "medianMs": 0,
+        "p95Ms": 103,
+        "maxMs": 103,
+        "minMs": 0,
+        "meanMs": 26.4
+       },
+       "droppedOver20ms": 2,
+       "droppedOver33ms": 1,
+       "droppedOver50ms": 1
+      }
+     ],
+     "keyWindowMainBurst": {
+      "frames": 7,
+      "durationMs": 271,
+      "fps": 22.1,
+      "intervals": {
+       "medianMs": 32.5,
+       "p95Ms": 105,
+       "maxMs": 105,
+       "minMs": 0,
+       "meanMs": 45.2
+      },
+      "droppedOver20ms": 3,
+      "droppedOver33ms": 3,
+      "droppedOver50ms": 3
+     },
+     "windows": {
+      "\"Terminal\"": {
+       "frames": 145,
+       "durationMs": 2653,
+       "fps": 54.3,
+       "intervals": {
+        "medianMs": 0.0,
+        "p95Ms": 26,
+        "maxMs": 1436,
+        "minMs": 0,
+        "meanMs": 18.4
+       },
+       "droppedOver20ms": 13,
+       "droppedOver33ms": 5,
+       "droppedOver50ms": 3
+      },
+      "Lumina topbar": {
+       "frames": 58,
+       "durationMs": 2269,
+       "fps": 25.1,
+       "intervals": {
+        "medianMs": 3,
+        "p95Ms": 70,
+        "maxMs": 1365,
+        "minMs": 0,
+        "meanMs": 39.8
+       },
+       "droppedOver20ms": 11,
+       "droppedOver33ms": 7,
+       "droppedOver50ms": 5
+      },
+      "Lumina dock": {
+       "frames": 40,
+       "durationMs": 2071,
+       "fps": 18.8,
+       "intervals": {
+        "medianMs": 2,
+        "p95Ms": 27,
+        "maxMs": 1707,
+        "minMs": 0,
+        "meanMs": 53.1
+       },
+       "droppedOver20ms": 6,
+       "droppedOver33ms": 2,
+       "droppedOver50ms": 1
+      },
+      "Lumina desktop": {
+       "frames": 32,
+       "durationMs": 1864,
+       "fps": 16.6,
+       "intervals": {
+        "medianMs": 2,
+        "p95Ms": 274,
+        "maxMs": 930,
+        "minMs": 0,
+        "meanMs": 60.1
+       },
+       "droppedOver20ms": 9,
+       "droppedOver33ms": 6,
+       "droppedOver50ms": 4
+      },
+      "Lumina overlay": {
+       "frames": 14,
+       "durationMs": 1913,
+       "fps": 6.8,
+       "intervals": {
+        "medianMs": 29,
+        "p95Ms": 468,
+        "maxMs": 1042,
+        "minMs": 0,
+        "meanMs": 147.2
+       },
+       "droppedOver20ms": 7,
+       "droppedOver33ms": 6,
+       "droppedOver50ms": 6
+      }
+     }
+    },
+    "notifications_open_close": {
+     "elapsedMs": 3056.5,
+     "eventCount": 301,
+     "shellCombined": {
+      "frames": 89,
+      "durationMs": 2477,
+      "fps": 35.5,
+      "intervals": {
+       "medianMs": 16.0,
+       "p95Ms": 85,
+       "maxMs": 470,
+       "minMs": 1,
+       "meanMs": 28.1
+      },
+      "droppedOver20ms": 23,
+      "droppedOver33ms": 11,
+      "droppedOver50ms": 6
+     },
+     "keyWindow": "Lumina overlay",
+     "keyWindowBursts": [
+      {
+       "frames": 3,
+       "durationMs": 92,
+       "fps": 21.7,
+       "intervals": {
+        "medianMs": 46.0,
+        "p95Ms": 61,
+        "maxMs": 61,
+        "minMs": 31,
+        "meanMs": 46.0
+       },
+       "droppedOver20ms": 2,
+       "droppedOver33ms": 1,
+       "droppedOver50ms": 1
+      }
+     ],
+     "keyWindowMainBurst": {
+      "frames": 3,
+      "durationMs": 92,
+      "fps": 21.7,
+      "intervals": {
+       "medianMs": 46.0,
+       "p95Ms": 61,
+       "maxMs": 61,
+       "minMs": 31,
+       "meanMs": 46.0
+      },
+      "droppedOver20ms": 2,
+      "droppedOver33ms": 1,
+      "droppedOver50ms": 1
+     },
+     "windows": {
+      "\"Terminal\"": {
+       "frames": 135,
+       "durationMs": 2565,
+       "fps": 52.2,
+       "intervals": {
+        "medianMs": 0.0,
+        "p95Ms": 24,
+        "maxMs": 1415,
+        "minMs": 0,
+        "meanMs": 19.1
+       },
+       "droppedOver20ms": 16,
+       "droppedOver33ms": 3,
+       "droppedOver50ms": 3
+      },
+      "Lumina topbar": {
+       "frames": 86,
+       "durationMs": 2288,
+       "fps": 37.2,
+       "intervals": {
+        "medianMs": 1,
+        "p95Ms": 43,
+        "maxMs": 836,
+        "minMs": 0,
+        "meanMs": 26.9
+       },
+       "droppedOver20ms": 12,
+       "droppedOver33ms": 6,
+       "droppedOver50ms": 4
+      },
+      "Lumina dock": {
+       "frames": 38,
+       "durationMs": 2135,
+       "fps": 17.3,
+       "intervals": {
+        "medianMs": 1,
+        "p95Ms": 45,
+        "maxMs": 1731,
+        "minMs": 0,
+        "meanMs": 57.7
+       },
+       "droppedOver20ms": 8,
+       "droppedOver33ms": 3,
+       "droppedOver50ms": 2
+      },
+      "Lumina desktop": {
+       "frames": 34,
+       "durationMs": 1848,
+       "fps": 17.9,
+       "intervals": {
+        "medianMs": 1,
+        "p95Ms": 248,
+        "maxMs": 751,
+        "minMs": 0,
+        "meanMs": 56.0
+       },
+       "droppedOver20ms": 13,
+       "droppedOver33ms": 9,
+       "droppedOver50ms": 4
+      },
+      "Lumina overlay": {
+       "frames": 8,
+       "durationMs": 1895,
+       "fps": 3.7,
+       "intervals": {
+        "medianMs": 61,
+        "p95Ms": 1085,
+        "maxMs": 1085,
+        "minMs": 0,
+        "meanMs": 270.7
+       },
+       "droppedOver20ms": 5,
+       "droppedOver33ms": 4,
+       "droppedOver50ms": 4
+      }
+     }
+    },
+    "launchpad_open_close": {
+     "elapsedMs": 3064.8,
+     "eventCount": 257,
+     "shellCombined": {
+      "frames": 61,
+      "durationMs": 2761,
+      "fps": 21.7,
+      "intervals": {
+       "medianMs": 10.0,
+       "p95Ms": 156,
+       "maxMs": 836,
+       "minMs": 1,
+       "meanMs": 46.0
+      },
+      "droppedOver20ms": 13,
+      "droppedOver33ms": 10,
+      "droppedOver50ms": 8
+     },
+     "keyWindow": "Lumina overlay",
+     "keyWindowBursts": [
+      {
+       "frames": 5,
+       "durationMs": 185,
+       "fps": 21.6,
+       "intervals": {
+        "medianMs": 30.0,
+        "p95Ms": 125,
+        "maxMs": 125,
+        "minMs": 0,
+        "meanMs": 46.2
+       },
+       "droppedOver20ms": 3,
+       "droppedOver33ms": 2,
+       "droppedOver50ms": 1
+      }
+     ],
+     "keyWindowMainBurst": {
+      "frames": 5,
+      "durationMs": 185,
+      "fps": 21.6,
+      "intervals": {
+       "medianMs": 30.0,
+       "p95Ms": 125,
+       "maxMs": 125,
+       "minMs": 0,
+       "meanMs": 46.2
+      },
+      "droppedOver20ms": 3,
+      "droppedOver33ms": 2,
+      "droppedOver50ms": 1
+     },
+     "windows": {
+      "\"Terminal\"": {
+       "frames": 143,
+       "durationMs": 2926,
+       "fps": 48.5,
+       "intervals": {
+        "medianMs": 0.0,
+        "p95Ms": 22,
+        "maxMs": 1776,
+        "minMs": 0,
+        "meanMs": 20.6
+       },
+       "droppedOver20ms": 11,
+       "droppedOver33ms": 3,
+       "droppedOver50ms": 2
+      },
+      "Lumina dock": {
+       "frames": 50,
+       "durationMs": 2600,
+       "fps": 18.8,
+       "intervals": {
+        "medianMs": 1,
+        "p95Ms": 171,
+        "maxMs": 1360,
+        "minMs": 0,
+        "meanMs": 53.1
+       },
+       "droppedOver20ms": 9,
+       "droppedOver33ms": 5,
+       "droppedOver50ms": 3
+      },
+      "Lumina topbar": {
+       "frames": 50,
+       "durationMs": 2408,
+       "fps": 20.3,
+       "intervals": {
+        "medianMs": 0,
+        "p95Ms": 27,
+        "maxMs": 2016,
+        "minMs": 0,
+        "meanMs": 49.1
+       },
+       "droppedOver20ms": 6,
+       "droppedOver33ms": 1,
+       "droppedOver50ms": 1
+      },
+      "Lumina overlay": {
+       "frames": 12,
+       "durationMs": 2227,
+       "fps": 4.9,
+       "intervals": {
+        "medianMs": 34,
+        "p95Ms": 836,
+        "maxMs": 836,
+        "minMs": 0,
+        "meanMs": 202.5
+       },
+       "droppedOver20ms": 7,
+       "droppedOver33ms": 6,
+       "droppedOver50ms": 5
+      },
+      "Lumina desktop": {
+       "frames": 2,
+       "durationMs": 0,
+       "fps": null,
+       "intervals": {
+        "medianMs": 0,
+        "p95Ms": 0,
+        "maxMs": 0,
+        "minMs": 0,
+        "meanMs": 0.0
+       },
+       "droppedOver20ms": 0,
+       "droppedOver33ms": 0,
+       "droppedOver50ms": 0
+      }
+     }
+    },
+    "dock_hover_sweep": {
+     "elapsedMs": 3701.7,
+     "eventCount": 123,
+     "shellCombined": {
+      "frames": 71,
+      "durationMs": 3450,
+      "fps": 20.3,
+      "intervals": {
+       "medianMs": 17.0,
+       "p95Ms": 141,
+       "maxMs": 297,
+       "minMs": 1,
+       "meanMs": 49.3
+      },
+      "droppedOver20ms": 24,
+      "droppedOver33ms": 24,
+      "droppedOver50ms": 24
+     },
+     "keyWindow": "Lumina dock",
+     "keyWindowBursts": [
+      {
+       "frames": 28,
+       "durationMs": 1286,
+       "fps": 21.0,
+       "intervals": {
+        "medianMs": 1,
+        "p95Ms": 134,
+        "maxMs": 141,
+        "minMs": 0,
+        "meanMs": 47.6
+       },
+       "droppedOver20ms": 13,
+       "droppedOver33ms": 13,
+       "droppedOver50ms": 13
+      },
+      {
+       "frames": 18,
+       "durationMs": 955,
+       "fps": 17.8,
+       "intervals": {
+        "medianMs": 1,
+        "p95Ms": 135,
+        "maxMs": 146,
+        "minMs": 0,
+        "meanMs": 56.2
+       },
+       "droppedOver20ms": 8,
+       "droppedOver33ms": 8,
+       "droppedOver50ms": 8
+      }
+     ],
+     "keyWindowMainBurst": {
+      "frames": 28,
+      "durationMs": 1286,
+      "fps": 21.0,
+      "intervals": {
+       "medianMs": 1,
+       "p95Ms": 134,
+       "maxMs": 141,
+       "minMs": 0,
+       "meanMs": 47.6
+      },
+      "droppedOver20ms": 13,
+      "droppedOver33ms": 13,
+      "droppedOver50ms": 13
+     },
+     "windows": {
+      "Lumina topbar": {
+       "frames": 77,
+       "durationMs": 3450,
+       "fps": 22.0,
+       "intervals": {
+        "medianMs": 7.0,
+        "p95Ms": 18,
+        "maxMs": 2833,
+        "minMs": 0,
+        "meanMs": 45.4
+       },
+       "droppedOver20ms": 1,
+       "droppedOver33ms": 1,
+       "droppedOver50ms": 1
+      },
+      "Lumina dock": {
+       "frames": 46,
+       "durationMs": 2469,
+       "fps": 18.2,
+       "intervals": {
+        "medianMs": 1,
+        "p95Ms": 141,
+        "maxMs": 228,
+        "minMs": 0,
+        "meanMs": 54.9
+       },
+       "droppedOver20ms": 22,
+       "droppedOver33ms": 22,
+       "droppedOver50ms": 22
+      }
+     }
+    },
+    "files_window_open_close": {
+     "elapsedMs": 4250.7,
+     "eventCount": 265,
+     "shellCombined": {
+      "frames": 59,
+      "durationMs": 3295,
+      "fps": 17.6,
+      "intervals": {
+       "medianMs": 15.0,
+       "p95Ms": 231,
+       "maxMs": 568,
+       "minMs": 1,
+       "meanMs": 56.8
+      },
+      "droppedOver20ms": 15,
+      "droppedOver33ms": 12,
+      "droppedOver50ms": 10
+     },
+     "keyWindow": "File Explorer",
+     "keyWindowBursts": [
+      {
+       "frames": 8,
+       "durationMs": 270,
+       "fps": 25.9,
+       "intervals": {
+        "medianMs": 2,
+        "p95Ms": 129,
+        "maxMs": 129,
+        "minMs": 0,
+        "meanMs": 38.6
+       },
+       "droppedOver20ms": 2,
+       "droppedOver33ms": 2,
+       "droppedOver50ms": 2
+      }
+     ],
+     "keyWindowMainBurst": {
+      "frames": 8,
+      "durationMs": 270,
+      "fps": 25.9,
+      "intervals": {
+       "medianMs": 2,
+       "p95Ms": 129,
+       "maxMs": 129,
+       "minMs": 0,
+       "meanMs": 38.6
+      },
+      "droppedOver20ms": 2,
+      "droppedOver33ms": 2,
+      "droppedOver50ms": 2
+     },
+     "windows": {
+      "\"Terminal\"": {
+       "frames": 157,
+       "durationMs": 2847,
+       "fps": 54.8,
+       "intervals": {
+        "medianMs": 1.0,
+        "p95Ms": 20,
+        "maxMs": 1657,
+        "minMs": 0,
+        "meanMs": 18.2
+       },
+       "droppedOver20ms": 8,
+       "droppedOver33ms": 2,
+       "droppedOver50ms": 1
+      },
+      "Lumina topbar": {
+       "frames": 54,
+       "durationMs": 2370,
+       "fps": 22.4,
+       "intervals": {
+        "medianMs": 0,
+        "p95Ms": 20,
+        "maxMs": 1950,
+        "minMs": 0,
+        "meanMs": 44.7
+       },
+       "droppedOver20ms": 3,
+       "droppedOver33ms": 1,
+       "droppedOver50ms": 1
+      },
+      "Lumina dock": {
+       "frames": 36,
+       "durationMs": 2293,
+       "fps": 15.3,
+       "intervals": {
+        "medianMs": 1,
+        "p95Ms": 36,
+        "maxMs": 1876,
+        "minMs": 0,
+        "meanMs": 65.5
+       },
+       "droppedOver20ms": 8,
+       "droppedOver33ms": 3,
+       "droppedOver50ms": 2
+      },
+      "File Explorer": {
+       "frames": 15,
+       "durationMs": 2159,
+       "fps": 6.5,
+       "intervals": {
+        "medianMs": 14.5,
+        "p95Ms": 551,
+        "maxMs": 558,
+        "minMs": 0,
+        "meanMs": 154.2
+       },
+       "droppedOver20ms": 6,
+       "droppedOver33ms": 6,
+       "droppedOver50ms": 6
+      },
+      "Lumina desktop": {
+       "frames": 2,
+       "durationMs": 0,
+       "fps": null,
+       "intervals": {
+        "medianMs": 0,
+        "p95Ms": 0,
+        "maxMs": 0,
+        "minMs": 0,
+        "meanMs": 0.0
+       },
+       "droppedOver20ms": 0,
+       "droppedOver33ms": 0,
+       "droppedOver50ms": 0
+      },
+      "?": {
+       "frames": 1,
+       "durationMs": 0,
+       "fps": null,
+       "intervals": null,
+       "droppedOver20ms": null,
+       "droppedOver33ms": null
+      }
+     }
+    }
+   }
+  },
+  "low-power": {
+   "source": "frame-lowpower.json",
+   "generated": "2026-12-25T13:12:22-0500",
+   "screen": "1024x768",
+   "method": "XDamage (XDamageReportNonEmpty) on every mapped top-level window; frame timestamps are X server times in ms; a frame over 20 ms is counted as dropped (60 fps budget, same rule as the Performance overlay)",
+   "scenarios": {
+    "start_open_close": {
+     "elapsedMs": 3068.3,
+     "eventCount": 190,
+     "shellCombined": {
+      "frames": 34,
+      "durationMs": 2308,
+      "fps": 14.3,
+      "intervals": {
+       "medianMs": 21,
+       "p95Ms": 181,
+       "maxMs": 630,
+       "minMs": 1,
+       "meanMs": 69.9
+      },
+      "droppedOver20ms": 17,
+      "droppedOver33ms": 12,
+      "droppedOver50ms": 11
+     },
+     "keyWindow": "Lumina overlay",
+     "keyWindowBursts": [
+      {
+       "frames": 3,
+       "durationMs": 98,
+       "fps": 20.4,
+       "intervals": {
+        "medianMs": 49.0,
+        "p95Ms": 77,
+        "maxMs": 77,
+        "minMs": 21,
+        "meanMs": 49.0
+       },
+       "droppedOver20ms": 2,
+       "droppedOver33ms": 1,
+       "droppedOver50ms": 1
+      },
+      {
+       "frames": 6,
+       "durationMs": 173,
+       "fps": 28.9,
+       "intervals": {
+        "medianMs": 1,
+        "p95Ms": 105,
+        "maxMs": 105,
+        "minMs": 0,
+        "meanMs": 34.6
+       },
+       "droppedOver20ms": 2,
+       "droppedOver33ms": 2,
+       "droppedOver50ms": 2
+      },
+      {
+       "frames": 7,
+       "durationMs": 83,
+       "fps": 72.3,
+       "intervals": {
+        "medianMs": 7.0,
+        "p95Ms": 36,
+        "maxMs": 36,
+        "minMs": 0,
+        "meanMs": 13.8
+       },
+       "droppedOver20ms": 2,
+       "droppedOver33ms": 1,
+       "droppedOver50ms": 0
+      }
+     ],
+     "keyWindowMainBurst": {
+      "frames": 6,
+      "durationMs": 173,
+      "fps": 28.9,
+      "intervals": {
+       "medianMs": 1,
+       "p95Ms": 105,
+       "maxMs": 105,
+       "minMs": 0,
+       "meanMs": 34.6
+      },
+      "droppedOver20ms": 2,
+      "droppedOver33ms": 2,
+      "droppedOver50ms": 2
+     },
+     "windows": {
+      "\"Terminal\"": {
+       "frames": 136,
+       "durationMs": 2582,
+       "fps": 52.3,
+       "intervals": {
+        "medianMs": 1,
+        "p95Ms": 23,
+        "maxMs": 1413,
+        "minMs": 0,
+        "meanMs": 19.1
+       },
+       "droppedOver20ms": 10,
+       "droppedOver33ms": 5,
+       "droppedOver50ms": 2
+      },
+      "Lumina dock": {
+       "frames": 26,
+       "durationMs": 2208,
+       "fps": 11.3,
+       "intervals": {
+        "medianMs": 6,
+        "p95Ms": 333,
+        "maxMs": 1353,
+        "minMs": 0,
+        "meanMs": 88.3
+       },
+       "droppedOver20ms": 9,
+       "droppedOver33ms": 5,
+       "droppedOver50ms": 5
+      },
+      "Lumina overlay": {
+       "frames": 20,
+       "durationMs": 1914,
+       "fps": 9.9,
+       "intervals": {
+        "medianMs": 21,
+        "p95Ms": 518,
+        "maxMs": 630,
+        "minMs": 0,
+        "meanMs": 100.7
+       },
+       "droppedOver20ms": 10,
+       "droppedOver33ms": 8,
+       "droppedOver50ms": 7
+      },
+      "Lumina topbar": {
+       "frames": 8,
+       "durationMs": 1715,
+       "fps": 4.1,
+       "intervals": {
+        "medianMs": 0,
+        "p95Ms": 1685,
+        "maxMs": 1685,
+        "minMs": 0,
+        "meanMs": 245.0
+       },
+       "droppedOver20ms": 1,
+       "droppedOver33ms": 1,
+       "droppedOver50ms": 1
+      }
+     }
+    },
+    "control_centre_open_close": {
+     "elapsedMs": 3118.0,
+     "eventCount": 175,
+     "shellCombined": {
+      "frames": 28,
+      "durationMs": 2384,
+      "fps": 11.3,
+      "intervals": {
+       "medianMs": 26,
+       "p95Ms": 176,
+       "maxMs": 1073,
+       "minMs": 1,
+       "meanMs": 88.3
+      },
+      "droppedOver20ms": 15,
+      "droppedOver33ms": 13,
+      "droppedOver50ms": 11
+     },
+     "keyWindow": "Lumina overlay",
+     "keyWindowBursts": [
+      {
+       "frames": 3,
+       "durationMs": 62,
+       "fps": 32.3,
+       "intervals": {
+        "medianMs": 31.0,
+        "p95Ms": 45,
+        "maxMs": 45,
+        "minMs": 17,
+        "meanMs": 31.0
+       },
+       "droppedOver20ms": 1,
+       "droppedOver33ms": 1,
+       "droppedOver50ms": 0
+      },
+      {
+       "frames": 8,
+       "durationMs": 395,
+       "fps": 17.7,
+       "intervals": {
+        "medianMs": 0,
+        "p95Ms": 143,
+        "maxMs": 143,
+        "minMs": 0,
+        "meanMs": 56.4
+       },
+       "droppedOver20ms": 3,
+       "droppedOver33ms": 3,
+       "droppedOver50ms": 3
+      },
+      {
+       "frames": 5,
+       "durationMs": 65,
+       "fps": 61.5,
+       "intervals": {
+        "medianMs": 15.5,
+        "p95Ms": 34,
+        "maxMs": 34,
+        "minMs": 0,
+        "meanMs": 16.2
+       },
+       "droppedOver20ms": 1,
+       "droppedOver33ms": 1,
+       "droppedOver50ms": 0
+      }
+     ],
+     "keyWindowMainBurst": {
+      "frames": 8,
+      "durationMs": 395,
+      "fps": 17.7,
+      "intervals": {
+       "medianMs": 0,
+       "p95Ms": 143,
+       "maxMs": 143,
+       "minMs": 0,
+       "meanMs": 56.4
+      },
+      "droppedOver20ms": 3,
+      "droppedOver33ms": 3,
+      "droppedOver50ms": 3
+     },
+     "windows": {
+      "\"Terminal\"": {
+       "frames": 127,
+       "durationMs": 2501,
+       "fps": 50.4,
+       "intervals": {
+        "medianMs": 0.5,
+        "p95Ms": 38,
+        "maxMs": 1323,
+        "minMs": 0,
+        "meanMs": 19.8
+       },
+       "droppedOver20ms": 13,
+       "droppedOver33ms": 8,
+       "droppedOver50ms": 5
+      },
+      "Lumina topbar": {
+       "frames": 22,
+       "durationMs": 1918,
+       "fps": 10.9,
+       "intervals": {
+        "medianMs": 0,
+        "p95Ms": 176,
+        "maxMs": 1483,
+        "minMs": 0,
+        "meanMs": 91.3
+       },
+       "droppedOver20ms": 7,
+       "droppedOver33ms": 6,
+       "droppedOver50ms": 4
+      },
+      "Lumina overlay": {
+       "frames": 16,
+       "durationMs": 1865,
+       "fps": 8.0,
+       "intervals": {
+        "medianMs": 20,
+        "p95Ms": 235,
+        "maxMs": 1108,
+        "minMs": 0,
+        "meanMs": 124.3
+       },
+       "droppedOver20ms": 7,
+       "droppedOver33ms": 7,
+       "droppedOver50ms": 5
+      },
+      "Lumina dock": {
+       "frames": 6,
+       "durationMs": 1886,
+       "fps": 2.7,
+       "intervals": {
+        "medianMs": 0,
+        "p95Ms": 1751,
+        "maxMs": 1751,
+        "minMs": 0,
+        "meanMs": 377.2
+       },
+       "droppedOver20ms": 2,
+       "droppedOver33ms": 2,
+       "droppedOver50ms": 2
+      },
+      "Lumina desktop": {
+       "frames": 4,
+       "durationMs": 1469,
+       "fps": 2.0,
+       "intervals": {
+        "medianMs": 1,
+        "p95Ms": 1468,
+        "maxMs": 1468,
+        "minMs": 0,
+        "meanMs": 489.7
+       },
+       "droppedOver20ms": 1,
+       "droppedOver33ms": 1,
+       "droppedOver50ms": 1
+      }
+     }
+    },
+    "notifications_open_close": {
+     "elapsedMs": 3075.4,
+     "eventCount": 194,
+     "shellCombined": {
+      "frames": 30,
+      "durationMs": 2223,
+      "fps": 13.0,
+      "intervals": {
+       "medianMs": 16,
+       "p95Ms": 169,
+       "maxMs": 1283,
+       "minMs": 1,
+       "meanMs": 76.7
+      },
+      "droppedOver20ms": 13,
+      "droppedOver33ms": 10,
+      "droppedOver50ms": 8
+     },
+     "keyWindow": "Lumina overlay",
+     "keyWindowBursts": [
+      {
+       "frames": 3,
+       "durationMs": 76,
+       "fps": 26.3,
+       "intervals": {
+        "medianMs": 38.0,
+        "p95Ms": 59,
+        "maxMs": 59,
+        "minMs": 17,
+        "meanMs": 38.0
+       },
+       "droppedOver20ms": 1,
+       "droppedOver33ms": 1,
+       "droppedOver50ms": 1
+      },
+      {
+       "frames": 9,
+       "durationMs": 71,
+       "fps": 112.7,
+       "intervals": {
+        "medianMs": 7.0,
+        "p95Ms": 25,
+        "maxMs": 25,
+        "minMs": 0,
+        "meanMs": 8.9
+       },
+       "droppedOver20ms": 1,
+       "droppedOver33ms": 0,
+       "droppedOver50ms": 0
+      }
+     ],
+     "keyWindowMainBurst": {
+      "frames": 3,
+      "durationMs": 76,
+      "fps": 26.3,
+      "intervals": {
+       "medianMs": 38.0,
+       "p95Ms": 59,
+       "maxMs": 59,
+       "minMs": 17,
+       "meanMs": 38.0
+      },
+      "droppedOver20ms": 1,
+      "droppedOver33ms": 1,
+      "droppedOver50ms": 1
+     },
+     "windows": {
+      "\"Terminal\"": {
+       "frames": 142,
+       "durationMs": 2525,
+       "fps": 55.8,
+       "intervals": {
+        "medianMs": 0,
+        "p95Ms": 24,
+        "maxMs": 1375,
+        "minMs": 0,
+        "meanMs": 17.9
+       },
+       "droppedOver20ms": 13,
+       "droppedOver33ms": 3,
+       "droppedOver50ms": 2
+      },
+      "Lumina topbar": {
+       "frames": 22,
+       "durationMs": 1965,
+       "fps": 10.7,
+       "intervals": {
+        "medianMs": 1,
+        "p95Ms": 90,
+        "maxMs": 1542,
+        "minMs": 0,
+        "meanMs": 93.6
+       },
+       "droppedOver20ms": 9,
+       "droppedOver33ms": 5,
+       "droppedOver50ms": 4
+      },
+      "Lumina overlay": {
+       "frames": 16,
+       "durationMs": 1863,
+       "fps": 8.1,
+       "intervals": {
+        "medianMs": 16,
+        "p95Ms": 225,
+        "maxMs": 1298,
+        "minMs": 0,
+        "meanMs": 124.2
+       },
+       "droppedOver20ms": 5,
+       "droppedOver33ms": 4,
+       "droppedOver50ms": 4
+      },
+      "Lumina dock": {
+       "frames": 10,
+       "durationMs": 1911,
+       "fps": 4.7,
+       "intervals": {
+        "medianMs": 0,
+        "p95Ms": 1805,
+        "maxMs": 1805,
+        "minMs": 0,
+        "meanMs": 212.3
+       },
+       "droppedOver20ms": 3,
+       "droppedOver33ms": 2,
+       "droppedOver50ms": 2
+      },
+      "Lumina desktop": {
+       "frames": 4,
+       "durationMs": 1454,
+       "fps": 2.1,
+       "intervals": {
+        "medianMs": 1,
+        "p95Ms": 1453,
+        "maxMs": 1453,
+        "minMs": 0,
+        "meanMs": 484.7
+       },
+       "droppedOver20ms": 1,
+       "droppedOver33ms": 1,
+       "droppedOver50ms": 1
+      }
+     }
+    },
+    "launchpad_open_close": {
+     "elapsedMs": 3063.9,
+     "eventCount": 193,
+     "shellCombined": {
+      "frames": 24,
+      "durationMs": 2372,
+      "fps": 9.7,
+      "intervals": {
+       "medianMs": 59,
+       "p95Ms": 333,
+       "maxMs": 410,
+       "minMs": 1,
+       "meanMs": 103.1
+      },
+      "droppedOver20ms": 17,
+      "droppedOver33ms": 13,
+      "droppedOver50ms": 12
+     },
+     "keyWindow": "Lumina overlay",
+     "keyWindowBursts": [
+      {
+       "frames": 5,
+       "durationMs": 151,
+       "fps": 26.5,
+       "intervals": {
+        "medianMs": 29.5,
+        "p95Ms": 92,
+        "maxMs": 92,
+        "minMs": 0,
+        "meanMs": 37.8
+       },
+       "droppedOver20ms": 3,
+       "droppedOver33ms": 1,
+       "droppedOver50ms": 1
+      },
+      {
+       "frames": 4,
+       "durationMs": 145,
+       "fps": 20.7,
+       "intervals": {
+        "medianMs": 0,
+        "p95Ms": 145,
+        "maxMs": 145,
+        "minMs": 0,
+        "meanMs": 48.3
+       },
+       "droppedOver20ms": 1,
+       "droppedOver33ms": 1,
+       "droppedOver50ms": 1
+      }
+     ],
+     "keyWindowMainBurst": {
+      "frames": 5,
+      "durationMs": 151,
+      "fps": 26.5,
+      "intervals": {
+       "medianMs": 29.5,
+       "p95Ms": 92,
+       "maxMs": 92,
+       "minMs": 0,
+       "meanMs": 37.8
+      },
+      "droppedOver20ms": 3,
+      "droppedOver33ms": 1,
+      "droppedOver50ms": 1
+     },
+     "windows": {
+      "\"Terminal\"": {
+       "frames": 150,
+       "durationMs": 2676,
+       "fps": 55.7,
+       "intervals": {
+        "medianMs": 0,
+        "p95Ms": 20,
+        "maxMs": 1502,
+        "minMs": 0,
+        "meanMs": 18.0
+       },
+       "droppedOver20ms": 7,
+       "droppedOver33ms": 3,
+       "droppedOver50ms": 3
+      },
+      "Lumina dock": {
+       "frames": 20,
+       "durationMs": 2316,
+       "fps": 8.2,
+       "intervals": {
+        "medianMs": 1,
+        "p95Ms": 193,
+        "maxMs": 1644,
+        "minMs": 0,
+        "meanMs": 121.9
+       },
+       "droppedOver20ms": 8,
+       "droppedOver33ms": 7,
+       "droppedOver50ms": 7
+      },
+      "Lumina overlay": {
+       "frames": 15,
+       "durationMs": 1972,
+       "fps": 7.1,
+       "intervals": {
+        "medianMs": 29.5,
+        "p95Ms": 453,
+        "maxMs": 743,
+        "minMs": 0,
+        "meanMs": 140.9
+       },
+       "droppedOver20ms": 8,
+       "droppedOver33ms": 6,
+       "droppedOver50ms": 6
+      },
+      "Lumina topbar": {
+       "frames": 6,
+       "durationMs": 2008,
+       "fps": 2.5,
+       "intervals": {
+        "medianMs": 0,
+        "p95Ms": 1996,
+        "maxMs": 1996,
+        "minMs": 0,
+        "meanMs": 401.6
+       },
+       "droppedOver20ms": 1,
+       "droppedOver33ms": 1,
+       "droppedOver50ms": 1
+      },
+      "Lumina desktop": {
+       "frames": 2,
+       "durationMs": 0,
+       "fps": null,
+       "intervals": {
+        "medianMs": 0,
+        "p95Ms": 0,
+        "maxMs": 0,
+        "minMs": 0,
+        "meanMs": 0.0
+       },
+       "droppedOver20ms": 0,
+       "droppedOver33ms": 0,
+       "droppedOver50ms": 0
+      }
+     }
+    },
+    "dock_hover_sweep": {
+     "elapsedMs": 4043.1,
+     "eventCount": 189,
+     "shellCombined": {
+      "frames": 104,
+      "durationMs": 3584,
+      "fps": 28.7,
+      "intervals": {
+       "medianMs": 17,
+       "p95Ms": 134,
+       "maxMs": 463,
+       "minMs": 1,
+       "meanMs": 34.8
+      },
+      "droppedOver20ms": 32,
+      "droppedOver33ms": 17,
+      "droppedOver50ms": 12
+     },
+     "keyWindow": "Lumina dock",
+     "keyWindowBursts": [
+      {
+       "frames": 106,
+       "durationMs": 1169,
+       "fps": 89.8,
+       "intervals": {
+        "medianMs": 1,
+        "p95Ms": 27,
+        "maxMs": 134,
+        "minMs": 0,
+        "meanMs": 11.1
+       },
+       "droppedOver20ms": 13,
+       "droppedOver33ms": 4,
+       "droppedOver50ms": 3
+      },
+      {
+       "frames": 18,
+       "durationMs": 369,
+       "fps": 46.1,
+       "intervals": {
+        "medianMs": 1,
+        "p95Ms": 79,
+        "maxMs": 107,
+        "minMs": 0,
+        "meanMs": 21.7
+       },
+       "droppedOver20ms": 7,
+       "droppedOver33ms": 5,
+       "droppedOver50ms": 2
+      },
+      {
+       "frames": 38,
+       "durationMs": 646,
+       "fps": 57.3,
+       "intervals": {
+        "medianMs": 1,
+        "p95Ms": 75,
+        "maxMs": 145,
+        "minMs": 0,
+        "meanMs": 17.5
+       },
+       "droppedOver20ms": 8,
+       "droppedOver33ms": 4,
+       "droppedOver50ms": 3
+      }
+     ],
+     "keyWindowMainBurst": {
+      "frames": 106,
+      "durationMs": 1169,
+      "fps": 89.8,
+      "intervals": {
+       "medianMs": 1,
+       "p95Ms": 27,
+       "maxMs": 134,
+       "minMs": 0,
+       "meanMs": 11.1
+      },
+      "droppedOver20ms": 13,
+      "droppedOver33ms": 4,
+      "droppedOver50ms": 3
+     },
+     "windows": {
+      "Lumina dock": {
+       "frames": 162,
+       "durationMs": 2585,
+       "fps": 62.3,
+       "intervals": {
+        "medianMs": 1,
+        "p95Ms": 61,
+        "maxMs": 214,
+        "minMs": 0,
+        "meanMs": 16.1
+       },
+       "droppedOver20ms": 30,
+       "droppedOver33ms": 15,
+       "droppedOver50ms": 10
+      },
+      "Lumina topbar": {
+       "frames": 27,
+       "durationMs": 3584,
+       "fps": 7.3,
+       "intervals": {
+        "medianMs": 7.5,
+        "p95Ms": 19,
+        "maxMs": 3387,
+        "minMs": 0,
+        "meanMs": 137.8
+       },
+       "droppedOver20ms": 1,
+       "droppedOver33ms": 1,
+       "droppedOver50ms": 1
+      }
+     }
+    },
+    "files_window_open_close": {
+     "elapsedMs": 4149.7,
+     "eventCount": 162,
+     "shellCombined": {
+      "frames": 18,
+      "durationMs": 2173,
+      "fps": 7.8,
+      "intervals": {
+       "medianMs": 105,
+       "p95Ms": 354,
+       "maxMs": 514,
+       "minMs": 1,
+       "meanMs": 127.8
+      },
+      "droppedOver20ms": 13,
+      "droppedOver33ms": 12,
+      "droppedOver50ms": 10
+     },
+     "keyWindow": "File Explorer",
+     "keyWindowBursts": [
+      {
+       "frames": 7,
+       "durationMs": 192,
+       "fps": 31.2,
+       "intervals": {
+        "medianMs": 8.5,
+        "p95Ms": 136,
+        "maxMs": 136,
+        "minMs": 0,
+        "meanMs": 32.0
+       },
+       "droppedOver20ms": 2,
+       "droppedOver33ms": 2,
+       "droppedOver50ms": 1
+      }
+     ],
+     "keyWindowMainBurst": {
+      "frames": 7,
+      "durationMs": 192,
+      "fps": 31.2,
+      "intervals": {
+       "medianMs": 8.5,
+       "p95Ms": 136,
+       "maxMs": 136,
+       "minMs": 0,
+       "meanMs": 32.0
+      },
+      "droppedOver20ms": 2,
+      "droppedOver33ms": 2,
+      "droppedOver50ms": 1
+     },
+     "windows": {
+      "\"Terminal\"": {
+       "frames": 132,
+       "durationMs": 2151,
+       "fps": 60.9,
+       "intervals": {
+        "medianMs": 1,
+        "p95Ms": 24,
+        "maxMs": 954,
+        "minMs": 0,
+        "meanMs": 16.4
+       },
+       "droppedOver20ms": 11,
+       "droppedOver33ms": 3,
+       "droppedOver50ms": 3
+      },
+      "File Explorer": {
+       "frames": 11,
+       "durationMs": 1431,
+       "fps": 7.0,
+       "intervals": {
+        "medianMs": 28.0,
+        "p95Ms": 683,
+        "maxMs": 683,
+        "minMs": 0,
+        "meanMs": 143.1
+       },
+       "droppedOver20ms": 5,
+       "droppedOver33ms": 5,
+       "droppedOver50ms": 3
+      },
+      "Lumina topbar": {
+       "frames": 8,
+       "durationMs": 1520,
+       "fps": 4.6,
+       "intervals": {
+        "medianMs": 1,
+        "p95Ms": 1469,
+        "maxMs": 1469,
+        "minMs": 0,
+        "meanMs": 217.1
+       },
+       "droppedOver20ms": 2,
+       "droppedOver33ms": 1,
+       "droppedOver50ms": 1
+      },
+      "Lumina dock": {
+       "frames": 8,
+       "durationMs": 1706,
+       "fps": 4.1,
+       "intervals": {
+        "medianMs": 0,
+        "p95Ms": 1472,
+        "maxMs": 1472,
+        "minMs": 0,
+        "meanMs": 243.7
+       },
+       "droppedOver20ms": 3,
+       "droppedOver33ms": 3,
+       "droppedOver50ms": 3
+      },
+      "Lumina desktop": {
+       "frames": 2,
+       "durationMs": 0,
+       "fps": null,
+       "intervals": {
+        "medianMs": 0,
+        "p95Ms": 0,
+        "maxMs": 0,
+        "minMs": 0,
+        "meanMs": 0.0
+       },
+       "droppedOver20ms": 0,
+       "droppedOver33ms": 0,
+       "droppedOver50ms": 0
+      },
+      "?": {
+       "frames": 1,
+       "durationMs": 0,
+       "fps": null,
+       "intervals": null,
+       "droppedOver20ms": null,
+       "droppedOver33ms": null
+      }
+     }
+    }
+   }
+  }
+ }
+}

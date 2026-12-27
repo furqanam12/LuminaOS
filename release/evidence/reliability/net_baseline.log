@@ -1,0 +1,2 @@
+phase=baseline ifaces={'enp0s3': {'operstate': 'up', 'carrier': '1'}} curlGateway=200 curlInternet=200 dns=0 apiHealth=True shell=[7787]
+written /tmp/lumi56/out/net_baseline.json

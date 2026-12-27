@@ -1,0 +1,138 @@
+{
+ "format": "lumina-net-probe",
+ "version": 1,
+ "phase": "baseline",
+ "generated": "2026-12-25T14:55:08-0500",
+ "interfaces": {
+  "enp0s3": {
+   "operstate": "up",
+   "carrier": "1"
+  }
+ },
+ "ipAddr": {
+  "rc": 0,
+  "out": "lo               UNKNOWN        127.0.0.1/8 ::1/128 \nenp0s3           UP             10.0.2.15/24 fd17:625c:f037:2:a59b:343:dafc:25f2/64 fe80::ae34:cce0:ff96:7667/64"
+ },
+ "ipRoute": {
+  "rc": 0,
+  "out": "default via 10.0.2.2 dev enp0s3 proto dhcp src 10.0.2.15 metric 100 \n10.0.2.0/24 dev enp0s3 proto kernel scope link src 10.0.2.15 metric 100"
+ },
+ "curlGateway": {
+  "rc": 0,
+  "out": "200"
+ },
+ "curlInternet": {
+  "rc": 0,
+  "out": "200"
+ },
+ "dnsLookup": {
+  "rc": 0,
+  "out": "2a04:4e42:54::644 debian.map.fastlydns.net deb.debian.org"
+ },
+ "routeGet": {
+  "rc": 0,
+  "out": "1.1.1.1 via 10.0.2.2 dev enp0s3 src 10.0.2.15 uid 1000 \n    cache"
+ },
+ "shellPids": [
+  7787
+ ],
+ "windows": [
+  "Lumina desktop",
+  "\"Terminal\"",
+  "Lumina topbar",
+  "Lumina dock",
+  "",
+  "",
+  "",
+  "",
+  "light-locker",
+  "xfwm4",
+  "lumina-shell"
+ ],
+ "api": {
+  "/api/health": {
+   "ok": true,
+   "latencyMs": 57.2,
+   "data": {
+    "ok": true,
+    "service": "lumina-api",
+    "version": "1.0"
+   }
+  },
+  "/api/net": {
+   "ok": true,
+   "latencyMs": 3.5,
+   "data": {
+    "available": true,
+    "devices": [
+     {
+      "device": "enp0s3",
+      "type": "ethernet",
+      "state": "connected",
+      "connection": "Wired connection 1"
+     }
+    ],
+    "wifi": [],
+    "enabled": true,
+    "primary": {
+     "device": "enp0s3",
+     "type": "ethernet",
+     "state": "connected",
+     "connection": "Wired connection 1"
+    },
+    "ip": "10.0.2.15"
+   }
+  },
+  "/api/stats": {
+   "ok": true,
+   "latencyMs": 7.5,
+   "data": {
+    "cpu": 13.3,
+    "percpu": [
+     15.2,
+     11.2
+    ],
+    "cpuReady": true,
+    "cpuAvailable": true,
+    "ioReady": true,
+    "mem": {
+     "used": 611098624,
+     "total": 2069516288,
+     "percent": 29.5
+    },
+    "swap": {
+     "used": 1032790016,
+     "total": 2069884928
+    },
+    "diskRead": 25696.261373908765,
+    "diskWrite": 36329.19711483653,
+    "netRecv": 34347.20335551076,
+    "netSent": 4391.450918392611,
+    "disk": {
+     "used": 11043037184,
+     "total": 20956397568
+    },
+    "procs": 142,
+    "uptime": 10473.351912021637,
+    "freq": 2904.002,
+    "battery": {
+     "percent": 73.0,
+     "plugged": false
+    }
+   }
+  }
+ },
+ "logs": {
+  "lumina-shell.log": {
+   "bytes": 629,
+   "tail": [
+    "[boot] + 8207ms splash assets built 1024x768",
+    "[boot] +15183ms desktop booted",
+    "[boot] +19204ms chrome windows created",
+    "[boot] +27851ms desktop boot-lifted",
+    "",
+    "(xfce4-terminal:8993): xfce4-terminal-WARNING **: 12:03:31.825: Failed to connect to session manager: Failed to connect to the session manager: SESSION_MANAGER environment variable not defined"
+   ]
+  }
+ }
+}

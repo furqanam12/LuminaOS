@@ -1,0 +1,84 @@
+{
+ "format": "lumina-sleep-probe",
+ "version": 1,
+ "phase": "before",
+ "generated": "2026-12-25T15:24:24-0500",
+ "bootId": "be866f25-afe5-485e-81d1-94f712518277",
+ "uptimeSeconds": 12227.2,
+ "shellPids": [
+  7787
+ ],
+ "windows": [
+  "Lumina desktop",
+  "\"Terminal\"",
+  "Lumina topbar",
+  "Lumina dock",
+  "",
+  "",
+  "",
+  "",
+  "light-locker",
+  "xfwm4",
+  "lumina-shell"
+ ],
+ "powerState": "freeze mem disk",
+ "swap": "Mem:            1973         630        1099          25         413        1342\nSwap:           1973         980         993",
+ "locker": "7687 light-locker\n1381 /usr/sbin/lightdm\n1833 lightdm --session-child 13 20\n7688 xss-lock --transfer-sleep-lock -- lumina-ctl lock",
+ "session": "2 1000 furqan seat0 1833 user    - no -\n3 1000 furqan -     7530 manager - no -",
+ "api": {
+  "/api/health": {
+   "ok": true,
+   "latencyMs": 29.7,
+   "data": {
+    "ok": true,
+    "service": "lumina-api",
+    "version": "1.0"
+   }
+  },
+  "/api/stats": {
+   "ok": true,
+   "latencyMs": 3.5,
+   "data": {
+    "cpu": 15.8,
+    "percpu": [
+     5.6,
+     25.0
+    ],
+    "cpuReady": true,
+    "cpuAvailable": true,
+    "ioReady": true,
+    "mem": {
+     "used": 663314432,
+     "total": 2069516288,
+     "percent": 32.1
+    },
+    "swap": {
+     "used": 1028583424,
+     "total": 2069884928
+    },
+    "diskRead": 109255.5343274872,
+    "diskWrite": 0.0,
+    "netRecv": 76158.8983283198,
+    "netSent": 7331.46093910733,
+    "disk": {
+     "used": 11043135488,
+     "total": 20956397568
+    },
+    "procs": 142,
+    "uptime": 12228.31038236618,
+    "freq": 2904.002,
+    "battery": {
+     "percent": 62.0,
+     "plugged": false
+    }
+   }
+  },
+  "/api/settings": {
+   "ok": true,
+   "latencyMs": 3.2,
+   "data": {
+    "performancePreset": "balanced"
+   }
+  }
+ }
+}

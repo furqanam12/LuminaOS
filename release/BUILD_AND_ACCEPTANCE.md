@@ -4,7 +4,7 @@ This guide describes the cleanest way to build and validate LuminaOS 1.1.
 
 ## Recommended Windows/WSL2 route
 
-If you are preparing the build from Windows, use the dedicated workflow in `release/wsl2/README.md`. It imports a build copy of WSL Ubuntu onto the `E:` drive, stages the source inside the WSL ext4 filesystem, builds the ISO, and copies artifacts to `E:\LuminaOS-Artifacts`.
+If you are preparing the build from Windows, use the dedicated workflow in `release/wsl2/README.md`. It imports a build copy of WSL Ubuntu onto the `E:` drive, stages the source inside the WSL ext4 filesystem, builds the ISO, and copies artifacts to `E:\LuminaOS\Artifacts`.
 
 Quick sequence:
 
@@ -29,12 +29,12 @@ The Windows host used to prepare this release kit had only about **7 GiB free** 
 
 The final 1.1 ISO is built and validated:
 
-- `E:\LuminaOS-Artifacts\LuminaOS-1.1-amd64.iso` — 2,653,388,800 bytes, SHA-256 `795b7ae8a3d0d2522d0d298500c66be047e2dddc68dc1acc414f4c3bf8160993`, manifest gitRevision `226bf531f3c5fbeed9d32e916b1178b696ef0e1c`, 2069 packages, built 2026-12-25T21:33:18+0500.
+- `E:\LuminaOS\Artifacts\LuminaOS-1.1-amd64.iso` — 2,653,388,800 bytes, SHA-256 `795b7ae8a3d0d2522d0d298500c66be047e2dddc68dc1acc414f4c3bf8160993`, manifest gitRevision `226bf531f3c5fbeed9d32e916b1178b696ef0e1c`, 2069 packages, built 2026-12-25T21:33:18+0500.
 - `LuminaOS-1.1-amd64.iso.sha256` and `LuminaOS-1.1-amd64.iso.manifest.json` sit alongside the ISO; `sha256sum -c` passes.
-- Older builds are archived in `E:\LuminaOS-Artifacts\archive\` (the 2025-11-20 release and the earlier 1.1 builds `1fe92a0`, `42ed9f86`, `ea06af85`).
+- Older builds are archived in `E:\LuminaOS\Artifacts\archive\` (the 2025-11-20 release and the earlier 1.1 builds `1fe92a0`, `42ed9f86`, `ea06af85`).
 - Validated on this ISO: BIOS and UEFI live desktop (`tools/validate-guest.py` 38/38, Calculator opens, 65 apps); offline Calamares installation (37/37 jobs in 14 min 29 s at 2048 MB guest RAM); post-install boot from disk to the greeter at 1024x768 and the desktop; installation media removal; `tools/verify-installed-system.py` reports `ok: true`; UX checks F-02, F-08, F-09, F-10, F-11 and E-02, F-05 pass on the installed system.
 - Fixes in this ISO compared with the earlier `42ed9f86` build: `GRUB_GFXMODE` includes 1024x768 with `GRUB_GFXPAYLOAD_LINUX=keep` (installed boot), `lumina-live-cleanup` removes `/home/*/Desktop/Install LuminaOS.desktop`, and the polkit `allow_gui` annotation for `lumina-pkg` makes Store install/remove and Update Centre work on installed systems.
-- Release gate: 71 checks — 57 evidenced, 14 pending, 0 failed (`NOT READY FOR STABLE`). Pending: A-08 (physical installation), C-01, C-02, C-03, C-05, C-06, C-07, C-08, C-10, C-11 (battery), D-07, D-08, D-09, D-12.
+- Release gate: 71 checks — 69 evidenced, 2 pending, 0 failed (`NOT READY FOR STABLE`). Pending: A-08 (physical installation) and C-11 (battery), which require real hardware. The 12 runtime performance/reliability/endurance checks (C-01, C-02, C-03, C-05, C-06, C-07, C-08, C-10, D-07, D-08, D-09, D-12) are evidenced from runs on the installed system from this ISO (`release/evidence/perf/`, `release/evidence/reliability/`).
 
 ## Clean build
 
@@ -141,9 +141,9 @@ The release gate resolves runtime checks from validated evidence in
 `release/evidence/gate-evidence.json` (keyed by the exact requirement string,
 with the ISO SHA-256 and a real artifact) and from validated evidence records in
 `release/evidence/records/` (format: `release/EVIDENCE_SCHEMA.md` and
-`release/evidence/README.md`). The gate currently reads 16 valid gate-evidence
-entries and 1 valid evidence record: 71 checks — 57 evidenced, 14 pending,
-0 failed (`NOT READY FOR STABLE`). After each validation step, record what was
+`release/evidence/README.md`). The gate currently reads 28 valid gate-evidence
+entries and 1 valid evidence record: 71 checks — 69 evidenced, 2 pending,
+0 failed (`NOT READY FOR STABLE`; pending: A-08, C-11). After each validation step, record what was
 actually exercised:
 
 ```bash

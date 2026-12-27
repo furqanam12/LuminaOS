@@ -1,0 +1,12 @@
+    PID    PPID %CPU   RSS COMMAND
+   1479    1372 87.1 381308 /usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/WebKitWebProcess 4 22
+   1228    1218 26.4 131944 /usr/lib/xorg/Xorg :0 -seat seat0 -auth /var/run/lightdm/root/:0 -nolisten tcp vt7 -novtswitch
+   1372    1279  6.1 236580 /usr/bin/python3 /usr/bin/lumina-app welcome
+   1480    1375  3.1 359624 /usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/WebKitWebProcess 4 21
+   1330    1279  2.4 94044 xfwm4 --compositor=on --replace
+   1375    1279  1.7 269268 /usr/bin/python3 /usr/bin/lumina-shell
+   1485    1375  0.9 281768 /usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/WebKitWebProcess 6 21
+   1491    1375  0.8 323212 /usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/WebKitWebProcess 8 21
+      1       0  0.3 13712 /sbin/init components splash
+   1494    1375  0.2 232952 /usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/WebKitWebProcess 12 21
+     18       2  0.2     0 [rcu_preempt]

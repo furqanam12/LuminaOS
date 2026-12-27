@@ -1,6 +1,6 @@
 # LuminaOS — Technical Deliverables and Traceability
 
-**Updated:** 24 December 2026
+**Updated:** 26 December 2026
 **Basis:** `Docs/Project-Reports/LuminaOS-Complete-Master-Engineering-and-Product-Development-Plan.pdf`
 (117 pages, 19 parts, 57 sections) and
 `Docs/Project-Reports/LuminaOS-Complete-Technical-Assessment-and-Future-Roadmap.pdf`
@@ -12,8 +12,8 @@
 > `VM validation` / `Physical hardware validation` / `Release approval`.
 > A source-verified feature is **not** a runtime-verified feature. The 71-check
 > stable release gate (`tools/release-gate.py`) still reports **NOT READY FOR
-> STABLE** because ISO build/boot, installation and physical hardware evidence
-> are pending.
+> STABLE** because physical hardware evidence (A-08 physical installation,
+> C-11 battery behavior) is pending.
 
 ## Verification evidence (25 December 2026)
 
@@ -22,9 +22,10 @@
 | Windows host (`bash tools/run-tests.sh`) | **653 checks passed across 23 suites** (Python syntax, shell syntax, 68 security, 27 security policy, 48 features, 52 platform, 7 systemd units, 10 swap setup, 17 stage 2, 12 stage 3, 10 stage 4, 12 stage 5, 39 stage 6, 24 QA pyramid, 23 AI, 9 installer, 8 release, 23 motion, 138 Python perf, 30 JS perf, 10 built-in app pages, 21 hardware, 15 a11y, 31 stability, 19 i18n, import smoke) |
 | Debian 13 guest (`Linux luminaos-pc 6.12.117+deb13-amd64`, Python 3.13.5, Node v22.14.0) | **Full `tools/run-tests.sh` passed (389 checks, 16 suites, at the time of the guest run; re-run on the new ISO pending)**; `systemd-analyze verify` clean on all 3 units; all shell scripts pass `bash -n`/`sh -n`; 6 versioned `.deb` packages built with dpkg-deb 1.22.22; unsigned repository prototype built via `dpkg-deb -f` fallback |
 | Real `/proc` LuminaBench (quick, 1.1 Balanced) | Idle CPU median **3.8%**, p95 **7.6%**, idle disk write **0.0 B/s**; RAM 39.2% of 4 GiB; FileBench 200 files create 24.5 ms, list 0.13 ms; other 10 families honestly `Pending` |
-| Endurance smoke (3 s, real `/proc`) | 4 samples, verdict `inconclusive` (2 h/8 h/24 h/72 h milestones pending) |
+| Endurance smoke (3 s, real `/proc`) | 4 samples, verdict `inconclusive` (8 h/24 h/72 h milestones pending; the 2 h endurance run is recorded under `release/evidence/reliability/`) |
 | Installed-system check on the **older** installed VM | Detected 4 real live-only leftovers (`etc/sudoers.d/lumina`, `etc/live`, `usr/lib/live/config/2000-lumina`, autologin in `50-lumina.conf` + `60-lumina-autologin.conf`) — confirms the older installed image needs the new ISO build |
-| Release gate (`tools/release-gate.py`) | 71 checks: **57 evidenced, 14 pending, 0 failed** (43 `runtimePending`) — `NOT READY FOR STABLE`; runtime checks resolved only from validated evidence records in `release/evidence/records/` (`release/EVIDENCE_SCHEMA.md`) |
+| Installed-system performance and reliability (ISO `795b7ae8`, installed VM 2048 MB / 2 vCPU) | 12 gate checks evidenced — C-01, C-02, C-03, C-05, C-06, C-07, C-08, C-10, D-07, D-08, D-09, D-12; artifacts in `release/evidence/perf/` and `release/evidence/reliability/` |
+| Release gate (`tools/release-gate.py`) | 71 checks: **69 evidenced, 2 pending, 0 failed** (31 `runtimePending`) — `NOT READY FOR STABLE`; pending are A-08 (physical installation) and C-11 (battery behavior); runtime checks resolved from validated evidence in `release/evidence/gate-evidence.json` (28 valid entries) and `release/evidence/records/` (1 valid record) (`release/EVIDENCE_SCHEMA.md`) |
 
 Evidence files: `release/evidence/linux-integration*.log`, `package-build.log`,
 `package-sha256.txt`, `repo-build.log`, `installed-check.json`, `luminabench.json`,
@@ -57,7 +58,7 @@ Evidence files: `release/evidence/linux-integration*.log`, `package-build.log`,
 |---|---|---|---|
 | 1–2 | Maturity model, nine domains | `FINAL_SYSTEM_REPORT.md`, `KNOWN-ISSUES.md`, `docs/OWNERSHIP.md` | Implemented |
 | 3–5 | Lumina Platform layers, package architecture | `src/lib/lumina/*.py`, `packaging/build-packages.sh`, `docs/PACKAGING.md` | Implemented, packages built on Linux |
-| 6 | Live vs installed separation | `live_policy.py`, `lumina-live-cleanup`, `2000-lumina`, `users.conf`, `lumina-autologin`, `verify-installed-system.py` | Implemented; runtime check on old VM exposed leftovers, new ISO pending |
+| 6 | Live vs installed separation | `live_policy.py`, `lumina-live-cleanup`, `2000-lumina`, `users.conf`, `lumina-autologin`, `verify-installed-system.py` | Implemented; verified on the final ISO (A-11 evidenced) |
 | 7 | Per-session service ownership | `api.py` (`serve`, `ensure_token(rotate=True)`, `_browser_same_origin`), `lumina-ctl`, `api-port` | Implemented; two-session runtime test pending |
 | 8 | Unified application lifecycle | `lifecycle.py` (`effective_activity`), `/api/policy` | Implemented + tested |
 | 9 | CPU sampler correctness | `api.py` (`cpu_load`, `stats`), `taskmgr.html`, `perf.html`, `test-performance.py` | Implemented + tested |
@@ -85,7 +86,7 @@ Evidence files: `release/evidence/linux-integration*.log`, `package-build.log`,
 | 49–50 | Roadmap & 2.0 specification | `ROADMAP.md` (1.0→3.0), `README.md`, `docs/USER-GUIDE.md` | Implemented |
 | 51 | 90-day / 6-stage plan | `ROADMAP.md`, `docs/TECHNICAL-DELIVERABLES.md`, `KNOWN-ISSUES.md` | Mapped |
 | 52 | Avoid list (14 projects) | No custom kernel/browser/compositor/package manager/AI-first desktop; AI optional | Honoured |
-| 53 | 71-check stable release gate | `tools/release-gate.py`, `tools/evidence.py`, `release/EVIDENCE_SCHEMA.md`, `release/evidence/release-gate.md` | 57 evidenced / 14 pending / 0 failed (43 runtimePending) |
+| 53 | 71-check stable release gate | `tools/release-gate.py`, `tools/evidence.py`, `release/EVIDENCE_SCHEMA.md`, `release/evidence/release-gate.md` | 69 evidenced / 2 pending / 0 failed (31 runtimePending) |
 | 54–57 | Value, effort allocation, Ten Principles, next steps | `README.md`, `FINAL_SYSTEM_REPORT.md`, this document | Implemented |
 
 ## Technical Assessment section traceability (1–25)
@@ -112,20 +113,22 @@ Evidence files: `release/evidence/linux-integration*.log`, `package-build.log`,
 
 ## What still prevents a stable release
 
-1. Rebuild the ISO from this source tree on Debian/Ubuntu (`sudo bash build.sh`)
-   and verify BIOS + UEFI boot, live session, installation and reboot; record
-   each run with `tools/evidence.py record` (see `release/EVIDENCE_SCHEMA.md`).
-2. Run `tools/validate-guest.py` and `tools/verify-installed-system.py --root /`
-   on the **newly** installed image (the older installed VM still has live
-   leftovers — see `release/evidence/installed-check.json`).
-3. Complete runtime security validation (polkit auth prompts, light-locker
+1. Physical hardware validation — A-08 (physical installation) and C-11
+   (battery behavior) require real hardware; no physical hardware or battery
+   testing has been performed. Populate the 18-field certification database.
+2. Complete runtime security validation (polkit auth prompts, light-locker
    crash/VT-switch, two concurrent sessions, `/api/ai/*` token gate).
-4. Physical laptop hardware validation and populate the 18-field certification
-   database.
-5. Run LuminaBench full profiles and a 2 h/8 h/24 h/72 h endurance run on a
-   declared reference machine; compare 1.0 vs 1.1 with variability-aware
-   statistics.
-6. Sign a release artifact with GPG and publish verification instructions.
+3. Re-run `tools/run-tests.sh` on the installed 1.1 system (the last full
+   Debian 13 guest run was 389 checks before the final fix rounds).
+4. Run the remaining LuminaBench families (BootBench, LoginBench, LaunchBench,
+   FrameBench, SearchBench, StoreBench, RecoveryBench, BatteryBench,
+   SuspendBench, StabilityBench) and the 8 h/24 h/72 h endurance milestones on
+   a declared reference machine; the 2 h endurance run and the balanced /
+   low-power IdleBench, MemoryBench and FileBench profiles were measured on
+   the installed VM from the final ISO (`release/evidence/perf/`,
+   `release/evidence/reliability/`).
+5. Sign a release artifact with GPG and publish verification instructions.
+6. Complete `release/RELEASE_CHECKLIST.md` and `release/SIGNOFF_TEMPLATE.md`.
 
 > A beautiful desktop attracts users. A dependable operating system keeps them.
 > The next release is judged by what it proves, not by what it adds.

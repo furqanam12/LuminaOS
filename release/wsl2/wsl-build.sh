@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs inside the LuminaBuild WSL distro.
-# Usage: wsl-build.sh /mnt/c/.../LuminaOS-performance /mnt/e/LuminaOS-Artifacts
+# Usage: wsl-build.sh /mnt/c/.../LuminaOS-performance /mnt/e/LuminaOS/Artifacts
 set -euo pipefail
 
 SRC="${1:?Windows source path in /mnt/... form required}"

@@ -9,6 +9,10 @@ installer, and a one-click VirtualBox experience.
 This repository is the **single canonical tree**. Releases are git tags; the
 CI pipeline builds the ISO from a tag. No more patch zips.
 
+The 1.1 release briefing — a 15-slide interactive deck, a 40-slide master deck,
+reports and the evidence pack — lives in
+[LuminaOS-Presentation](https://github.com/furqanam12/LuminaOS-Presentation).
+
 ## Layout
 
 ```
@@ -189,14 +193,31 @@ VM validation:                BIOS + UEFI live desktop (validate-guest.py 38/38,
                               at 1024x768 and desktop; media removal; verify-installed-system.py
                               ok; UX checks F-02, F-08, F-09, F-10, F-11 and E-02, F-05 pass
 Physical hardware validation: Pending (A-08 physical installation, C-11 battery)
-Release approval:             Pending (71-check gate: 57 evidenced, 14 pending, 0 failed; 43 runtimePending)
+Release approval:             Pending (71-check gate: 69 evidenced, 2 pending, 0 failed; 31 runtimePending)
 ```
 
-Final ISO: `E:\LuminaOS-Artifacts\LuminaOS-1.1-amd64.iso` — 2,653,388,800 bytes,
+Final ISO: `E:\LuminaOS\Artifacts\LuminaOS-1.1-amd64.iso` — 2,653,388,800 bytes,
 SHA-256 `795b7ae8a3d0d2522d0d298500c66be047e2dddc68dc1acc414f4c3bf8160993`,
 manifest gitRevision `226bf531f3c5fbeed9d32e916b1178b696ef0e1c`, 2069 packages,
 built 2026-12-25T21:33:18+0500. `.sha256` and `.manifest.json` sit alongside it;
-older builds are archived in `E:\LuminaOS-Artifacts\archive\`.
+older builds are archived in `E:\LuminaOS\Artifacts\archive\`.
+
+The only pending gate checks are A-08 (physical installation) and C-11
+(battery behavior), which require real hardware; the 12 runtime
+performance/reliability/endurance checks are evidenced from runs on the
+installed system from the final ISO (`release/evidence/perf/`,
+`release/evidence/reliability/`). Branch `1.1.1` carries the post-ISO fixes
+for the next build, which are **not** in the 1.1 ISO: `e52045d` (surface
+swallowed backend error-handling failures), `ca6169d` (release test
+assertions for the final ISO docs), `713300d` (localize UI strings, fix
+accessibility gaps, surface UI errors), `3109216` (Task Manager Processes
+page blank fix), `1ab5885` (Kali Terminal first-run sudo journal noise;
+misplaced greeter `lightdm_greeter_set_resettable()` call that logged a
+CRITICAL on every greeter start), `de889e3` (separate desktop widget cards:
+tighter card shadow, wider gap), `9da96df` (redesigned This PC and Trash
+desktop icons), and `1327c82` (match widget glass to the taskbar: translucent
+blurred glass); `master` is the release state (`226bf53` plus evidence, docs
+and tests only).
 
 See `KNOWN-ISSUES.md` for honest disclosure of every open gate.
 
