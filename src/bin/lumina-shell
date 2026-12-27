@@ -9,6 +9,11 @@ import os, sys, json, time, math, random, operator, threading, subprocess, shuti
 
 _BOOT_T0 = time.monotonic()
 
+RUN_MAIN_TIMEOUT = 5.0
+SAFE_MODE_CMD_TIMEOUT = 5
+API_SUPERVISOR_POLL = 2.0
+API_RESTART_BACKOFF = (0.5, 1.0, 2.0, 5.0, 10.0, 30.0)
+
 
 def bootlog(msg):
     """One line per boot milestone (relative ms) in ~/.cache/lumina-shell.log."""
@@ -89,7 +94,7 @@ PORT = int(os.environ.get("LUMINA_PORT", "7700"))
 BASE = "http://127.0.0.1:%d/ui/" % PORT
 
 
-def run_main(fn, *a, timeout=5):
+def run_main(fn, *a, timeout=RUN_MAIN_TIMEOUT):
     """Run fn on the GTK main thread and return its result."""
     if threading.current_thread() is threading.main_thread():
         return fn(*a)
@@ -105,8 +110,101 @@ def run_main(fn, *a, timeout=5):
         ev.set()
         return False
     GLib.idle_add(_w)
-    ev.wait(timeout)
+    if not ev.wait(timeout):
+        print("[shell] run_main timed out after %.1fs" % timeout, flush=True)
     return box.get("r")
+
+
+def api_server_thread_alive(srv):
+    """True while the thread running srv.serve_forever is still alive."""
+    t = getattr(srv, "thread", None) or getattr(srv, "_thread", None)
+    if t is not None:
+        return bool(t.is_alive())
+    target = getattr(srv, "serve_forever", None)
+    if target is None:
+        return False
+    for th in threading.enumerate():
+        if th.is_alive() and getattr(th, "_target", None) == target:
+            return True
+    return False
+
+
+class ApiSupervisor:
+    """Keep the in-process API server thread alive.
+
+    api.serve() runs serve_forever on a daemon thread; if that thread ever
+    dies every /api route goes with it and the shell never notices.  This
+    supervisor polls the thread, logs the death and restarts it with bounded
+    backoff: first in place on the same server/port, then (if the server
+    socket is unusable) through a fresh api.serve().
+    """
+
+    def __init__(self, shell, srv, serve_fn=None, poll=API_SUPERVISOR_POLL,
+                 backoff=API_RESTART_BACKOFF, log=None):
+        self.shell = shell
+        self.srv = srv
+        self.serve_fn = serve_fn
+        self.poll = float(poll)
+        self.backoff = tuple(backoff) or (1.0,)
+        self.log = log or (lambda msg: print(msg, flush=True))
+        self.restarts = 0
+        self._stop = threading.Event()
+        self._thread = None
+
+    def start(self):
+        self._thread = threading.Thread(target=self._run, name="lumina-api-supervisor", daemon=True)
+        self._thread.start()
+        return self
+
+    def stop(self):
+        self._stop.set()
+
+    def _delay(self):
+        return self.backoff[min(max(self.restarts, 1) - 1, len(self.backoff) - 1)]
+
+    def _restart(self):
+        srv = self.srv
+        try:
+            t = threading.Thread(target=srv.serve_forever, name="lumina-api", daemon=True)
+            t.start()
+            time.sleep(0.05)
+            if t.is_alive():
+                self.log("[api] API server thread restarted on port %s" % srv.server_address[1])
+                return srv
+            self.log("[api] in-place API server restart failed: serve_forever exited immediately")
+        except Exception as e:
+            self.log("[api] in-place API server restart failed: %s" % e)
+        if self.serve_fn is None:
+            return srv
+        try:
+            new_srv = self.serve_fn(self.shell, srv.server_address[1])
+            self.log("[api] API server re-created on port %s" % new_srv.server_address[1])
+            return new_srv
+        except Exception as e:
+            self.log("[api] API server restart failed: %s" % e)
+            return srv
+
+    def check_once(self):
+        """One supervision step. Returns True when a restart was attempted."""
+        if api_server_thread_alive(self.srv):
+            if self.restarts:
+                self.log("[api] API server healthy again after %d restart(s)" % self.restarts)
+                self.restarts = 0
+            return False
+        self.restarts += 1
+        delay = self._delay()
+        self.log("[api] API server thread died (restart #%d); restarting in %.1fs" % (self.restarts, delay))
+        if self._stop.wait(delay):
+            return False
+        self.srv = self._restart()
+        return True
+
+    def _run(self):
+        while not self._stop.wait(self.poll):
+            try:
+                self.check_once()
+            except Exception as e:
+                self.log("[api] API supervisor error: %s" % e)
 
 
 def _gpu_policy():
@@ -898,9 +996,9 @@ class Shell:
             _pump_events(500, until=lambda: getattr(self.splash, "_painted", False))
         global PORT, BASE
         _load_api()
-        _srv = api.serve(self, int(os.environ.get("LUMINA_PORT", str(PORT))))
+        self._api_srv = api.serve(self, int(os.environ.get("LUMINA_PORT", str(PORT))))
         bootlog("api up")
-        PORT = _srv.server_address[1]
+        PORT = self._api_srv.server_address[1]
         BASE = "http://127.0.0.1:%d/ui/" % PORT
         self.wnck = Wnck.Screen.get_default()
         self.wnck.force_update()
@@ -1002,6 +1100,15 @@ class Shell:
             GLib.timeout_add(1500, self._request_real_lock)
         if self.splash is not None:
             _pump_events(30)
+        self._api_supervisor = ApiSupervisor(self, self._api_srv, serve_fn=self._respawn_api).start()
+
+    def _respawn_api(self, shell, port):
+        """Re-create the API server after an unrecoverable server-thread death."""
+        global PORT, BASE
+        srv = api.serve(shell, port)
+        PORT = srv.server_address[1]
+        BASE = "http://127.0.0.1:%d/ui/" % PORT
+        return srv
 
     def _make_chrome(self):
         """Create the top bar, dock and overlay views.
@@ -1198,7 +1305,8 @@ class Shell:
         """Ask the trusted session locker (never the shell overlay) to lock.
 
         Runs in a worker thread: subprocess.run can wait up to 8 s and the GTK
-        main thread must stay responsive (run_main callers time out at 5 s).
+        main thread must stay responsive (run_main callers time out at
+        RUN_MAIN_TIMEOUT).
         """
         def _do():
             for cmd in (["light-locker-command", "--lock"], ["dm-tool", "lock"]):
@@ -1996,7 +2104,7 @@ def main():
             if shutil.which("xfconf-query"):
                 subprocess.run(["xfconf-query", "-c", "xfwm4", "-p", "/general/use_compositing",
                                 "-n", "-t", "bool", "-s", "false"],
-                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=SAFE_MODE_CMD_TIMEOUT)
         except Exception:
             pass
     Gtk.init(sys.argv)
