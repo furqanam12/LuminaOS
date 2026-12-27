@@ -264,6 +264,93 @@ class EvidenceTests(unittest.TestCase):
                                            return_value=["src/lib/lumina/api.py"]):
             self.assertEqual(self.evidence.freshness(ROOT, "abcdef1", self.head), "stale")
 
+    def test_ghost_revision_warns_and_maps_to_current_history(self):
+        cmap = self.evidence.load_commit_map(ROOT)
+        self.assertEqual(cmap.get("226bf531f3c5fbeed9d32e916b1178b696ef0e1c"),
+                         "591c4827998649dda626beec258122cd086b6b31")
+        record = json.loads((ROOT / "release/evidence/records/iso-build-2026-12-25.json")
+                            .read_text(encoding="utf-8"))
+        self.assertEqual(record["source"]["gitRevision"],
+                         "226bf531f3c5fbeed9d32e916b1178b696ef0e1c")
+        self.assertEqual(record["source"]["gitRevisionCurrent"],
+                         "591c4827998649dda626beec258122cd086b6b31")
+        self.assertEqual(self.evidence.validate_record(record, self.valid), [])
+        effective, mapped_from, warnings = self.evidence.resolve_revision(
+            ROOT, record["source"], cmap)
+        self.assertEqual(effective, "591c4827998649dda626beec258122cd086b6b31")
+        self.assertEqual(mapped_from, "226bf531f3c5fbeed9d32e916b1178b696ef0e1c")
+        self.assertTrue(any("COMMIT-MAP.md" in w and "226bf53" in w for w in warnings))
+        ghost = {"gitRevision": "deadbeef" * 5}
+        effective, mapped_from, warnings = self.evidence.resolve_revision(ROOT, ghost, cmap)
+        self.assertEqual(effective, "deadbeef" * 5)
+        self.assertIsNone(mapped_from)
+        self.assertTrue(any("not present in the current history" in w and "COMMIT-MAP.md" in w
+                            for w in warnings))
+        if not self.head:
+            self.skipTest("git checkout required")
+        self.write_record("ghost.json", self.base_record(
+            id="ghost-record",
+            source={"gitRevision": "deadbeef" * 5, "gitRevisionCurrent": self.head}))
+        ev = self.evidence.read_evidence(ROOT, evidence_dir=self.dir, valid_checks=self.valid,
+                                         check_freshness=True)
+        self.assertEqual(len(ev["records"]), 1)
+        self.assertEqual(ev["records"][0]["freshness"], "current")
+        self.assertEqual(ev["records"][0]["gitRevision"], "deadbeef" * 5)
+        self.assertEqual(ev["records"][0]["gitRevisionCurrent"], self.head)
+        self.assertTrue(any("COMMIT-MAP.md" in w for w in ev["records"][0]["warnings"]))
+        self.assertEqual(len(ev["warnings"]), 1)
+        self.assertEqual(ev["problems"], [])
+
+    def test_git_revision_current_field_validates(self):
+        ok = self.base_record(source={
+            "gitRevision": "226bf531f3c5fbeed9d32e916b1178b696ef0e1c",
+            "gitRevisionCurrent": "591c4827998649dda626beec258122cd086b6b31"})
+        self.assertEqual(self.evidence.validate_record(ok, self.valid), [])
+        bad = self.base_record(source={
+            "gitRevision": "226bf531f3c5fbeed9d32e916b1178b696ef0e1c",
+            "gitRevisionCurrent": "not-a-rev"})
+        self.assertTrue(self.evidence.validate_record(bad, self.valid))
+
+    def test_validate_cli_warns_on_unreachable_revision(self):
+        if not self.head:
+            self.skipTest("git checkout required")
+        path = Path(self.tmp.name) / "ghost-cli.json"
+        path.write_text(json.dumps(self.base_record(
+            id="ghost-cli",
+            source={"gitRevision": "deadbeef" * 5, "gitRevisionCurrent": self.head})),
+            encoding="utf-8")
+        result = subprocess.run([sys.executable, str(ROOT / "tools/evidence.py"), "validate",
+                                 str(path)], capture_output=True, text=True)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("WARN", result.stdout)
+        self.assertIn("COMMIT-MAP.md", result.stdout)
+
+    def test_gate_verdict_cannot_be_used_as_evidence(self):
+        iso, sha = self.make_iso()
+        gate_out = Path(self.tmp.name) / "release-gate.json"
+        gate_out.write_text(json.dumps({"format": "lumina-release-gate", "version": 1,
+                                        "verdict": "READY FOR STABLE"}), encoding="utf-8")
+        ge = self.write_gate_evidence({
+            "Clean build succeeds": self.gate_entry(gate_out, sha),
+        })
+        items, ev = self.gate.evaluate_with_evidence(
+            evidence_dir=Path(self.tmp.name) / "records", check_freshness=False,
+            gate_evidence=ge, iso_paths=[str(iso)])
+        by_id = {i["id"]: i for i in items}
+        self.assertEqual(by_id["A-01"]["status"], "pending")
+        self.assertEqual(ev["gateEvidence"]["valid"], 0)
+        self.assertIn("release gate's own verdict", ev["gateEvidence"]["problems"][0]["reason"])
+        self.write_record("gate-art.json", self.base_record(
+            id="gate-art", artifact={"path": str(gate_out)}))
+        ev2 = self.evidence.read_evidence(ROOT, evidence_dir=self.dir, valid_checks=self.valid,
+                                          check_freshness=False)
+        self.assertEqual(ev2["records"], [])
+        self.assertIn("release gate's own verdict", ev2["problems"][0]["reason"])
+
+    def test_ux_evidence_commit_map_matches_commit_map(self):
+        ux = load_tool("ux-evidence")
+        self.assertEqual(ux.COMMIT_MAP, self.evidence.load_commit_map(ROOT))
+
     def test_artifact_verification(self):
         art = Path(self.tmp.name) / "artifact.bin"
         art.write_bytes(b"lumina-artifact")

@@ -40,7 +40,10 @@ NON_BUILD_FILES = {
 
 TOP_FIELDS = {"format", "version", "id", "generated", "source", "artifact",
               "results", "attachments", "notes"}
-SOURCE_FIELDS = {"gitRevision", "treeDirty", "host", "platform", "kernel", "buildHost"}
+SOURCE_FIELDS = {"gitRevision", "gitRevisionCurrent", "treeDirty", "host", "platform",
+                 "kernel", "buildHost"}
+COMMIT_MAP_RELPATH = "release/evidence/COMMIT-MAP.md"
+HEX40_RE = re.compile(r"\b[0-9a-f]{40}\b")
 ARTIFACT_FIELDS = {"path", "sha256", "bytes"}
 RESULT_FIELDS = {"check", "status", "detail", "measurements", "attachments"}
 
@@ -86,6 +89,10 @@ def validate_record(data, valid_checks=None):
         rev = src.get("gitRevision")
         if not isinstance(rev, str) or not REV_RE.match(rev):
             errors.append("source.gitRevision must be a 7-40 character lowercase hex revision")
+        if "gitRevisionCurrent" in src:
+            cur = src.get("gitRevisionCurrent")
+            if not isinstance(cur, str) or not REV_RE.match(cur):
+                errors.append("source.gitRevisionCurrent must be a 7-40 character lowercase hex revision")
         if "treeDirty" in src and not isinstance(src["treeDirty"], bool):
             errors.append("source.treeDirty must be a boolean")
         for key in ("host", "platform", "kernel", "buildHost"):
@@ -219,6 +226,173 @@ def git_changed_paths(root, rev, head):
     return None
 
 
+def git_commit_exists(root, rev):
+    try:
+        r = subprocess.run(["git", "-C", str(root), "cat-file", "-e", rev + "^{commit}"],
+                           capture_output=True, text=True, timeout=10)
+        return r.returncode == 0
+    except Exception:
+        return False
+
+
+def git_rev_reachable(root, rev):
+    """True when rev is reachable from a branch/tag ref or from HEAD."""
+    try:
+        r = subprocess.run(["git", "-C", str(root), "for-each-ref", "--contains", rev,
+                            "--format=%(refname)"],
+                           capture_output=True, text=True, timeout=10)
+        if r.returncode == 0 and r.stdout.strip():
+            return True
+    except Exception:
+        pass
+    head = git_head(root)
+    return bool(head and git_is_ancestor(root, rev, head))
+
+
+def git_tree_id(root, rev):
+    try:
+        r = subprocess.run(["git", "-C", str(root), "rev-parse", rev + "^{tree}"],
+                           capture_output=True, text=True, timeout=10)
+        if r.returncode == 0:
+            return r.stdout.strip()
+    except Exception:
+        pass
+    return None
+
+
+def commit_map_path(root, evidence_dir=None):
+    if evidence_dir is not None:
+        candidate = Path(evidence_dir) / "COMMIT-MAP.md"
+        if candidate.is_file():
+            return candidate
+    return Path(root) / COMMIT_MAP_RELPATH
+
+
+def load_commit_map(root, evidence_dir=None):
+    """Parse release/evidence/COMMIT-MAP.md into {build-time revision: current-history revision}.
+
+    Table rows are expected to carry the build-time revision and the
+    current-history revision (full 40-hex hashes) as their first two hashes.
+    """
+    mapping = {}
+    try:
+        text = commit_map_path(root, evidence_dir).read_text(encoding="utf-8")
+    except OSError:
+        return mapping
+    for line in text.splitlines():
+        line = line.strip()
+        if not line.startswith("|"):
+            continue
+        hashes = HEX40_RE.findall(line)
+        if len(hashes) >= 2:
+            mapping[hashes[0]] = hashes[1]
+    return mapping
+
+
+def map_revision(cmap, rev):
+    if not rev or not cmap:
+        return None
+    if rev in cmap:
+        return cmap[rev]
+    for old, new in cmap.items():
+        if old.startswith(rev) or rev.startswith(old):
+            return new
+    return None
+
+
+def resolve_revision(root, source, cmap=None):
+    """Resolve a record's source block to a revision usable for freshness checks.
+
+    Returns (effective_revision, mapped_from, warnings).  ``gitRevision`` is the
+    build-time revision and is never rewritten; when it is not reachable in the
+    current history (for example after a history rewrite) the equivalent
+    ``gitRevisionCurrent`` or the COMMIT-MAP.md entry is used instead, and a
+    warning pointing at the map is returned.
+    """
+    rev = source.get("gitRevision")
+    current = source.get("gitRevisionCurrent")
+    if cmap is None:
+        cmap = load_commit_map(root)
+    warnings = []
+    effective = rev
+    mapped_from = None
+    exists = git_commit_exists(root, rev)
+    reachable = exists and git_rev_reachable(root, rev)
+    if reachable:
+        if current:
+            if not git_commit_exists(root, current) or not git_rev_reachable(root, current):
+                warnings.append("source.gitRevisionCurrent %s is not reachable in the current history" % current)
+            else:
+                old_tree = git_tree_id(root, rev)
+                new_tree = git_tree_id(root, current)
+                if old_tree and new_tree and old_tree != new_tree:
+                    warnings.append("source.gitRevisionCurrent %s has tree %s, not the tree of source.gitRevision %s (%s)" % (
+                        current, new_tree[:12], rev[:12], old_tree[:12]))
+        return effective, mapped_from, warnings
+    mapped = current or map_revision(cmap, rev)
+    if current:
+        if not git_commit_exists(root, current) or not git_rev_reachable(root, current):
+            warnings.append("source.gitRevisionCurrent %s is not reachable in the current history" % current)
+            mapped = None
+        else:
+            old_tree = git_tree_id(root, rev) if exists else None
+            new_tree = git_tree_id(root, current)
+            if old_tree and new_tree and old_tree != new_tree:
+                warnings.append("source.gitRevisionCurrent %s has tree %s, not the tree of source.gitRevision %s (%s)" % (
+                    current, new_tree[:12], rev[:12], old_tree[:12]))
+                mapped = None
+    elif mapped:
+        if not git_commit_exists(root, mapped) or not git_rev_reachable(root, mapped):
+            warnings.append("mapped revision %s for source.gitRevision %s is not reachable in the current history" % (mapped, rev))
+            mapped = None
+    if mapped:
+        effective = mapped
+        mapped_from = rev
+    hint = "maps to %s in %s" % (mapped, COMMIT_MAP_RELPATH) if mapped else "see %s" % COMMIT_MAP_RELPATH
+    if not exists:
+        warnings.append("source.gitRevision %s is not present in the current history (history rewrite?); %s" % (rev, hint))
+    elif not reachable:
+        warnings.append("source.gitRevision %s is not reachable from any branch in the current history (dangling commit after a history rewrite?); %s" % (rev, hint))
+    return effective, mapped_from, warnings
+
+
+def gate_output_reason(root, artifact_path, evidence_dir=None):
+    """Return a reason when artifact_path is the release gate's own verdict output."""
+    if artifact_path is None:
+        return None
+    path = Path(artifact_path)
+    try:
+        resolved = path.resolve()
+    except Exception:
+        resolved = path
+    name = resolved.name.lower()
+    if name == "release-gate.json":
+        try:
+            data = json.loads(resolved.read_text(encoding="utf-8"))
+        except Exception:
+            data = None
+        if isinstance(data, dict) and data.get("format") == "lumina-release-gate":
+            return "artifact is the release gate's own verdict (%s); the gate output cannot evidence a check" % resolved.name
+    dirs = [Path(root) / "release" / "evidence"]
+    if evidence_dir is not None:
+        dirs.append(Path(evidence_dir))
+    for directory in dirs:
+        for out_name in ("release-gate.json", "release-gate.md"):
+            try:
+                if resolved == (Path(directory) / out_name).resolve():
+                    return "artifact is the release gate's own verdict (%s); the gate output cannot evidence a check" % resolved.name
+            except Exception:
+                pass
+    if name == "release-gate.md":
+        try:
+            head = resolved.read_text(encoding="utf-8")[:400]
+        except Exception:
+            head = ""
+        if "LuminaOS Release Gate" in head:
+            return "artifact is the release gate's own verdict (%s); the gate output cannot evidence a check" % resolved.name
+    return None
+
+
 def is_non_build_path(path):
     return path.startswith(NON_BUILD_PREFIXES) or path in NON_BUILD_FILES
 
@@ -276,6 +450,7 @@ def read_evidence(root, evidence_dir=None, valid_checks=None, check_freshness=Tr
     Returns a dict with:
       records  - valid, fresh records (metadata only)
       problems - invalid or stale records with a reason
+      warnings - records whose gitRevision is not reachable in the current history
       results  - check id -> list of result entries (fail first, then pass, then inconclusive)
       head     - current git HEAD (or None)
       evidenceDir - evidence directory relative to root
@@ -283,8 +458,10 @@ def read_evidence(root, evidence_dir=None, valid_checks=None, check_freshness=Tr
     root = Path(root)
     evidence_dir = Path(evidence_dir) if evidence_dir else root / "release" / "evidence"
     head = git_head(root) if check_freshness else None
+    cmap = load_commit_map(root, evidence_dir)
     records = []
     problems = []
+    warnings = []
     results = {}
     for path in discover_records(evidence_dir):
         rel = display_path(path, root)
@@ -297,30 +474,50 @@ def read_evidence(root, evidence_dir=None, valid_checks=None, check_freshness=Tr
         if errors:
             problems.append({"file": rel, "reason": "; ".join(errors)})
             continue
-        fresh = freshness(root, data["source"]["gitRevision"], head) if check_freshness else "unchecked"
+        source = data["source"]
+        rev = source["gitRevision"]
+        effective, mapped_from, rev_warnings = resolve_revision(root, source, cmap)
+        if rev_warnings:
+            warnings.append({"file": rel, "warnings": rev_warnings})
+        fresh = freshness(root, effective, head) if check_freshness else "unchecked"
         if fresh == "stale":
-            problems.append({
-                "file": rel,
-                "reason": "stale: built from %s, current HEAD is %s" % (
-                    data["source"]["gitRevision"][:12], (head or "?")[:12]),
-            })
+            reason = "stale: built from %s" % rev[:12]
+            if mapped_from:
+                reason += " (current-history %s)" % effective[:12]
+            reason += ", current HEAD is %s" % ((head or "?")[:12])
+            problem = {"file": rel, "reason": reason}
+            if rev_warnings:
+                problem["warnings"] = rev_warnings
+            problems.append(problem)
             continue
         art_state, art_detail = verify_artifact(root, data.get("artifact"))
         if art_state == "mismatch":
             problems.append({"file": rel, "reason": "artifact mismatch: %s" % art_detail})
             continue
+        art = data.get("artifact") or {}
+        art_path = resolve_artifact(root, art["path"], evidence_dir) if art.get("path") else None
+        gate_reason = gate_output_reason(root, art_path, evidence_dir)
+        if gate_reason:
+            problems.append({"file": rel, "reason": gate_reason})
+            continue
         rec = {
             "file": rel,
             "id": data["id"],
             "generated": data["generated"],
-            "gitRevision": data["source"]["gitRevision"],
+            "gitRevision": rev,
             "freshness": fresh,
-            "treeDirty": bool(data["source"].get("treeDirty")),
+            "treeDirty": bool(source.get("treeDirty")),
             "artifact": art_state,
             "artifactDetail": art_detail,
             "notes": data.get("notes", ""),
             "resultCount": len(data["results"]),
         }
+        if source.get("gitRevisionCurrent"):
+            rec["gitRevisionCurrent"] = source["gitRevisionCurrent"]
+        if mapped_from:
+            rec["gitRevisionMappedFrom"] = mapped_from
+        if rev_warnings:
+            rec["warnings"] = rev_warnings
         records.append(rec)
         for res in data["results"]:
             results.setdefault(res["check"], []).append({
@@ -339,6 +536,7 @@ def read_evidence(root, evidence_dir=None, valid_checks=None, check_freshness=Tr
     return {
         "records": records,
         "problems": problems,
+        "warnings": warnings,
         "results": results,
         "head": head,
         "evidenceDir": display_path(evidence_dir, root),
@@ -390,7 +588,7 @@ def resolve_artifact(root, artifact, evidence_dir=None):
 
 
 def discover_isos(root, extra=None):
-    """Find candidate ISO files: explicit paths, env, release/, repo root, E:\\LuminaOS-Artifacts."""
+    """Find candidate ISO files: explicit paths, env, release/, repo root, E:\\LuminaOS\\Artifacts."""
     if extra is not None:
         candidates = [Path(p) for p in extra]
     else:
@@ -404,6 +602,7 @@ def discover_isos(root, extra=None):
             dirs.append(Path(env_dir))
         dirs.extend([Path(root) / "release", Path(root)])
         if os.name == "nt" or Path("E:/").exists():
+            dirs.append(Path("E:/LuminaOS/Artifacts"))
             dirs.append(Path("E:/LuminaOS-Artifacts"))
         for directory in dirs:
             if directory.is_dir():
@@ -427,9 +626,10 @@ def read_gate_evidence(root, path=None, iso_paths=None):
     """Read release/evidence/gate-evidence.json (dict keyed by requirement name).
 
     An entry counts only when status == "evidenced", evidence is non-empty,
-    artifact exists, recorded is an ISO timestamp, and iso_sha256 matches an
-    ISO found in E:\\LuminaOS-Artifacts, release/ or the repository root (or
-    the explicit iso_paths list).
+    artifact exists (and is not the release gate's own verdict output),
+    recorded is an ISO timestamp, and iso_sha256 matches an ISO found in
+    E:\\LuminaOS\\Artifacts, E:\\LuminaOS-Artifacts, release/ or the repository
+    root (or the explicit iso_paths list).
     """
     root = Path(root)
     path = Path(path) if path else root / GATE_EVIDENCE_DEFAULT
@@ -517,6 +717,10 @@ def read_gate_evidence(root, path=None, iso_paths=None):
             artifact_path = resolve_artifact(root, artifact, path.parent)
             if artifact_path is None:
                 errors.append("artifact file does not exist: %s" % artifact)
+            else:
+                gate_reason = gate_output_reason(root, artifact_path, path.parent)
+                if gate_reason:
+                    errors.append(gate_reason)
         if not valid_recorded(recorded):
             errors.append("recorded must be an ISO-8601 timestamp")
         if not isinstance(iso_sha, str) or not SHA256_RE.match(iso_sha.lower()):
@@ -524,7 +728,7 @@ def read_gate_evidence(root, path=None, iso_paths=None):
         else:
             iso_sha = iso_sha.lower()
             if not isos:
-                errors.append("no ISO found in E:\\LuminaOS-Artifacts, release/ or the repository root to verify iso_sha256")
+                errors.append("no ISO found in E:\\LuminaOS\\Artifacts, E:\\LuminaOS-Artifacts, release/ or the repository root to verify iso_sha256")
             elif iso_sha not in iso_hashes.values():
                 errors.append("iso_sha256 does not match any ISO found (%s)" % ", ".join(
                     display_path(iso, root) for iso in isos))
@@ -573,6 +777,10 @@ def build_record(root, rid, results, artifact=None, attachments=None, notes="",
         },
         "results": results,
     }
+    if not (git_commit_exists(root, rev) and git_rev_reachable(root, rev)):
+        mapped = map_revision(load_commit_map(root), rev)
+        if mapped:
+            data["source"]["gitRevisionCurrent"] = mapped
     if artifact:
         path = Path(artifact)
         resolved = path if path.is_absolute() else root / path
@@ -627,7 +835,9 @@ def cmd_validate(args):
     valid = load_check_ids(root)
     evidence_dir = Path(args.evidence_dir) if args.evidence_dir else root / "release" / "evidence"
     paths = [Path(p) for p in args.paths] if args.paths else discover_records(evidence_dir)
-    report = {"ok": True, "records": [], "problems": []}
+    head = git_head(root)
+    cmap = load_commit_map(root, evidence_dir)
+    report = {"ok": True, "records": [], "problems": [], "warnings": []}
     for path in paths:
         rel = display_path(path, root)
         try:
@@ -639,21 +849,40 @@ def cmd_validate(args):
         if errors:
             report["problems"].append({"file": rel, "reason": "; ".join(errors)})
             continue
-        fresh = freshness(root, data["source"]["gitRevision"], git_head(root))
+        source = data["source"]
+        rev = source["gitRevision"]
+        effective, mapped_from, rev_warnings = resolve_revision(root, source, cmap)
+        if rev_warnings:
+            report["warnings"].append({"file": rel, "warnings": rev_warnings})
+        fresh = freshness(root, effective, head)
         art_state, art_detail = verify_artifact(root, data.get("artifact"))
+        art = data.get("artifact") or {}
+        art_path = resolve_artifact(root, art["path"], evidence_dir) if art.get("path") else None
+        gate_reason = gate_output_reason(root, art_path, evidence_dir)
         entry = {
             "file": rel, "id": data["id"], "generated": data["generated"],
-            "gitRevision": data["source"]["gitRevision"], "freshness": fresh,
-            "treeDirty": bool(data["source"].get("treeDirty")),
+            "gitRevision": rev, "freshness": fresh,
+            "treeDirty": bool(source.get("treeDirty")),
             "artifact": art_state, "artifactDetail": art_detail,
             "results": [{"check": r["check"], "status": r["status"]} for r in data["results"]],
         }
+        if source.get("gitRevisionCurrent"):
+            entry["gitRevisionCurrent"] = source["gitRevisionCurrent"]
+        if mapped_from:
+            entry["gitRevisionMappedFrom"] = mapped_from
+        if rev_warnings:
+            entry["warnings"] = rev_warnings
         report["records"].append(entry)
         if fresh == "stale":
-            report["problems"].append({"file": rel, "reason": "stale: built from %s, current HEAD is %s" % (
-                data["source"]["gitRevision"][:12], (git_head(root) or "?")[:12])})
+            reason = "stale: built from %s" % rev[:12]
+            if mapped_from:
+                reason += " (current-history %s)" % effective[:12]
+            reason += ", current HEAD is %s" % ((head or "?")[:12])
+            report["problems"].append({"file": rel, "reason": reason})
         if art_state == "mismatch":
             report["problems"].append({"file": rel, "reason": "artifact mismatch: %s" % art_detail})
+        if gate_reason:
+            report["problems"].append({"file": rel, "reason": gate_reason})
     report["ok"] = not report["problems"]
     if args.json:
         print(json.dumps(report, indent=1))
@@ -662,10 +891,13 @@ def cmd_validate(args):
             print("OK   %s  id=%s  rev=%s  freshness=%s  artifact=%s  results=%d" % (
                 rec["file"], rec["id"], rec["gitRevision"][:12], rec["freshness"],
                 rec["artifact"], len(rec["results"])))
+        for warn in report["warnings"]:
+            for text in warn["warnings"]:
+                print("WARN %s  %s" % (warn["file"], text))
         for prob in report["problems"]:
             print("FAIL %s  %s" % (prob["file"], prob["reason"]))
-        print("Evidence validation: %d record(s), %d problem(s)" % (
-            len(report["records"]), len(report["problems"])))
+        print("Evidence validation: %d record(s), %d problem(s), %d warning(s)" % (
+            len(report["records"]), len(report["problems"]), len(report["warnings"])))
     return 0 if report["ok"] else 1
 
 

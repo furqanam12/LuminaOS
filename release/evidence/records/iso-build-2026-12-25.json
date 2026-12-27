@@ -5,6 +5,7 @@
  "generated": "2026-12-25T16:34:58Z",
  "source": {
   "gitRevision": "226bf531f3c5fbeed9d32e916b1178b696ef0e1c",
+  "gitRevisionCurrent": "591c4827998649dda626beec258122cd086b6b31",
   "treeDirty": false,
   "host": "DESKTOP-J2OFNCU",
   "platform": "Windows-10-10.0.19045-SP0",
@@ -25,5 +26,5 @@
  "attachments": [
   "release/evidence/iso-squash.log"
  ],
- "notes": "Rebuild after validation found the installed-system Store/Update Centre bug on ea06af85: polkit 126 pkexec strips DISPLAY/XAUTHORITY unless the action has org.freedesktop.policykit.exec.allow_gui, so lumina-pkg's desktop-session guard refused every pkexec call (exit 13). Fix committed in 226bf53 (policy annotation + regression test). Reconstruction build: the rootfs is the 8916ec5 debootstrap/customize tree patched with the 900f37a and 226bf53 files (lumina.cfg, lumina-live-cleanup, org.luminaos.pkg.policy, build-info.json), re-squashed and re-packed with build.sh's exact flags; not a fresh debootstrap. mksquashfs wall clock 1 h 59 min includes ~57 min while the device was offline and the VM was suspended (~62 min effective on 4 vCPUs); grub-mkrescue 37 s. ea06af85 ISO archived as archive/LuminaOS-1.1-amd64-ea06af85.iso."
+ "notes": "Rebuild after validation found the installed-system Store/Update Centre bug on ea06af85: polkit 126 pkexec strips DISPLAY/XAUTHORITY unless the action has org.freedesktop.policykit.exec.allow_gui, so lumina-pkg's desktop-session guard refused every pkexec call (exit 13). Fix committed in 226bf53 (policy annotation + regression test). Reconstruction build: the rootfs is the 8916ec5 debootstrap/customize tree patched with the 900f37a and 226bf53 files (lumina.cfg, lumina-live-cleanup, org.luminaos.pkg.policy, build-info.json), re-squashed and re-packed with build.sh's exact flags; not a fresh debootstrap. mksquashfs wall clock 1 h 59 min includes ~57 min while the device was offline and the VM was suspended (~62 min effective on 4 vCPUs); grub-mkrescue 37 s. ea06af85 ISO archived as archive/LuminaOS-1.1-amd64-ea06af85.iso. History note: the repository history was rewritten on 26 Dec 2026; build-time gitRevision 226bf53 is the same tree (d421240c33071be7f6b45b6e09d43b6aa086ed91) as 591c482 in the current history — see release/evidence/COMMIT-MAP.md."
 }
