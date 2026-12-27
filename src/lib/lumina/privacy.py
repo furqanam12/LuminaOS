@@ -11,6 +11,8 @@ import glob
 import json
 import os
 import shutil
+import sys
+import tempfile
 
 # Ordered trace definitions. clearable=False means it is either not stored at
 # all, or holds personal files the user must delete deliberately from Files.
@@ -63,6 +65,29 @@ _SETTING_FOR_TRACE = {
 }
 
 
+def _log(context, exc=None):
+    """Record a swallowed failure on stderr (captured in the shell log)."""
+    try:
+        detail = ""
+        if exc is not None:
+            detail = ": %s: %s" % (type(exc).__name__, str(exc)[:300])
+        sys.stderr.write("[privacy] %s%s\n" % (context, detail))
+        sys.stderr.flush()
+    except Exception:
+        pass
+
+
+def _read_json_file(path, default):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except FileNotFoundError:
+        return default
+    except (OSError, ValueError) as e:
+        _log("could not read %s" % path, e)
+        return default
+
+
 def _count_lines(path):
     try:
         with open(path, "rb") as f:
@@ -82,8 +107,8 @@ def _dir_stats(path):
                     size += os.path.getsize(os.path.join(dp, name))
                 except OSError:
                     pass
-    except OSError:
-        pass
+    except OSError as e:
+        _log("could not scan directory %s" % path, e)
     return count, size
 
 
@@ -111,45 +136,37 @@ def _trace_state(key, home, cache, conf):
 
     if key == "recent_files":
         try:
-            txt = open(xbel, encoding="utf-8", errors="replace").read()
+            with open(xbel, encoding="utf-8", errors="replace") as f:
+                txt = f.read()
             n = txt.count("<bookmark ")
-        except OSError:
+        except FileNotFoundError:
+            n = 0
+        except OSError as e:
+            _log("could not read recent documents list %s" % xbel, e)
             n = 0
         return (n > 0, n, _file_size(xbel), "~/.local/share/recently-used.xbel", "Stored by GTK recent-files manager")
     if key == "clipboard":
         n = _count_lines(clip)
         return (n > 0, n, _file_size(clip), "~/.cache/lumina/clipboard/history", "Mode 0600; recording can be turned off below")
     if key == "notifications":
-        try:
-            data = json.load(open(notif, encoding="utf-8"))
-            n = len(data) if isinstance(data, list) else 0
-        except Exception:
-            n = 0
+        data = _read_json_file(notif, None)
+        n = len(data) if isinstance(data, list) else 0
         return (n > 0, n, _file_size(notif), "~/.config/lumina/notifications.json", "")
     if key == "drafts":
-        try:
-            data = json.load(open(drafts, encoding="utf-8"))
-            n = len(data) if isinstance(data, (list, dict)) else 0
-        except Exception:
-            n = 0
+        data = _read_json_file(drafts, None)
+        n = len(data) if isinstance(data, (list, dict)) else 0
         return (n > 0, n, _file_size(drafts), "~/.config/lumina/drafts.json", "Unsaved work — save documents before clearing")
     if key == "thumbnails":
         c1, s1 = _dir_stats(thumbs)
         c2, s2 = _dir_stats(wallprev)
         return (c1 + c2 > 0, c1 + c2, s1 + s2, "~/.cache/lumina/thumbs, ~/.cache/lumina/wallpreviews", "Can be disabled below")
     if key == "store_history":
-        try:
-            data = json.load(open(store_hist, encoding="utf-8"))
-            n = len(data) if isinstance(data, list) else 0
-        except Exception:
-            n = 0
+        data = _read_json_file(store_hist, None)
+        n = len(data) if isinstance(data, list) else 0
         return (n > 0, n, _file_size(store_hist), "~/.cache/lumina/store-history.json", "")
     if key == "update_history":
-        try:
-            data = json.load(open(upd_hist, encoding="utf-8"))
-            n = len(data) if isinstance(data, list) else 0
-        except Exception:
-            n = 0
+        data = _read_json_file(upd_hist, None)
+        n = len(data) if isinstance(data, list) else 0
         return (n > 0, n, _file_size(upd_hist), "~/.cache/lumina/update-history.json", "Recovery journal is kept so interrupted updates can still be repaired")
     if key == "diagnostics_exports":
         files = glob.glob(os.path.join(home, "lumina-diagnostics-*.json"))
@@ -174,7 +191,7 @@ def _trace_state(key, home, cache, conf):
 
 
 def build_report(home, cache, conf, settings=None):
-    settings = settings or {}
+    settings = settings if isinstance(settings, dict) else {}
     items = []
     for t in TRACES:
         exists, count, size, where, note = _trace_state(t["key"], home, cache, conf)
@@ -205,13 +222,23 @@ def build_report(home, cache, conf, settings=None):
 
 
 def _write_empty(path, content, mode=0o600):
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    tmp = "%s.tmp-%d" % (path, os.getpid())
-    with open(tmp, "w", encoding="utf-8") as f:
-        f.write(content)
-    if os.name == "posix":
-        os.chmod(tmp, mode)
-    os.replace(tmp, path)
+    parent = os.path.dirname(path) or "."
+    os.makedirs(parent, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=os.path.basename(path) + ".tmp-", dir=parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(content)
+            f.flush()
+            os.fsync(f.fileno())
+        if os.name == "posix":
+            os.chmod(tmp, mode)
+        os.replace(tmp, path)
+    except Exception:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
 
 
 def clear_trace(key, home, cache, conf, callbacks=None):
@@ -225,8 +252,10 @@ def clear_trace(key, home, cache, conf, callbacks=None):
     try:
         if key == "recent_files":
             xbel = os.path.join(home, ".local", "share", "recently-used.xbel")
-            if os.path.exists(xbel):
+            try:
                 os.unlink(xbel)
+            except FileNotFoundError:
+                pass
             msg = "Recent documents list cleared."
         elif key == "clipboard":
             if callable(callbacks.get("clipboard")):
@@ -245,7 +274,13 @@ def clear_trace(key, home, cache, conf, callbacks=None):
             msg = "Recovery drafts cleared."
         elif key == "thumbnails":
             for d in (os.path.join(cache, "thumbs"), os.path.join(cache, "wallpreviews")):
-                shutil.rmtree(d, ignore_errors=True)
+                try:
+                    shutil.rmtree(d)
+                except FileNotFoundError:
+                    pass
+                except OSError as e:
+                    _log("could not clear thumbnail cache %s" % d, e)
+                    return {"ok": False, "error": "Could not clear the thumbnail cache: %s" % str(e)[:200]}
                 os.makedirs(d, exist_ok=True)
             msg = "Thumbnail and preview cache cleared."
         elif key == "store_history":
@@ -256,28 +291,43 @@ def clear_trace(key, home, cache, conf, callbacks=None):
             msg = "Update history cleared (recovery journal kept)."
         elif key == "diagnostics_exports":
             files = glob.glob(os.path.join(home, "lumina-diagnostics-*.json"))
+            removed = 0
+            failed = 0
             for f in files:
                 try:
                     os.unlink(f)
-                except OSError:
+                    removed += 1
+                except FileNotFoundError:
                     pass
-            msg = "Removed %d diagnostics export(s)." % len(files)
+                except OSError as e:
+                    failed += 1
+                    _log("could not remove diagnostics export %s" % f, e)
+            if failed:
+                return {"ok": False, "error": "Could not remove %d of %d diagnostics export(s)" % (failed, len(files))}
+            msg = "Removed %d diagnostics export(s)." % removed
         elif key == "audit_log":
             audit = os.path.join(cache, "audit.log")
             _write_empty(audit, "")
             try:
                 os.unlink(audit + ".1")
-            except OSError:
+            except FileNotFoundError:
                 pass
+            except OSError as e:
+                _log("could not remove rotated audit log %s.1" % audit, e)
             msg = "Security audit log cleared."
         elif key == "crash_logs":
+            failed = []
             for f in (os.path.join(home, ".cache", "lumina-shell-crash.log"),
                       os.path.join(home, ".cache", "lumina-shell.log")):
                 try:
-                    if os.path.exists(f):
-                        os.unlink(f)
-                except OSError:
+                    os.unlink(f)
+                except FileNotFoundError:
                     pass
+                except OSError as e:
+                    failed.append(f)
+                    _log("could not remove shell log %s" % f, e)
+            if failed:
+                return {"ok": False, "error": "Could not remove %d shell log(s)" % len(failed)}
             msg = "Shell logs and crash reports cleared."
         else:
             return {"ok": False, "error": "Unsupported privacy item"}

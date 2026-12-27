@@ -10,6 +10,8 @@ from __future__ import annotations
 import json
 import os
 import re
+import sys
+import tempfile
 import time
 
 POLICY_NOTE = ("Spaces are organizational profiles, not security environments: saved positions, "
@@ -68,6 +70,18 @@ DEFAULT_SPACES = {
 }
 
 
+def _log(context, exc=None):
+    """Record a swallowed failure on stderr (captured in the shell log)."""
+    try:
+        detail = ""
+        if exc is not None:
+            detail = ": %s: %s" % (type(exc).__name__, str(exc)[:300])
+        sys.stderr.write("[spaces] %s%s\n" % (context, detail))
+        sys.stderr.flush()
+    except Exception:
+        pass
+
+
 def _path(conf):
     return os.path.join(conf or os.path.join(os.path.expanduser("~"), ".config", "lumina"), "spaces.json")
 
@@ -78,26 +92,40 @@ def _read(conf):
             d = json.load(f)
         if isinstance(d, dict):
             return d
-    except Exception:
+        _log("spaces file is not a JSON object: %s" % _path(conf))
+    except FileNotFoundError:
         pass
+    except (OSError, ValueError) as e:
+        _log("could not read spaces file %s" % _path(conf), e)
     return {"active": "personal", "profiles": {}}
 
 
 def _write(conf, data):
     p = _path(conf)
-    os.makedirs(os.path.dirname(p), exist_ok=True)
-    tmp = "%s.tmp-%d" % (p, os.getpid())
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=1)
-    if os.name == "posix":
-        os.chmod(tmp, 0o600)
-    os.replace(tmp, p)
+    parent = os.path.dirname(p) or "."
+    os.makedirs(parent, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=os.path.basename(p) + ".tmp-", dir=parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=1)
+            f.flush()
+            os.fsync(f.fileno())
+        if os.name == "posix":
+            os.chmod(tmp, 0o600)
+        os.replace(tmp, p)
+    except Exception:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
 
 
 def get_state(conf=None):
     d = _read(conf)
     profiles = dict(DEFAULT_SPACES)
-    for k, v in (d.get("profiles") or {}).items():
+    stored = d.get("profiles") if isinstance(d.get("profiles"), dict) else {}
+    for k, v in stored.items():
         if isinstance(v, dict):
             base = dict(profiles.get(k, {}))
             base.update(v)
@@ -121,7 +149,11 @@ def activate(space_id, conf=None):
     d = _read(conf)
     d["active"] = sp["id"]
     d["lastActivated"] = time.time()
-    _write(conf, d)
+    try:
+        _write(conf, d)
+    except OSError as e:
+        _log("could not save active Space to %s" % _path(conf), e)
+        return {"ok": False, "error": "Could not save the Space state: %s" % str(e)[:200]}
     # Return the settings patch that applies this Space's saved environment.
     patch = {
         "wallpaper": sp.get("wallpaper", "aurora.jpg"),
@@ -134,6 +166,7 @@ def activate(space_id, conf=None):
 
 
 def save_space(space_id, profile, conf=None):
+    space_id = str(space_id or "")
     state = get_state(conf)
     if space_id not in [s["id"] for s in state["spaces"]]:
         return {"ok": False, "error": "Unknown Space"}
@@ -141,8 +174,28 @@ def save_space(space_id, profile, conf=None):
         return {"ok": False, "error": "Profile must be an object"}
     allowed = ("name", "description", "wallpaper", "performancePreset", "pinned", "focus", "workspace", "notifications")
     clean = {k: v for k, v in profile.items() if k in allowed}
-    if "pinned" in clean and (not isinstance(clean["pinned"], list) or len(clean["pinned"]) > 50):
-        return {"ok": False, "error": "pinned must be a list of at most 50 launchers"}
+    if "name" in clean:
+        if not isinstance(clean["name"], str) or not clean["name"].strip():
+            return {"ok": False, "error": "name must be a non-empty string"}
+        clean["name"] = clean["name"].strip()[:40]
+    if "description" in clean:
+        if not isinstance(clean["description"], str):
+            return {"ok": False, "error": "description must be a string"}
+        clean["description"] = clean["description"][:200]
+    if "wallpaper" in clean:
+        if not isinstance(clean["wallpaper"], str) or len(clean["wallpaper"]) > 120:
+            return {"ok": False, "error": "wallpaper must be a string of at most 120 characters"}
+    if "performancePreset" in clean and clean["performancePreset"] not in ("balanced", "low-power", "custom"):
+        return {"ok": False, "error": "performancePreset must be balanced, low-power or custom"}
+    if "notifications" in clean and clean["notifications"] not in ("normal", "quiet", "off", "silent"):
+        return {"ok": False, "error": "notifications must be normal, quiet, off or silent"}
+    if "focus" in clean and not isinstance(clean["focus"], bool):
+        return {"ok": False, "error": "focus must be true or false"}
+    if "pinned" in clean:
+        if not isinstance(clean["pinned"], list) or len(clean["pinned"]) > 50:
+            return {"ok": False, "error": "pinned must be a list of at most 50 launchers"}
+        if any(not isinstance(x, str) or len(x) > 120 for x in clean["pinned"]):
+            return {"ok": False, "error": "pinned entries must be launcher names of at most 120 characters"}
     if "workspace" in clean:
         try:
             clean["workspace"] = max(0, min(15, int(clean["workspace"])))
@@ -150,9 +203,15 @@ def save_space(space_id, profile, conf=None):
             return {"ok": False, "error": "workspace must be a number"}
     d = _read(conf)
     profiles = d.get("profiles") if isinstance(d.get("profiles"), dict) else {}
-    profiles[space_id] = dict(profiles.get(space_id) or {}, **clean)
+    existing = profiles.get(space_id)
+    existing = existing if isinstance(existing, dict) else {}
+    profiles[space_id] = dict(existing, **clean)
     d["profiles"] = profiles
-    _write(conf, d)
+    try:
+        _write(conf, d)
+    except OSError as e:
+        _log("could not save Space %s to %s" % (space_id, _path(conf)), e)
+        return {"ok": False, "error": "Could not save the Space: %s" % str(e)[:200]}
     return {"ok": True, "space": space_id, "saved": clean, "policy": POLICY_NOTE}
 
 
@@ -166,15 +225,21 @@ def create_space(name, conf=None):
         return {"ok": False, "error": "A Space with that name already exists"}
     entry = dict(DEFAULT_SPACES["personal"], id=sid, name=name, description="Custom Space",
                  workspace=min(15, len(state["spaces"])))
+    entry["pinned"] = list(entry.get("pinned") or [])
     d = _read(conf)
     profiles = d.get("profiles") if isinstance(d.get("profiles"), dict) else {}
     profiles[sid] = entry
     d["profiles"] = profiles
-    _write(conf, d)
+    try:
+        _write(conf, d)
+    except OSError as e:
+        _log("could not create Space %s in %s" % (sid, _path(conf)), e)
+        return {"ok": False, "error": "Could not save the new Space: %s" % str(e)[:200]}
     return {"ok": True, "space": sid, "entry": entry, "policy": POLICY_NOTE}
 
 
 def delete_space(space_id, conf=None):
+    space_id = str(space_id or "")
     if space_id in DEFAULT_SPACES:
         return {"ok": False, "error": "Built-in Spaces cannot be deleted"}
     state = get_state(conf)
@@ -186,5 +251,9 @@ def delete_space(space_id, conf=None):
     if d.get("active") == space_id:
         d["active"] = "personal"
     d["profiles"] = profiles
-    _write(conf, d)
+    try:
+        _write(conf, d)
+    except OSError as e:
+        _log("could not delete Space %s from %s" % (space_id, _path(conf)), e)
+        return {"ok": False, "error": "Could not delete the Space: %s" % str(e)[:200]}
     return {"ok": True, "deleted": space_id}

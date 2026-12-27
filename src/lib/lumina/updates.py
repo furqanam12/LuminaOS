@@ -8,6 +8,8 @@ from __future__ import annotations
 import glob
 import os
 import re
+import sys
+import threading
 import time
 
 CHANNELS = {
@@ -29,11 +31,24 @@ CHANNELS = {
 }
 
 _cache = {"t": 0.0, "data": None}
+_cache_lock = threading.Lock()
 _TTL = 60.0
 
 
+def _log(context, exc=None):
+    """Record a swallowed failure on stderr (captured in the shell log)."""
+    try:
+        detail = ""
+        if exc is not None:
+            detail = ": %s: %s" % (type(exc).__name__, str(exc)[:300])
+        sys.stderr.write("[updates] %s%s\n" % (context, detail))
+        sys.stderr.flush()
+    except Exception:
+        pass
+
+
 def channel_info(settings=None):
-    settings = settings or {}
+    settings = settings if isinstance(settings, dict) else {}
     cur = settings.get("updateChannel", "stable")
     if cur not in CHANNELS:
         cur = "stable"
@@ -56,7 +71,8 @@ def _security_packages():
                 for line in f:
                     if line.startswith("Package: "):
                         names.add(line[9:].strip())
-        except OSError:
+        except OSError as e:
+            _log("could not read APT package list %s" % path, e)
             continue
     return names
 
@@ -75,22 +91,32 @@ def _human_size(num):
 
 def check_updates(sh_fn=None, sh_rc_fn=None, force=False, cache_ttl=_TTL, settings=None):
     """Return pending updates with versions, download size and security flags."""
-    data_saver = bool((settings or {}).get("dataSaver", False))
+    settings = settings if isinstance(settings, dict) else {}
+    data_saver = bool(settings.get("dataSaver", False))
     now = time.time()
-    if not force and _cache["data"] is not None and now - _cache["t"] < cache_ttl:
-        return dict(_cache["data"], cached=True, dataSaver=data_saver)
-    if sh_fn is None or sh_rc_fn is None:
+    if not force:
+        with _cache_lock:
+            if _cache["data"] is not None and now - _cache["t"] < cache_ttl:
+                return dict(_cache["data"], cached=True, dataSaver=data_saver)
+    if sh_rc_fn is None:
         # Fall back to direct calls when imported as a standalone module
         import subprocess
-        def sh_fn(cmd, timeout=10, inp=None):
-            return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout).stdout.strip()
         def sh_rc_fn(cmd, timeout=20, inp=None):
             r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
             return r.returncode, r.stdout.strip() + r.stderr.strip()
 
-    rc, sim = sh_rc_fn(["apt-get", "-s", "-o", "Debug::NoLocking=1", "upgrade"], 60)
+    try:
+        rc, sim = sh_rc_fn(["apt-get", "-s", "-o", "Debug::NoLocking=1", "upgrade"], 60)
+    except Exception as e:
+        _log("apt-get simulation failed", e)
+        with _cache_lock:
+            _cache["data"] = None
+        return {"ok": False, "error": "Could not check for updates (APT timed out or unavailable). No changes were made.",
+                "updates": [], "count": 0, "securityCount": 0, "downloadSize": None,
+                "dataSaver": data_saver}
     if rc != 0 or not sim:
-        _cache["data"] = None
+        with _cache_lock:
+            _cache["data"] = None
         return {"ok": False, "error": "Could not check for updates (APT unavailable or offline). No changes were made.",
                 "updates": [], "count": 0, "securityCount": 0, "downloadSize": None,
                 "dataSaver": data_saver}
@@ -123,7 +149,8 @@ def check_updates(sh_fn=None, sh_rc_fn=None, force=False, cache_ttl=_TTL, settin
         # ("Need to get 43.0 MB of archives." plus per-file byte sizes).
         try:
             rc_u, uris = sh_rc_fn(["apt-get", "--print-uris", "-y", "-o", "Debug::NoLocking=1", "upgrade"], 60)
-        except Exception:
+        except Exception as e:
+            _log("apt-get --print-uris failed", e)
             rc_u, uris = 1, ""
         if rc_u == 0 and uris:
             m = re.search(r"Need to get ([\d.]+\s*[KMGTP]?B)", uris)
@@ -153,5 +180,6 @@ def check_updates(sh_fn=None, sh_rc_fn=None, force=False, cache_ttl=_TTL, settin
         "source": "apt-get -s upgrade",
         "note": "Simulation only; no packages were installed or changed.",
     }
-    _cache.update(t=now, data=result)
+    with _cache_lock:
+        _cache.update(t=now, data=result)
     return result

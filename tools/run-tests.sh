@@ -38,7 +38,7 @@ echo "==> Python syntax"
   src/lib/lumina/lifecycle.py src/lib/lumina/display_backend.py src/lib/lumina/luminabench.py \
   src/bin/lumina-shell src/bin/lumina-app src/libexec/lumina-ai-service \
   tools/validate-guest.py tools/benchmark-performance.py tools/calamares-add-cleanup.py \
-  tools/luminabench.py tools/build-manifest.py tools/verify-installed-system.py tools/test-journeys.py tools/endurance.py tools/release-gate.py tools/evidence.py src/lib/lumina/rescue.py src/lib/lumina/updates.py src/lib/lumina/catalog.py src/lib/lumina/spaces.py src/lib/lumina/lens.py src/lib/lumina/data_saver.py src/lib/lumina/i18n.py tools/test-systemd-units.py tools/test-swap-setup.py tools/test-hardware.py tools/test-i18n.py
+  tools/luminabench.py tools/build-manifest.py tools/verify-installed-system.py tools/test-journeys.py tools/endurance.py tools/release-gate.py tools/evidence.py src/lib/lumina/rescue.py src/lib/lumina/updates.py src/lib/lumina/catalog.py src/lib/lumina/spaces.py src/lib/lumina/lens.py src/lib/lumina/data_saver.py src/lib/lumina/i18n.py tools/test-systemd-units.py tools/test-swap-setup.py tools/test-hardware.py tools/test-i18n.py tools/test-lib-modules.py
 
 echo "==> Shell syntax"
 bash -n build.sh
@@ -135,6 +135,9 @@ run_suite "$PY" tools/a11y-audit.py
 
 echo "==> Stability and error-handling tests (LUMI-49)"
 run_suite "$PY" tools/test-stability.py
+
+echo "==> Lib module hardening tests (LUMI-89: backup, catalog, privacy, lens, rescue, lifecycle, spaces, display_backend, updates, live_policy, data_saver, i18n, luminabench)"
+run_suite "$PY" tools/test-lib-modules.py
 
 echo "==> Backend i18n tests (server-side catalogue, Store/Security/Privacy/notifications, settings search)"
 run_suite "$PY" tools/test-i18n.py

@@ -17,6 +17,7 @@ import platform
 import shutil
 import socket
 import statistics
+import sys
 import tempfile
 import time
 
@@ -74,6 +75,18 @@ CONFIGURATIONS = {
 }
 
 WALLPAPER_RESOLUTIONS = ((1366, 768), (1920, 1080), (2560, 1440), (3840, 2160), (7680, 4320))
+
+
+def _log(context, exc=None):
+    """Record a swallowed failure on stderr (captured in the shell log)."""
+    try:
+        detail = ""
+        if exc is not None:
+            detail = ": %s: %s" % (type(exc).__name__, str(exc)[:300])
+        sys.stderr.write("[luminabench] %s%s\n" % (context, detail))
+        sys.stderr.flush()
+    except Exception:
+        pass
 
 
 # ----------------------------------------------------------------- statistics
@@ -135,7 +148,10 @@ def parse_proc_stat(text):
         if not parts or not parts[0].startswith("cpu"):
             continue
         key = parts[0]
-        vals = [float(x) for x in parts[1:]]
+        try:
+            vals = [float(x) for x in parts[1:]]
+        except ValueError:
+            continue
         names = ["user", "nice", "system", "idle", "iowait", "irq", "softirq", "steal", "guest", "guest_nice"]
         row = {names[i]: (vals[i] if i < len(vals) else 0.0) for i in range(len(names))}
         if key == "cpu":
@@ -249,9 +265,13 @@ def read_machine_info(proc_root="/proc"):
     text = _read(os.path.join(proc_root, "cpuinfo"))
     if text:
         for line in text.splitlines():
-            if line.lower().startswith("model name") and cpu_model is None:
-                cpu_model = line.split(":", 1)[1].strip()
-            elif line.lower().startswith("processor") and line.split(":", 1)[1].strip().isdigit():
+            if ":" not in line:
+                continue
+            low = line.lower()
+            value = line.split(":", 1)[1].strip()
+            if low.startswith("model name") and cpu_model is None:
+                cpu_model = value
+            elif low.startswith("processor") and value.isdigit():
                 cores = (cores or 0) + 1
     mem = parse_proc_meminfo(_read(os.path.join(proc_root, "meminfo")) or "")
     return {
@@ -304,6 +324,9 @@ def sample_idle(proc_root="/proc", duration=1.2, interval=0.5, sleep=time.sleep,
 
 def pss_for_processes(names, proc_root="/proc"):
     """Find processes whose comm matches names and return PSS (bytes) from smaps_rollup."""
+    if isinstance(names, str):
+        names = (names,)
+    names = tuple(str(n) for n in (names or ()) if n)
     found = []
     try:
         entries = os.listdir(proc_root)
@@ -440,24 +463,32 @@ def run(profile="1.1-balanced", quick=True, proc_root="/proc", workdir=None, dur
 
     # LaunchBench / SearchBench — API latency probe only when explicitly requested
     if api_url:
+        import urllib.parse
         import urllib.request
-        def probe(url):
-            vals = []
-            for _ in range(5):
-                t0 = time.perf_counter()
-                try:
-                    with urllib.request.urlopen(url, timeout=3) as r:
-                        r.read()
-                    vals.append((time.perf_counter() - t0) * 1000.0)
-                except Exception:
-                    pass
-            return vals
-        st = probe(api_url.rstrip("/") + "/api/stats")
-        report["benchmarks"]["launch"] = ({
-            "status": "measured", "metrics": {"apiStatsLatencyMsMedian": summarize(st)["median"]},
-            "samples": st, "stats": summarize(st),
-            "note": "Only API latency was probed; full LaunchBench requires a desktop session (lumina-app launch timing).",
-        } if st else _pending("API probe failed at %s" % api_url))
+        parsed = urllib.parse.urlsplit(str(api_url))
+        if parsed.scheme not in ("http", "https") or not parsed.netloc:
+            report["benchmarks"]["launch"] = _pending("API probe requires an http(s) URL")
+        else:
+            # Never echo query strings (they may carry an API token) into reports or logs.
+            safe_url = urllib.parse.urlunsplit((parsed.scheme, parsed.netloc, parsed.path, "", ""))
+
+            def probe(url):
+                vals = []
+                for _ in range(5):
+                    t0 = time.perf_counter()
+                    try:
+                        with urllib.request.urlopen(url, timeout=3) as r:
+                            r.read(65536)
+                        vals.append((time.perf_counter() - t0) * 1000.0)
+                    except Exception as e:
+                        _log("API latency probe failed for %s" % safe_url, e)
+                return vals
+            st = probe(safe_url.rstrip("/") + "/api/stats")
+            report["benchmarks"]["launch"] = ({
+                "status": "measured", "metrics": {"apiStatsLatencyMsMedian": summarize(st)["median"]},
+                "samples": st, "stats": summarize(st),
+                "note": "Only API latency was probed; full LaunchBench requires a desktop session (lumina-app launch timing).",
+            } if st else _pending("API probe failed at %s" % safe_url))
     else:
         report["benchmarks"]["launch"] = _pending("Requires a running LuminaOS desktop session (pass --api http://127.0.0.1:<port>)")
         report["benchmarks"]["search"] = _pending("Requires a running LuminaOS desktop session")

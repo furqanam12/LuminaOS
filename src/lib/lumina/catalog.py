@@ -14,6 +14,8 @@ import json
 import os
 import platform
 import re
+import sys
+import tempfile
 import time
 
 COMPAT_STATUSES = ("Verified", "Mostly functional", "Partial", "Unknown", "Unsupported")
@@ -29,23 +31,48 @@ HW_FIELDS = (
 )
 
 
+def _log(context, exc=None):
+    """Record a swallowed failure on stderr (captured in the shell log)."""
+    try:
+        detail = ""
+        if exc is not None:
+            detail = ": %s: %s" % (type(exc).__name__, str(exc)[:300])
+        sys.stderr.write("[catalog] %s%s\n" % (context, detail))
+        sys.stderr.flush()
+    except Exception:
+        pass
+
+
 def _read_json(path, default):
     try:
         with open(path, encoding="utf-8") as f:
             d = json.load(f)
         return d if isinstance(d, (dict, list)) else default
-    except Exception:
+    except FileNotFoundError:
+        return default
+    except (OSError, ValueError) as e:
+        _log("could not read JSON file %s" % path, e)
         return default
 
 
 def _write_json(path, data):
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    tmp = "%s.tmp-%d" % (path, os.getpid())
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=1)
-    if os.name == "posix":
-        os.chmod(tmp, 0o600)
-    os.replace(tmp, path)
+    parent = os.path.dirname(path) or "."
+    os.makedirs(parent, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=os.path.basename(path) + ".tmp-", dir=parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=1)
+            f.flush()
+            os.fsync(f.fileno())
+        if os.name == "posix":
+            os.chmod(tmp, 0o600)
+        os.replace(tmp, path)
+    except Exception:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
 
 
 # ----------------------------------------------------------------- Store verification records
@@ -68,12 +95,17 @@ def enrich_catalog(cat, conf=None, live=False):
     overrides = _read_json(os.path.join(conf, "store-verification.json"), {})
     if not isinstance(overrides, dict):
         overrides = {}
+    if not isinstance(cat, dict):
+        cat = {}
     out = dict(cat)
     apps = []
     for a in cat.get("apps") or []:
+        if not isinstance(a, dict):
+            continue
         e = dict(a)
         kind = e.get("kind") or "apt"
-        rec = overrides.get(e.get("id"), {}) if isinstance(overrides.get(e.get("id")), dict) else {}
+        app_id = e.get("id")
+        rec = overrides.get(app_id, {}) if isinstance(app_id, str) and isinstance(overrides.get(app_id), dict) else {}
         default_compat = {"apt": "Native Linux", "flatpak": "Flatpak", "android": "Experimental"}.get(kind, "Unknown")
         default_limit = ""
         if kind == "android":
@@ -126,12 +158,15 @@ def parse_mimeapps(path):
                 if in_default and "=" in s and not s.startswith("#"):
                     k, v = s.split("=", 1)
                     out[k.strip()] = [x.strip() for x in v.split(";") if x.strip()]
-    except OSError:
+    except FileNotFoundError:
         pass
+    except OSError as e:
+        _log("could not read MIME associations %s" % path, e)
     return out
 
 
 def compat_overview(compat, conf=None, live=False):
+    compat = compat if isinstance(compat, dict) else {}
     conf = conf or os.path.join(os.path.expanduser("~"), ".config", "lumina")
     profiles = _read_json(os.path.join(conf, "compat-profiles.json"), [])
     if not isinstance(profiles, list):
@@ -204,7 +239,11 @@ def add_compat_profile(entry, conf=None):
     if not isinstance(items, list):
         items = []
     items = [x for x in items if not (isinstance(x, dict) and x.get("name") == name)] + [rec]
-    _write_json(path, items[:200])
+    try:
+        _write_json(path, items[:200])
+    except OSError as e:
+        _log("could not save compatibility profile to %s" % path, e)
+        return {"ok": False, "error": "Could not save the compatibility profile: %s" % str(e)[:200]}
     return {"ok": True, "profile": rec}
 
 
@@ -248,7 +287,7 @@ def collect_local_facts(conf=None):
     try:
         with open("/proc/cpuinfo", encoding="utf-8", errors="replace") as f:
             for line in f:
-                if line.lower().startswith("model name"):
+                if line.lower().startswith("model name") and ":" in line:
                     rec["processor"] = line.split(":", 1)[1].strip()
                     break
     except OSError:
@@ -260,8 +299,10 @@ def collect_local_facts(conf=None):
                     kb = int(line.split()[1])
                     rec["ram"] = "%d MiB" % (kb // 1024)
                     break
-    except Exception:
+    except FileNotFoundError:
         pass
+    except (OSError, ValueError, IndexError) as e:
+        _log("could not read RAM size from /proc/meminfo", e)
     return rec
 
 
@@ -316,5 +357,9 @@ def add_hw_record(rec, conf=None):
     r = v["record"]
     items = [x for x in items if not (isinstance(x, dict) and x.get("manufacturer") == r["manufacturer"]
                                       and x.get("model") == r["model"])] + [r]
-    _write_json(path, items[:500])
+    try:
+        _write_json(path, items[:500])
+    except OSError as e:
+        _log("could not save hardware certification record to %s" % path, e)
+        return {"ok": False, "error": "Could not save the hardware record: %s" % str(e)[:200]}
     return {"ok": True, "record": r, "count": len(items)}
