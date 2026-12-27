@@ -329,6 +329,87 @@ def test_audit_log_never_contains_the_token(api):
     assert "/api/settings" in log
 
 
+def test_spaces_activate_applies_desktop_and_restores_previous(api):
+    state = api.request("GET", "/api/spaces", headers=api.auth())
+    assert state.status == 200, state.text
+    assert state.json["active"] == "personal"
+    assert len(state.json["spaces"]) == 7
+    assert all(s["builtin"] for s in state.json["spaces"])
+    assert state.json["previous"] is None
+
+    act = api.request("POST", "/api/spaces/activate", {"id": "study"}, headers=api.auth())
+    assert act.status == 200, act.text
+    assert act.json["ok"] is True
+    s = act.json["settings"]
+    assert s["wallpaper"] == "dunes.jpg"
+    assert s["focus"] is True
+    assert s["pinned"] == ["lumina-notepad.desktop", "lumina-calculator.desktop", "org.gnome.Evince.desktop"]
+    assert s["performancePreset"] == "balanced"
+    saved = api.request("GET", "/api/settings", headers=api.auth()).json
+    assert saved["wallpaper"] == "dunes.jpg" and saved["focus"] is True
+
+    state = api.request("GET", "/api/spaces", headers=api.auth()).json
+    assert state["active"] == "study"
+    assert state["previous"]["active"] == "personal"
+    assert state["previous"]["settings"]["wallpaper"] == "aurora.jpg"
+
+    # Presentation switches to the low-power preset: transparency, dock magnification and shadows off.
+    pres = api.request("POST", "/api/spaces/activate", {"id": "presentation"}, headers=api.auth())
+    assert pres.status == 200, pres.text
+    s = pres.json["settings"]
+    assert s["performancePreset"] == "low-power"
+    assert s["transparency"] is False and s["dockMagnify"] is False and s["perfShadows"] is False
+    assert s["powerMotionCap"] == "subtle"
+    assert s["wallpaper"] == "loch-reflection.jpg"
+
+    # Restore brings back the Study desktop and the Study Space.
+    rest = api.request("POST", "/api/spaces/restore", {}, headers=api.auth())
+    assert rest.status == 200, rest.text
+    s = rest.json["settings"]
+    assert s["wallpaper"] == "dunes.jpg" and s["focus"] is True
+    assert s["performancePreset"] == "balanced" and s["transparency"] is True
+    state = api.request("GET", "/api/spaces", headers=api.auth()).json
+    assert state["active"] == "study" and state["previous"] is None
+    again = api.request("POST", "/api/spaces/restore", {}, headers=api.auth())
+    assert again.status == 400
+
+    # Save current stores the custom performance profile and activating restores it.
+    prof = {"wallpaper": "kirkjufell.jpg", "pinned": ["lumina-terminal.desktop", "lumina-taskmgr.desktop"],
+            "focus": False, "performancePreset": "custom", "transparency": False,
+            "dockMagnify": True, "perfShadows": False, "powerMotionCap": "subtle"}
+    sv = api.request("POST", "/api/spaces/save", {"id": "development", "profile": prof}, headers=api.auth())
+    assert sv.status == 200, sv.text
+    dev = api.request("POST", "/api/spaces/activate", {"id": "development"}, headers=api.auth())
+    assert dev.status == 200, dev.text
+    s = dev.json["settings"]
+    for key, value in prof.items():
+        assert s[key] == value, (key, s[key], value)
+
+    # A wallpaper that does not exist is refused at save time and leaves the Space unchanged.
+    bad = api.request("POST", "/api/spaces/save", {"id": "development", "profile": {"wallpaper": "breeze.jpg"}},
+                      headers=api.auth())
+    assert bad.status == 400 and "picture" in bad.json["error"].lower()
+    dev_space = [x for x in api.request("GET", "/api/spaces", headers=api.auth()).json["spaces"]
+                 if x["id"] == "development"][0]
+    assert dev_space["wallpaper"] == "kirkjufell.jpg"
+
+    # Create starts from the current desktop; delete removes only custom Spaces.
+    cr = api.request("POST", "/api/spaces/create", {"name": "Music Lab"}, headers=api.auth())
+    assert cr.status == 200, cr.text
+    assert cr.json["space"] == "music-lab"
+    state = api.request("GET", "/api/spaces", headers=api.auth()).json
+    music = [x for x in state["spaces"] if x["id"] == "music-lab"][0]
+    assert music["builtin"] is False
+    assert music["wallpaper"] == "kirkjufell.jpg"
+    assert music["pinned"] == prof["pinned"]
+    assert api.request("POST", "/api/spaces/delete", {"id": "music-lab"}, headers=api.auth()).status == 200
+    assert api.request("POST", "/api/spaces/delete", {"id": "personal"}, headers=api.auth()).status == 400
+
+    # Leave the default desktop active for the remaining tests.
+    back = api.request("POST", "/api/spaces/activate", {"id": "personal"}, headers=api.auth())
+    assert back.status == 200, back.text
+
+
 def _run_standalone():
     harness = ApiHarness()
     harness.start()

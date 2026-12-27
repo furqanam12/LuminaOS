@@ -25,6 +25,12 @@ features work offline with no account and no internet connection.
 - **Control Centre** (Super + A or the top-bar tray): network, dark mode,
   Bluetooth, Focus, volume, brightness, Night light, Task view, Snip, Settings,
   Lock, Power, Desktops and **Spaces**.
+- **Spaces** (Settings → Spaces, or Control Centre → Spaces): saved desktops.
+  Each Space remembers the wallpaper, pinned apps, focus mode and performance
+  preset. **Activate** applies it to the desktop right away, **Save current**
+  stores your current desktop into that Space, and **Restore previous desktop**
+  undoes the last activation. Spaces change how the desktop looks and behaves,
+  not which files or accounts you can open.
 - **Desktop widgets**: a right-hand column of frosted-glass cards — **Clock**
   (time, date, greeting, day progress, week, uptime), **System** (CPU, memory,
   storage, CPU graph, network rates, processes, temperature), **Calendar**

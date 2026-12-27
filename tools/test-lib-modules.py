@@ -394,19 +394,27 @@ class SpacesHardeningTests(unittest.TestCase):
                 {"name": "   "},
                 {"description": 5},
                 {"wallpaper": "x" * 200},
-                {"notifications": "loud"},
+                {"transparency": "yes"},
+                {"dockMagnify": 1},
+                {"perfShadows": "no"},
+                {"powerMotionCap": "turbo"},
             ]
             for profile in bad_cases:
                 r = self.sp.save_space("study", profile, tmp)
                 self.assertFalse(r["ok"], profile)
             ok = self.sp.save_space("study", {"name": "Study", "description": "Focus",
-                                              "wallpaper": "aurora.jpg", "performancePreset": "low-power",
+                                              "wallpaper": "aurora.jpg", "performancePreset": "custom",
                                               "pinned": ["a.desktop"], "focus": True,
-                                              "notifications": "quiet", "workspace": 3}, tmp)
+                                              "transparency": False, "dockMagnify": False,
+                                              "perfShadows": True, "powerMotionCap": "subtle"}, tmp)
             self.assertTrue(ok["ok"], ok)
             study = [s for s in self.sp.get_state(tmp)["spaces"] if s["id"] == "study"][0]
-            self.assertEqual(study["performancePreset"], "low-power")
+            self.assertEqual(study["performancePreset"], "custom")
             self.assertEqual(study["pinned"], ["a.desktop"])
+            self.assertFalse(study["transparency"])
+            self.assertFalse(study["dockMagnify"])
+            self.assertTrue(study["perfShadows"])
+            self.assertEqual(study["powerMotionCap"], "subtle")
 
     def test_create_space_does_not_alias_default_pinned(self):
         with tempfile.TemporaryDirectory() as tmp:
