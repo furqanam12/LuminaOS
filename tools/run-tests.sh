@@ -39,7 +39,7 @@ echo "==> Python syntax"
   src/bin/lumina-shell src/bin/lumina-app src/libexec/lumina-ai-service \
   system/usr/libexec/lumina/lumina-greeter.py \
   tools/validate-guest.py tools/benchmark-performance.py tools/calamares-add-cleanup.py \
-  tools/luminabench.py tools/build-manifest.py tools/verify-installed-system.py tools/test-journeys.py tools/endurance.py tools/release-gate.py tools/evidence.py src/lib/lumina/rescue.py src/lib/lumina/updates.py src/lib/lumina/catalog.py src/lib/lumina/spaces.py src/lib/lumina/lens.py src/lib/lumina/data_saver.py src/lib/lumina/i18n.py tools/test-systemd-units.py tools/test-swap-setup.py tools/test-hardware.py tools/test-i18n.py tools/test-lib-modules.py tools/code-quality-scan.py tools/test-code-quality.py tools/check-policies.py tools/test-api-integration.py
+  tools/luminabench.py tools/build-manifest.py tools/verify-installed-system.py tools/test-journeys.py tools/endurance.py tools/release-gate.py tools/evidence.py src/lib/lumina/rescue.py src/lib/lumina/updates.py src/lib/lumina/catalog.py src/lib/lumina/spaces.py src/lib/lumina/lens.py src/lib/lumina/data_saver.py src/lib/lumina/i18n.py tools/test-systemd-units.py tools/test-swap-setup.py tools/test-hardware.py tools/test-i18n.py tools/test-lib-modules.py tools/code-quality-scan.py tools/test-code-quality.py tools/check-policies.py tools/test-api-integration.py tools/test-infra-tools.py tools/test-cli-tools.py
 
 echo "==> Shell syntax"
 bash -n build.sh
@@ -163,6 +163,8 @@ else
 fi
 echo "==> CLI tool error-handling tests (lumina-ctl, lumina-app, lumina-session, lumina-install, lumina-terminal, lumina-android)"
 run_suite "$PY" tools/test-cli-tools.py
+echo "==> Build/infra helper tool tests (gen-icons, ui-harness, ui-audit, ui-shot, brand-render, build-manifest, ...)"
+run_suite "$PY" tools/test-infra-tools.py
 
 echo "==> All local tests passed"
 echo "==> Total: $TOTAL checks passed across $SUITES suites"

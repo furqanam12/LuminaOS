@@ -18,6 +18,7 @@ extracted from source via AST, mirroring tools/test-features.py.
 """
 import ast
 import hmac
+import contextlib
 import http.client
 import json
 import os
@@ -290,11 +291,9 @@ class TokenBootstrapHttpTests(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
-        try:
+        with contextlib.suppress(Exception):
             cls.srv.shutdown()
             cls.srv.server_close()
-        except Exception:
-            pass
         cls.tmp.cleanup()
 
     def _request(self, method, path, headers=None, body=None):

@@ -246,8 +246,8 @@ def git_rev_reachable(root, rev):
                            capture_output=True, text=True, timeout=10)
         if r.returncode == 0 and r.stdout.strip():
             return True
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("git for-each-ref --contains %s failed in %s: %s", rev, root, exc)
     head = git_head(root)
     return bool(head and git_is_ancestor(root, rev, head))
 
@@ -258,8 +258,8 @@ def git_tree_id(root, rev):
                            capture_output=True, text=True, timeout=10)
         if r.returncode == 0:
             return r.stdout.strip()
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("git rev-parse %s^{tree} failed in %s: %s", rev, root, exc)
     return None
 
 
@@ -384,8 +384,8 @@ def gate_output_reason(root, artifact_path, evidence_dir=None):
             try:
                 if resolved == (Path(directory) / out_name).resolve():
                     return "artifact is the release gate's own verdict (%s); the gate output cannot evidence a check" % resolved.name
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.debug("could not resolve %s in %s: %s", out_name, directory, exc)
     if name == "release-gate.md":
         try:
             head = resolved.read_text(encoding="utf-8")[:400]

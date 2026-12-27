@@ -10,6 +10,7 @@ backend failures).  Endpoint-specific fields (msg, persisted, outputs, items,
 
 Run standalone:  python tools/test-error-shape.py
 """
+import contextlib
 import http.client
 import importlib.util
 import json
@@ -113,11 +114,9 @@ class ApiHarness:
 
     def stop(self):
         if self.server is not None:
-            try:
+            with contextlib.suppress(Exception):
                 self.server.shutdown()
                 self.server.server_close()
-            except Exception:
-                pass
             self.server = None
         for key, value in self._saved_env.items():
             if value is None:

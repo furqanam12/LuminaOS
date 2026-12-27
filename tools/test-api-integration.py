@@ -13,6 +13,7 @@ Runs on Windows and Linux.  api.py imports the POSIX ``pwd`` module at module
 level, so on Windows a minimal read-only shim is installed before the import;
 no Linux-only syscalls are used by the tests themselves.
 """
+import contextlib
 import http.client
 import importlib.util
 import json
@@ -124,11 +125,9 @@ class ApiHarness:
 
     def stop(self):
         if self.server is not None:
-            try:
+            with contextlib.suppress(Exception):
                 self.server.shutdown()
                 self.server.server_close()
-            except Exception:
-                pass
             self.server = None
         for key, value in self._saved_env.items():
             if value is None:
