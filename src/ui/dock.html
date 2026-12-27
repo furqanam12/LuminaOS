@@ -18,14 +18,14 @@
        (which grow above the pill on hover) were cut off at the pill's top
        edge.  The dock keeps the glass layers (z-index -1) behind the icons
        without its own stacking context, so the icons can pop out. */
-    isolation: auto; }
+    isolation: auto; overflow: visible; }
   #dock.glass::after { background: rgba(20,20,28,.5); }
   .light #dock.glass::after { background: rgba(250,250,253,.46); }
   @keyframes dockIn { from { transform: translateY(120%); } to { transform: none; } }
   .it { position: relative; width: calc(var(--s) * var(--k, 1) + 6px); height: calc(var(--s) + 2px); display: flex; align-items: flex-end; justify-content: center;
-    transition: width 140ms var(--ease-std); }
+    transition: width 140ms var(--ease-std); overflow: visible; }
   .it .ic { width: calc(var(--s) * var(--k, 1)); height: calc(var(--s) * var(--k, 1)); transition: width 150ms var(--spring-control), height 150ms var(--spring-control), transform 160ms var(--spring-control);
-    display: grid; place-items: center; border-radius: 12px; position: relative; bottom: calc((var(--k, 1) - 1) * 10px); transform-origin: 50% 100%; }
+    display: grid; place-items: center; border-radius: 12px; position: relative; bottom: calc((var(--k, 1) - 1) * 10px); transform-origin: 50% 100%; overflow: visible; }
   .it:hover .ic { transform: translateY(-3px); }
   .it:active .ic { transform: translateY(-1px); }
   .it .ic img { width: 100%; height: 100%; object-fit: contain; transition: transform 160ms var(--spring-control), filter 160ms var(--ease-std); }
