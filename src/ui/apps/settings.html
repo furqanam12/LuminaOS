@@ -146,8 +146,7 @@ const SECTIONS = [
 const SUB = { display: ['system', 'Display'], sound: ['system', 'Sound'], notifications: ['system', 'Notifications'], power: ['system', 'Power & battery'],
   performance: ['system', 'Performance'], storage: ['system', 'Storage'], about: ['system', 'About'], dock: ['personalisation', 'Dock & taskbar'], startup: ['apps', 'Startup'], walls: ['personalisation', 'Background'],
   security: ['security', 'Security Centre'], privacy: ['privacy', 'Privacy Centre'],
-  spaces: ['spaces', 'Spaces'], lens: ['lens', 'Lumina Lens'], dataSaver: ['dataSaver', 'Data Saver mode'],
-  maintenance: ['maintenance', 'Maintenance & Recovery'] };
+  spaces: ['spaces', 'Spaces'], lens: ['lens', 'Lumina Lens'], dataSaver: ['dataSaver', 'Data Saver mode'] };
 const ACCENTS = ['#ff375f', '#ff453a', '#ff9f0a', '#ffd60a', '#30d158', '#00c7be', '#0a84ff', '#5e5ce6', '#bf5af2', '#ff2d92', '#8e8e93', '#ac8e68'];
 const INDEX = [ // searchable settings: [title key, English title, English keywords, page]
   ['settings.idx.display.title', 'Display', 'brightness resolution night light screen', 'display'], ['settings.idx.sound.title', 'Sound', 'volume speaker mute audio', 'sound'], ['settings.idx.notifications.title', 'Notifications', 'do not disturb focus alerts', 'notifications'],
@@ -1094,49 +1093,15 @@ const PAGES = {
     on('ins', 'click', async () => { updMode = 'install'; try { const j = await L.post('/api/update/install'); upd(j); } catch (e) { upd({ error: (e && e.message) || tr('settings.check_internet', 'Check your internet connection and try again.') }); } });
   },
   async backup(pg) {
-    pg.innerHTML = head(tr('settings.backup_restore', 'Backup & restore'))
-      + `<div class="muted" style="margin-bottom:12px;line-height:1.6">${L.esc(tr('settings.backup_intro', 'A personal backup saves your selected folders (settings, and optionally Documents / Pictures / Desktop) into one verified archive. It is separate from system snapshots and never includes API keys or tokens.'))}</div>`
-      + `<div class="h2">${L.esc(tr('settings.create_backup', 'Create backup'))}</div>` + row('backup', tr('settings.backup_now', 'Backup now'), tr('settings.backup_now_desc', 'Save settings & preferences to ~/lumina-backup-<date>.tar.gz'), `<button class="btn primary" id="creat">${L.esc(tr('settings.create', 'Create'))}</button>`)
-      + `<div class="h2">${L.esc(tr('settings.restore_backup', 'Restore backup'))}</div>` + row('restore', tr('settings.restore_from_file', 'Restore from file'), tr('settings.restore_from_file_desc', 'Replace files from a previous personal backup'), `<button class="btn primary" id="rest">${L.esc(tr('settings.restore_ellipsis', 'Restore…'))}</button>`)
-      + `<div class="h2">${L.esc(tr('settings.auto_updates', 'Auto-updates'))}</div>` + row('clock', tr('settings.auto_security_updates', 'Automatic security updates'), tr('settings.auto_updates_desc', 'Determined from lumina-auto-updates.timer'), sw('au', false))
-      + `<div class="h2">${L.esc(tr('settings.settings_history', 'Settings history & recovery'))}</div>` + row('clock', tr('settings.settings_revisions', 'Settings revisions'), tr('settings.settings_revisions_desc', 'Every change is saved as a reversible revision'), `<button class="btn small" id="revs">${L.esc(tr('settings.view_history', 'View history'))}</button>`)
+    pg.innerHTML = head(tr('settings.settings_history', 'Settings history & recovery'))
+      + `<div class="muted" style="margin-bottom:12px;line-height:1.6">${L.esc(tr('settings.history_intro', 'Every settings change is saved as a revision you can restore. You can also import a settings export or reset all settings to defaults.'))}</div>`
+      + row('clock', tr('settings.settings_revisions', 'Settings revisions'), tr('settings.settings_revisions_desc', 'Every change is saved as a reversible revision'), `<button class="btn small" id="revs">${L.esc(tr('settings.view_history', 'View history'))}</button>`)
       + row('filetext', tr('settings.import_settings', 'Import settings'), tr('settings.import_settings_desc', 'Load a LuminaOS settings export (JSON)'), `<button class="btn small" id="imp-s">${L.esc(tr('settings.import_ellipsis', 'Import…'))}</button>`)
       + row('restore', tr('settings.restore_defaults', 'Restore default settings'), tr('settings.restore_defaults_desc', 'Reset all settings to defaults (reversible)'), `<button class="btn small danger" id="reset-s">${L.esc(tr('settings.restore_defaults_btn', 'Restore defaults'))}</button>`)
       + `<div class="h2">${L.esc(tr('settings.advanced', 'Advanced'))}</div>` + row('trash', tr('settings.clear_clipboard', 'Clear clipboard history'), tr('settings.clear_clipboard_desc', 'Delete all saved clipboard entries'), `<button class="btn small danger" id="clb">${L.esc(tr('settings.clear_all', 'Clear all'))}</button>`)
       + `<div class="card" id="revs-box" style="display:none;padding:4px 14px;margin-top:10px"></div>`
-      + `<div class="muted" id="bkmsg" style="margin-top:10px;font-size:12.5px"></div>`;
+      + `<div class="muted" id="bkmsg" style="margin-top:10px;font-size:12.5px" role="status" aria-live="polite"></div>`;
     const msg = (t, err) => { const el = $('#bkmsg'); if (el) { el.textContent = t || ''; el.style.color = err ? '#ff6b6b' : ''; } };
-    let au = {};
-    try { au = (await L.get('/api/update/auto/get')) || {}; } catch (e) { console.warn('settings: could not read automatic update state', e); }
-    if ($('#au')) $('#au').checked = !!au.enabled;
-    on('creat', 'click', async () => {
-      msg(tr('settings.creating_backup', 'Creating backup…'));
-      try {
-        const r = await L.runOp('/api/backup/create', { dest: '~/lumina-backup-' + new Date().toISOString().slice(0, 10) + '.tar.gz', scopes: ['settings'] });
-        if (r.ok) { msg(r.files != null ? tr('settings.backup_created_files', 'Backup created: {dest} ({n} files)', { dest: r.dest || '', n: r.files }) : tr('settings.backup_created', 'Backup created: {dest}', { dest: r.dest || '' })); L.notify(tr('settings.backup_created_toast', 'Backup created'), tr('settings.saved_to', 'Saved to {dest}', { dest: r.dest }), 'backup', tr('settings', 'Settings')); }
-        else msg((r.error || tr('settings.backup_failed', 'Could not create backup.')) + (r.preserved ? ' ' + r.preserved : ''), true);
-      } catch (e) { L.log('settings: backup create failed', e); msg((e && e.message) || tr('settings.backup_failed', 'Could not create backup.'), true); }
-    });
-    on('rest', 'click', async () => {
-      const p = await L.dialog({ title: tr('settings.restore_personal', 'Restore personal backup'), text: tr('settings.restore_path', 'Enter the path of a LuminaOS backup (.tar.gz):'), input: 'text', buttons: [tr('settings.continue', 'Continue'), tr('cancel', 'Cancel')] });
-      if (!p) return;
-      const ok = await L.dialog({ title: tr('settings.restore_this', 'Restore this backup?'), text: tr('settings.restore_this_text', 'Files in the backed-up folders will be replaced by the backup versions. Files created after the backup are kept. If applying fails, overwritten files are restored from a rollback copy.'), buttons: [tr('settings.restore', 'Restore'), tr('cancel', 'Cancel')] });
-      if (ok !== true) return;
-      msg(tr('settings.restoring_backup', 'Restoring backup…'));
-      try {
-        const res = await L.runOp('/api/backup/restore', { src: String(p).trim() });
-        if (res.ok) { msg(tr('settings.restore_finished', 'Restore finished.')); L.notify(tr('settings.restored', 'Restored'), tr('settings.settings_restored', 'Settings restored from backup.'), 'backup', tr('settings', 'Settings')); }
-        else msg((res.error || tr('settings.restore_failed', 'Restore failed.')) + (res.preserved ? ' ' + res.preserved : ''), true);
-      } catch (e) { L.log('settings: backup restore failed', e); msg((e && e.message) || tr('settings.restore_failed', 'Restore failed.'), true); }
-    });
-    on('au', 'change', async e => {
-      const want = e.target.checked;
-      try {
-        const r = await L.post('/api/update/auto', { enable: want });
-        if (!r || !r.ok) { e.target.checked = !want; msg((r && (r.error || r.msg)) || tr('settings.auto_updates_failed', 'Could not change automatic updates.'), true); }
-        else msg(want ? tr('settings.auto_updates_enabled', 'Automatic security updates enabled.') : tr('settings.auto_updates_disabled', 'Automatic security updates disabled.'));
-      } catch (err) { L.log('settings: could not change auto-updates', err); e.target.checked = !want; msg((err && err.message) || tr('settings.auto_updates_failed', 'Could not change automatic updates.'), true); }
-    });
     on('revs', 'click', async () => {
       const box = $('#revs-box'); if (!box) return;
       box.style.display = box.style.display === 'none' ? '' : 'none';
@@ -1421,48 +1386,71 @@ const PAGES = {
     on('hshort', 'click', () => L.shortcuts());
   },
   async maintenance(pg) {
-    pg.innerHTML = head(tr('maintenance', 'Maintenance & Recovery')) + `<div class="muted" style="margin-bottom:16px">${L.esc(tr('settings.maint_intro', 'Personal backups, system snapshots and recovery tools.'))}</div>`
-      + `<div class="quick"><div class="q" data-go="backup"><div class="ri" style="background:var(--accent-solid, var(--accent));color:#fff;display:grid;place-items:center">${I('backup')}</div><div><b style="font-weight:500">${L.esc(tr('settings.backup_restore', 'Backup & restore'))}</b><div class="muted" style="font-size:11.5px">${L.esc(tr('settings.backup_restore_desc', 'Create and restore personal backups'))}</div></div></div></div>`
+    pg.innerHTML = head(tr('maintenance', 'Maintenance & Recovery'))
+      + `<div class="muted" style="margin-bottom:16px">${L.esc(tr('settings.maint_intro', 'Create a personal backup of your settings, restore one, and choose whether security updates install automatically.'))}</div>`
       + `<div class="card" style="padding:16px;margin-bottom:12px"><div style="display:grid;gap:10px">
-        ${row('backup', tr('settings.create_backup', 'Create backup'), tr('settings.create_backup_desc', 'Save your settings & preferences'), `<button class="btn small primary" id="mkb">${L.esc(tr('settings.create', 'Create'))}</button>`)}
-        ${row('restore', tr('settings.restore_backup', 'Restore backup'), tr('settings.restore_backup_desc', 'Restore from a personal backup file'), `<button class="btn small" id="rst">${L.esc(tr('settings.restore_ellipsis', 'Restore…'))}</button>`)}
-        ${row('timer', tr('settings.auto_updates', 'Auto-updates'), tr('settings.loading', 'Loading…'), sw('mau', false))}
+        ${row('backup', tr('settings.create_backup', 'Create backup'), tr('settings.create_backup_desc', 'Save your settings and preferences to your Home folder'), `<button class="btn small primary" id="mkb">${L.esc(tr('settings.create', 'Create'))}</button>`)}
+        ${row('restore', tr('settings.restore_backup', 'Restore backup'), tr('settings.restore_backup_desc', 'Restore settings and files from a backup file'), `<button class="btn small" id="rst">${L.esc(tr('settings.restore_ellipsis', 'Restore…'))}</button>`)}
+        ${row('timer', tr('settings.auto_updates', 'Automatic security updates'), tr('settings.loading', 'Loading…'), sw('mau', false))}
       </div></div>`
-      + `<div style="display:flex;gap:8px"><button class="btn" id="openm">${I('external')} ${L.esc(tr('settings.open_maint', 'Open Maintenance & Recovery'))}</button></div>`
-      + `<div class="muted" id="mtmsg" style="margin-top:10px;font-size:12.5px"></div>`;
+      + link('clock', tr('settings.settings_history', 'Settings history & recovery'), tr('settings.settings_history_desc', 'Revisions, import, reset and clipboard history'), 'backup')
+      + `<div style="display:flex;gap:8px;margin-top:12px"><button class="btn" id="openm">${I('external')} ${L.esc(tr('settings.open_maint', 'Open Maintenance & Recovery'))}</button></div>`
+      + `<div class="muted" style="margin-top:8px;font-size:12px">${L.esc(tr('settings.open_maint_desc', 'Choose folders, view saved backups, system snapshots and rescue tools in the app.'))}</div>`
+      + `<div class="muted" id="mtmsg" style="margin-top:10px;font-size:12.5px" role="status" aria-live="polite"></div>`;
     const msg = (t, err) => { const el = $('#mtmsg'); if (el) { el.textContent = t || ''; el.style.color = err ? '#ff6b6b' : ''; } };
-    let au = {};
-    try { au = (await L.get('/api/update/auto/get')) || {}; } catch (e) { console.warn('settings: could not read automatic update state', e); }
-    if ($('#mau')) $('#mau').checked = !!au.enabled;
-    const rowEl = $('#mau') ? $('#mau').closest('.row') : null;
-    if (rowEl) { const d = rowEl.querySelector('.rt small'); if (d) d.textContent = au.enabled ? tr('settings.auto_enabled_timer', 'Enabled (lumina-auto-updates.timer)') : tr('settings.auto_disabled_timer', 'Disabled (lumina-auto-updates.timer)'); }
-    on('mkb', 'click', async () => {
+    const autoSub = on => on ? tr('settings.auto_updates_on', 'On — security updates install every day') : tr('settings.auto_updates_off', 'Off — security updates are not installed automatically');
+    const setAuto = on => {
+      const c = $('#mau'); if (c) c.checked = !!on;
+      const rowEl = c ? c.closest('.row') : null;
+      const d = rowEl ? rowEl.querySelector('.rt small') : null;
+      if (d) d.textContent = autoSub(!!on);
+    };
+    let au = null;
+    try { au = await L.get('/api/update/auto/get'); } catch (e) { console.warn('settings: could not read automatic update state', e); }
+    if (au && typeof au.enabled === 'boolean') setAuto(au.enabled);
+    else { const d = $('#mau') ? $('#mau').closest('.row').querySelector('.rt small') : null; if (d) d.textContent = tr('settings.auto_updates_unknown', 'Could not read the current setting'); }
+    on('mkb', 'click', async e => {
+      const btn = e.currentTarget; if (btn.disabled) return;
+      btn.disabled = true;
       msg(tr('settings.creating_backup', 'Creating backup…'));
       try {
-        const r = await L.runOp('/api/backup/create', { dest: '~/lumina-backup-' + new Date().toISOString().slice(0, 10) + '.tar.gz', scopes: ['settings'] });
-        if (r.ok) { msg(tr('settings.backup_created', 'Backup created: {dest}', { dest: r.dest || '' })); L.notify(tr('settings.backup_created_toast', 'Backup created'), tr('settings.saved_to', 'Saved to {dest}', { dest: r.dest }), 'backup', tr('maintenance', 'Maintenance')); }
-        else msg((r.error || tr('settings.backup_failed', 'Could not create backup.')) + (r.preserved ? ' ' + r.preserved : ''), true);
-      } catch (e) { L.log('settings: backup create failed', e); msg((e && e.message) || tr('settings.backup_failed', 'Could not create backup.'), true); }
+        const d = new Date();
+        const day = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+        const r = await L.runOp('/api/backup/create', { dest: '~/lumina-backup-' + day + '.tar.gz', scopes: ['settings'] });
+        if (r.ok) {
+          msg(r.files != null ? tr('settings.backup_created_files', 'Backup created: {dest} ({n} files)', { dest: r.dest || '', n: r.files }) : tr('settings.backup_created', 'Backup created: {dest}', { dest: r.dest || '' }));
+          L.notify(tr('settings.backup_created_toast', 'Backup created'), tr('settings.saved_to', 'Saved to {dest}', { dest: r.dest }), 'backup', tr('maintenance', 'Maintenance'));
+        } else msg((r.error || tr('settings.backup_failed', 'Could not create backup.')) + (r.preserved ? ' ' + r.preserved : ''), true);
+      } catch (err) { L.log('settings: backup create failed', err); msg((err && err.message) || tr('settings.backup_failed', 'Could not create backup.'), true); }
+      finally { btn.disabled = false; }
     });
-    on('rst', 'click', async () => {
-      const p = await L.dialog({ title: tr('settings.restore_personal', 'Restore personal backup'), text: tr('settings.restore_path_short', 'Enter backup file path:'), input: 'text', buttons: [tr('settings.continue', 'Continue'), tr('cancel', 'Cancel')] });
-      if (!p) return;
+    on('rst', 'click', async e => {
+      const btn = e.currentTarget; if (btn.disabled) return;
+      let newest = '';
+      try { const list = await L.get('/api/backup/list'); newest = ((list && list.items) || [])[0] ? list.items[0].path : ''; } catch (err) { console.warn('settings: could not list backups', err); }
+      const p = await L.dialog({ title: tr('settings.restore_personal', 'Restore personal backup'), text: newest ? tr('settings.restore_path_newest', 'Enter the path of a backup file (.tar.gz). The newest backup is filled in.') : tr('settings.restore_path', 'Enter the path of a LuminaOS backup (.tar.gz):'), input: 'text', value: newest, buttons: [tr('settings.continue', 'Continue'), tr('cancel', 'Cancel')] });
+      if (!p || !String(p).trim()) return;
       const ok = await L.dialog({ title: tr('settings.restore_this', 'Restore this backup?'), text: tr('settings.restore_this_text', 'Files in the backed-up folders will be replaced by the backup versions. Files created after the backup are kept. If applying fails, overwritten files are restored from a rollback copy.'), buttons: [tr('settings.restore', 'Restore'), tr('cancel', 'Cancel')] });
       if (ok !== true) return;
+      btn.disabled = true;
       msg(tr('settings.restoring_backup', 'Restoring backup…'));
       try {
         const r = await L.runOp('/api/backup/restore', { src: String(p).trim() });
-        if (r.ok) { msg(tr('settings.backup_restored', 'Backup restored.')); L.notify(tr('settings.restored', 'Restored'), tr('settings.backup_restored_toast', 'Backup restored'), 'backup', tr('maintenance', 'Maintenance')); }
+        if (r.ok) { msg(r.files != null ? tr('settings.restore_finished_files', 'Restore finished: {n} files restored.', { n: r.files }) : tr('settings.backup_restored', 'Backup restored.')); L.notify(tr('settings.restored', 'Restored'), tr('settings.backup_restored_toast', 'Backup restored'), 'backup', tr('maintenance', 'Maintenance')); }
         else msg((r.error || tr('settings.restore_failed', 'Restore failed.')) + (r.preserved ? ' ' + r.preserved : ''), true);
-      } catch (e) { L.log('settings: backup restore failed', e); msg((e && e.message) || tr('settings.restore_failed', 'Restore failed.'), true); }
+      } catch (err) { L.log('settings: backup restore failed', err); msg((err && err.message) || tr('settings.restore_failed', 'Restore failed.'), true); }
+      finally { btn.disabled = false; }
     });
     on('mau', 'change', async e => {
-      const want = e.target.checked;
+      const c = e.target, want = c.checked;
+      c.disabled = true;
+      msg(tr('settings.auto_updates_changing', 'Changing automatic updates…'));
       try {
-        const r = await L.post('/api/update/auto', { enable: want });
-        if (!r || !r.ok) { e.target.checked = !want; msg((r && (r.error || r.msg)) || tr('settings.auto_updates_failed', 'Could not change automatic updates.'), true); }
-        else msg(want ? tr('settings.auto_updates_enabled', 'Automatic security updates enabled.') : tr('settings.auto_updates_disabled', 'Automatic security updates disabled.'));
-      } catch (err) { L.log('settings: could not change auto-updates', err); e.target.checked = !want; msg((err && err.message) || tr('settings.auto_updates_failed', 'Could not change automatic updates.'), true); }
+        const r = await L.post('/api/update/auto', { enable: want }, { timeoutMs: 75000 });
+        if (!r || !r.ok) { setAuto(r && typeof r.enabled === 'boolean' ? r.enabled : !want); msg((r && (r.error || r.msg)) || tr('settings.auto_updates_failed', 'Could not change automatic updates.'), true); }
+        else { setAuto(typeof r.enabled === 'boolean' ? r.enabled : want); msg(r.enabled ? tr('settings.auto_updates_enabled', 'Automatic security updates enabled.') : tr('settings.auto_updates_disabled', 'Automatic security updates disabled.')); }
+      } catch (err) { L.log('settings: could not change auto-updates', err); setAuto(!want); msg((err && err.message) || tr('settings.auto_updates_failed', 'Could not change automatic updates.'), true); }
+      finally { c.disabled = false; }
     });
     on('openm', 'click', () => L.app('maintenance'));
   },
