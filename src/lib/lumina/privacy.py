@@ -1,9 +1,9 @@
 """Lumina Privacy Centre backend (Master Plan section 21, Assessment section 17).
 
 Accounts for every trace a convenient desktop can create, reports where it is
-stored, and offers ONLY controls the system can actually enforce.  Controls
-that cannot be enforced in the current architecture are listed honestly as
-"not enforceable" and are never displayed as switches that do nothing.
+stored, and offers only controls the system can actually enforce.  What it
+cannot do is stated in one short sentence, never shown as a switch that does
+nothing.
 """
 from __future__ import annotations
 
@@ -18,46 +18,37 @@ import tempfile
 # all, or holds personal files the user must delete deliberately from Files.
 TRACES = [
     {"key": "recent_files", "label": "Recent documents", "category": "history", "clearable": True,
-     "description": "Files you opened, kept in GTK's recently-used list."},
+     "description": "Files you opened, kept in the recent-files list."},
     {"key": "clipboard", "label": "Clipboard history", "category": "history", "clearable": True,
-     "description": "Text you copied (newest first; can include passwords)."},
+     "description": "Text you copied, newest first. Can include passwords."},
     {"key": "notifications", "label": "Notification history", "category": "history", "clearable": True,
      "description": "Notifications shown on the desktop."},
     {"key": "drafts", "label": "Document recovery drafts", "category": "personal", "clearable": True,
      "description": "Unsaved Notepad drafts kept for crash recovery. Save open documents before clearing."},
     {"key": "thumbnails", "label": "Thumbnail and wallpaper preview cache", "category": "cache", "clearable": True,
-     "description": "Generated previews of pictures and files."},
+     "description": "Previews generated for pictures and wallpapers."},
     {"key": "store_history", "label": "Store activity history", "category": "history", "clearable": True,
      "description": "Recent install and remove operations."},
     {"key": "update_history", "label": "Update history", "category": "history", "clearable": True,
-     "description": "Recent update checks and installs (the interrupted-update recovery journal is kept)."},
+     "description": "Recent update checks and installs. The interrupted-update recovery journal is kept."},
     {"key": "diagnostics_exports", "label": "Diagnostics exports", "category": "diagnostics", "clearable": True,
-     "description": "JSON diagnostic bundles saved in your home folder."},
+     "description": "Diagnostic files saved in your home folder."},
     {"key": "audit_log", "label": "Security audit log", "category": "diagnostics", "clearable": True,
-     "description": "API access events: time, address, method, path, result. Request bodies and passwords are never logged."},
+     "description": "Requests made to LuminaOS services: time, address, method, path and result. Passwords and request contents are never logged."},
     {"key": "crash_logs", "label": "Shell logs and crash reports", "category": "diagnostics", "clearable": True,
-     "description": "lumina-shell output and crash diagnostics in ~/.cache."},
+     "description": "Desktop shell output and crash reports."},
     {"key": "screenshots", "label": "Screenshots", "category": "personal", "clearable": False,
      "description": "Saved in Pictures/Screenshots. Personal pictures are never deleted automatically; remove them from Files or Photos."},
     {"key": "search_history", "label": "Search history", "category": "history", "clearable": False,
-     "description": "Not stored. Desktop search queries are not saved."},
+     "description": "Desktop search queries are not saved."},
     {"key": "wallpaper_history", "label": "Wallpaper history", "category": "history", "clearable": False,
-     "description": "Not stored. Only the current wallpaper setting is kept."},
+     "description": "Only the current wallpaper setting is kept."},
     {"key": "app_usage", "label": "Application usage history", "category": "history", "clearable": False,
-     "description": "Not stored. LuminaOS does not record which applications you open."},
+     "description": "LuminaOS does not record which applications you open."},
 ]
 
-NOT_ENFORCEABLE = [
-    {"feature": "Per-application camera, microphone and location permissions",
-     "reason": "Native X11/GTK applications are not sandboxed by LuminaOS; X11 has no per-application permission layer. Showing a switch here would be a control the system cannot enforce.",
-     "alternative": "Use Flatpak apps for sandboxed permissions (managed by Flatpak/Store), and disable hardware in firmware when not needed."},
-    {"feature": "Blocking background activity of arbitrary native applications",
-     "reason": "Cannot be enforced without an application sandbox.",
-     "alternative": "Use Settings > Apps > Startup to disable autostart entries and Task Manager to stop processes."},
-    {"feature": "Cloud account or sync controls",
-     "reason": "LuminaOS has no mandatory cloud account and no built-in cloud sync, so there is nothing to configure.",
-     "alternative": "The optional AI Assistant only sends messages you explicitly submit; remove its key in the AI app at any time."},
-]
+NOT_AVAILABLE = ("LuminaOS cannot block camera, microphone, location or background access for individual "
+                 "native apps. Flatpak apps manage those permissions themselves.")
 
 _SETTING_FOR_TRACE = {
     "clipboard": "privacyClipboard",
@@ -132,6 +123,7 @@ def _trace_state(key, home, cache, conf):
     audit = os.path.join(cache, "audit.log")
     crash1 = os.path.join(home, ".cache", "lumina-shell-crash.log")
     crash2 = os.path.join(home, ".cache", "lumina-shell.log")
+    crash3 = crash2 + ".1"
     shots = os.path.join(home, "Pictures", "Screenshots")
 
     if key == "recent_files":
@@ -144,10 +136,10 @@ def _trace_state(key, home, cache, conf):
         except OSError as e:
             _log("could not read recent documents list %s" % xbel, e)
             n = 0
-        return (n > 0, n, _file_size(xbel), "~/.local/share/recently-used.xbel", "Stored by GTK recent-files manager")
+        return (n > 0, n, _file_size(xbel), "~/.local/share/recently-used.xbel", "")
     if key == "clipboard":
         n = _count_lines(clip)
-        return (n > 0, n, _file_size(clip), "~/.cache/lumina/clipboard/history", "Mode 0600; recording can be turned off below")
+        return (n > 0, n, _file_size(clip), "~/.cache/lumina/clipboard/history", "Only your account can read this file; recording can be turned off above")
     if key == "notifications":
         data = _read_json_file(notif, None)
         n = len(data) if isinstance(data, list) else 0
@@ -155,11 +147,11 @@ def _trace_state(key, home, cache, conf):
     if key == "drafts":
         data = _read_json_file(drafts, None)
         n = len(data) if isinstance(data, (list, dict)) else 0
-        return (n > 0, n, _file_size(drafts), "~/.config/lumina/drafts.json", "Unsaved work — save documents before clearing")
+        return (n > 0, n, _file_size(drafts), "~/.config/lumina/drafts.json", "")
     if key == "thumbnails":
         c1, s1 = _dir_stats(thumbs)
         c2, s2 = _dir_stats(wallprev)
-        return (c1 + c2 > 0, c1 + c2, s1 + s2, "~/.cache/lumina/thumbs, ~/.cache/lumina/wallpreviews", "Can be disabled below")
+        return (c1 + c2 > 0, c1 + c2, s1 + s2, "~/.cache/lumina/thumbs, ~/.cache/lumina/wallpreviews", "Can be turned off above")
     if key == "store_history":
         data = _read_json_file(store_hist, None)
         n = len(data) if isinstance(data, list) else 0
@@ -167,16 +159,16 @@ def _trace_state(key, home, cache, conf):
     if key == "update_history":
         data = _read_json_file(upd_hist, None)
         n = len(data) if isinstance(data, list) else 0
-        return (n > 0, n, _file_size(upd_hist), "~/.cache/lumina/update-history.json", "Recovery journal is kept so interrupted updates can still be repaired")
+        return (n > 0, n, _file_size(upd_hist), "~/.cache/lumina/update-history.json", "")
     if key == "diagnostics_exports":
         files = glob.glob(os.path.join(home, "lumina-diagnostics-*.json"))
         return (bool(files), len(files), sum(_file_size(f) for f in files), "~/lumina-diagnostics-*.json", "")
     if key == "audit_log":
         files = [audit, audit + ".1"]
         n = sum(_count_lines(f) for f in files)
-        return (n > 0, n, sum(_file_size(f) for f in files), "~/.cache/lumina/audit.log", "No request bodies or passwords are logged")
+        return (n > 0, n, sum(_file_size(f) for f in files), "~/.cache/lumina/audit.log", "New requests are recorded as you use the system")
     if key == "crash_logs":
-        files = [crash1, crash2]
+        files = [crash1, crash2, crash3]
         n = sum(1 for f in files if os.path.isfile(f))
         return (n > 0, n, sum(_file_size(f) for f in files), "~/.cache/lumina-shell.log, ~/.cache/lumina-shell-crash.log", "")
     if key == "screenshots":
@@ -185,7 +177,7 @@ def _trace_state(key, home, cache, conf):
         except OSError:
             files = []
         return (bool(files), len(files), sum(_file_size(os.path.join(shots, f)) for f in files),
-                "~/Pictures/Screenshots", "Personal pictures — delete from Files or Photos")
+                "~/Pictures/Screenshots", "")
     # Not stored traces
     return (False, 0, 0, "", "Not stored")
 
@@ -208,16 +200,15 @@ def build_report(home, cache, conf, settings=None):
     return {
         "ok": True,
         "items": items,
-        "notEnforceable": NOT_ENFORCEABLE,
+        "notAvailable": NOT_AVAILABLE,
         "controls": [
             {"key": "privacyClipboard", "label": "Record clipboard history",
-             "description": "When off, copied text is not added to history (existing history stays until you clear it).", "default": True},
+             "description": "When off, copied text is not added to history. Existing history stays until you clear it.", "default": True},
             {"key": "privacyThumbnails", "label": "Generate file and wallpaper previews",
-             "description": "When off, picture thumbnails and blurred wallpaper previews are not generated.", "default": True},
+             "description": "When off, picture thumbnails and wallpaper previews are not generated.", "default": True},
             {"key": "privacyDiagnostics", "label": "Include logs in diagnostics exports",
-             "description": "When off (default), exported diagnostics omit audit and shell logs.", "default": False},
+             "description": "When off (default), exported diagnostics leave out the audit log and shell log.", "default": False},
         ],
-        "policy": "Only controls LuminaOS can enforce are shown as switches. Unenforceable controls are listed for transparency, never faked.",
     }
 
 
@@ -256,6 +247,8 @@ def clear_trace(key, home, cache, conf, callbacks=None):
                 os.unlink(xbel)
             except FileNotFoundError:
                 pass
+            if callable(callbacks.get("recent_files")):
+                callbacks["recent_files"]()
             msg = "Recent documents list cleared."
         elif key == "clipboard":
             if callable(callbacks.get("clipboard")):
@@ -268,7 +261,7 @@ def clear_trace(key, home, cache, conf, callbacks=None):
             _write_empty(os.path.join(conf, "notifications.json"), "[]", 0o644)
             msg = "Notification history cleared."
         elif key == "drafts":
-            _write_empty(os.path.join(conf, "drafts.json"), "{}", 0o600)
+            _write_empty(os.path.join(conf, "drafts.json"), "[]", 0o600)
             if callable(callbacks.get("drafts")):
                 callbacks["drafts"]()
             msg = "Recovery drafts cleared."
@@ -306,6 +299,8 @@ def clear_trace(key, home, cache, conf, callbacks=None):
                 return {"ok": False, "error": "Could not remove %d of %d diagnostics export(s)" % (failed, len(files))}
             msg = "Removed %d diagnostics export(s)." % removed
         elif key == "audit_log":
+            if callable(callbacks.get("audit_log")):
+                callbacks["audit_log"]()
             audit = os.path.join(cache, "audit.log")
             _write_empty(audit, "")
             try:
@@ -318,7 +313,8 @@ def clear_trace(key, home, cache, conf, callbacks=None):
         elif key == "crash_logs":
             failed = []
             for f in (os.path.join(home, ".cache", "lumina-shell-crash.log"),
-                      os.path.join(home, ".cache", "lumina-shell.log")):
+                      os.path.join(home, ".cache", "lumina-shell.log"),
+                      os.path.join(home, ".cache", "lumina-shell.log.1")):
                 try:
                     os.unlink(f)
                 except FileNotFoundError:

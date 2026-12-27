@@ -345,15 +345,14 @@ class PrivacyLocalizationTests(unittest.TestCase):
         rep = {
             "ok": True,
             "items": [
-                {"key": "clipboard", "label": "Clipboard history", "description": "Text you copied (newest first; can include passwords).",
-                 "note": "Mode 0600; recording can be turned off below", "exists": True, "count": 2, "size": 10, "clearable": True},
+                {"key": "clipboard", "label": "Clipboard history", "description": "Text you copied, newest first. Can include passwords.",
+                 "note": "Only your account can read this file; recording can be turned off above", "exists": True, "count": 2, "size": 10, "clearable": True},
                 {"key": "search_history", "label": "Search history", "description": "Not stored. Desktop search queries are not saved.",
                  "note": "Not stored", "exists": False, "count": 0, "size": 0, "clearable": False},
             ],
             "controls": [{"key": "privacyClipboard", "label": "Record clipboard history",
-                          "description": "When off, copied text is not added to history (existing history stays until you clear it).", "default": True}],
-            "notEnforceable": [{"feature": "Cloud account or sync controls", "reason": "x", "alternative": "y"}],
-            "policy": "Only controls LuminaOS can enforce are shown as switches. Unenforceable controls are listed for transparency, never faked.",
+                          "description": "When off, copied text is not added to history. Existing history stays until you clear it.", "default": True}],
+            "notAvailable": "LuminaOS cannot block camera, microphone, location or background access for individual native apps. Flatpak apps manage those permissions themselves.",
         }
         out = self.ns["localize_privacy_report"](rep, "ur")
         self.assertEqual(out["items"][0]["label"], UR["privacy.item.clipboard.label"])
@@ -363,8 +362,9 @@ class PrivacyLocalizationTests(unittest.TestCase):
         self.assertTrue(out["items"][1]["notStored"])
         self.assertEqual(out["items"][1]["note"], UR["privacy.note.search_history"])
         self.assertEqual(out["controls"][0]["label"], UR["privacy.control.privacyClipboard.label"])
-        self.assertEqual(out["notEnforceable"][0]["feature"], UR["privacy.not_enforceable.0.feature"])
-        self.assertEqual(out["policy"], UR["privacy.policy"])
+        self.assertEqual(out["notAvailable"], UR["privacy.not_available"])
+        self.assertNotIn("notEnforceable", out)
+        self.assertNotIn("policy", out)
         # English report is untouched.
         self.assertEqual(rep["items"][0]["label"], "Clipboard history")
 

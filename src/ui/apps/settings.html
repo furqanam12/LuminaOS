@@ -1236,35 +1236,35 @@ const PAGES = {
       const state = it.exists ? `${tr('settings.items_n', '{n} item(s)', { n: it.count })}${size ? ' · ' + size : ''}` : (it.notStored ? tr('settings.not_stored', 'Not stored') : tr('settings.nothing_stored', 'Nothing stored'));
       const where = it.where ? `<div class="muted" style="font-size:11.5px">${L.bdi(it.where)}${it.note ? ' — ' + L.bdi(it.note) : ''}</div>` : '';
       const btn = it.clearable ? `<button class="btn small" data-clear="${L.esc(it.key)}">${L.esc(tr('settings.clear', 'Clear'))}</button>` : '';
-      return `<div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--line)"><span><b style="font-weight:500">${L.esc(it.label)}</b><div class="muted" style="font-size:11.5px">${L.esc(state)} — ${L.esc(it.description)}</div>${where}</span><span style="display:flex;gap:8px;align-items:center">${it.enabled === false ? `<span class="pill warn">${L.esc(tr('settings.recording_off', 'Recording off'))}</span>` : ''}${btn}</span></div>`;
+      const off = it.enabled === false ? `<span class="pill warn">${L.esc(it.key === 'clipboard' ? tr('settings.recording_off', 'Recording off') : tr('settings.turned_off', 'Turned off'))}</span>` : '';
+      return `<div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--line)"><span><b style="font-weight:500">${L.esc(it.label)}</b><div class="muted" style="font-size:11.5px">${L.esc(state)} — ${L.esc(it.description)}</div>${where}</span><span style="display:flex;gap:8px;align-items:center">${off}${btn}</span></div>`;
     }).join('');
-    const ne = (rep.notEnforceable || []).map(x => `<div style="padding:9px 0;border-bottom:1px solid var(--line)"><b style="font-weight:500">${L.esc(x.feature)}</b><div class="muted" style="font-size:11.5px">${L.esc(x.reason)}</div><div class="muted" style="font-size:11.5px">${L.esc(tr('settings.alternative', 'Alternative: {alt}', { alt: x.alternative }))}</div></div>`).join('');
     pg.innerHTML = head(tr('settings.privacy_centre', 'Privacy Centre'))
-      + `<div class="muted" style="margin-bottom:14px;line-height:1.6">${L.esc(rep.policy || tr('settings.privacy_policy', 'Only controls LuminaOS can enforce are shown as switches.'))}</div>`
-      + `<div class="h2">${L.esc(tr('settings.enforced_controls', 'Controls that are enforced'))}</div><div class="card" style="padding:4px 16px">${controls}</div>`
+      + `<div class="h2">${L.esc(tr('settings.privacy_controls', 'Privacy controls'))}</div><div class="card" style="padding:4px 16px">${controls}</div>`
       + `<div class="h2">${L.esc(tr('settings.what_stored', 'What LuminaOS stores'))}</div><div class="card" style="padding:4px 16px">${items}</div>`
-      + `<div class="h2">${L.esc(tr('settings.not_enforceable', 'Not enforceable in the current architecture (shown honestly)'))}</div><div class="card" style="padding:4px 16px">${ne || `<div class="muted" style="padding:8px 0">${L.esc(tr('settings.none', 'None'))}</div>`}</div>`
+      + (rep.notAvailable ? `<div class="h2">${L.esc(tr('settings.privacy_not_available', 'Not available'))}</div><div class="card" style="padding:12px 16px"><div class="muted" style="line-height:1.6">${L.esc(rep.notAvailable)}</div></div>` : '')
       + `<div class="muted" style="margin-top:10px;font-size:12px" id="pcmsg"></div>`;
+    const say = t => { const m = document.getElementById('pcmsg'); if (m) m.textContent = t || ''; };
+    const refresh = async () => { await PAGES.privacy(pg); wire(pg); };
     ['privacyClipboard', 'privacyThumbnails', 'privacyDiagnostics'].forEach(k => {
       on(k, 'change', async e => {
-        const m = document.getElementById('pcmsg');
+        const on_ = e.target.checked;
         try {
-          await L.setSettings({ [k]: e.target.checked });
-          if (m) m.textContent = e.target.checked ? tr('settings.enabled', 'Enabled.') : tr('settings.disabled', 'Disabled.');
-          if (k === 'privacyClipboard' || k === 'privacyThumbnails') PAGES.privacy(pg);
-        } catch (err) { if (m) m.textContent = (err && err.message) || tr('settings.save_failed', 'Could not save settings. Please try again.'); }
+          await L.setSettings({ [k]: on_ });
+          await refresh();
+          say(on_ ? tr('settings.enabled', 'Enabled.') : tr('settings.disabled', 'Disabled.'));
+        } catch (err) { say((err && err.message) || tr('settings.save_failed', 'Could not save settings. Please try again.')); }
       });
     });
     pg.querySelectorAll('[data-clear]').forEach(b => b.onclick = async () => {
       const it = (rep.items || []).find(x => x.key === b.dataset.clear);
       const ok = await L.dialog({ title: tr('settings.clear_item', 'Clear {item}?', { item: it ? it.label : 'item' }), text: (it ? it.description : '') + '\n\n' + tr('settings.cannot_undo', 'This cannot be undone.'), buttons: [tr('settings.clear', 'Clear'), tr('cancel', 'Cancel')] });
       if (ok !== true) return;
-      const m = document.getElementById('pcmsg');
       try {
         const r = await L.post('/api/privacy/clear', { key: b.dataset.clear });
-        if (m) m.textContent = r && r.ok ? (r.message || tr('settings.cleared_dot', 'Cleared.')) : ((r && r.error) || tr('settings.could_not_clear', 'Could not clear.'));
-        if (r && r.ok) PAGES.privacy(pg);
-      } catch (e) { L.log('settings: privacy clear failed', e); if (m) m.textContent = (e && e.message) || tr('settings.could_not_clear', 'Could not clear.'); }
+        if (r && r.ok) { await refresh(); say(r.message || tr('settings.cleared_dot', 'Cleared.')); }
+        else say((r && r.error) || tr('settings.could_not_clear', 'Could not clear.'));
+      } catch (e) { L.log('settings: privacy clear failed', e); say((e && e.message) || tr('settings.could_not_clear', 'Could not clear.')); }
     });
   },
   async spaces(pg) {

@@ -17,10 +17,10 @@
    prevents a future telemetry call).
 3. **Local-first.** History and caches stay on the device and are listed in the
    Privacy Centre. — **enforced**.
-4. **Only enforceable controls are shown as switches.** Unenforceable controls
-   (for example per-app camera/mic permission for native X11 apps) are listed
-   with an explanation, never faked. — **enforced** (`privacy.py`
-   `NOT_ENFORCEABLE`; PrivacyCentreTests).
+4. **Only enforceable controls are shown as switches.** What cannot be enforced
+   (for example per-app camera/mic permission for native X11 apps) is stated in
+   one short sentence, never faked. — **enforced** (`privacy.py`
+   `NOT_AVAILABLE`; PrivacyCentreTests).
 5. **Private information excluded from routine diagnostics by default.**
    Diagnostics exports omit audit and shell logs unless the user enables
    "Include logs in diagnostics exports" (`privacyDiagnostics`, default false).
@@ -38,7 +38,7 @@ every trace. Report and clear behaviour is covered by PrivacyCentreTests.
 | Clipboard history | `~/.cache/lumina/clipboard/history` (0600) | Yes; recording can be disabled |
 | Notification history | `~/.config/lumina/notifications.json` | Yes |
 | Recovery drafts | `~/.config/lumina/drafts.json` | Yes (save documents first) |
-| Thumbnail/preview cache | `~/.cache/lumina/thumbs`, `wallpreviews` | Yes; generation can be disabled |
+| Thumbnail/preview cache | `~/.cache/lumina/thumbs`, `wallpreviews` | Yes; generation can be disabled (both caches) |
 | Store history | `~/.cache/lumina/store-history.json` | Yes |
 | Update history | `~/.cache/lumina/update-history.json` | Yes (recovery journal kept) |
 | Diagnostics exports | `~/lumina-diagnostics-*.json` | Yes |

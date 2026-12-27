@@ -399,11 +399,16 @@ class ErrorShapeTests(unittest.TestCase):
         pic = os.path.join(self.harness.tmp, "pic.png")
         with open(pic, "wb") as f:
             f.write(b"\x89PNG\r\n\x1a\n")
+        previews = os.path.join(self.harness.tmp, ".cache", "lumina", "wallpreviews")
         try:
             off = self.harness.post("/api/settings", {"privacyThumbnails": False})
             self.assertEqual(off.status, 200, off.text[:300])
             thumb = self.harness.get("/api/fs/thumb?path=" + urllib.parse.quote(pic, safe=""))
             self.assertError(thumb, 404, "Thumbnails are turned off in Privacy settings")
+            # Wallpaper previews are not generated either: the original is served.
+            prev = self.harness.get("/api/wallpaper/preview?name=aurora.jpg")
+            self.assertEqual(prev.status, 200, prev.text[:200])
+            self.assertFalse(os.path.isdir(previews), "wallpaper preview cache was created while previews are off")
         finally:
             self.harness.reset_rate_limits()
             self.harness.post("/api/settings", {"privacyThumbnails": True})

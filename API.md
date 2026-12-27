@@ -149,7 +149,7 @@ Known settings keys: `theme`, `accent`, `wallpaper`, `reduceMotion`, `motionLeve
 | `/api/wallpapers` | GET | List available wallpapers with credits |
 | `/api/wallpaper/file` | GET | Serve wallpaper image (`?name=...`; defaults to current; open with same-origin gate) |
 | `/api/wallpaper/blur` | GET | Blurred wallpaper variant (`?name=...&w=640&h=360`; open with same-origin gate) |
-| `/api/wallpaper/preview` | GET | Cached 520x360 preview (`?name=...`; open with same-origin gate) |
+| `/api/wallpaper/preview` | GET | Cached 520x360 preview (`?name=...`; open with same-origin gate; serves the original without caching when `privacyThumbnails` is off) |
 | `/api/wallpaper/sized` | GET | Screen-sized cached wallpaper copy (`?name=...&w=1920&h=1080`; open with same-origin gate) |
 | `/api/wallpaper/upload` | POST | Copy a user image into wallpapers and set it (body: `{path}`) |
 
