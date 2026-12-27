@@ -586,6 +586,347 @@ console.log(JSON.stringify(out));
         self.assertEqual(out["ring"], "#1c1c22")
 
 
+class DockRestoreTests(unittest.TestCase):
+    """LUMI-129: clicking a dock icon restores and focuses minimised windows."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.dock = (ROOT / "src/ui/dock.html").read_text(encoding="utf-8")
+        cls.window_js = (ROOT / "src/ui/js/window.js").read_text(encoding="utf-8")
+        cls.shell = (ROOT / "src/bin/lumina-shell").read_text(encoding="utf-8")
+
+    def test_dock_click_logic_restores_minimised_windows(self):
+        node = shutil.which("node")
+        self.assertIsNotNone(node, "node is required for dock click checks")
+        m = re.search(r"let clickBusy = false;[\s\S]*?\n}\n(?=/\* Bounce the icon only\.)", self.dock)
+        self.assertTrue(m, "clickApp block not found in dock.html")
+        block = m.group(0)
+        script = r"""
+const fs = require('fs');
+const block = fs.readFileSync(0, 'utf8');
+const F = (xid, extra) => Object.assign({ xid, appId: 'lumina-files.desktop', class: 'lumina-files', title: 'Files', active: false, minimized: false }, extra || {});
+async function run(sc) {
+  const calls = [], launched = [];
+  let built = 0, gets = 0;
+  const L = {
+    get: async (path, params, opts) => {
+      calls.push(['get', path, opts && opts.timeoutMs]);
+      gets++;
+      if (sc.getError) throw new Error('offline');
+      if (sc.freshSeq) return sc.freshSeq[Math.min(gets - 1, sc.freshSeq.length - 1)];
+      return sc.fresh === undefined ? sc.windows : sc.fresh;
+    },
+    post: async (path, body, opts) => {
+      calls.push(['post', path, body, opts && opts.timeoutMs]);
+      if (sc.postError) throw new Error('offline');
+      return sc.postResult || { ok: true };
+    },
+  };
+  function build() { built++; }
+  function launch(id) { launched.push(id); }
+  const factory = new Function('L', 'build', 'launch', 'console', 'initialWindows',
+    'let windows = initialWindows;\n' + block + '\nreturn { clickApp, refreshWindows, getWindows: () => windows };');
+  const ctx = factory(L, build, launch, console, sc.windows);
+  const item = sc.item || { key: 'lumina-files.desktop' };
+  if (sc.double) await Promise.all([ctx.clickApp(item), ctx.clickApp(item)]);
+  else await ctx.clickApp(item);
+  await new Promise(r => setTimeout(r, 0));
+  return { calls, launched, built, windows: ctx.getWindows() };
+}
+(async () => {
+  const out = {};
+  out.singleMinimized = await run({ windows: [F(11, { minimized: true })] });
+  out.singleActive = await run({ windows: [F(11, { active: true })] });
+  out.staleCache = await run({ windows: [F(11, { active: true })], fresh: [F(11, { minimized: true })] });
+  out.twoOneActive = await run({ windows: [F(11, { active: true }), F(12)] });
+  out.twoAllMinimized = await run({ windows: [F(11, { minimized: true }), F(12, { minimized: true })] });
+  out.noWindows = await run({ windows: [], fresh: [] });
+  out.getErrorFallsBack = await run({ windows: [F(11, { minimized: true })], getError: true });
+  out.postNotOkGone = await run({ windows: [F(11, { minimized: true })], freshSeq: [[F(11, { minimized: true })], []], postResult: { ok: false, error: 'Window not found' } });
+  out.postError = await run({ windows: [F(11, { minimized: true })], postError: true });
+  out.doubleClick = await run({ windows: [F(11, { minimized: true })], double: true });
+  out.otherWorkspace = await run({ windows: [F(11, { minimized: true, workspace: 2 })] });
+  out.xwinItem = await run({ windows: [F(11, { appId: null, class: 'custom', minimized: true })], item: { key: 'x:custom', xwin: { xid: 11 } } });
+  console.log(JSON.stringify(out));
+})().catch(e => { console.error(e); process.exit(1); });
+"""
+        result = subprocess.run([node, "-e", script], input=block, capture_output=True, text=True,
+                                encoding="utf-8", cwd=str(ROOT), timeout=30)
+        if result.returncode != 0:
+            raise AssertionError(result.stderr or result.stdout)
+        out = json.loads(result.stdout)
+
+        def posts(key):
+            return [c for c in out[key]["calls"] if c[0] == "post"]
+
+        def gets(key):
+            return [c for c in out[key]["calls"] if c[0] == "get"]
+
+        act = lambda xid: ["post", "/api/window", {"xid": xid, "action": "activate"}, 4000]
+        self.assertEqual(posts("singleMinimized"), [act(11)])
+        self.assertEqual(out["singleMinimized"]["launched"], [])
+        self.assertEqual(posts("singleActive"), [["post", "/api/window", {"xid": 11, "action": "minimize"}, 4000]])
+        # The live list wins over a stale cached "active" flag.
+        self.assertEqual(posts("staleCache"), [act(11)])
+        self.assertEqual(posts("twoOneActive"), [act(12)])
+        self.assertEqual(posts("twoAllMinimized"), [act(12)])
+        self.assertEqual(posts("noWindows"), [])
+        self.assertEqual(out["noWindows"]["launched"], ["lumina-files.desktop"])
+        # API errors fall back to the cached list and never leave the click stuck.
+        self.assertEqual(posts("getErrorFallsBack"), [act(11)])
+        self.assertEqual(posts("postError"), [act(11)])
+        self.assertEqual(out["postNotOkGone"]["launched"], ["lumina-files.desktop"])
+        self.assertEqual(len(posts("doubleClick")), 1)
+        self.assertEqual(posts("otherWorkspace"), [act(11)])
+        self.assertEqual(posts("xwinItem"), [act(11)])
+        for key in out:
+            for c in out[key]["calls"]:
+                self.assertEqual(c[-1], 4000, "%s: %s must be bounded by timeoutMs" % (key, c))
+        self.assertGreaterEqual(len(gets("singleMinimized")), 2)
+
+    def test_window_action_unminimises_and_activates(self):
+        import ast
+        import types
+        tree = ast.parse(self.shell, filename="lumina-shell")
+        shell_cls = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "Shell")
+        fn = next(n for n in shell_cls.body if isinstance(n, ast.FunctionDef) and n.name == "window_action")
+        ns = {"Gdk": types.SimpleNamespace(CURRENT_TIME=0), "run_main": lambda f, *a: f(*a)}
+        exec(compile(ast.Module(body=[fn], type_ignores=[]), "lumina-shell", "exec"), ns)
+        window_action = ns["window_action"]
+
+        class FakeWs:
+            def __init__(self, num):
+                self.num = num
+                self.activated = []
+
+            def activate(self, t):
+                self.activated.append(t)
+
+            def get_number(self):
+                return self.num
+
+        class FakeWin:
+            def __init__(self, xid, minimized=False, active=False, ws=None):
+                self.xid = xid
+                self.minimized = minimized
+                self.active = active
+                self.ws = ws
+                self.calls = []
+
+            def get_xid(self):
+                return self.xid
+
+            def get_workspace(self):
+                return self.ws
+
+            def is_minimized(self):
+                return self.minimized
+
+            def is_active(self):
+                return self.active
+
+            def unminimize(self, t):
+                self.calls.append(("unminimize", t))
+                self.minimized = False
+
+            def activate(self, t):
+                self.calls.append(("activate", t))
+
+            def minimize(self):
+                self.calls.append(("minimize",))
+
+            def close(self, t):
+                self.calls.append(("close", t))
+
+            def is_maximized(self):
+                return False
+
+            def maximize(self):
+                self.calls.append(("maximize",))
+
+            def unmaximize(self):
+                self.calls.append(("unmaximize",))
+
+            def move_to_workspace(self, ws):
+                self.calls.append(("move_to_workspace", ws.get_number()))
+
+        class FakeWnck:
+            def __init__(self, active_ws):
+                self.active_ws = active_ws
+
+            def get_active_workspace(self):
+                return self.active_ws
+
+            def get_workspace(self, n):
+                return FakeWs(n)
+
+        class FakeSelf:
+            def __init__(self, wins, active_ws):
+                self.wins = wins
+                self.wnck = FakeWnck(active_ws)
+
+            def _find(self, xid):
+                return next((w for w in self.wins if w.xid == xid), None)
+
+        # Minimised window on the active workspace: unminimise (which activates)
+        # and do not send a duplicate activate request.
+        ws0 = FakeWs(0)
+        w = FakeWin(11, minimized=True, ws=ws0)
+        self.assertTrue(window_action(FakeSelf([w], ws0), 11, "activate"))
+        self.assertEqual(w.calls, [("unminimize", 0)])
+
+        # Minimised window on another workspace: switch workspace, then unminimise.
+        ws0, ws1 = FakeWs(0), FakeWs(1)
+        w = FakeWin(12, minimized=True, ws=ws1)
+        self.assertTrue(window_action(FakeSelf([w], ws0), 12, "activate"))
+        self.assertEqual(ws1.activated, [0])
+        self.assertEqual(w.calls, [("unminimize", 0)])
+
+        # Visible window on another workspace: switch workspace, then activate.
+        ws0, ws1 = FakeWs(0), FakeWs(1)
+        w = FakeWin(13, minimized=False, ws=ws1)
+        self.assertTrue(window_action(FakeSelf([w], ws0), 13, "activate"))
+        self.assertEqual(ws1.activated, [0])
+        self.assertEqual(w.calls, [("activate", 0)])
+
+        # Visible window on the active workspace: activate only.
+        ws0 = FakeWs(0)
+        w = FakeWin(14, minimized=False, ws=ws0)
+        self.assertTrue(window_action(FakeSelf([w], ws0), 14, "activate"))
+        self.assertEqual(w.calls, [("activate", 0)])
+
+        # present restores a minimised window too (Alt+Tab / task view).
+        ws0 = FakeWs(0)
+        w = FakeWin(15, minimized=True, ws=ws0)
+        self.assertTrue(window_action(FakeSelf([w], ws0), 15, "present"))
+        self.assertEqual(w.calls, [("unminimize", 0)])
+
+        # toggle: active -> minimise, minimised -> unminimise, inactive -> activate.
+        ws0 = FakeWs(0)
+        w = FakeWin(16, minimized=False, active=True, ws=ws0)
+        self.assertTrue(window_action(FakeSelf([w], ws0), 16, "toggle"))
+        self.assertEqual(w.calls, [("minimize",)])
+        w = FakeWin(17, minimized=True, ws=ws0)
+        self.assertTrue(window_action(FakeSelf([w], ws0), 17, "toggle"))
+        self.assertEqual(w.calls, [("unminimize", 0)])
+        w = FakeWin(18, minimized=False, active=False, ws=ws0)
+        self.assertTrue(window_action(FakeSelf([w], ws0), 18, "toggle"))
+        self.assertEqual(w.calls, [("activate", 0)])
+
+        # Unknown window: False so /api/window can answer 404.
+        self.assertFalse(window_action(FakeSelf([], ws0), 99, "activate"))
+
+    def test_window_restore_clears_minimise_pose_after_timeout(self):
+        node = shutil.which("node")
+        self.assertIsNotNone(node, "node is required for window restore checks")
+        script = r"""
+const fs = require('fs'), vm = require('vm');
+const src = fs.readFileSync('src/ui/js/window.js', 'utf8');
+function makeEl(tag) {
+  const e = {
+    tagName: (tag || 'div').toUpperCase(), children: [], childNodes: [], attrs: {}, dataset: {},
+    style: { setProperty() {}, getPropertyValue() { return ''; }, transformOrigin: '', opacity: '', transform: '', pointerEvents: '' },
+    classList: { _s: new Set(), add(...n) { n.forEach(x => this._s.add(x)); }, remove(...n) { n.forEach(x => this._s.delete(x)); }, toggle(n, on) { on = on === undefined ? !this._s.has(n) : !!on; on ? this._s.add(n) : this._s.delete(n); return on; }, contains(n) { return this._s.has(n); } },
+    setAttribute(k, v) { this.attrs[k] = String(v); }, getAttribute(k) { return this.attrs[k]; },
+    appendChild(c) { this.children.push(c); return c; }, remove() {}, addEventListener() {}, focus() {},
+    querySelector() { return makeEl('button'); }, querySelectorAll() { return []; },
+    getBoundingClientRect() { return { left: 0, top: 0, width: 10, height: 10 }; }, closest() { return null; },
+  };
+  let html = '';
+  Object.defineProperty(e, 'innerHTML', { get() { return html; }, set(v) { html = String(v); } });
+  Object.defineProperty(e, 'className', { get() { return [...e.classList._s].join(' '); }, set(v) { e.classList._s = new Set(String(v).split(/\s+/).filter(Boolean)); } });
+  return e;
+}
+const els = {};
+const root = makeEl('html'), body = makeEl('body');
+const document = {
+  documentElement: root, body, title: 'Test', createElement: makeEl,
+  getElementById(id) { return els[id] || (els[id] = makeEl('div')); },
+  querySelector() { return null; }, querySelectorAll() { return []; }, addEventListener() {},
+};
+const listeners = {};
+const native = [], ui = [], played = [], cancelled = [];
+const L = {
+  qs: new URLSearchParams('m=16'), settings: { reduceMotion: false }, dockIcons: {}, motionOn: () => true,
+  on(ev, fn) { (listeners[ev] = listeners[ev] || []).push(fn); },
+  init: () => Promise.resolve({}),
+  icon: () => '<svg></svg>', esc: s => String(s), tr: (k, en) => en || k,
+  native: (cmd, extra) => native.push([cmd, extra || null]),
+  ui: (cmd, data) => ui.push([cmd, data || null]),
+  motion: {
+    play(el, frames, opts) {
+      const a = { el, frames, opts, playState: 'running', cancelled: false,
+        cancel() { this.cancelled = true; this.playState = 'idle'; cancelled.push(el); },
+        finished: Promise.resolve() };
+      played.push(a);
+      return a;
+    },
+    cancel(el) { cancelled.push(el); },
+  },
+};
+const context = vm.createContext({ window: null, document, console, URLSearchParams, setTimeout: (fn) => { fn(); return 1; }, clearTimeout() {},
+  requestAnimationFrame: () => 1, cancelAnimationFrame() {}, addEventListener() {}, innerWidth: 1024, innerHeight: 768,
+  screenX: 0, screenY: 0, outerWidth: 1024, outerHeight: 768, location: { pathname: '/ui/apps/files.html' },
+  localStorage: { _d: {}, getItem(k) { return this._d[k] ?? null; }, setItem(k, v) { this._d[k] = String(v); } } });
+context.window = context;
+context.Lumina = L;
+vm.runInContext(src, context, { filename: 'window.js' });
+const W = context.LWin;
+const emit = (ev, data) => (listeners[ev] || []).forEach(f => f(data));
+(async () => {
+  await W.init({ title: 'Files' });
+  const win = document.getElementById('win');
+  W.minimize();
+  const minAnim = played[played.length - 1];
+  const minimizingAfterTimeout = W.minimizing;
+  const minimizedFlag = W._minimized;
+  const nativeAfterMin = native.slice();
+  emit('restored');
+  const afterRestore = {
+    minimizingAfterTimeout, minimizedFlag, nativeAfterMin,
+    minAnimCancelled: minAnim.cancelled,
+    opacity: win.style.opacity, transform: win.style.transform,
+    ui: ui.slice(), playedCount: played.length,
+    restoreFrames: played.length > 1 ? played[played.length - 1].frames : null,
+    state: W.state, minimizing: W.minimizing, minimized: W._minimized,
+  };
+  played.forEach(a => { a.playState = 'finished'; });
+  const uiBefore = ui.length, playedBefore = played.length;
+  emit('state', { maximized: false, focused: false, minimized: true });
+  emit('restored');
+  emit('state', { maximized: false, focused: true, minimized: false });
+  const apiRestore = { uiAdded: ui.slice(uiBefore), playedAdded: played.length - playedBefore, opacity: win.style.opacity, state: W.state };
+  console.log(JSON.stringify({ afterRestore, apiRestore }));
+})().catch(e => { console.error(e); process.exit(1); });
+"""
+        result = subprocess.run([node, "-e", script], capture_output=True, text=True,
+                                encoding="utf-8", cwd=str(ROOT), timeout=30)
+        if result.returncode != 0:
+            raise AssertionError(result.stderr or result.stdout)
+        out = json.loads(result.stdout)
+        r = out["afterRestore"]
+        self.assertFalse(r["minimizingAfterTimeout"], "the 3 s minimising flag must have expired")
+        self.assertTrue(r["minimizedFlag"])
+        self.assertEqual(r["nativeAfterMin"], [["minimize", None]])
+        self.assertTrue(r["minAnimCancelled"], "the forwards-filled minimise animation must be cancelled")
+        self.assertEqual(r["opacity"], "")
+        self.assertEqual(r["transform"], "")
+        self.assertEqual(r["ui"], [["win-minimize", {"id": "files"}], ["win-restored", {"id": "files"}]])
+        self.assertEqual(r["playedCount"], 2)
+        self.assertEqual(r["restoreFrames"][0]["opacity"], 0)
+        self.assertEqual(r["restoreFrames"][1]["opacity"], 1)
+        self.assertEqual(r["state"], "open")
+        self.assertFalse(r["minimizing"])
+        self.assertFalse(r["minimized"])
+        # A window minimised from the dock (API, no page animation) restores
+        # without a phantom pulse or animation.
+        a = out["apiRestore"]
+        self.assertEqual(a["uiAdded"], [])
+        self.assertEqual(a["playedAdded"], 0)
+        self.assertEqual(a["opacity"], "")
+        self.assertEqual(a["state"], "open")
+
+
 class UiRuntimeTests(unittest.TestCase):
     """Execute L.esc and the L.ui RPC bridge from lumina.js in Node."""
 

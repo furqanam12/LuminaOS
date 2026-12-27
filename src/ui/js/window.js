@@ -21,6 +21,18 @@
   const tr = (k, en, vars) => (L.tr ? L.tr(k, en, vars) : (en != null ? en : k));
   let winAnim = null;
   const stopWinAnim = () => { try { if (winAnim) winAnim.cancel(); } catch (e) { } winAnim = null; };
+  // Clear the minimise pose.  The shrink animation fills forwards (opacity 0),
+  // so a window restored after the 3 s minimising flag expired stayed mapped,
+  // focused and invisible unless the fill is cancelled here.
+  const showWin = () => {
+    const w = document.getElementById('win');
+    stopWinAnim();
+    if (w) {
+      try { if (L.motion && L.motion.cancel) L.motion.cancel(w); } catch (e) { }
+      w.style.opacity = ''; w.style.transform = '';
+    }
+    return w;
+  };
   // The current visual pose of the window, so a close that interrupts a
   // minimise/restore starts from what is on screen instead of snapping.
   function currentPose(w) {
@@ -149,6 +161,7 @@
       let stateReady = false;
       L.on('state', s => {
         const wasMax = W.maximized;
+        const wasMin = W.minimized;
         W.maximized = !!s.maximized; W.focused = s.focused !== false; W.minimized = !!s.minimized;
         document.documentElement.classList.toggle('maximized', W.maximized);
         document.documentElement.classList.toggle('inactive', !W.focused);
@@ -164,18 +177,27 @@
             { duration: 220, easing: 'cubic-bezier(.16,1,.3,1)' });
         }
         stateReady = true;
+        if (wasMin && !W.minimized) {
+          W.minimizing = false; W._minimized = false;
+          const running = winAnim && winAnim.playState === 'running';
+          if (!running) showWin();
+        }
         if (!W.minimized) W.state = W.maximized ? 'maximized' : 'open';
       });
       L.on('closing', () => W.close());
       L.on('restored', () => {
+        // Always clear the minimise pose, even when the restore arrives long
+        // after our own minimise finished (W.minimizing expires after 3 s):
+        // the shrink animation fills forwards at opacity 0, so returning early
+        // left the window mapped, focused and invisible.
+        if (W._closing) return;
+        const own = W.minimizing || W._minimized;
+        W.minimizing = false; W._minimized = false; W.state = 'open';
+        const w = showWin();
         // Only animate/broadcast when undoing our own minimize.  Un-iconify can
         // arrive on its own (a stale titlebar click, xfwm restore), and a dock
         // pulse for a window that never left would be a phantom.
-        if (!W.minimizing || W._closing) return;
-        W.minimizing = false; W.state = 'open';
-        const w = document.getElementById('win');
-        stopWinAnim();
-        if (!w || !motionOn()) { if (APP) L.ui('win-restored', { id: APP }); return; }
+        if (!own || !w || !motionOn()) { if (own && APP) L.ui('win-restored', { id: APP }); return; }
         const v = W._minVec || minimizeVector();
         w.style.transformOrigin = `${v.ox}% ${v.oy}%`;
         winAnim = play(w, [
@@ -219,7 +241,7 @@
       stopWinAnim();
       if (APP) L.ui('win-minimize', { id: APP });
       const w = document.getElementById('win');
-      if (!w || !motionOn()) { L.native('minimize'); setTimeout(() => { W.minimizing = false; }, 3000); return; }
+      if (!w || !motionOn()) { W._minimized = true; L.native('minimize'); setTimeout(() => { W.minimizing = false; }, 3000); return; }
       const v = minimizeVector(); W._minVec = v;
       w.style.transformOrigin = `${v.ox}% ${v.oy}%`;
       const keys = mode === 'keys';
@@ -227,9 +249,9 @@
         ? [{ opacity: 1, transform: 'none' }, { opacity: .9, transform: 'scale(.92)' }, { opacity: 0, transform: 'scale(.18)' }]
         : [{ opacity: 1, transform: 'none' }, { opacity: .35, transform: `translate(${v.x * 0.45}px, ${v.y * 0.45}px) scale(.5,.4)` }, { opacity: 0, transform: `translate(${v.x}px, ${v.y}px) scale(.18,.14)` }];
       winAnim = play(w, frames, { duration: keys ? 300 : 340, easing: keys ? 'cubic-bezier(.4,0,1,1)' : 'cubic-bezier(.5,0,.75,0)', fill: 'forwards' });
-      if (!winAnim) { L.native('minimize'); setTimeout(() => { W.minimizing = false; }, 3000); return; }
+      if (!winAnim) { W._minimized = true; L.native('minimize'); setTimeout(() => { W.minimizing = false; }, 3000); return; }
       let sent = false;
-      const done = () => { if (sent || W._closing || !W.minimizing) return; sent = true; L.native('minimize'); };
+      const done = () => { if (sent || W._closing || !W.minimizing) return; sent = true; W._minimized = true; L.native('minimize'); };
       winAnim.finished.then(done).catch(done);
       // never leave the window stuck invisible if the iconify request is lost
       setTimeout(done, 420);
