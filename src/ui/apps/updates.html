@@ -112,22 +112,32 @@ async function check() {
 }
 async function installAll() {
   if (!pending.length) return;
-  const ok = await L.dialog({ title: tr('updates.install_title', 'Install all updates?'), text: tr('updates.install_text', '{n} package(s) will be installed. {backup} Security updates are never hidden by Data Saver.', { n: pending.length, backup: $('#prebak').checked ? tr('updates.backup_yes', 'A personal backup will be created first.') : tr('updates.backup_no', 'No backup will be created (not recommended).') }), buttons: [tr('install', 'Install'), tr('cancel', 'Cancel')] });
+  let ok;
+  try {
+    ok = await L.dialog({ title: tr('updates.install_title', 'Install all updates?'), text: tr('updates.install_text', '{n} package(s) will be installed. {backup} Security updates are never hidden by Data Saver.', { n: pending.length, backup: $('#prebak').checked ? tr('updates.backup_yes', 'A personal backup will be created first.') : tr('updates.backup_no', 'No backup will be created (not recommended).') }), buttons: [tr('install', 'Install'), tr('cancel', 'Cancel')] });
+  } catch (e) {
+    setMsg((e && e.message) || tr('updates.start_failed', 'Update could not be started.'), true);
+    return;
+  }
   if (ok !== true) return;
   try {
     if ($('#prebak').checked) {
       setMsg(tr('updates.creating_backup', 'Creating a personal backup first…'));
       const b = await L.runOp('/api/backup/create', { dest: '~/lumina-backup-before-update.tar.gz', scopes: ['settings'] });
-      if (!b.ok) { setMsg(tr('updates.backup_failed', 'Backup failed: {err}. Updates were not started.', { err: b.error || tr('updates.unknown', 'unknown') }), true); return; }
+      if (!b || !b.ok) { setMsg(tr('updates.backup_failed', 'Backup failed: {err}. Updates were not started.', { err: (b && b.error) || tr('updates.unknown', 'unknown') }), true); return; }
     }
     setMsg(tr('updates.installing', 'Installing updates…'));
     $('#bar').style.display = ''; $('#bar-fill').style.setProperty('--p', '0.08');
     const r = await L.post('/api/update/install', {});
-    if (!r || !r.id) { setMsg((r && (r.error || r.msg)) || tr('updates.start_failed', 'Update could not be started.'), true); return; }
+    if (!r || !r.id) {
+      $('#bar').style.display = 'none';
+      setMsg((r && (r.error || r.msg)) || tr('updates.start_failed', 'Update could not be started.'), true);
+      return;
+    }
     installJob = r.id;
     onJob(r);
   } catch (e) {
-    console.error('updates: could not start install', e);
+    console.warn('updates: could not start install', e);
     $('#bar').style.display = 'none';
     setMsg((e && e.message) || tr('updates.start_failed', 'Update could not be started.'), true);
     return;
@@ -152,7 +162,7 @@ async function loadHistory() {
   let h;
   try { h = await L.get('/api/update/history'); }
   catch (e) {
-    console.error('updates: could not load history', e);
+    console.warn('updates: could not load history', e);
     $('#history').innerHTML = `<div class="item"><span class="d">${esc(tr('updates.history_failed', 'Could not load update history.'))}</span></div>`;
     return;
   }
@@ -166,7 +176,7 @@ async function loadAuto() {
   let r;
   try { r = await L.get('/api/update/auto/get'); }
   catch (e) {
-    console.error('updates: could not read automatic update state', e);
+    console.warn('updates: could not read automatic update state', e);
     $('#au').disabled = true;
     $('#au-mech').textContent = tr('updates.auto_read_failed', 'Could not read automatic update state.');
     return;
@@ -188,10 +198,10 @@ async function init() {
     setMsg(tr('updates.repairing', 'Repairing package database…'));
     try {
       const r = await L.post('/api/update/recover', {});
-      setMsg(r.ok ? (r.msg || tr('updates.repaired', 'Repaired.')) : (r.msg || r.error || tr('rescue.repair_failed', 'Repair failed.')), !r.ok);
-      if (r.ok) { $('#rec').style.display = 'none'; $('#rec-h').style.display = 'none'; }
+      setMsg(r && r.ok ? (r.msg || tr('updates.repaired', 'Repaired.')) : ((r && (r.msg || r.error)) || tr('rescue.repair_failed', 'Repair failed.')), !(r && r.ok));
+      if (r && r.ok) { $('#rec').style.display = 'none'; $('#rec-h').style.display = 'none'; }
     } catch (e) {
-      console.error('updates: package repair failed', e);
+      console.warn('updates: package repair failed', e);
       setMsg((e && e.message) || tr('rescue.repair_failed', 'Repair failed.'), true);
     }
     loadHistory();
@@ -203,7 +213,7 @@ async function init() {
       if (!r || !r.ok) { e.target.checked = !want; setMsg((r && (r.error || r.msg)) || tr('updates.auto_failed', 'Could not change auto-updates.'), true); }
       else setMsg(want ? tr('updates.auto_on', 'Automatic security updates enabled.') : tr('updates.auto_off', 'Automatic security updates disabled.'));
     } catch (err) {
-      console.error('updates: could not change auto-updates', err);
+      console.warn('updates: could not change auto-updates', err);
       e.target.checked = !want;
       setMsg((err && err.message) || tr('updates.auto_failed', 'Could not change auto-updates.'), true);
     }

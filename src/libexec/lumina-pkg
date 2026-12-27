@@ -1,10 +1,17 @@
 #!/bin/sh
 # Privileged package helper for Lumina Store / Updates / Universal Compatibility.
 # Runs as root via sudo or pkexec.
+#
+# Security model:
+# - Every argument is validated; user text is never evaluated by a shell.
+# - Package removal refuses core packages, including reverse-dependency plans.
+# - install-file accepts only regular files owned by the invoking user;
+#   tarballs are checked for traversal, links and device nodes before extraction.
+# - Repositories are added with dedicated signed-by keyrings, never trusted.gpg.d.
 set -e
 export DEBIAN_FRONTEND=noninteractive
 APT="apt-get -y -o Dpkg::Progress-Fancy=0 -o APT::Status-Fd=1 -o Dpkg::Use-Pty=0"
-valid() { for p in "$@"; do case "$p" in ""|-*|=*|*[!a-zA-Z0-9.+_:-]*) echo "invalid package: $p"; exit 2;; esac; done; }
+valid() { for p in "$@"; do case "$p" in ""|-*|=*|*[!a-zA-Z0-9.+_:-]*) echo "invalid package: $p"; exit 2;; esac; case "$p" in [a-zA-Z0-9]*) ;; *) echo "invalid package: $p"; exit 2;; esac; done; }
 online() { getent hosts deb.debian.org >/dev/null 2>&1 || getent hosts flathub.org >/dev/null 2>&1 || getent hosts http.kali.org >/dev/null 2>&1 || getent hosts repo.waydro.id >/dev/null 2>&1; }
 
 cmd="$1"; shift || true
@@ -13,16 +20,20 @@ cmd="$1"; shift || true
 HISTORY_LOG=/var/lib/lumina/pkg-history.log
 log_history() {
   mkdir -p /var/lib/lumina 2>/dev/null || true
-  printf '%s user=%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "${SUDO_USER:-${PKEXEC_UID:-root}}" "$*" >> "$HISTORY_LOG" 2>/dev/null || true
+  ( umask 077; printf '%s user=%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "${SUDO_USER:-${PKEXEC_UID:-root}}" "$*" >> "$HISTORY_LOG" ) 2>/dev/null || true
+  chmod 0600 "$HISTORY_LOG" 2>/dev/null || true
 }
 
 # Core packages that keep LuminaOS bootable and manageable must never be
 # removed by the Store or a stray command.  Package database repairs use the
 # 'recover' command instead.
 is_protected() {
-  case "$1" in
-    lumina-desktop|lumina-desktop-base|lumina-shell|lumina-session|lightdm|lightdm-gtk-greeter|\
-    xserver-xorg|xserver-xorg-core|xfwm4|network-manager|sudo|systemd|systemd-sysv|dpkg|apt|base-files) return 0 ;;
+  base="${1%%:*}"
+  case "$base" in
+    lumina-desktop|lumina-desktop-base|lumina-core|lumina-shell|lumina-session|lumina-ui|lumina-apps|\
+    lightdm|lightdm-gtk-greeter|xserver-xorg|xserver-xorg-core|xfwm4|network-manager|polkitd|dbus|\
+    sudo|systemd|systemd-sysv|init|dpkg|apt|base-files|linux-image-amd64|\
+    grub-common|grub2-common|grub-pc-bin|grub-efi-amd64-bin|efibootmgr) return 0 ;;
   esac
   return 1
 }
@@ -34,11 +45,25 @@ guard_core() {
     fi
   done
 }
+# apt-get remove also removes reverse dependencies; refuse when the simulated
+# transaction would take out a protected package (e.g. "remove libc6").
+guard_remove_plan() {
+  if ! sim=$(apt-get -s -o Debug::NoLocking=1 remove -- "$@" 2>/dev/null); then
+    echo "Could not verify the removal plan; refusing to remove packages" >&2
+    exit 4
+  fi
+  for p in $(printf '%s\n' "$sim" | awk '/^Remv / { print $2 }'); do
+    if is_protected "$p"; then
+      echo "Refusing to remove core LuminaOS package: $p"
+      exit 4
+    fi
+  done
+}
 
 # Printer argument validation (called from the printer-* commands).
 printer_name() {
   case "$1" in
-    ""|.*|*[!A-Za-z0-9._@-]*) echo "invalid printer name: $1"; exit 2;;
+    ""|.*|-*|*[!A-Za-z0-9._@-]*) echo "invalid printer name: $1"; exit 2;;
   esac
   [ "${#1}" -le 120 ] || { echo "printer name too long"; exit 2; }
 }
@@ -51,6 +76,45 @@ printer_uri() {
     *) echo "invalid printer URI: $1"; exit 2;;
   esac
   [ "${#1}" -le 512 ] || { echo "printer URI too long"; exit 2; }
+}
+
+# Resolve the invoking user's uid.  sudo sets SUDO_USER authoritatively, so
+# prefer it over an inherited PKEXEC_UID; pkexec sets PKEXEC_UID itself.
+caller_uid() {
+  if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != "root" ]; then
+    id -u "$SUDO_USER" 2>/dev/null || printf 'invalid\n'
+    return 0
+  fi
+  if [ -n "${PKEXEC_UID:-}" ]; then printf '%s\n' "$PKEXEC_UID"; return 0; fi
+}
+
+# User-supplied files must be regular files owned by the invoking user so a
+# symlink to a root-only file cannot be copied out or installed as root.
+check_install_file() {
+  f="$1"
+  [ -f "$f" ] || { echo "file not found: $f" >&2; exit 2; }
+  uid=$(caller_uid)
+  if [ -n "$uid" ] && [ "$uid" != "0" ]; then
+    owner=$(stat -c %u -- "$f" 2>/dev/null || echo "")
+    [ "$owner" = "$uid" ] || { echo "refusing file not owned by the invoking user: $f" >&2; exit 2; }
+  fi
+}
+
+# Safe /opt destination name for a tarball (never empty, ".", ".." or an option).
+archive_dest() {
+  name=$(basename -- "$1")
+  case "$name" in
+    *.tar.gz) name=${name%.tar.gz} ;;
+    *.tgz) name=${name%.tgz} ;;
+    *.tar.xz) name=${name%.tar.xz} ;;
+    *.tar.bz2) name=${name%.tar.bz2} ;;
+    *) echo "unsupported archive: $1" >&2; return 2 ;;
+  esac
+  case "$name" in
+    ""|.*|-*|*[!A-Za-z0-9._+-]*) echo "invalid archive name: $name" >&2; return 2 ;;
+  esac
+  [ "${#name}" -le 128 ] || { echo "archive name too long" >&2; return 2; }
+  printf '/opt/%s\n' "$name"
 }
 
 # pkexec allows the caller to choose the environment; only the Lumina session
@@ -67,12 +131,22 @@ fi
 # keeps everything inside a fresh destination directory.
 safe_extract() {
   src="$1"; dest="$2"
-  if tar -tf "$src" 2>/dev/null | grep -Eq '(^/|(^|/)\.\.($|/))'; then
-    echo "refusing archive: absolute or parent-traversal member"
+  case "$src" in /*) ;; *) src="./$src";; esac
+  if ! LC_ALL=C tar -tf "$src" >/dev/null 2>&1; then
+    echo "refusing archive: cannot read archive" >&2
+    exit 2
+  fi
+  if LC_ALL=C tar -tf "$src" 2>/dev/null | grep -Eq '(^/|(^|/)\.\.($|/))'; then
+    echo "refusing archive: absolute or parent-traversal member" >&2
+    exit 2
+  fi
+  if LC_ALL=C tar -tvf "$src" 2>/dev/null | grep -Eq '^[lhbcp]'; then
+    echo "refusing archive: links and device nodes are not allowed" >&2
     exit 2
   fi
   mkdir -p "$dest"
-  tar -xf "$src" -C "$dest" --no-same-owner
+  LC_ALL=C tar -xf "$src" -C "$dest" --no-same-owner --no-same-permissions
+  chmod -R ug-s "$dest" 2>/dev/null || true
 }
 
 case "$cmd" in
@@ -88,6 +162,7 @@ case "$cmd" in
     valid "$@"
     [ "$#" -gt 0 ] || { echo "usage: lumina-pkg remove <package>..."; exit 1; }
     guard_core "$@"
+    guard_remove_plan "$@"
     log_history "remove start $*"
     $APT remove -- "$@"
     log_history "remove done $*" ;;
@@ -103,7 +178,9 @@ case "$cmd" in
     echo "Package manager recovered. You can retry the update now." ;;
     
   install-file)
-    f="$1"; [ -f "$f" ] || { echo "file not found: $f"; exit 2; }
+    [ -n "${1:-}" ] || { echo "usage: lumina-pkg install-file <file>"; exit 2; }
+    f=$(readlink -f -- "$1" 2>/dev/null) || { echo "file not found: $1"; exit 2; }
+    check_install_file "$f"
     case "$f" in
       *.deb)
         apt-get update -o APT::Status-Fd=1 || true
@@ -116,25 +193,33 @@ case "$cmd" in
         command -v flatpak >/dev/null || { apt-get update; $APT install flatpak; }
         flatpak install --system -y --noninteractive --bundle "$f" ;;
       *.AppImage|*.appimage)
-        chmod +x "$f"
-        # Ensure fuse is available
-        $APT install fuse3 libfuse2t64 2>/dev/null || $APT install fuse3 libfuse2 2>/dev/null || true
         # AppImages do not need root: install into the invoking user's
         # ~/.local/bin when invoked via sudo, else /usr/local/bin.
-        if [ -n "$SUDO_USER" ] && [ "$SUDO_USER" != "root" ]; then
+        name=$(basename -- "$f" | tr ' ' '_')
+        if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != "root" ]; then
           uhome=$(getent passwd "$SUDO_USER" | cut -d: -f6)
-          dest="$uhome/.local/bin"
+          [ -n "$uhome" ] && [ "$uhome" != "/" ] || { echo "cannot resolve home for $SUDO_USER" >&2; exit 2; }
+          real_home=$(readlink -f -- "$uhome" 2>/dev/null || true)
+          [ -n "$real_home" ] && [ "$real_home" != "/" ] || { echo "cannot resolve home for $SUDO_USER" >&2; exit 2; }
+          if [ -L "$uhome/.local" ] || [ -L "$uhome/.local/bin" ]; then
+            echo "refusing symlinked install directory: $uhome/.local/bin" >&2; exit 2
+          fi
+          mkdir -p "$uhome/.local/bin"
+          dest=$(readlink -f -- "$uhome/.local/bin" 2>/dev/null || true)
+          case "$dest" in "$real_home"/.local/bin) ;; *) echo "refusing install directory outside home: $dest" >&2; exit 2;; esac
+          uid=$(id -u "$SUDO_USER")
+          chown "$uid" "$dest" 2>/dev/null || true
         else
           dest="/usr/local/bin"
+          mkdir -p "$dest"
         fi
-        mkdir -p "$dest"
-        name=$(basename "$f" | tr ' ' '_')
-        cp "$f" "$dest/$name"
-        chmod +x "$dest/$name"
-        if [ -n "$SUDO_USER" ] && [ "$SUDO_USER" != "root" ]; then
-          chown "$SUDO_USER" "$dest/$name"
-          uid=$(getent passwd "$SUDO_USER" | cut -d: -f3)
-          chown "$uid" "$dest" 2>/dev/null || true
+        # Ensure fuse is available
+        $APT install fuse3 libfuse2t64 2>/dev/null || $APT install fuse3 libfuse2 2>/dev/null || true
+        rm -f -- "$dest/$name"
+        cp -- "$f" "$dest/$name"
+        chmod 0755 "$dest/$name"
+        if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != "root" ]; then
+          chown -h "$SUDO_USER" "$dest/$name"
         fi
         echo "Installed AppImage to $dest/$name" ;;
       *.rpm)
@@ -144,14 +229,19 @@ case "$cmd" in
         command -v snap >/dev/null || { apt-get update; $APT install snapd; systemctl enable --now snapd.socket || true; }
         snap install --dangerous "$f" ;;
       *.tar.gz|*.tgz|*.tar.xz|*.tar.bz2)
-        dest="/opt/$(basename "$f" | sed -E 's/\.(tar\.(gz|xz|bz2)|tgz)$//')"
-        rm -rf "$dest"
+        dest=$(archive_dest "$f") || exit 2
+        rm -rf -- "$dest"
         safe_extract "$f" "$dest"
         echo "Extracted package to $dest" ;;
       *.dmg|*.pkg)
         # macOS container/archive inspection
         command -v 7z >/dev/null || { apt-get update; $APT install p7zip-full; }
         outdir=$(mktemp -d /tmp/mac-extract.XXXXXX)
+        if 7z l -slt "$f" 2>/dev/null | awk 'seen && /^Path = / { sub(/^Path = /, ""); print } /^----------$/ { seen = 1 }' | grep -Eq '(^/|(^|/)\.\.($|/))'; then
+          rm -rf -- "$outdir"
+          echo "refusing archive: absolute or parent-traversal member" >&2
+          exit 2
+        fi
         if 7z x "$f" -o"$outdir" -y; then
           echo "macOS archive extracted to $outdir"
         else
@@ -207,20 +297,31 @@ case "$cmd" in
     online || { echo "No internet connection"; exit 3; }
     apt-get update -o APT::Status-Fd=1 || true
     $APT install gnupg curl ca-certificates
-    # Add Kali Archive Key
-    mkdir -p /etc/apt/trusted.gpg.d /etc/apt/sources.list.d /etc/apt/preferences.d
-    curl -fsSL https://archive.kali.org/archive-key.asc | gpg --dearmor -o /etc/apt/trusted.gpg.d/kali-archive-keyring.gpg 2>/dev/null || true
+    # Add the Kali archive key as a dedicated signed-by keyring; never place
+    # it in /etc/apt/trusted.gpg.d where it would be trusted for every repo.
+    mkdir -p /usr/share/keyrings /etc/apt/sources.list.d /etc/apt/preferences.d
+    tmpd=$(mktemp -d /tmp/lumina-kali-key.XXXXXX)
+    if ! curl -fsSL --proto '=https' --proto-redir '=https' https://archive.kali.org/archive-key.asc -o "$tmpd/kali.asc"; then
+      rm -rf -- "$tmpd"; echo "Failed to download Kali archive key"; exit 3
+    fi
+    if ! gpg --batch --homedir "$tmpd" --yes --dearmor -o "$tmpd/kali.gpg" "$tmpd/kali.asc" 2>/dev/null \
+       || ! gpg --batch --homedir "$tmpd" --show-keys --with-colons "$tmpd/kali.gpg" 2>/dev/null | grep -q '^pub:'; then
+      rm -rf -- "$tmpd"; echo "Invalid Kali archive key"; exit 3
+    fi
+    install -m 0644 "$tmpd/kali.gpg" /usr/share/keyrings/kali-archive-keyring.gpg
+    rm -rf -- "$tmpd"
+    rm -f /etc/apt/trusted.gpg.d/kali-archive-keyring.gpg
     # Configure Kali rolling repository with low pin-priority so it never conflicts with Debian base
     cat > /etc/apt/sources.list.d/kali.list << 'EOF'
-deb http://http.kali.org/kali kali-rolling main contrib non-free non-free-firmware
+deb [signed-by=/usr/share/keyrings/kali-archive-keyring.gpg] https://http.kali.org/kali kali-rolling main contrib non-free non-free-firmware
 EOF
     cat > /etc/apt/preferences.d/kali.pref << 'EOF'
 Package: *
 Pin: release o=Kali
 Pin-Priority: 100
 EOF
-    apt-get update -o APT::Status-Fd=1 || true
-    echo "Kali Linux repositories configured with safe package pinning." ;;
+    apt-get update -o APT::Status-Fd=1 || { echo "Kali repository update failed"; exit 5; }
+    echo "Kali Linux repositories configured with signed-by keyring and safe package pinning." ;;
 
   kali-install)
     valid "$@"
@@ -242,13 +343,13 @@ EOF
     elif ! apt-get update -o APT::Status-Fd=1 >/dev/null 2>&1; then
       echo "WARN: Package lists could not be refreshed; showing cached information." >&2
     fi
-    apt-get -s upgrade ;;
+    apt-get -s --with-new-pkgs upgrade ;;
     
   upgrade)
     online || { echo "No internet connection"; exit 3; }
     log_history "upgrade start"
     apt-get update -o APT::Status-Fd=1
-    $APT upgrade
+    $APT --with-new-pkgs upgrade
     log_history "upgrade done" ;;
     
   android-setup)
@@ -266,9 +367,15 @@ EOF
     suite="${VERSION_CODENAME:-bookworm}"
     key=/usr/share/keyrings/waydroid.gpg
     mkdir -p /usr/share/keyrings /etc/apt/sources.list.d
-    curl -fsSL https://repo.waydro.id/waydroid.gpg -o "$key" || { echo "Failed to download Waydroid signing key"; exit 3; }
-    [ -s "$key" ] || { echo "Empty Waydroid signing key"; exit 3; }
-    chmod 0644 "$key"
+    tmpd=$(mktemp -d /tmp/lumina-waydroid-key.XXXXXX)
+    if ! curl -fsSL --proto '=https' --proto-redir '=https' https://repo.waydro.id/waydroid.gpg -o "$tmpd/waydroid.gpg"; then
+      rm -rf -- "$tmpd"; echo "Failed to download Waydroid signing key"; exit 3
+    fi
+    if [ ! -s "$tmpd/waydroid.gpg" ] || ! gpg --batch --homedir "$tmpd" --show-keys --with-colons "$tmpd/waydroid.gpg" 2>/dev/null | grep -q '^pub:'; then
+      rm -rf -- "$tmpd"; echo "Invalid Waydroid signing key"; exit 3
+    fi
+    install -m 0644 "$tmpd/waydroid.gpg" "$key"
+    rm -rf -- "$tmpd"
     printf 'deb [signed-by=%s] https://repo.waydro.id/ %s main\n' "$key" "$suite" > /etc/apt/sources.list.d/waydroid.list
     apt-get update -o APT::Status-Fd=1 || true
     if ! $APT install waydroid weston; then
@@ -387,7 +494,7 @@ EOF
 
   audio-sink)
     name="${1:-}"
-    case "$name" in ""|*[!A-Za-z0-9._:@-]*) echo "invalid audio sink"; exit 2;; esac
+    case "$name" in ""|-*|*[!A-Za-z0-9._:@-]*) echo "invalid audio sink"; exit 2;; esac
     command -v pactl >/dev/null 2>&1 || { echo "pactl is not installed"; exit 3; }
     pactl set-default-sink "$name" || { echo "Could not set default output device"; exit 4; }
     mkdir -p /var/lib/lumina && printf '%s\n' "$name" > /var/lib/lumina/default-sink || true

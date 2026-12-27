@@ -1,12 +1,12 @@
 """Update Centre backend: honest package update checks and release channels.
 
-Uses APT's own simulation (`apt-get -s upgrade`) and recorded security list
-metadata. Never fabricates update counts, sizes or channel availability.
+Uses APT's own simulation (`apt-get -s --with-new-pkgs upgrade`) and recorded
+security list metadata. Never fabricates update counts, sizes or channel
+availability.
 """
 from __future__ import annotations
 
 import glob
-import os
 import re
 import sys
 import threading
@@ -65,7 +65,7 @@ def channel_info(settings=None):
 def _security_packages():
     """Collect package names present in APT's downloaded security package lists."""
     names = set()
-    for path in glob.glob("/var/lib/apt/lists/*security*_Packages")[:12]:
+    for path in sorted(glob.glob("/var/lib/apt/lists/*security*_Packages"))[:12]:
         try:
             with open(path, encoding="utf-8", errors="replace") as f:
                 for line in f:
@@ -75,6 +75,16 @@ def _security_packages():
             _log("could not read APT package list %s" % path, e)
             continue
     return names
+
+
+def _line_is_security(line):
+    """True only when the archive/origin token names a security repository.
+
+    Checking the whole line would mislabel a package whose name or version
+    contains "security" (e.g. libsecurity1 from trixie/stable).
+    """
+    m = re.search(r"\([^)\s]+\s+([^)\s]+)", line)
+    return bool(m and "security" in m.group(1).lower())
 
 
 def _human_size(num):
@@ -106,7 +116,7 @@ def check_updates(sh_fn=None, sh_rc_fn=None, force=False, cache_ttl=_TTL, settin
             return r.returncode, r.stdout.strip() + r.stderr.strip()
 
     try:
-        rc, sim = sh_rc_fn(["apt-get", "-s", "-o", "Debug::NoLocking=1", "upgrade"], 60)
+        rc, sim = sh_rc_fn(["apt-get", "-s", "-o", "Debug::NoLocking=1", "--with-new-pkgs", "upgrade"], 60)
     except Exception as e:
         _log("apt-get simulation failed", e)
         with _cache_lock:
@@ -132,8 +142,7 @@ def check_updates(sh_fn=None, sh_rc_fn=None, force=False, cache_ttl=_TTL, settin
         if name in seen:
             continue
         seen.add(name)
-        origin = "security" if "security" in line.lower() else ""
-        updates.append({"name": name, "from": old, "to": new, "security": origin == "security"})
+        updates.append({"name": name, "from": old, "to": new, "security": _line_is_security(line)})
 
     sec_names = _security_packages()
     for u in updates:
@@ -148,7 +157,7 @@ def check_updates(sh_fn=None, sh_rc_fn=None, force=False, cache_ttl=_TTL, settin
         # `apt-get -s` never prints the download size; --print-uris does
         # ("Need to get 43.0 MB of archives." plus per-file byte sizes).
         try:
-            rc_u, uris = sh_rc_fn(["apt-get", "--print-uris", "-y", "-o", "Debug::NoLocking=1", "upgrade"], 60)
+            rc_u, uris = sh_rc_fn(["apt-get", "--print-uris", "-y", "-o", "Debug::NoLocking=1", "--with-new-pkgs", "upgrade"], 60)
         except Exception as e:
             _log("apt-get --print-uris failed", e)
             rc_u, uris = 1, ""
@@ -177,7 +186,7 @@ def check_updates(sh_fn=None, sh_rc_fn=None, force=False, cache_ttl=_TTL, settin
         "downloadSize": size,
         "dataSaver": data_saver,
         "checked": now,
-        "source": "apt-get -s upgrade",
+        "source": "apt-get -s --with-new-pkgs upgrade",
         "note": "Simulation only; no packages were installed or changed.",
     }
     with _cache_lock:
