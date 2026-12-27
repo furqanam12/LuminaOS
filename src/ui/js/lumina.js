@@ -125,7 +125,7 @@
   };
   function icon(name, cls) {
     const p = P[name] || P.apps;
-    return `<svg class="${cls || 'ic'}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${p}</svg>`;
+    return `<svg class="${cls || 'ic'}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" shape-rendering="geometricPrecision" aria-hidden="true" focusable="false">${p}</svg>`;
   }
 
   const qs = new URLSearchParams(location.search);
@@ -763,6 +763,21 @@
     debounce(fn, ms) { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; },
 
     /* context menu */
+    menuScreenOffset() {
+      const g = L.geom || {};
+      const t = document.title;
+      if (t === 'Dock') return [g.x || 0, (g.y || 0) + ((g.h || screen.height) - innerHeight)];
+      if (t === 'Desktop' || t === 'Top bar') return [g.x || 0, g.y || 0];
+      if (t === 'Overlay') return [0, 0];
+      return null;
+    },
+    menuGlass(m, x, y) {
+      const off = L.menuScreenOffset();
+      if (!off || !m) return;
+      m.classList.add('glass');
+      m.style.setProperty('--gx', ((x == null ? m.offsetLeft : x) + off[0]) + 'px');
+      m.style.setProperty('--gy', ((y == null ? m.offsetTop : y) + off[1]) + 'px');
+    },
     menu(x, y, items, onClose) {
       L.closeMenu();
       L._menuPrev = document.activeElement;
@@ -788,6 +803,7 @@
       // Grow from the click point: the corner nearest the pointer is the origin.
       m.style.transformOrigin = (flipY ? 'bottom' : 'top') + ' ' + (flipX ? 'right' : 'left');
       m.style.left = x + 'px'; m.style.top = y + 'px';
+      L.menuGlass(m, x, y);
       L._menu = m; L._menuClose = onClose;
       // Keyboard path: arrows move, Enter activates, Esc closes.
       const focusables = () => [...m.querySelectorAll('.mi:not(.dis)')];
@@ -1208,6 +1224,15 @@
     });
   })();
   document.addEventListener('keydown', e => { if (e.key === 'Escape') L.closeMenu(); });
+
+  /* Premium press feedback: a short ripple on shell buttons and tiles. */
+  document.addEventListener('pointerdown', e => {
+    if (!L.motionOn || !L.motionOn()) return;
+    const el = e.target && e.target.closest && e.target.closest('.btn, .icon-btn, .tb, .tile, .gi, .lpi, .nav, .row.click, .pill, .chip, .dchip, .tab, .it, .ri2, .pb');
+    if (!el || el.disabled || el.classList.contains('dis')) return;
+    if (el.closest('.switch, input, select, textarea, .slider')) return;
+    L.ripple(el, e);
+  }, { passive: true });
 
   /* Keyboard accessibility: expose common clickable surfaces to Tab and
      activate them with Enter or Space. Native controls keep their own behavior. */

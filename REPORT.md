@@ -75,7 +75,7 @@ Base: Debian 13 (trixie) live system, kernel 6.12, live-boot + live-config, Cala
 | Notifications | Notification Centre + calendar | Notification Centre | – | – | Notification Centre with calendar and toasts |
 | Window buttons | Min / Max / Close, red hover | – | – | Windows-style buttons | Win11 caption buttons on both web and native windows (xfwm4 theme) |
 | Icons | Fluent | Squircle | Super-ellipse, soft gradients | Own colourful icons | 21 original squircle SVG app icons + Papirus-Dark for the rest (1.0; 33 app icons in 1.1) |
-| Wallpapers | – | – | – | Real nature wallpapers ([guide](https://veloticstudios.com/blog/flowos/what-is-flowos/)) | 7 CC-licensed nature photos (credits below) |
+| Wallpapers | – | – | – | Real nature wallpapers ([guide](https://veloticstudios.com/blog/flowos/what-is-flowos/)) | 21 nature and abstract wallpapers: 7 CC-licensed photos + 14 Unsplash-licensed photos (credits below) |
 
 ## Built-in apps
 
@@ -205,5 +205,19 @@ Testing was done in QEMU (software CPU emulation, no KVM), using the same ISO yo
 | dunes.jpg | Death Valley Mesquite Flats Sand Dunes | Tuxyso | CC BY-SA 3.0 | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Death_Valley_Mesquite_Flats_Sand_Dunes_2013.jpg) |
 | kirkjufell.jpg | Kirkjufell, Iceland | Jakub Hałun | CC BY 4.0 | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Kirkjufell,_Iceland,_20240714_1631_0713.jpg) |
 | clearwater.jpg | Lake Clearwater, Canterbury, New Zealand | Michal Klajban | CC BY-SA 4.0 | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Lake_Clearwater,_Canterbury,_New_Zealand_02.jpg) |
+| snow-peak.jpg | Snow Peak | Ryan Schroeder | Unsplash License | [Unsplash](https://unsplash.com/photos/Gg7uKdHFb_c) |
+| dune-sunrise.jpg | Dune Sunrise | Luca Zanon | Unsplash License | [Unsplash](https://unsplash.com/photos/aViOQZzikVs) |
+| golden-clouds.jpg | Golden Clouds | Breno Machado | Unsplash License | [Unsplash](https://unsplash.com/photos/GBO4_7WymqY) |
+| sunrise-coast.jpg | Sunrise Coast | Sebastien Gabriel | Unsplash License | [Unsplash](https://unsplash.com/photos/6p6WDodvR2Y) |
+| pink-shore.jpg | Pink Shore | Michael Baird | Unsplash License | [Unsplash](https://unsplash.com/photos/6WLGMivmV00) |
+| blue-ridges.jpg | Blue Ridges | Luca Zanon | Unsplash License | [Unsplash](https://unsplash.com/photos/X0OoHrPvgXE) |
+| sunset-sea.jpg | Sunset Sea | Jenna Beekhuis | Unsplash License | [Unsplash](https://unsplash.com/photos/Bm0Ja6LZWl4) |
+| aurora-hills.jpg | Aurora Hills | Marcelo Quinan | Unsplash License | [Unsplash](https://unsplash.com/photos/R3pUGn5YiTg) |
+| milky-way.jpg | Milky Way | Greg Rakozy | Unsplash License | [Unsplash](https://unsplash.com/photos/oMpAz-DN-9I) |
+| snow-lake.jpg | Snow Lake | Caitlin Wynne | Unsplash License | [Unsplash](https://unsplash.com/photos/94sVs1D3Vvw) |
+| lake-forest.jpg | Lake Forest | Larry Chen | Unsplash License | [Unsplash](https://unsplash.com/photos/Nte-4RiRfwU) |
+| autumn-path.jpg | Autumn Path | Sebastian Unrau | Unsplash License | [Unsplash](https://unsplash.com/photos/CoD2Q92UaEg) |
+| emerald-mist.jpg | Emerald Mist | Gian-Reto Tarnutzer | Unsplash License | [Unsplash](https://unsplash.com/photos/rZsqmXfM3qQ) |
+| lavender-bridge.jpg | Lavender Bridge | Nitish Kadam | Unsplash License | [Unsplash](https://unsplash.com/photos/L1B7G6XmG_8) |
 
 Fonts: Inter (SIL OFL). Fallback icon theme: Papirus (GPL-3.0). Base system: Debian GNU/Linux (various free licenses).

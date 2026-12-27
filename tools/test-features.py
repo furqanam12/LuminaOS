@@ -284,10 +284,10 @@ class SourceTests(unittest.TestCase):
         self.assertIn("icon: '/ui/img/apps/disks.svg'", self.read("src/ui/desktop.html"))
 
     def test_this_pc_icon_art_and_drive_tiles(self):
-        """This PC keeps the monitor art; each drive tile gets the disk art."""
+        """This PC uses the crisp monitor/drive line icons; the disk SVGs stay generated."""
         files = self.read("src/ui/apps/files.html")
-        self.assertIn("""<img alt="" src="/ui/img/apps/disks.svg"><b>${L.esc(tr('files.this_pc', 'This PC'))}</b>""", files)
-        self.assertIn('/ui/img/apps/drive.svg', files)
+        self.assertIn("""<span class="qa-ico">${L.icon('monitor')}</span><b>${L.esc(tr('files.this_pc', 'This PC'))}</b>""", files)
+        self.assertIn("L.icon(d.removable ? 'usb' : 'drive')", files)
         disks = self.read("src/ui/img/apps/disks.svg")
         self.assertIn('id="ped"', disks)
         self.assertIn('id="scr"', disks)

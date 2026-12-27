@@ -40,6 +40,23 @@
 .qa .tile img { width: 34px; height: 34px; display: block; margin-bottom: 8px; }
 .qa .tile b { display: block; font-weight: 500; font-size: 12.5px; }
 .qa .tile small { color: var(--fg-3); font-size: 11.5px; }
+.qa .tile .qa-ico { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; margin-bottom: 8px; flex: none;
+  background: var(--sel); color: var(--accent-text, var(--accent)); }
+.qa .tile .qa-ico svg { width: 19px; height: 19px; }
+.qa.drives { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
+.qa .drive-tile { display: flex; gap: 12px; align-items: center; }
+.qa .drive-tile .qa-ico { margin-bottom: 0; }
+.pc-hero { display: flex; align-items: center; gap: 14px; padding: 4px 0 14px; }
+.pc-ico { width: 52px; height: 52px; border-radius: 14px; display: grid; place-items: center; flex: none;
+  background: var(--sel); color: var(--accent-text, var(--accent)); }
+.pc-ico svg { width: 26px; height: 26px; }
+.sysinfo { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 2px 18px; padding: 10px 14px; }
+.sysinfo .si { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 12.5px; }
+.sysinfo .si span { color: var(--fg-3); flex: none; }
+.sysinfo .si b { font-weight: 500; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side .nav .fic { width: 20px; height: 20px; display: grid; place-items: center; color: var(--fg-2); flex: none; }
+.side .nav .fic svg { width: 17px; height: 17px; }
+.side .nav.on .fic { color: var(--accent-text, var(--accent)); }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(102px, 1fr)); gap: 4px; align-content: start; }
 .it { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px 8px; border-radius: 6px; border: 1px solid transparent; text-align: center;
   transition: background var(--m-feedback) var(--ease-std), border-color var(--m-feedback) var(--ease-std), transform 140ms var(--spring-control);
@@ -102,6 +119,8 @@ function folderIcon(kind) {
     ${g ? `<path d="${g}" fill="none" stroke="#a86b00" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>` : ''}</svg>`;
   return 'data:image/svg+xml,' + encodeURIComponent(svg);
 }
+const PLACE_ICON = { home: 'home', desktop: 'desktop', documents: 'filetext', download: 'download', pictures: 'image', music: 'music', videos: 'video', trash: 'trash' };
+function placeIcon(kind) { return PLACE_ICON[kind] || 'folder'; }
 function fileIcon(it) {
   const m = it.mime || '', n = it.name.toLowerCase();
   let c = '#7b8794', lab = (n.split('.').pop() || '').slice(0, 4).toUpperCase();
@@ -208,15 +227,16 @@ function up() { const p = T().path; if (p.startsWith('/') && p !== '/') { if (p 
 
 function renderSide() {
   const p = T().path;
-  const fav = PLACES.filter(x => x.icon !== 'trash');
-  let h = `<div class="nav ${p === 'home:' ? 'on' : ''}" data-p="home:">${L.icon('home')}<span>${L.esc(tr('files.home', 'Home'))}</span></div>
-    <div class="h">${L.esc(tr('files.favourites', 'Favourites'))}</div>` + fav.map(f => `<div class="nav ${p === f.path ? 'on' : ''}" data-p="${L.esc(f.path)}"><img alt="" src="${folderIcon(f.icon)}"><span>${f.name === 'Home' ? L.esc(tr('files.my_files', 'My files')) : L.bdi(f.name)}</span></div>`).join('')
+  const fav = PLACES.filter(x => x.icon !== 'trash' && x.icon !== 'home');
+  let h = `<div class="nav ${p === 'home:' ? 'on' : ''}" data-p="home:"><span class="fic">${L.icon('home')}</span><span>${L.esc(tr('files.home', 'Home'))}</span></div>
+    <div class="nav ${p === 'recent:' ? 'on' : ''}" data-p="recent:"><span class="fic">${L.icon('clock')}</span><span>${L.esc(tr('files.recent', 'Recent'))}</span></div>
+    <div class="h">${L.esc(tr('files.quick_access', 'Quick access'))}</div>` + fav.map(f => `<div class="nav ${p === f.path ? 'on' : ''}" data-p="${L.esc(f.path)}"><span class="fic">${L.icon(placeIcon(f.icon))}</span><span>${L.bdi(f.name)}</span></div>`).join('')
     + `<div class="h">${L.esc(tr('files.drives', 'Drives'))}</div>` + DRIVES.map(d => {
       const pct = d.size ? Math.round((d.used / (d.used + d.free || d.size)) * 100) : 0;
-      return `<div class="nav ${p === d.mount ? 'on' : ''}" data-p="${L.esc(d.mount || '')}" data-dev="${L.esc(d.dev)}">${L.icon(d.removable ? 'usb' : 'drive')}<span>${d.mount === '/' ? L.esc(tr('files.this_computer', 'This computer')) : L.bdi(d.name)}</span></div>
+      return `<div class="nav ${p === d.mount ? 'on' : ''}" data-p="${L.esc(d.mount || '')}" data-dev="${L.esc(d.dev)}"><span class="fic">${L.icon(d.removable ? 'usb' : 'drive')}</span><span>${d.mount === '/' ? L.esc(tr('files.this_computer', 'This computer')) : L.bdi(d.name)}</span></div>
         ${d.mount ? `<div class="drv"><div class="progress"><i style="display:block;height:100%;width:${pct}%;background:${pct > 90 ? '#ff453a' : 'var(--accent)'}"></i></div><small>${L.esc(tr('files.free_of', '{free} free of {total}', { free: L.bytes(d.free), total: L.bytes(d.used + d.free) }))}</small></div>` : ''}`;
     }).join('') + `<div style="height:1px;background:var(--line);margin:8px 6px"></div>
-    <div class="nav ${p === TRASH ? 'on' : ''}" data-p="${L.esc(TRASH)}">${L.icon('trash')}<span>${L.esc(tr('files.trash', 'Trash'))}</span></div>`;
+    <div class="nav ${p === TRASH ? 'on' : ''}" data-p="${L.esc(TRASH)}"><span class="fic">${L.icon('trash')}</span><span>${L.esc(tr('files.trash', 'Trash'))}</span></div>`;
   const s = $('#side'); s.innerHTML = h;
   s.querySelectorAll('.nav').forEach(n => n.onclick = async () => {
     if (!n.dataset.p && n.dataset.dev) {
@@ -330,8 +350,8 @@ async function renderHome() {
   ct.innerHTML = `<div class="page-in"><div class="greet">${g}, ${L.bdi(name.split(' ')[0])}</div>
     <div class="muted" style="margin-bottom:18px">${new Date().toLocaleDateString(L.locale(), { weekday: 'long', day: 'numeric', month: 'long' })}</div>
     <div class="h2" style="display:flex;align-items:center;gap:8px">${L.icon('star')} ${L.esc(tr('files.quick_access', 'Quick access'))}</div>
-    <div class="qa">${qa.map((q, i) => `<div class="tile" data-p="${L.esc(q.path)}" style="animation-delay:${Math.min(i, 8) * 20}ms"><img alt="" src="${folderIcon(q.icon)}"><b>${q.name === 'Home' ? L.esc(tr('files.my_files', 'My files')) : L.bdi(q.name)}</b><small>${q.name === 'Home' ? L.esc(tr('files.your_folder', 'Your own folder')) : L.esc(tr('files.folder_suffix', '{name} folder', { name: q.name }))}</small></div>`).join('')}
-      <div class="tile" data-p="computer:" style="animation-delay:${Math.min(qa.length, 8) * 20}ms"><img alt="" src="/ui/img/apps/disks.svg"><b>${L.esc(tr('files.this_pc', 'This PC'))}</b><small>${L.esc(tr('files.drives_devices', 'Drives and devices'))}</small></div></div>
+    <div class="qa">${qa.map((q, i) => `<div class="tile" data-p="${L.esc(q.path)}" style="animation-delay:${Math.min(i, 8) * 20}ms"><span class="qa-ico">${L.icon(placeIcon(q.icon))}</span><b>${q.name === 'Home' ? L.esc(tr('files.my_files', 'My files')) : L.bdi(q.name)}</b><small>${q.name === 'Home' ? L.esc(tr('files.your_folder', 'Your own folder')) : L.esc(tr('files.folder_suffix', '{name} folder', { name: q.name }))}</small></div>`).join('')}
+      <div class="tile" data-p="computer:" style="animation-delay:${Math.min(qa.length, 8) * 20}ms"><span class="qa-ico">${L.icon('monitor')}</span><b>${L.esc(tr('files.this_pc', 'This PC'))}</b><small>${L.esc(tr('files.drives_devices', 'Drives and devices'))}</small></div></div>
     <div class="h2" style="display:flex;align-items:center;gap:8px">${L.icon('clock')} ${L.esc(tr('files.recent', 'Recent'))}</div><div class="card recent" id="rec"><div class="empty">${L.icon('clock')} ${L.esc(tr('files.recent_empty', 'Files you open will show up here.'))}</div></div></div>`;
   ct.querySelectorAll('.tile').forEach(t => t.onclick = () => go(t.dataset.p));
   items = [];
@@ -344,14 +364,35 @@ async function renderHome() {
   }
   $('#sb').textContent = tr('files.items_quick_access', '{n} items in Quick access', { n: qa.length + 1 });
 }
-function renderComputer() {
+async function renderComputer() {
   const ct = $('#ct');
-  ct.innerHTML = `<div class="page-in"><div class="h2">${L.esc(tr('files.devices_drives', 'Devices and drives'))}</div><div class="qa" style="grid-template-columns:repeat(auto-fill,minmax(260px,1fr))">${DRIVES.map((d, i) => {
+  const sys = (L.sys && L.sys.hostname) ? L.sys : await L.get('/api/sys').catch(() => ({}));
+  const fav = PLACES.filter(x => x.icon !== 'trash');
+  const qa = fav.map((q, i) => `<div class="tile" data-p="${L.esc(q.path)}" style="animation-delay:${Math.min(i, 8) * 20}ms"><span class="qa-ico">${L.icon(placeIcon(q.icon))}</span><b>${q.icon === 'home' ? L.esc(tr('files.my_files', 'My files')) : L.bdi(q.name)}</b><small>${q.icon === 'home' ? L.esc(tr('files.your_folder', 'Your own folder')) : L.esc(tr('files.folder_suffix', '{name} folder', { name: q.name }))}</small></div>`).join('');
+  const drives = DRIVES.map((d, i) => {
     const tot = d.used + d.free || d.size, pct = tot ? Math.round(d.used / tot * 100) : 0;
-    return `<div class="tile" data-i="${i}" style="display:flex;gap:12px;align-items:center;animation-delay:${Math.min(i, 8) * 20}ms"><img alt="" src="/ui/img/apps/drive.svg" style="margin:0"><div style="flex:1"><b>${d.mount === '/' ? L.esc(tr('files.this_computer', 'This computer')) : L.bdi(d.name)}</b>
-      ${d.mount ? `<div class="progress" style="margin:6px 0"><i style="display:block;height:100%;width:${pct}%;background:var(--accent)"></i></div><small>${L.esc(tr('files.free_of_fs', '{free} free of {total} · {fs}', { free: L.bytes(d.free), total: L.bytes(tot), fs: d.fs }))}</small>` : `<small>${L.esc(tr('files.click_to_mount', '{size} · {fs} · Click to mount', { size: L.bytes(d.size), fs: d.fs }))}</small>`}</div></div>`;
-  }).join('') || `<div class="empty">${L.esc(tr('files.no_drives', 'No drives found'))}</div>`}</div></div>`;
-  ct.querySelectorAll('.tile').forEach(t => t.onclick = async () => {
+    const name = d.mount === '/' ? tr('files.this_computer', 'This computer') : d.name;
+    return `<div class="tile drive-tile" data-i="${i}" style="animation-delay:${Math.min(i, 8) * 20}ms"><span class="qa-ico">${L.icon(d.removable ? 'usb' : 'drive')}</span><div style="flex:1;min-width:0"><b>${L.bdi(name)}</b>
+      ${d.mount ? `<div class="progress" style="margin:6px 0"><i style="display:block;height:100%;width:${pct}%;background:${pct > 90 ? '#ff453a' : 'var(--accent)'}"></i></div><small>${L.esc(tr('files.free_of_fs', '{free} free of {total} · {fs}', { free: L.bytes(d.free), total: L.bytes(tot), fs: d.fs }))} · ${pct}%</small>` : `<small>${L.esc(tr('files.click_to_mount', '{size} · {fs} · Click to mount', { size: L.bytes(d.size), fs: d.fs }))}</small>`}</div></div>`;
+  }).join('') || `<div class="empty">${L.esc(tr('files.no_drives', 'No drives found'))}</div>`;
+  const rows = [
+    [tr('about.device', 'Device'), sys.hostname || '—'],
+    [tr('about.base', 'Base'), sys.os || 'LuminaOS'],
+    [tr('about.kernel', 'Kernel'), sys.kernel ? 'Linux ' + sys.kernel : '—'],
+    [tr('about.processor', 'Processor'), sys.cpu || '—'],
+    [tr('desktop.memory', 'Memory'), sys.mem ? L.bytes(sys.mem) : '—'],
+  ].map(([k, v]) => `<div class="si"><span>${L.esc(k)}</span><b>${L.bdi(v)}</b></div>`).join('');
+  ct.innerHTML = `<div class="page-in">
+    <div class="pc-hero"><span class="pc-ico">${L.icon('monitor')}</span><div style="min-width:0"><div class="greet" style="font-size:22px;margin:0">${L.esc(tr('files.this_pc', 'This PC'))}</div><div class="muted" style="margin-top:2px">${L.bdi([sys.hostname, sys.os].filter(Boolean).join(' · ') || 'LuminaOS')}</div></div></div>
+    <div class="h2" style="display:flex;align-items:center;gap:8px">${L.icon('star')} ${L.esc(tr('files.quick_access', 'Quick access'))}</div>
+    <div class="qa">${qa}<div class="tile" data-p="recent:" style="animation-delay:${Math.min(fav.length, 8) * 20}ms"><span class="qa-ico">${L.icon('clock')}</span><b>${L.esc(tr('files.recent', 'Recent'))}</b><small>${L.esc(tr('files.recent_empty', 'Files you open will show up here.'))}</small></div></div>
+    <div class="h2" style="display:flex;align-items:center;gap:8px">${L.icon('drive')} ${L.esc(tr('files.devices_drives', 'Devices and drives'))}</div>
+    <div class="qa drives">${drives}</div>
+    <div class="h2" style="display:flex;align-items:center;gap:8px">${L.icon('info')} ${L.esc(tr('files.system', 'System'))}</div>
+    <div class="card sysinfo">${rows}</div>
+  </div>`;
+  ct.querySelectorAll('.tile[data-p]').forEach(t => t.onclick = () => go(t.dataset.p));
+  ct.querySelectorAll('.drive-tile').forEach(t => t.onclick = async () => {
     const d = DRIVES[+t.dataset.i];
     if (d.mount) go(d.mount); else {
       try { const r = await L.post('/api/fs/mount', { dev: d.dev }); await loadPlaces(); if (r.mount) go(r.mount); else L.dialog({ title: tr('files.cant_open_drive', "Couldn't open drive"), text: (r && r.error) || '' }); }

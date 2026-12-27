@@ -872,27 +872,35 @@ def sized_wallpaper(name, w, h):
     return dst if os.path.exists(dst) else src
 
 
-def blur_wallpaper(name, w, h):
-    """Cached frosted-glass copy of a wallpaper (see /api/wallpaper/blur)."""
+def blur_wallpaper(name, w, h, theme="dark"):
+    """Cached frosted-glass copy of a wallpaper (see /api/wallpaper/blur).
+
+    Light glass needs a brighter, less saturated backdrop: the same dark
+    blur under a pale tint looked muddy and hid the frosted effect.  The
+    theme is part of the cache key so switching themes never serves the
+    other variant.
+    """
     src = wallpaper_file(name)
     if not src or not os.path.isfile(src):
         return ""
     key = re.sub(r"[^A-Za-z0-9]", "_", name)
-    radius = max(1, round(14 * w / 640))
-    dst = os.path.join(CACHE, "blur-%s-%dx%d.jpg" % (key, w, h))
+    light = str(theme or "dark").lower() == "light"
+    radius = max(1, round(16 * w / 640))
+    dst = os.path.join(CACHE, "blur-%s-%dx%d-%s.jpg" % (key, w, h, "light" if light else "dark"))
     if not os.path.exists(dst) or os.path.getmtime(dst) < os.path.getmtime(src):
+        modulate = "112,112" if light else "100,125"
         _convert_cached(dst, lambda out: sh(["convert", src, "-resize", "%dx%d^" % (w, h),
                                              "-gravity", "center", "-extent", "%dx%d" % (w, h),
-                                             "-blur", "0x%d" % radius, "-modulate", "100,125",
+                                             "-blur", "0x%d" % radius, "-modulate", modulate,
                                              "-quality", "85", out], 30))
     return dst if os.path.exists(dst) else src
 
 
-def prewarm_wallpaper(name, w, h):
+def prewarm_wallpaper(name, w, h, theme="dark"):
     """Render the screen-sized and blur derivatives before the desktop asks."""
     try:
         sized_wallpaper(name, w, h)
-        blur_wallpaper(name, w, h)
+        blur_wallpaper(name, w, h, theme)
     except Exception:
         pass
 
@@ -1267,6 +1275,7 @@ def apply_xkbset_feature(feature, enable, delay=None):
         return False, "Unknown accessibility feature"
     cmd_name, extra, off_name = _XKBSET_FEATURES[feature]
     if enable:
+        sh_rc(["xkbset", "accessx"], 5)
         cmd = ["xkbset", cmd_name] + list(extra)
         if feature in ("slow", "bounce"):
             try:
@@ -1278,6 +1287,16 @@ def apply_xkbset_feature(feature, enable, delay=None):
         cmd = ["xkbset", "-" + off_name]
     rc, out = sh_rc(cmd, 10)
     return rc == 0, out
+
+def _proc_running(name):
+    """True when a process with this name (or /name in its command line) runs for this user."""
+    try:
+        uid = str(os.getuid())
+        if sh(["pgrep", "-u", uid, "-x", name], 3):
+            return True
+        return bool(sh(["pgrep", "-u", uid, "-f", "/" + name], 3))
+    except Exception:
+        return False
 
 # ----------------------------------------------------------------- btrfs snapshots
 SNAPSHOT_DIR = "/.snapshots"
@@ -1443,6 +1462,48 @@ def in_quiet_hours(settings):
 
 def notify(title, body="", icon="", app="LuminaOS", actions=None, urgency=1):
     global _notifs
+    aliases = {
+        "xfce4-power-manager": "Power & battery",
+        "xfce4-settings-helper": "Settings",
+        "notify-send": "System",
+        "xfce4-notifyd": "System",
+        "xfce4-panel": "System",
+        "xfwm4": "System",
+        "xfdesktop": "System",
+        "lumina-shell": "System",
+        "lumina-session": "System",
+        "org.freedesktop.Notifications": "System",
+        "lumina-settings": "Settings",
+        "lumina-store": "Lumina Store",
+        "lumina-android": "Android",
+        "lumina-windows": "Windows programs",
+        "lumina-about": "LuminaOS",
+        "lumina-files": "Files",
+        "lumina-terminal": "Terminal",
+        "lumina-photos": "Photos",
+        "lumina-notepad": "Notepad",
+        "lumina-calculator": "Calculator",
+        "lumina-updates": "Update Centre",
+        "lumina-snip": "Screenshot",
+        "xfce4-screenshooter": "Screenshot",
+        "thunar": "Files",
+        "blueman": "Bluetooth",
+        "nm-applet": "Network",
+        "xfce4-pulseaudio-plugin": "Sound",
+        "xfce4-battery-plugin": "Power & battery",
+        "xfce4-clipman": "Clipboard",
+        "xfce4-clipman-plugin": "Clipboard",
+        "light-locker": "Lock screen",
+        "access": "Accessibility",
+        "power": "Power & battery",
+        "printer": "Printers",
+        "backup": "Backup",
+        "lock": "Lock screen",
+        "layout": "Spaces",
+        "apps": "Apps",
+        "Update & drivers": "Update Centre",
+    }
+    app = aliases.get(str(app or "").strip(), str(app or "").strip() or "LuminaOS")
     settings = get_settings()
     now = time.time()
     try:
@@ -2667,6 +2728,14 @@ def bt_set(enabled):
                 "available": False, "enabled": False, "devices": []}
     _bt_cache_clear()
     state = bt_get()
+    if state["enabled"] != bool(enabled) and os.path.exists(PKG_HELPER):
+        # The radio may be soft-blocked or bluetoothd stopped; the privileged
+        # helper runs the full rfkill + systemctl + bluetoothctl sequence.
+        rc3, msg3 = sh_rc(priv_prefix() + ["bt-enable" if enabled else "bt-disable"], 30)
+        if rc3 != 0 and not last_err:
+            last_err = msg3
+        _bt_cache_clear()
+        state = bt_get()
     ok = state["enabled"] == bool(enabled)
     state.update({"ok": ok, "error": "" if ok else (last_err or "Could not change the Bluetooth radio state")})
     return state
@@ -3625,7 +3694,7 @@ def updates_install():
         try:
             notify(_t("notif.backend.updates.installed.title", "Updates installed") if rc == 0
                    else _t("notif.backend.updates.failed.title", "Update failed"),
-                   "" if rc == 0 else last, "lumina-settings", "Update & drivers")
+                   "" if rc == 0 else last, "lumina-settings", "Update Centre")
         except Exception:
             pass
     try:
@@ -3697,11 +3766,7 @@ def update_recovery_needed():
 
 def accessibility_status():
     """Report real accessibility backends and running state (never fake switches)."""
-    def _running(name):
-        try:
-            return bool(sh(["pgrep", "-u", str(os.getuid()), "-x", name], 3))
-        except Exception:
-            return False
+    _running = _proc_running
     onboard = shutil.which("onboard")
     xkbset = shutil.which("xkbset")
     xmag = shutil.which("xmag")
@@ -3744,10 +3809,13 @@ def accessibility_status():
         "keyboard": {"layout": layout, "toggle": "Alt+Shift when us,pk is active",
                      "layouts": (["us", "us,ur", "ur"] if _urdu_layout_available() else ["us", "us,pk", "pk"]),
                      "urduSymbols": _urdu_layout_available(), "variant": "urd-phonetic"},
-        "cursorSize": (sh(["gsettings", "get", "org.gnome.desktop.interface", "cursor-size"], 3)
-                       if shutil.which("gsettings") else "Unavailable"),
+        "cursorSize": ((sh(["gsettings", "get", "org.gnome.desktop.interface", "cursor-size"], 3)
+                        if shutil.which("gsettings") else "")
+                       or (sh(["xfconf-query", "-c", "xsettings", "-p", "/Gtk/CursorThemeSize"], 3)
+                           if shutil.which("xfconf-query") else "")
+                       or "Unavailable"),
         "accessibilityIndependentOfPower": True,
-        "note": "Accessibility preferences are never overwritten by power profiles (Master Plan section 39.2).",
+        "note": "Accessibility preferences stay independent of power profiles.",
     }
 
 
@@ -4820,7 +4888,7 @@ class Handler(BaseHTTPRequestHandler):
                 bw, bh = 640, 360
             # no-store: a changed wallpaper must show up on the next paint, not
             # an hour later from the image cache (that was "set wallpaper, nothing happened")
-            bp = blur_wallpaper(name, bw, bh)
+            bp = blur_wallpaper(name, bw, bh, q.get("theme") or "dark")
             if not bp or not os.path.isfile(bp):
                 return self._send(404, {"error": "not found"})
             return self._file(bp, cache=False)
@@ -6031,6 +6099,14 @@ class Handler(BaseHTTPRequestHandler):
             if not shutil.which("setxkbmap"):
                 return self._send(400, {"ok": False, "error": "setxkbmap is not installed"})
             rc, out = sh_rc(["setxkbmap", "-layout", layout, "-option", "grp:alt_shift_toggle"], 10)
+            if rc == 0:
+                applied = ""
+                for line in sh(["setxkbmap", "-query"], 3).splitlines():
+                    if line.lower().startswith("layout:"):
+                        applied = line.split(":", 1)[1].strip()
+                if applied and applied != layout:
+                    rc = 1
+                    out = "The X server kept layout %s" % applied
             persist_error = ""
             if rc == 0:
                 try:
@@ -6052,13 +6128,19 @@ class Handler(BaseHTTPRequestHandler):
             if not shutil.which("onboard"):
                 return self._send(400, {"ok": False, "error": "onboard is not installed"})
             if enable:
-                spawn(["onboard"])
+                proc = spawn(["onboard"])
+                time.sleep(0.4)
+                if proc is not None and proc.poll() is not None and not _proc_running("onboard"):
+                    return self._send(500, {"ok": False, "error": "Onboard did not start"})
                 return self._send(200, {"ok": True, "enabled": True, "message": "On-screen keyboard started."})
             sh(["pkill", "-x", "onboard"], 5)
             return self._send(200, {"ok": True, "enabled": False, "message": "On-screen keyboard closed."})
         if p == "/api/accessibility/sticky":
             enable = bool(b.get("enable", True))
             ok, out = apply_xkbset_feature("sticky", enable)
+            if ok and _xkbset_state().get("sticky") != enable:
+                ok = False
+                out = out or "The X server did not apply the change"
             if ok and enable:
                 notify(_t("notif.backend.sticky.title", "Sticky Keys enabled"),
                        _t("notif.backend.sticky.body", "Modifier keys stay pressed until the next key is pressed."),
@@ -6069,6 +6151,10 @@ class Handler(BaseHTTPRequestHandler):
             feature = str(b.get("feature") or "").strip().lower()
             enable = bool(b.get("enable", True))
             ok, out = apply_xkbset_feature(feature, enable, b.get("delay"))
+            state = _xkbset_state()
+            if ok and feature in state and state.get(feature) != enable:
+                ok = False
+                out = out or "The X server did not apply the change"
             if ok and enable:
                 labels = {
                     "sticky": ("notif.backend.sticky.title", "Sticky Keys enabled",
@@ -6083,14 +6169,17 @@ class Handler(BaseHTTPRequestHandler):
                 tk, te, bk, be = labels.get(feature, ("notif.backend.a11y.title", "Accessibility feature enabled", "", ""))
                 notify(_t(tk, te), _t(bk, be) if bk else "", "access", "Accessibility")
             return self._send(200 if ok else 400, {"ok": ok, "feature": feature, "enabled": enable,
-                                                    "state": _xkbset_state(), "msg": out,
+                                                    "state": state, "msg": out,
                                                     "error": "" if ok else (out or "Could not change the accessibility feature")})
         if p == "/api/accessibility/magnifier":
             enable = bool(b.get("enable", True))
             if not shutil.which("xmag"):
                 return self._send(400, {"ok": False, "error": "xmag is not installed"})
             if enable:
-                spawn(["xmag"])
+                proc = spawn(["xmag"])
+                time.sleep(0.4)
+                if proc is not None and proc.poll() is not None and not _proc_running("xmag"):
+                    return self._send(500, {"ok": False, "error": "xmag did not start"})
                 return self._send(200, {"ok": True, "enabled": True,
                                         "note": "xmag opens a standalone magnification window (partial solution)."})
             sh(["pkill", "-x", "xmag"], 5)
@@ -6100,12 +6189,42 @@ class Handler(BaseHTTPRequestHandler):
                 size = max(16, min(96, int(b.get("size", 24))))
             except (TypeError, ValueError):
                 return self._send(400, {"ok": False, "error": "size must be 16-96"})
-            if not shutil.which("gsettings"):
-                return self._send(400, {"ok": False, "error": "gsettings is not available"})
-            rc, out = sh_rc(["gsettings", "set", "org.gnome.desktop.interface", "cursor-size", str(size)], 10)
-            ok = rc == 0
-            return self._send(200 if ok else 400, {"ok": ok, "size": size, "msg": out,
-                                                   "error": "" if ok else (out or "Could not change the pointer size")})
+            applied, errors = [], []
+            if shutil.which("gsettings"):
+                rc, out = sh_rc(["gsettings", "set", "org.gnome.desktop.interface", "cursor-size", str(size)], 10)
+                if rc == 0:
+                    applied.append("gsettings")
+                else:
+                    errors.append(out)
+            if shutil.which("xfconf-query"):
+                rc, out = sh_rc(["xfconf-query", "-c", "xsettings", "-p", "/Gtk/CursorThemeSize", "-t", "int", "-s", str(size)], 10)
+                if rc != 0:
+                    rc, out = sh_rc(["xfconf-query", "-c", "xsettings", "-p", "/Gtk/CursorThemeSize", "-n", "-t", "int", "-s", str(size)], 10)
+                if rc == 0:
+                    applied.append("xfconf")
+                else:
+                    errors.append(out)
+            if shutil.which("xrdb"):
+                rc, out = sh_rc(["xrdb", "-merge"], 10, inp="Xcursor.size: %d\n" % size)
+                if rc == 0:
+                    applied.append("xrdb")
+                else:
+                    errors.append(out)
+            try:
+                xr = os.path.join(HOME, ".Xresources")
+                lines = []
+                if os.path.isfile(xr):
+                    with open(xr, encoding="utf-8", errors="replace") as f:
+                        lines = [l for l in f.read().splitlines() if not l.strip().startswith("Xcursor.size:")]
+                lines.append("Xcursor.size: %d" % size)
+                with open(xr, "w", encoding="utf-8") as f:
+                    f.write("\n".join(lines) + "\n")
+            except Exception as e:
+                log_error("could not save Xcursor.size", e)
+            ok = bool(applied)
+            return self._send(200 if ok else 400, {"ok": ok, "size": size, "applied": applied,
+                                                   "msg": ", ".join(applied),
+                                                   "error": "" if ok else ("; ".join([e for e in errors if e]) or "Could not change the pointer size")})
         if p == "/api/ops/cancel":
             r = OPS.cancel(str(b.get("id") or ""))
             return self._send(200 if r.get("ok") else 400, r)

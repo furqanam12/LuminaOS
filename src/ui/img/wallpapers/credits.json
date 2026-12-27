@@ -1,14 +1,14 @@
 [
  {
   "file": "aurora.jpg",
-  "title": "File:039 Northern lights over M\u00fdvatn (Iceland) Photo by Giles Laurent.jpg",
+  "title": "File:039 Northern lights over Mývatn (Iceland) Photo by Giles Laurent.jpg",
   "artist": "Giles Laurent",
   "license": "CC BY-SA 4.0",
   "source": "https://commons.wikimedia.org/wiki/File:039_Northern_lights_over_M%C3%BDvatn_(Iceland)_Photo_by_Giles_Laurent.jpg"
  },
  {
   "file": "northern-lights.jpg",
-  "title": "File:Aurora in Abisko near Tornetr\u00e4sk.jpg",
+  "title": "File:Aurora in Abisko near Torneträsk.jpg",
   "artist": "Pavel.shyshkouski",
   "license": "CC BY-SA 4.0",
   "source": "https://commons.wikimedia.org/wiki/File:Aurora_in_Abisko_near_Tornetr%C3%A4sk.jpg"
@@ -37,7 +37,7 @@
  {
   "file": "kirkjufell.jpg",
   "title": "File:Kirkjufell, Iceland, 20240714 1631 0713.jpg",
-  "artist": "Jakub Ha\u0142un",
+  "artist": "Jakub Hałun",
   "license": "CC BY 4.0",
   "source": "https://commons.wikimedia.org/wiki/File:Kirkjufell,_Iceland,_20240714_1631_0713.jpg"
  },
@@ -47,5 +47,103 @@
   "artist": "Michal Klajban",
   "license": "CC BY-SA 4.0",
   "source": "https://commons.wikimedia.org/wiki/File:Lake_Clearwater,_Canterbury,_New_Zealand_02.jpg"
+ },
+ {
+  "file": "snow-peak.jpg",
+  "title": "Snow Peak",
+  "artist": "Ryan Schroeder",
+  "license": "Unsplash License",
+  "source": "https://unsplash.com/photos/Gg7uKdHFb_c"
+ },
+ {
+  "file": "dune-sunrise.jpg",
+  "title": "Dune Sunrise",
+  "artist": "Luca Zanon",
+  "license": "Unsplash License",
+  "source": "https://unsplash.com/photos/aViOQZzikVs"
+ },
+ {
+  "file": "golden-clouds.jpg",
+  "title": "Golden Clouds",
+  "artist": "Breno Machado",
+  "license": "Unsplash License",
+  "source": "https://unsplash.com/photos/GBO4_7WymqY"
+ },
+ {
+  "file": "sunrise-coast.jpg",
+  "title": "Sunrise Coast",
+  "artist": "Sebastien Gabriel",
+  "license": "Unsplash License",
+  "source": "https://unsplash.com/photos/6p6WDodvR2Y"
+ },
+ {
+  "file": "pink-shore.jpg",
+  "title": "Pink Shore",
+  "artist": "Michael Baird",
+  "license": "Unsplash License",
+  "source": "https://unsplash.com/photos/6WLGMivmV00"
+ },
+ {
+  "file": "blue-ridges.jpg",
+  "title": "Blue Ridges",
+  "artist": "Luca Zanon",
+  "license": "Unsplash License",
+  "source": "https://unsplash.com/photos/X0OoHrPvgXE"
+ },
+ {
+  "file": "sunset-sea.jpg",
+  "title": "Sunset Sea",
+  "artist": "Jenna Beekhuis",
+  "license": "Unsplash License",
+  "source": "https://unsplash.com/photos/Bm0Ja6LZWl4"
+ },
+ {
+  "file": "aurora-hills.jpg",
+  "title": "Aurora Hills",
+  "artist": "Marcelo Quinan",
+  "license": "Unsplash License",
+  "source": "https://unsplash.com/photos/R3pUGn5YiTg"
+ },
+ {
+  "file": "milky-way.jpg",
+  "title": "Milky Way",
+  "artist": "Greg Rakozy",
+  "license": "Unsplash License",
+  "source": "https://unsplash.com/photos/oMpAz-DN-9I"
+ },
+ {
+  "file": "snow-lake.jpg",
+  "title": "Snow Lake",
+  "artist": "Caitlin Wynne",
+  "license": "Unsplash License",
+  "source": "https://unsplash.com/photos/94sVs1D3Vvw"
+ },
+ {
+  "file": "lake-forest.jpg",
+  "title": "Lake Forest",
+  "artist": "Larry Chen",
+  "license": "Unsplash License",
+  "source": "https://unsplash.com/photos/Nte-4RiRfwU"
+ },
+ {
+  "file": "autumn-path.jpg",
+  "title": "Autumn Path",
+  "artist": "Sebastian Unrau",
+  "license": "Unsplash License",
+  "source": "https://unsplash.com/photos/CoD2Q92UaEg"
+ },
+ {
+  "file": "emerald-mist.jpg",
+  "title": "Emerald Mist",
+  "artist": "Gian-Reto Tarnutzer",
+  "license": "Unsplash License",
+  "source": "https://unsplash.com/photos/rZsqmXfM3qQ"
+ },
+ {
+  "file": "lavender-bridge.jpg",
+  "title": "Lavender Bridge",
+  "artist": "Nitish Kadam",
+  "license": "Unsplash License",
+  "source": "https://unsplash.com/photos/L1B7G6XmG_8"
  }
 ]

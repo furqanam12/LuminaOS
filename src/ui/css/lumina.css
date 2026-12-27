@@ -55,7 +55,7 @@
   --tl-green: #27c93f; --tl-green-rgb: 39, 201, 63;
 
   /* window motion: closer to macOS window-open/close springs */
-  --win-open: cubic-bezier(.16, 1.2, .3, 1.08);
+  --win-open: cubic-bezier(.16, 1, .3, 1);
   --win-close: cubic-bezier(.42, 0, .64, 1);
 
   /* HarmonyOS-style glass blur radius (painted backdrop via --wall-blur) */
@@ -91,7 +91,7 @@
   --bg: #f3f3f6; --bg-win: #f6f6f9; --bg-side: rgba(0,0,0,.02);
   --card: rgba(255,255,255,.75); --card-h: rgba(255,255,255,.95); --card-a: rgba(0,0,0,.05);
   --line: rgba(0,0,0,.08); --line-2: rgba(0,0,0,.14);
-  --glass: rgba(246,246,250,.66); --glass-strong: rgba(246,246,250,.86); --glass-line: rgba(255,255,255,.6);
+  --glass: rgba(248,248,252,.56); --glass-strong: rgba(248,248,252,.86); --glass-line: rgba(255,255,255,.6);
   --input: rgba(0,0,0,.045); --shadow: 0 18px 50px rgba(0,0,0,.22), 0 2px 8px rgba(0,0,0,.12);
   --sel: rgba(var(--accent-rgb), .12); --hover: rgba(0,0,0,.045);
   color-scheme: light;
@@ -351,6 +351,11 @@ select.input option { background: var(--bg); color: var(--fg); }
   max-height: calc(100vh - 16px); overflow-y: auto; overscroll-behavior: contain;
   transform-origin: top left; animation: menuIn 180ms var(--spring-soft);
 }
+/* Shell menus sit over the wallpaper, so they use the frosted glass surface
+   (the blurred wallpaper is painted by .glass::before at screen coordinates).
+   Menus inside app windows keep the solid --glass-strong tint: there is no
+   wallpaper behind them to blur. */
+.menu.glass { background: var(--glass); }
 .menu .mi { display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 10px; border-radius: 6px; font-size: 12.5px;
   animation: menuItemIn 140ms var(--ease-enter) backwards; outline: none; }
 .menu .mi:nth-child(2) { animation-delay: 12ms } .menu .mi:nth-child(3) { animation-delay: 24ms }
@@ -469,9 +474,10 @@ html.reduce-motion .ripple, html.motion-off .ripple { display: none; }
 /* ---------- press feedback ----------
    HarmonyOS acknowledges touch immediately: 100ms down, spring back on
    release.  Applies to shell chrome; material lists opt in with .pressable. */
-.chip, .qbtn, .nav, .menu .mi, .row.click { transition: transform var(--dur-2) var(--spring-control), background var(--dur-1) var(--ease-std); }
-.chip:active, .qbtn:active, .nav:active, .row.click:active, .menu .mi:active { transform: scale(.97); }
+.chip, .qbtn, .nav, .menu .mi, .row.click, .tb, .pill, .tab, .dchip, .theme, .preset, .hi, .ac, .q, .card.click, .tile, .it, .gi, .ri2, .lpi, .pb, .ai, .r, .switch-item { transition: transform var(--dur-2) var(--spring-control), background var(--dur-1) var(--ease-std), color var(--dur-1) var(--ease-std), border-color var(--dur-1) var(--ease-std); }
+.chip:active, .qbtn:active, .nav:active, .row.click:active, .menu .mi:active, .tb:active, .pill:active, .tab:active, .dchip:active, .theme:active, .preset:active, .hi:active, .ac:active, .q:active, .card.click:active, .tile:active, .it:active, .gi:active, .ri2:active, .lpi:active, .pb:active, .ai:active, .r:active, .switch-item:active { transform: scale(.97); }
 .menu .mi:active { background: var(--hover); }
+:where(button, .btn, .icon-btn, .tb, .nav, .row.click, .tile, .chip, .pill, .tab, .it, .gi, .lpi, .pb, .dchip, .mi, .ai, .r):focus-visible { outline: 2px solid var(--focus-ring, var(--accent)); outline-offset: 2px; }
 /* keyboard shortcuts overlay + Alt+Tab switcher */
 .shortcuts { transition: opacity var(--m-standard) var(--ease-standard); }
 .sc-panel { transition: transform var(--m-spatial) var(--spring-ui), opacity var(--m-swift) var(--ease-standard); }

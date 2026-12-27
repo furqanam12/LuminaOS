@@ -1091,7 +1091,7 @@ class Shell:
         # waits on an ImageMagick convert (or a resize re-request).
         try:
             wall = settings.get("wallpaper") or "aurora.jpg"
-            threading.Thread(target=api.prewarm_wallpaper, args=(wall, self.W, self.H),
+            threading.Thread(target=api.prewarm_wallpaper, args=(wall, self.W, self.H, settings.get("theme") or "dark"),
                              daemon=True).start()
         except Exception:
             pass
@@ -2086,7 +2086,49 @@ class Shell:
                 ic = str(icon)
                 if not ic and "image-path" in hints:
                     ic = str(hints["image-path"])
-                api.notify(str(summary), str(body), ic, str(app) or "App")
+                app_name = str(app) or "App"
+                app_name = {
+                    "xfce4-power-manager": "Power & battery",
+                    "xfce4-settings-helper": "Settings",
+                    "notify-send": "System",
+                    "xfce4-notifyd": "System",
+                    "xfce4-panel": "System",
+                    "xfwm4": "System",
+                    "xfdesktop": "System",
+                    "lumina-shell": "System",
+                    "lumina-session": "System",
+                    "org.freedesktop.Notifications": "System",
+                    "lumina-settings": "Settings",
+                    "lumina-store": "Lumina Store",
+                    "lumina-android": "Android",
+                    "lumina-windows": "Windows programs",
+                    "lumina-about": "LuminaOS",
+                    "lumina-files": "Files",
+                    "lumina-terminal": "Terminal",
+                    "lumina-photos": "Photos",
+                    "lumina-notepad": "Notepad",
+                    "lumina-calculator": "Calculator",
+                    "lumina-updates": "Update Centre",
+                    "lumina-snip": "Screenshot",
+                    "xfce4-screenshooter": "Screenshot",
+                    "thunar": "Files",
+                    "blueman": "Bluetooth",
+                    "nm-applet": "Network",
+                    "xfce4-pulseaudio-plugin": "Sound",
+                    "xfce4-battery-plugin": "Power & battery",
+                    "xfce4-clipman": "Clipboard",
+                    "xfce4-clipman-plugin": "Clipboard",
+                    "light-locker": "Lock screen",
+                    "access": "Accessibility",
+                    "power": "Power & battery",
+                    "printer": "Printers",
+                    "backup": "Backup",
+                    "lock": "Lock screen",
+                    "layout": "Spaces",
+                    "apps": "Apps",
+                    "Update & drivers": "Update Centre",
+                }.get(app_name, app_name)
+                api.notify(str(summary), str(body), ic, app_name)
                 return replaces or Notif.counter
 
             @dbus.service.method("org.freedesktop.Notifications", in_signature="u", out_signature="")

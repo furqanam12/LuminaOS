@@ -158,4 +158,4 @@ These are the genuine open items from `KNOWN-ISSUES.md` and `ROADMAP.md`:
 
 ## License
 
-LuminaOS is original artwork and code. No third-party trademarks or code are used. The base Debian system remains under its own licenses. Wallpapers are CC BY-SA / CC BY licensed (see `REPORT.md` for credits).
+LuminaOS is original artwork and code. No third-party trademarks or code are used. The base Debian system remains under its own licenses. Wallpapers are CC BY-SA / CC BY / Unsplash licensed (see `REPORT.md` for credits).

@@ -80,7 +80,7 @@ must use the `--m-*` tiers below.
 | `--m-stagger-tight` | 14 ms | Dense grids and lists (files, store, photos, search) |
 
 Stagger is always capped: `delay = min(index, cap) × step`. Caps: 6 steps for
-menus/lists, 10 for grids, 24 for launchpad.
+menus/lists, 10 for grids and launchpad.
 
 ### 2.4 Spring model (JS)
 
@@ -118,9 +118,11 @@ spring pop is still two keyframes and compositor-friendly. An rAF-driven
      `.18 × .14` (genie) or `.18` (in-place).
    - Menus: `transform-origin` is the click point corner (top-left/right, or
      bottom-left/right when the menu flips vertically).
-   - Start/launchpad: bottom-centre (the dock).
+   - Start: bottom-centre (the dock), or under the top-bar logo when opened
+     from the logo; Launchpad: bottom-centre (the dock).
    - Control Centre / Notification Centre: top-right (the tray / clock).
-   - Spotlight: top-centre (or the search field it was opened from).
+   - Spotlight: top-centre, or the inline dropdown attached to the taskbar
+     search field when opened from it.
 3. **Spatial continuity.** Removing or reordering items uses FLIP
    (First-Last-Invert-Play) so neighbours glide into their new positions
    instead of snapping: toast stack, notification list, task-view cards.
@@ -299,7 +301,7 @@ Owner legend: `L` = `src/ui/css/lumina.css`, `lm` = `src/ui/js/lumina.js`
 | Tray icon change | scale 1→1.18→1 | 220 ms `--spring-control` | T `trayPop` |
 | Hidden-apps chevron | rotate 180° when open | 160 ms `--ease-standard` | T `#tray-more svg` |
 | Quick settings popover | scale .94 translateY(−4px)→none, origin top right | 160 ms `--spring-ui` | L `.qs-panel` |
-| Search field | focus opens Spotlight anchored at the field | 240 ms `--ease-enter` | O `#search` |
+| Search field | click opens the inline search field + results dropdown over the taskbar field; shortcut opens Spotlight | 240 ms `--ease-enter` | O `#search`, T `#tsearch` |
 
 ### 6.5 Start, Launchpad, Spotlight, Command palette
 
@@ -311,7 +313,7 @@ Owner legend: `L` = `src/ui/css/lumina.css`, `lm` = `src/ui/js/lumina.js`
 | Start panes | directional slide ±24 px + fade; height changes instantly (no height animation) | 220 ms `--ease-enter`; 160 ms opacity | O `.pane`, `showPane` |
 | All apps rows | first 8 fade/slide 14 ms stagger; hover bg; press .98 | 180 ms `--ease-enter` | O `.alist .ai`, `showPane` |
 | Search results | fade in; rows stagger 14 ms cap 6; selection tint | 170 ms; 140 ms | O `.sres`, `render` |
-| Launchpad | backdrop fade 240 ms; icon grid scale 1.06→1 380 ms; icons pop 300 ms spring stagger 16 ms cap 24; hover bg + icon 1.08; press .9; launch scale→.92→2.2 fade 260 ms | as listed | O `#launchpad`, `.lpi` |
+| Launchpad | backdrop fade 240 ms; search + icon grid rise 16 px / scale .985→1 240 ms; icons pop 200 ms translateY 8 px / scale .92→1 stagger 8 ms cap 10; hover bg + icon 1.08; press .9; launch scale→.92→2.2 fade 260 ms | as listed | O `#launchpad`, `.lpi` |
 | Spotlight / Command | scale .96 translateY(−8px) → none; opacity; rows stagger; close 160 ms | 240 ms `--ease-enter`; 170 ms opacity | O `#search`, `#command` |
 | Power menu | layer fade; deck scale .95 translateY(8px)→none; buttons slideUp stagger 30 ms; hover icon accent + scale 1.06; press .94 | 170 ms; 380 ms `--spring-ui`; 260 ms | O `#power` |
 

@@ -172,10 +172,10 @@ TOKENS = {
 # Text that intentionally sits on an accent fill, a dark-only overlay or the
 # wallpaper; the literal colour is not measured against the page surface.
 ON_ACCENT_OR_DARK = {
-    ".message.user .bubble", ".send", ".k.eq", ".tab.active", ".lvl .num", ".av",
+    ".message.user .bubble", ".send", ".k.eq", ".tab.active", ".lvl .num", ".av", ".acct-av",
     ".rail .badge", ".slide .tx", ".chip.on", ".chip.on svg",
-    ".btn.primary", ".row .ri", ".badge", ".skip-link",
-    ".avatar", ".tile.on .tc", ".desks .d i.on", ".cal .grid span.t", ".sres .ai .gl",
+    ".btn.primary", ".row .ri", ".quick .ri", ".badge", ".skip-link",
+    ".avatar", ".tile.on .tc", ".desks .d i.on", ".desks .d.spaces i.on", ".cal .grid span.t", ".sres .ai .gl",
     ".sres .ai.sel", ".sres .ai.sel .sub", "#launchpad .search", "#launchpad .search input",
     "#launchpad .search input::placeholder", ".lpi", ".tw", "#tvhint", ".tvd", ".tvempty",
     ".pb", "#power .note", ".caps button", ".nav .ni", ".di span", ".cal-grid span.t",

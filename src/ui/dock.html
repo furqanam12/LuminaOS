@@ -14,7 +14,7 @@
     padding: 6px 7px; border-radius: 18px; gap: 0; height: calc(var(--s) + 14px); animation: dockIn 320ms var(--spring-soft);
     transition: opacity var(--t); }
   #dock.glass::after { background: rgba(20,20,28,.5); }
-  .light #dock.glass::after { background: rgba(250,250,253,.55); }
+  .light #dock.glass::after { background: rgba(250,250,253,.46); }
   @keyframes dockIn { from { transform: translateY(120%); } to { transform: none; } }
   .it { position: relative; width: calc(var(--s) * var(--k, 1) + 6px); height: calc(var(--s) + 2px); display: flex; align-items: flex-end; justify-content: center;
     transition: width 140ms var(--ease-std); }
@@ -22,8 +22,9 @@
     display: grid; place-items: center; border-radius: 12px; position: relative; bottom: calc((var(--k, 1) - 1) * 10px); transform-origin: 50% 100%; }
   .it:hover .ic { transform: translateY(-3px); }
   .it:active .ic { transform: translateY(-1px); }
-  .it .ic img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 2px 3px rgba(0,0,0,.3)); transition: transform 160ms var(--spring-control), filter 160ms var(--ease-std); }
-  .it:active .ic img { transform: scale(.86); filter: brightness(.82) drop-shadow(0 2px 3px rgba(0,0,0,.3)); }
+  .it .ic img { width: 100%; height: 100%; object-fit: contain; transition: transform 160ms var(--spring-control), filter 160ms var(--ease-std); }
+  .it:hover .ic img { filter: drop-shadow(0 3px 5px rgba(0,0,0,.28)); }
+  .it:active .ic img { transform: scale(.86); filter: brightness(.82); }
   .it.sys .ic { color: #fff; border-radius: 12px; transition: background var(--t-fast), width 120ms var(--ease-out), height 120ms var(--ease-out); }
   .light .it.sys .ic { color: #222; }
   /* Active magnification is driven per animation frame; easing the layout
@@ -85,7 +86,7 @@
   #bell { position: fixed; right: 10px; bottom: 10px; width: 44px; height: 44px; border-radius: 13px; display: grid; place-items: center; color: #fff;
     animation: dockIn2 320ms var(--spring-soft) 80ms backwards; transition: transform var(--t-fast) var(--spring-control); }
   #bell.glass::after { background: rgba(20,20,28,.5); }
-  .light #bell { color: #222; } .light #bell.glass::after { background: rgba(250,250,253,.55); }
+  .light #bell { color: #222; } .light #bell.glass::after { background: rgba(250,250,253,.46); }
   #bell:hover { transform: scale(1.06); } #bell:active { transform: scale(.92); }
   #bell svg { width: 18px; height: 18px; }
   #bell .n { position: absolute; display: none; width: 22px; height: 22px; border-radius: 50%; background: var(--accent-solid, var(--accent)); color: #fff; font-size: 11px;
@@ -225,7 +226,17 @@ async function clickApp(it) {
   const ws = list.filter(pick);
   if (!ws.length) return launch(it.key);
   const act = ws.find(w => w.active && !w.minimized);
-  if (act && ws.length === 1) return L.post('/api/window', { xid: act.xid, action: 'minimize' }).catch(() => { });
+  if (act && ws.length === 1) {
+    // Lumina web apps animate their own minimise; ask the window first and
+    // fall back to the WM action if it does not answer.
+    const aid = (act.appId || '').replace(/^lumina-/, '').replace(/\.desktop$/, '');
+    if (aid && (act.appId || '').indexOf('lumina-') === 0) {
+      L.ui('win-minimize-req', { id: aid });
+      setTimeout(() => L.post('/api/window', { xid: act.xid, action: 'minimize' }).catch(() => { }), 380);
+      return;
+    }
+    return L.post('/api/window', { xid: act.xid, action: 'minimize' }).catch(() => { });
+  }
   if (act) { const i = ws.indexOf(act); return L.post('/api/window', { xid: ws[(i + 1) % ws.length].xid, action: 'activate' }).catch(() => { }); }
   // Nothing is focused: restore the most recently raised window (stacked
   // order is bottom -> top).
@@ -251,7 +262,8 @@ function launchPress(id) {
 }
 /* one-shot animation on the icon matching a minimised window (cls) */
 function pulseIcon(id, cls, ms) {
-  const el = [...$('dock').children].find(c => c.dataset.key === id && !c.classList.contains('sep'));
+  const norm = (v) => String(v || '').replace(/^lumina-/, '').replace(/\.desktop$/, '');
+  const el = [...$('dock').children].find(c => !c.classList.contains('sep') && (c.dataset.key === id || norm(c.dataset.key) === norm(id)));
   if (!el || (L.motionOn && !L.motionOn())) return;
   // restart the animation if the same icon is hit again mid-pulse
   el.classList.remove(cls); void el.offsetWidth;
@@ -288,6 +300,7 @@ function ctx(e, it) {
     // The dock window is only 340px tall: clamp the menu inside it so a long
     // window list is never clipped at the top edge.
     m.style.top = Math.max(6, Math.min(r.top - mr.height - 14, innerHeight - mr.height - 6)) + 'px';
+    L.menuGlass(m, m.offsetLeft, m.offsetTop);
     L.hit();
   };
   // The window is pill-sized while magnification is off; grow it to 340px
