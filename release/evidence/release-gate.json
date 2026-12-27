@@ -2,7 +2,7 @@
  "ok": true,
  "format": "lumina-release-gate",
  "version": 1,
- "generated": "2026-12-27T15:01:03+0500",
+ "generated": "2026-12-27T15:15:35+0500",
  "total": 71,
  "evidenced": 69,
  "pending": 2,
@@ -99,13 +99,13 @@
  "evidence": {
   "dir": "release/evidence",
   "schema": "release/evidence/schema/lumina-evidence.schema.json",
-  "head": "00a881192657845f1d4ae1d1497aea4c38bb8891",
+  "head": "c74935822c753b742edf26b15bb8eb37e69db1c2",
   "freshnessChecked": true,
   "records": [],
   "problems": [
    {
     "file": "release/evidence/records/iso-build-2026-12-25.json",
-    "reason": "stale: built from 226bf531f3c5 (current-history 591c48279986), current HEAD is 00a881192657",
+    "reason": "stale: built from 226bf531f3c5 (current-history 591c48279986), current HEAD is c74935822c75",
     "warnings": [
      "source.gitRevision 226bf531f3c5fbeed9d32e916b1178b696ef0e1c is not reachable from any branch in the current history (dangling commit after a history rewrite?); maps to 591c4827998649dda626beec258122cd086b6b31 in release/evidence/COMMIT-MAP.md"
     ]
