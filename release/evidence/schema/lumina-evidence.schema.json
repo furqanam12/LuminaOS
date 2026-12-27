@@ -33,7 +33,12 @@
         "gitRevision": {
           "type": "string",
           "pattern": "^[0-9a-f]{7,40}$",
-          "description": "Git revision the validated source/artifact was built from."
+          "description": "Git revision the validated source/artifact was built from (build-time hash, as recorded in the ISO manifest)."
+        },
+        "gitRevisionCurrent": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{7,40}$",
+          "description": "Equivalent revision in the current history when gitRevision was rewritten out of history (same tree); see release/evidence/COMMIT-MAP.md."
         },
         "treeDirty": {
           "type": "boolean",

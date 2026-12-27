@@ -22,7 +22,7 @@ The file is a JSON object keyed by the **exact requirement string** from
 | `evidence` | yes | string | Non-empty summary of what was observed. Shown in the gate output. |
 | `artifact` | yes | string | Path to a log, screenshot or JSON report. Must exist on disk (absolute, relative to the repo root, or relative to `release/evidence/`). |
 | `recorded` | yes | string | ISO-8601 timestamp of the run (timezone recommended, e.g. `2026-12-24T18:30:00Z`). |
-| `iso_sha256` | yes | string | 64 hex characters (case-insensitive). Must match the SHA-256 of an ISO found in `E:\LuminaOS\Artifacts`, `release/`, or the repository root (or passed with `--iso PATH`). |
+| `iso_sha256` | yes | string | 64 hex characters (case-insensitive). Must match the SHA-256 of an ISO found in `E:\LuminaOS\Artifacts`, `E:\LuminaOS-Artifacts`, `release/`, or the repository root (or passed with `--iso PATH`). |
 
 An entry counts only when **all** of these hold: `status == "evidenced"`,
 `evidence` is non-empty, the `artifact` file exists, `recorded` is an ISO
@@ -75,8 +75,31 @@ Useful options: `--evidence PATH` (default `release/evidence/gate-evidence.json`
 freshness checks for records), `--strict` (exit 1 when not ready).
 
 ISO discovery order when `--iso` is not given: `LUMINA_ISO` (path list),
-`LUMINA_ARTIFACTS_DIR`, `release/*.iso`, repository root `*.iso`, and
-`E:\LuminaOS\Artifacts\*.iso` on Windows hosts.
+`LUMINA_ARTIFACTS_DIR`, `release/*.iso`, repository root `*.iso`,
+`E:\LuminaOS\Artifacts\*.iso` and `E:\LuminaOS-Artifacts\*.iso` on Windows
+hosts.
+
+## Provenance, history rewrites and the gate verdict
+
+- **Build-time revision vs current history.** `source.gitRevision` in a record
+  is the build-time hash from the ISO manifest and is never rewritten. The
+  repository history was rewritten on 26 December 2026, so the 1.1 ISO's
+  `226bf53…` is no longer reachable from any branch; the same tree is
+  `591c482…`. `release/evidence/COMMIT-MAP.md` maps every build-time revision
+  to its current-history equivalent (verified by identical tree hashes), and
+  records carry both (`gitRevision` + `gitRevisionCurrent`). Run
+  `python3 tools/evidence.py validate` to see warnings for any recorded
+  revision that is not reachable in the current history.
+- **The gate verdict is not evidence.** `release-gate.json` and
+  `release-gate.md` are the gate's own output, derived from
+  `gate-evidence.json` and `records/`. They live under `release/evidence/` for
+  convenience, but `tools/evidence.py` rejects any entry or record whose
+  artifact is the gate's own verdict. Cite the underlying artifact (log,
+  screenshot, JSON report) and `gate-evidence.json`, not the verdict file.
+- **Self-attestation limit.** An entry counts when the artifact exists and
+  `iso_sha256` matches an ISO on disk; the reader does not parse the artifact
+  to confirm the claim. The gate verdict is only as strong as the honesty of
+  the entry author.
 
 ## The 30 pending checks and who records them
 
@@ -131,6 +154,8 @@ source condition.
 
 ## Current state
 
-`gate-evidence.json` is `{}` — no runtime check has been recorded yet, so the
-gate reports **41 evidenced, 30 pending, 0 failed** (`NOT READY FOR STABLE`,
-59 `runtimePending`). Validation threads add entries as runs complete.
+`gate-evidence.json` holds the runtime evidence entries recorded on the final
+ISO (see the gate output for the current counts). Validation threads add
+entries as runs complete; `tools/evidence.py validate` checks the records and
+warns about any build-time revision that is not reachable in the current
+history.

@@ -38,6 +38,16 @@ OUT = os.path.join(HOME, "ux-evidence")
 SHOTS = os.path.join(OUT, "screenshots")
 PASSWORD = ""
 LIVE = os.path.isdir("/run/live/medium")
+BUILD_INFO = "/usr/share/lumina/build-info.json"
+REV_RE = re.compile(r"^[0-9a-f]{7,40}$")
+# Build-time revisions rewritten out of history on 26 Dec 2026; keep in sync
+# with release/evidence/COMMIT-MAP.md.
+COMMIT_MAP = {
+    "226bf531f3c5fbeed9d32e916b1178b696ef0e1c": "591c4827998649dda626beec258122cd086b6b31",
+    "1fe92a0d985d2825683d9e3ca5d9ecbe413e64d8": "231211dbf912fe940ddd6062ba452126bb4d573d",
+    "8916ec592008322cab33540d3c5342bce9bb8413": "36175a244821e9963e32523a336219eeb6d8788e",
+    "900f37a8ca3e3a829cf1612f58385dd6361b44f4": "ef5f36548aae720750551b052d180978d4bdeb73",
+}
 
 
 def log(msg):
@@ -64,6 +74,28 @@ def sh(cmd, timeout=30, inp=None):
         return p.returncode, ((p.stdout or "") + (p.stderr or "")).strip()
     except Exception as e:
         return 1, str(e)
+
+
+def source_revision():
+    """Return the build-time revision from build-info.json and its current-history equivalent."""
+    info = {}
+    try:
+        with open(BUILD_INFO, encoding="utf-8") as fh:
+            loaded = json.load(fh)
+        if isinstance(loaded, dict):
+            info = loaded
+    except (OSError, ValueError):
+        info = {}
+    rev = info.get("gitRevision")
+    if not isinstance(rev, str) or not REV_RE.match(rev):
+        rev = None
+    if not rev:
+        repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        rc, out = sh(["git", "-C", repo, "rev-parse", "HEAD"], timeout=10)
+        if rc == 0 and REV_RE.match(out.strip()):
+            rev = out.strip()
+    current = COMMIT_MAP.get(rev) if rev else None
+    return {"gitRevision": rev, "gitRevisionCurrent": current, "buildInfo": info or None}
 
 
 def api(method, path, body=None, timeout=30):
@@ -676,9 +708,11 @@ def main():
         except Exception as e:
             record(c, "fail", "exception: %s" % e)
         time.sleep(0.5)
+    source = source_revision()
+    log("source revision: build=%s current=%s" % (source["gitRevision"], source["gitRevisionCurrent"]))
     report = {"format": "lumina-ux-evidence", "version": 1, "generated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
               "host": os.uname().nodename, "live": LIVE, "user": os.environ.get("USER"),
-              "results": RESULTS, "log": LOG}
+              "source": source, "results": RESULTS, "log": LOG}
     with open(os.path.join(OUT, "ux-evidence.json"), "w", encoding="utf-8") as fh:
         json.dump(report, fh, indent=1)
     with open(os.path.join(OUT, "ux-evidence.log"), "w", encoding="utf-8") as fh:

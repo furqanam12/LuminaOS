@@ -69,7 +69,7 @@ runtime check; `fail` always wins over `pass`.
 | `version` | yes | integer | Must be `1`. |
 | `id` | yes | string | Slug `^[a-z0-9][a-z0-9._-]{0,79}$`; filename stem recommended. |
 | `generated` | yes | string | ISO-8601 timestamp with timezone (`Z` or `±HH:MM`). |
-| `source` | yes | object | `gitRevision` required (7–40 lowercase hex); optional `treeDirty` (bool), `host`, `platform`, `kernel`, `buildHost` (strings). No other fields. |
+| `source` | yes | object | `gitRevision` required (7–40 lowercase hex); optional `gitRevisionCurrent` (7–40 lowercase hex, same tree in the current history after a rewrite), `treeDirty` (bool), `host`, `platform`, `kernel`, `buildHost` (strings). No other fields. |
 | `artifact` | no | object | Optional `path` (non-empty string), `sha256` (64 lowercase hex), `bytes` (non-negative integer). No other fields. |
 | `results` | yes | array | Non-empty. Each item: `check` (gate ID), `status` (`pass` / `fail` / `inconclusive`), optional `detail` (string), `measurements` (object), `attachments` (array of strings). No other fields. |
 | `attachments` | no | array | Supporting file paths (logs, screenshots, JSON reports). |
@@ -268,6 +268,38 @@ to `release/evidence/records/<id>.json`. `--git-rev` overrides the recorded
 revision when the evidence is written from a different checkout than the one
 that built the artifact.
 
+## History rewrites and the commit map
+
+`source.gitRevision` is the build-time revision and is never rewritten: it is
+the hash recorded in the ISO manifest (for the 1.1 ISO, `226bf53…`). The
+repository history was rewritten on 26 December 2026 to remove a tooling
+co-author trailer, so that hash is no longer reachable from any branch. The
+same tree is `591c482…` in the current history.
+
+- `release/evidence/COMMIT-MAP.md` maps every build-time revision to its
+  current-history equivalent, verified by identical tree hashes.
+- A record keeps `source.gitRevision` as the build-time hash and adds
+  `source.gitRevisionCurrent` with the current-history equivalent. Freshness is
+  evaluated against the current-history revision (and the tree hashes are
+  compared when both commit objects exist). If `gitRevisionCurrent` is absent,
+  the map entry is used as the fallback.
+- `python3 tools/evidence.py validate` warns (`WARN …`) when a recorded
+  `gitRevision` is not reachable in the current history and points at
+  `release/evidence/COMMIT-MAP.md`. The warning is informational when a
+  mapping resolves the revision; without a mapping the record is `stale` and
+  rejected as before.
+- `tools/ux-evidence.py` records the same pair in its report (`source` block)
+  from `/usr/share/lumina/build-info.json` and its embedded `COMMIT_MAP`.
+
+## The gate verdict is not evidence
+
+`release/evidence/release-gate.json` and `release/evidence/release-gate.md` are
+the gate's own output, derived from `gate-evidence.json` and the records. They
+are not evidence: `tools/evidence.py` rejects a gate-evidence entry or record
+whose artifact is the gate's own verdict (`release-gate.json` /
+`release-gate.md`). Cite the underlying artifact (log, screenshot, JSON report)
+and `gate-evidence.json`, not the verdict file.
+
 ## Producer mapping
 
 | Evidence | Producer | Typical checks |
@@ -294,3 +326,7 @@ that built the artifact.
 - The gate never upgrades a check from a producer output alone (for example
   `endurance.json` with verdict `inconclusive`); a human or script must write
   an evidence record with the appropriate status.
+- `gate-evidence.json` entries are self-attested: the reader checks that the
+  artifact file exists and that `iso_sha256` matches an ISO on disk, but it
+  does not parse the artifact to confirm the claim. The gate verdict is a
+  derived summary of those claims, not independent proof.
