@@ -59,6 +59,16 @@
   desktop icons), and `1327c82` (match widget glass to the taskbar:
   translucent blurred glass); `master` is the release state (`226bf53` plus
   evidence, docs and tests only).
+- **Boot chain review fixes (1.1.1).** Installed GRUB recovery entries
+  (`/etc/grub.d/45_lumina_recovery`) now point at `/boot/vmlinuz-*` /
+  `/boot/initrd.img-*` when `/boot` is on the root filesystem (and at
+  `/vmlinuz-*` only for a separate `/boot` partition), pick the newest kernel
+  (version-sorted) with the second newest as "previous kernel", and no longer
+  call `recordfail`, which Debian's grub-mkconfig does not define. The live
+  hook `system/usr/lib/live/config/2000-lumina` is executable in git so
+  live-config can run it on a clean Linux checkout. `lumina-swap-setup` strips
+  the btrfs subvolume suffix from the root source and sets `chattr +C` on a new
+  swapfile. The live ISO GRUB menu adds 1366x768 to its mode list.
 
 ## 1.1 daily-driver work suite (this tree, unreleased)
 
