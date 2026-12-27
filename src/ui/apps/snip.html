@@ -45,9 +45,14 @@ LWin.init({ icon: '/ui/img/apps/snip.svg', onArgs: a => { if (a[0]) { mode = a[0
   $('#new').onclick = snip;
   $('#copy').onclick = async () => {
     if (!last) return;
-    const r = await L.post('/api/clipboard/image', { path: last });
-    if (!r || !r.ok) L.notify(tr('snip.copy_failed', 'Could not copy'), (r && r.error) || tr('snip.copy_failed_text', 'The screenshot could not be copied to the clipboard.'), 'lumina-snip', tr('snip', 'Snipping Tool'));
-    else L.notify(tr('search.copied', 'Copied'), tr('snip.copied_text', 'Screenshot copied to the clipboard.'), 'lumina-snip', tr('snip', 'Snipping Tool'));
+    try {
+      const r = await L.post('/api/clipboard/image', { path: last });
+      if (!r || !r.ok) L.notify(tr('snip.copy_failed', 'Could not copy'), (r && r.error) || tr('snip.copy_failed_text', 'The screenshot could not be copied to the clipboard.'), 'lumina-snip', tr('snip', 'Snipping Tool'));
+      else L.notify(tr('search.copied', 'Copied'), tr('snip.copied_text', 'Screenshot copied to the clipboard.'), 'lumina-snip', tr('snip', 'Snipping Tool'));
+    } catch (e) {
+      console.error('snip: copy failed', e);
+      L.notify(tr('snip.copy_failed', 'Could not copy'), (e && e.message) || tr('snip.copy_failed_text', 'The screenshot could not be copied to the clipboard.'), 'lumina-snip', tr('snip', 'Snipping Tool'));
+    }
   };
   $('#save').onclick = () => L.app('files', [last.replace(/\/[^/]+$/, '')]);
   $('#edit').onclick = () => L.app('photos', [last]);
@@ -58,6 +63,6 @@ LWin.init({ icon: '/ui/img/apps/snip.svg', onArgs: a => { if (a[0]) { mode = a[0
   if (LWin.args[0]) { mode = LWin.args[0]; paint(); snip(); }
 });
 function paint() { document.querySelectorAll('#seg button').forEach(b => b.classList.toggle('on', b.dataset.m === mode)); }
-function snip() { waiting = true; LWin.minimize(); setTimeout(() => L.post('/api/snip', { mode, delay: +$('#delay').value }), 350);
+function snip() { waiting = true; LWin.minimize(); setTimeout(() => L.post('/api/snip', { mode, delay: +$('#delay').value }).catch(e => { console.error('snip: capture request failed', e); if (waiting) { waiting = false; $('#hint').textContent = tr('snip.failed', 'Screenshot failed: {err}', { err: (e && e.message) || tr('snip.failed_unknown', 'the capture did not complete') }); L.native('present'); } }), 350);
   setTimeout(() => { if (waiting) { waiting = false; L.native('present'); } }, 60000); }
 </script></body></html>

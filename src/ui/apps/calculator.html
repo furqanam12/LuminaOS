@@ -55,7 +55,9 @@ const STD = [['%', 'f', 'pct'], ['CE', 'f', 'ce'], ['C', 'f', 'c'], ['⌫', 'f',
 const SCI = [['2ⁿᵈ', 'f', 'second'], ['π', 'f', 'pi'], ['e', 'f', 'e'], ['C', 'f', 'c'], ['⌫', 'f', 'bs'], ['x²', 'f', 'sq'], ['¹/ₓ', 'f', 'inv'], ['|x|', 'f', 'abs'], ['sin', 'f', 'sin'], ['cos', 'f', 'cos'],
   ['²√x', 'f', 'sqrt'], ['(', 'f', '('], [')', 'f', ')'], ['n!', 'f', 'fact'], ['÷', 'f', '/'], ['xʸ', 'f', '^'], ['7', 'n'], ['8', 'n'], ['9', 'n'], ['×', 'f', '*'],
   ['10ˣ', 'f', 'p10'], ['4', 'n'], ['5', 'n'], ['6', 'n'], ['−', 'f', '-'], ['log', 'f', 'log'], ['1', 'n'], ['2', 'n'], ['3', 'n'], ['+', 'f', '+'], ['ln', 'f', 'ln'], ['+/−', 'n', 'neg'], ['0', 'n'], ['.', 'n', '.'], ['=', 'eq', '=']];
-let sci = localStorage.calcSci === '1', expr = [], entry = '0', fresh = true, memory = Number(localStorage.calcMem) || 0, history = JSON.parse(localStorage.calcHist || '[]'), justEval = false, errEntry = false;
+let calcHist = [];
+try { calcHist = JSON.parse(localStorage.calcHist || '[]'); if (!Array.isArray(calcHist)) calcHist = []; } catch (e) { console.warn('calculator: ignoring unreadable history', e); }
+let sci = localStorage.calcSci === '1', expr = [], entry = '0', fresh = true, memory = Number(localStorage.calcMem) || 0, history = calcHist, justEval = false, errEntry = false;
 const fmt = n => { if (!isFinite(n)) { errEntry = true; return tr('calc.div_zero', 'Cannot divide by zero'); } const a = Math.abs(n); if (a !== 0 && (a >= 1e16 || a < 1e-12)) return n.toExponential(10).replace(/\.?0+e/, 'e');
   const s = String(+n.toPrecision(15)); const [i, d] = s.split('.'); return i.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (d ? '.' + d : ''); };
 const num = () => parseFloat(entry.replace(/,/g, ''));
@@ -147,8 +149,8 @@ LWin.init({ icon: '/ui/img/apps/calculator.svg' }).then(() => {
   drawKeys(); drawHist(); draw();
   document.addEventListener('keydown', e => {
     if (e.ctrlKey && e.key === 'h') { $('#hist').classList.toggle('on'); return; }
-    if (e.ctrlKey && e.key === 'c') { navigator.clipboard.writeText(entry.replace(/,/g, '')); return; }
-    if (e.ctrlKey && e.key === 'v') { navigator.clipboard.readText().then(t => { const n = parseFloat(t.replace(/,/g, '')); if (!isNaN(n)) { entry = fmt(n); fresh = true; draw(true); } }); return; }
+    if (e.ctrlKey && e.key === 'c') { navigator.clipboard.writeText(entry.replace(/,/g, '')).catch(err => console.warn('calculator: clipboard copy failed', err)); return; }
+    if (e.ctrlKey && e.key === 'v') { navigator.clipboard.readText().then(t => { const n = parseFloat(t.replace(/,/g, '')); if (!isNaN(n)) { entry = fmt(n); fresh = true; draw(true); } }).catch(err => console.warn('calculator: clipboard paste failed', err)); return; }
     const map = { Enter: '=', '=': '=', Escape: 'c', Delete: 'ce', Backspace: 'bs', '%': 'pct', '^': '^', '(': '(', ')': ')', r: 'inv', '@': 'sqrt', ',': '.' };
     let k = map[e.key] || e.key; if (/^[0-9.+\-*/]$/.test(e.key)) k = e.key;
     if (/^[0-9.+\-*/^()=]$|^(c|ce|bs|pct|inv|sqrt)$/.test(k)) { e.preventDefault(); press(k); const b = document.querySelector(`.k[data-k="${CSS.escape(k)}"]`); if (b) { b.classList.add('press'); setTimeout(() => b.classList.remove('press'), 120); } }

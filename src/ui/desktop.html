@@ -550,7 +550,7 @@ function drawSpark() {
   $w('sy-area').setAttribute('points', '0,34 ' + line + ' 100,34');
 }
 function tick() {
-  if (!L.settings.widgets) return;
+  if (!L.settings || !L.settings.widgets) return;
   const d = new Date();
   const h24 = L.settings.clock24 !== false;
   let hh = d.getHours(), ap = '';
@@ -569,7 +569,7 @@ function tick() {
   setText('cl-greet', name ? greet + ', ' + name : greet);
 }
 async function stats() {
-  if (!L.settings.widgets) return;
+  if (!L.settings || !L.settings.widgets) return;
   if (statsLoading) { statsRefreshPending = true; return; }
   statsLoading = true;
   try {
@@ -587,7 +587,7 @@ async function stats() {
     setText('sy-temp', s.temp != null ? Math.round(s.temp) + '\u00b0C' : '');
     setText('cl-uptime', s.uptime != null ? tr('desktop.uptime', 'up {d}', { d: fmtDur(s.uptime) }) : '');
     if (Number.isFinite(cpu)) { W.cpuHist.push(cpu); if (W.cpuHist.length > 40) W.cpuHist.shift(); drawSpark(); }
-  } catch (e) { /* Keep the last sample until the next refresh. */ }
+  } catch (e) { console.warn('desktop: could not load stats', e); /* Keep the last sample until the next refresh. */ }
   finally {
     statsLoading = false;
     if (statsRefreshPending) { statsRefreshPending = false; stats(); }
@@ -628,6 +628,7 @@ nt.oninput = () => {
 };
 let calKey = '';
 function apply(s) {
+  if (!s) return;
   setWall(s.wallpaper);
   const on = !!s.widgets;
   $w('widgets').classList.toggle('on', on);
@@ -650,7 +651,10 @@ function apply(s) {
     widgetStatsTimer = setInterval(stats, delay); stats();
   }
 }
-L.init().then(s => { apply(s); loadIcons(); setInterval(loadIcons, 60000); });
+L.init().then(s => {
+  if (s) apply(s); else console.warn('desktop: settings unavailable; widgets stay off');
+  loadIcons(); setInterval(loadIcons, 60000);
+});
 L.on('settings', apply);
 L.on('i18n', () => { loadIcons(true); tick(); renderCal(); stats(); });
 let wgSlideTimer = null;

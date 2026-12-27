@@ -100,7 +100,14 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
 document.addEventListener('mousedown', e => { if (!e.target.closest('.tw')) close(); });
 
 L.init().then(async () => {
-  wins = await L.get('/api/windows') || [];
+  try {
+    wins = await L.get('/api/windows') || [];
+  } catch (e) {
+    console.error('taskview: could not load windows', e);
+    wins = []; winsSig = '';
+    $('wins').innerHTML = `<div class="empty">${L.esc(tr('tv.load_failed', 'Could not load open windows.'))}</div>`;
+    return;
+  }
   render();
 });
 </script></body></html>

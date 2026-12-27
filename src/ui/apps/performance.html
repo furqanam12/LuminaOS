@@ -112,7 +112,7 @@ function drawSpark() {
   $('#sp-line').setAttribute('points', pts.join(' '));
   $('#sp-area').setAttribute('points', '0,34 ' + pts.join(' ') + ' 100,34');
 }
-let busy = false;
+let busy = false, statsOk = false;
 async function refresh() {
   if (busy) return;
   busy = true;
@@ -126,8 +126,12 @@ async function refresh() {
     const rate = (Number(s.netRecv) || 0) + (Number(s.netSent) || 0);
     setStat('net', Math.min(100, rate / (1024 * 1024) * 100), fmtRate(rate));
     $('#p-info').textContent = (s.procs ? tr('desktop.processes', '{n} processes', { n: s.procs }) : '') + (s.uptime != null ? ' · ' + tr('desktop.uptime', 'up {d}', { d: fmtDur(s.uptime) }) : '') + (s.temp != null ? ' · ' + Math.round(s.temp) + '°C' : '');
+    statsOk = true;
     if (Number.isFinite(cpu)) { hist.push(cpu); if (hist.length > 60) hist.shift(); drawSpark(); }
-  } catch (e) { /* keep the last sample */ }
+  } catch (e) {
+    console.warn('performance: could not read system load', e);
+    if (!statsOk) $('#p-info').textContent = tr('perf.load_failed', 'Could not read system load.');
+  }
   finally { busy = false; }
 }
 function render(s) {

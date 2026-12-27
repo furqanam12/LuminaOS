@@ -63,14 +63,23 @@ function render(data) {
 }
 async function load() {
   try { render(await L.get('/api/security/status') || {}); }
-  catch (e) { $('#checks').innerHTML = `<div class="check"><span class="d">${esc(tr('security.load_failed', 'Could not load security status.'))}</span></div>`; }
+  catch (e) {
+    console.error('security: could not load status', e);
+    $('#summary').innerHTML = '';
+    $('#checks').innerHTML = `<div class="check"><span class="d">${esc(tr('security.load_failed', 'Could not load security status.'))} ${esc((e && e.message) || '')}</span></div>`;
+  }
 }
 document.getElementById('refresh').onclick = load;
 document.getElementById('updates').onclick = () => { L.app('settings', ['--page', 'update']); };
 document.getElementById('privacy').onclick = () => { L.app('settings', ['--page', 'privacy']); };
 document.getElementById('diag').onclick = async () => {
-  const r = await L.post('/api/diagnostics/export', {});
-  $('#msg').textContent = r.ok ? tr('security.diag_saved', 'Diagnostics saved to {path}', { path: r.path || '' }) : (r.error || tr('security.diag_failed', 'Could not export diagnostics.'));
+  try {
+    const r = await L.post('/api/diagnostics/export', {});
+    $('#msg').textContent = r && r.ok ? tr('security.diag_saved', 'Diagnostics saved to {path}', { path: r.path || '' }) : ((r && r.error) || tr('security.diag_failed', 'Could not export diagnostics.'));
+  } catch (e) {
+    console.error('security: diagnostics export failed', e);
+    $('#msg').textContent = (e && e.message) || tr('security.diag_failed', 'Could not export diagnostics.');
+  }
 };
 function localize() {
   const t = tr('security', 'Security Centre');
