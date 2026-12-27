@@ -844,6 +844,7 @@ async function run(sc) {
       if (sc.postError) throw new Error('offline');
       return sc.postResult || { ok: true };
     },
+    ui: () => { },
   };
   function build() { built++; }
   function launch(id) { launched.push(id); }
@@ -853,7 +854,9 @@ async function run(sc) {
   const item = sc.item || { key: 'lumina-files.desktop' };
   if (sc.double) await Promise.all([ctx.clickApp(item), ctx.clickApp(item)]);
   else await ctx.clickApp(item);
-  await new Promise(r => setTimeout(r, 0));
+  // A single active Lumina web app is asked to animate its own minimise first
+  // (380 ms) before the WM minimise is sent, so allow for that delay.
+  await new Promise(r => setTimeout(r, 420));
   return { calls, launched, built, windows: ctx.getWindows() };
 }
 (async () => {
