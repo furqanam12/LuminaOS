@@ -298,6 +298,15 @@ class SettingsDeepLinkTests(unittest.TestCase):
         self.assertIn("L.app('settings', ['--page', 'update'])", security)
         self.assertIn("L.app('settings', ['--page', 'privacy'])", security)
 
+    def test_security_pages_have_real_firewall_control(self):
+        for marker in ("/api/firewall/status", "/api/firewall/toggle", "sw('fw'",
+                       "security.firewall.enabled", "!c.ok && c.action"):
+            self.assertIn(marker, SETTINGS, "settings.html missing " + marker)
+        security = (ROOT / "src/ui/apps/security.html").read_text(encoding="utf-8")
+        for marker in ("/api/firewall/status", "/api/firewall/toggle", 'id="fw"',
+                       "security.firewall.enabled", "!c.ok && c.action"):
+            self.assertIn(marker, security, "security.html missing " + marker)
+
 
 class ShellUIFixTests(unittest.TestCase):
     """LUMI-20 shell UI fixes and LUMI-27 shell accessibility items."""

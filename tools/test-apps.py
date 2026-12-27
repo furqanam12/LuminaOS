@@ -49,6 +49,16 @@ class AppPageAuditTests(unittest.TestCase):
                        "id=\"uinfo\"", "Default settings restored. Your previous configuration was saved as a revision."):
             self.assertIn(marker, settings, "settings.html missing " + marker)
 
+    def test_firewall_toggle_wired_in_settings_and_security_centre(self):
+        settings = self.read("src/ui/apps/settings.html")
+        security = self.read("src/ui/apps/security.html")
+        for src, name in ((settings, "settings.html"), (security, "security.html")):
+            for marker in ("/api/firewall/status", "/api/firewall/toggle",
+                           "security.firewall.enabled", "!c.ok && c.action"):
+                self.assertIn(marker, src, name + " missing " + marker)
+        self.assertIn("sw('fw'", settings)
+        self.assertIn('id="fw"', security)
+
     def test_settings_backup_deep_link_resolves(self):
         node = shutil.which("node")
         self.assertIsNotNone(node)

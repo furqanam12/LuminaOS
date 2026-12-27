@@ -99,6 +99,7 @@ class BaseApiTests(unittest.TestCase):
             "HOME": cls.tmp.name,
             "UI": os.path.join(cls.tmp.name, "ui"),
             "UFW_CONF": os.path.join(cls.tmp.name, "ufw.conf"),
+            "shutil": shutil,
             # priv probe replaced in individual tests
             "sh_rc": lambda cmd, timeout=8, inp=None: (1, "denied"),
         }
@@ -107,7 +108,7 @@ class BaseApiTests(unittest.TestCase):
                       "audit_log", "_audit_flush", "safe_path", "priv_prefix",
                       "wallpaper_file", "_inside_dir", "_is_image_name", "thumb_source",
                       "_icon_roots", "_icon_name_allowed", "_icon_path_allowed",
-                      "_valid_password", "ufw_enabled",
+                      "_valid_password", "ufw_enabled", "find_bin", "SYSTEM_BIN_DIRS",
                       "IMAGE_EXTS", "ICON_ROOTS",
                       "RATE_LIMITS", "RATE_BUCKETS", "ASSET_PREFIXES", "HEAVY_CONCURRENCY", "_heavy_slots",
                       "gpu_renderer", "display_get", "net_get",
@@ -482,6 +483,173 @@ class HelperHardeningTests(BaseApiTests):
         self.assertFalse(self.api["ufw_enabled"]())
         os.unlink(conf)
         self.assertFalse(self.api["ufw_enabled"]())
+
+    def test_find_bin_checks_system_dirs_when_path_misses_sbin(self):
+        with tempfile.TemporaryDirectory(prefix="lumina-bin-") as tmp:
+            p = os.path.join(tmp, "ufw")
+            with open(p, "w") as f:
+                f.write("#!/bin/sh\n")
+            os.chmod(p, 0o755)
+            self.api["SYSTEM_BIN_DIRS"] = (tmp,)
+            self.api["shutil"] = types.SimpleNamespace(which=lambda name: None)
+            self.assertEqual(self.api["find_bin"]("ufw"), p)
+            self.assertIsNone(self.api["find_bin"]("not-there"))
+            self.api["shutil"] = types.SimpleNamespace(which=lambda name: "/usr/bin/" + name)
+            self.assertEqual(self.api["find_bin"]("ufw"), "/usr/bin/ufw")
+
+    def test_firewall_status_and_toggle_use_find_bin(self):
+        m = re.search(r'if p == "/api/firewall/status":(.*?)if p == ', API_SRC, re.S)
+        self.assertTrue(m)
+        self.assertIn('find_bin("ufw")', m.group(1))
+        self.assertIn('"installed"', m.group(1))
+        m2 = re.search(r'if p == "/api/firewall/toggle":(.*?)if p == ', API_SRC, re.S)
+        self.assertTrue(m2)
+        self.assertIn('find_bin("ufw")', m2.group(1))
+        self.assertIn('"effective"', m2.group(1))
+
+    def test_default_firewall_config_and_helper(self):
+        conf = (ROOT / "system/etc/ufw/ufw.conf").read_text(encoding="utf-8")
+        self.assertIn("ENABLED=yes", conf)
+        defaults = (ROOT / "system/etc/default/ufw").read_text(encoding="utf-8")
+        self.assertIn('DEFAULT_INPUT_POLICY="DROP"', defaults)
+        self.assertIn('DEFAULT_OUTPUT_POLICY="ACCEPT"', defaults)
+        self.assertIn('DEFAULT_FORWARD_POLICY="DROP"', defaults)
+        self.assertIn("IPV6=yes", defaults)
+        self.assertIn("systemctl enable ufw.service", BUILD)
+        m = re.search(r"firewall-enable\)(.*?);;", PKG, re.S)
+        self.assertTrue(m)
+        self.assertIn("default deny incoming", m.group(1))
+        self.assertIn("default allow outgoing", m.group(1))
+        self.assertIn("--force enable", m.group(1))
+        m2 = re.search(r"firewall-disable\)(.*?);;", PKG, re.S)
+        self.assertTrue(m2)
+        self.assertIn("disable", m2.group(1))
+
+    def test_passing_checks_use_none_action_and_ui_hides_next(self):
+        for needle in (
+            'action=T("security.action.none", "None.") if tok',
+            'action=T("security.action.none", "None.") if world_safe',
+            'action=T("security.action.none", "None.") if gate_ok',
+            'action=T("security.action.none", "None.") if audit_ok',
+            'action=T("security.action.none", "None.") if timer_ok',
+            'action=T("security.action.none", "None.") if fw_ok',
+            'action=T("security.action.none", "None.") if encrypted',
+            'action=T("security.action.none", "None.") if lock_ok',
+            'action=T("security.action.none", "None.") if recent',
+            'action=T("security.action.none", "None.") if rec_ok',
+            'action=T("security.action.none", "None.") if not live',
+            'action=T("security.action.none", "None.") if ok',
+        ):
+            self.assertIn(needle, API_SRC)
+        for bad in ("rebuild from this source tree", "rebuild the ISO to install the GRUB recovery menu",
+                    "Install ufw from the Store"):
+            self.assertNotIn(bad, API_SRC)
+        for rel in ("src/ui/apps/security.html", "src/ui/apps/settings.html"):
+            html = (ROOT / rel).read_text(encoding="utf-8")
+            self.assertIn("!c.ok && c.action", html, rel)
+
+    def test_security_status_actions_are_honest_when_checks_pass(self):
+        bins = {"ufw": "/usr/sbin/ufw",
+                "light-locker-command": "/usr/bin/light-locker-command",
+                "light-locker": "/usr/bin/light-locker"}
+        res = self._run_security_status(bins=bins, ufw_on=True,
+                                        files={"/etc/grub.d/45_lumina_recovery"})
+        by = {c["name"]: c for c in res["checks"]}
+        self.assertTrue(by["Firewall (UFW)"]["ok"])
+        self.assertEqual(by["Firewall (UFW)"]["status"], "Enabled")
+        self.assertEqual(by["Firewall (UFW)"]["action"], "None.")
+        self.assertTrue(by["Session lock"]["ok"])
+        self.assertEqual(by["Session lock"]["action"], "None.")
+        self.assertNotIn("Install", by["Session lock"]["action"])
+        self.assertTrue(by["Recovery"]["ok"])
+        self.assertEqual(by["Recovery"]["action"], "None.")
+        self.assertNotIn("rebuild", by["Recovery"]["action"])
+        self.assertTrue(by["Installed system"]["ok"])
+        self.assertEqual(by["Installed system"]["action"], "None.")
+        self.assertNotIn("Install LuminaOS", by["Installed system"]["action"])
+
+    def test_security_status_firewall_and_lock_failures_point_at_real_controls(self):
+        res = self._run_security_status(bins={"ufw": "/usr/sbin/ufw"}, ufw_on=False)
+        by = {c["name"]: c for c in res["checks"]}
+        fw = by["Firewall (UFW)"]
+        self.assertFalse(fw["ok"])
+        self.assertEqual(fw["status"], "Disabled")
+        self.assertIn("Settings > Security", fw["action"])
+        lock = by["Session lock"]
+        self.assertFalse(lock["ok"])
+        self.assertIn("sudo apt install light-locker", lock["action"])
+        res2 = self._run_security_status(bins={})
+        by2 = {c["name"]: c for c in res2["checks"]}
+        fw2 = by2["Firewall (UFW)"]
+        self.assertEqual(fw2["status"], "Unsupported")
+        self.assertIn("sudo apt install ufw", fw2["action"])
+        self.assertNotIn("Store", fw2["action"])
+
+    def _run_security_status(self, bins=None, ufw_on=False, live=False, files=None):
+        found = bins or {}
+        tmp = tempfile.mkdtemp(prefix="lumina-sec-status-")
+        self.addCleanup(lambda: shutil.rmtree(tmp, ignore_errors=True))
+        audit = os.path.join(tmp, "audit.log")
+        open(audit, "a").close()
+        token = os.path.join(tmp, "api-token")
+        with open(token, "w") as f:
+            f.write("tok")
+        wanted = set(files or [])
+
+        class FakePath:
+            def isfile(self, p):
+                return p in wanted or os.path.isfile(p)
+
+            def isdir(self, p):
+                return False
+
+            def exists(self, p):
+                return p in wanted or os.path.exists(p)
+
+            def basename(self, p):
+                return os.path.basename(p)
+
+            def join(self, *a):
+                return os.path.join(*a)
+
+            def getmtime(self, p):
+                return os.path.getmtime(p)
+
+        class FakeOS:
+            name = os.name
+            W_OK = os.W_OK
+            X_OK = os.X_OK
+            path = FakePath()
+
+            def access(self, p, mode):
+                if p in wanted:
+                    return True
+                return os.access(p, mode)
+
+            def stat(self, p):
+                return os.stat(p)
+
+        ns = {
+            "_i18n": types.SimpleNamespace(
+                translate=lambda lang, key, default=None, vars=None: (default or key)),
+            "current_language": lambda: "en",
+            "api_token": lambda: "tok", "TOKEN_FILE": token,
+            "AUDIT_FILE": audit, "HOME": tmp, "CONF_DIR": tmp, "CACHE": tmp,
+            "sh": lambda *a, **k: "", "sh_rc": lambda *a, **k: (0, ""),
+            "find_bin": lambda name: found.get(name),
+            "ufw_enabled": lambda: ufw_on,
+            "is_live_session": lambda: live,
+            "snapshots_info": lambda: {"supported": False},
+            "token_ok": lambda h: bool(h.get("X-Lumina-Token")),
+            "_backup": types.SimpleNamespace(read_registry=lambda home: {}),
+            "shutil": types.SimpleNamespace(which=lambda name: None),
+            "glob": types.SimpleNamespace(glob=lambda pat: []),
+            "json": json, "re": re, "time": time, "os": FakeOS(),
+        }
+        tree = ast.parse(API_SRC, filename=str(API))
+        fn = [n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "security_status"][0]
+        exec(compile(ast.Module(body=[fn], type_ignores=[]), str(API), "exec"), ns)
+        return ns["security_status"]()
 
     def test_valid_password(self):
         vp = self.api["_valid_password"]

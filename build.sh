@@ -293,6 +293,8 @@ systemctl mask snapd.service snapd.seeded.service snapd.socket snapd.apparmor.se
 systemctl disable accounts-daemon.service udisks2.service >/dev/null 2>&1 || true
 # daily security updates (enable the timer, not the oneshot service)
 systemctl enable lumina-auto-updates.timer >/dev/null 2>&1 || true
+# host firewall: enabled by default with deny incoming / allow outgoing
+systemctl enable ufw.service >/dev/null 2>&1 || true
 # Flatpak is preinstalled; register the system-wide Flathub remote so the
 # Compatibility Wizard and Store can install apps without an extra setup pass.
 if command -v flatpak >/dev/null 2>&1; then

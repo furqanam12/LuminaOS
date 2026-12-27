@@ -196,17 +196,19 @@ class StoreLocalizationTests(unittest.TestCase):
 
 
 class SecurityLocalizationTests(unittest.TestCase):
-    def run_status(self, lang):
+    def run_status(self, lang, bins=None, ufw_on=False):
         i18n = load_i18n()
         tmp = tempfile.mkdtemp(prefix="lumina-i18n-sec-")
         self.addCleanup(lambda: __import__("shutil").rmtree(tmp, ignore_errors=True))
+        found = bins if bins is not None else {}
         ns = {
             "_i18n": i18n, "current_language": lambda: lang,
             "api_token": lambda: "tok", "TOKEN_FILE": os.path.join(tmp, "api-token"),
             "AUDIT_FILE": os.path.join(tmp, "audit.log"), "HOME": tmp,
             "CONF_DIR": tmp, "CACHE": tmp,
             "sh": lambda *a, **k: "", "sh_rc": lambda *a, **k: (0, ""),
-            "ufw_enabled": lambda: False, "is_live_session": lambda: False,
+            "find_bin": lambda name: found.get(name),
+            "ufw_enabled": lambda: ufw_on, "is_live_session": lambda: False,
             "snapshots_info": lambda: {"supported": False},
             "token_ok": lambda h: bool(h.get("X-Lumina-Token")),
             "_backup": types.SimpleNamespace(read_registry=lambda home: {}),
@@ -244,6 +246,47 @@ class SecurityLocalizationTests(unittest.TestCase):
                 self.assertTrue(str(c.get(field, "")).strip(), "%s missing %s" % (c.get("name"), field))
         self.assertNotEqual([c["meaning"] for c in en["checks"]], [c["meaning"] for c in ur["checks"]])
         self.assertNotEqual([c["status"] for c in en["checks"]], [c["status"] for c in ur["checks"]])
+
+    def test_available_tools_have_no_install_next_step(self):
+        bins = {"ufw": "/usr/sbin/ufw",
+                "light-locker-command": "/usr/bin/light-locker-command",
+                "light-locker": "/usr/bin/light-locker"}
+        en = self.run_status("en", bins=bins, ufw_on=True)
+        ur = self.run_status("ur", bins=bins, ufw_on=True)
+        by_en = {c["name"]: c for c in en["checks"]}
+        fw = by_en["Firewall (UFW)"]
+        self.assertTrue(fw["ok"])
+        self.assertEqual(fw["status"], "Enabled")
+        self.assertEqual(fw["action"], EN["security.action.none"])
+        lock = by_en["Session lock"]
+        self.assertTrue(lock["ok"])
+        self.assertEqual(lock["status"], "Available")
+        self.assertEqual(lock["action"], EN["security.action.none"])
+        self.assertNotIn("Install", lock["action"])
+        by_ur = {c["name"]: c for c in ur["checks"]}
+        self.assertEqual(by_ur[UR["security.check.firewall.name"]]["action"], UR["security.action.none"])
+        self.assertEqual(by_ur[UR["security.check.lock.name"]]["action"], UR["security.action.none"])
+        # Missing tools still get an honest install instruction (no Store claim)
+        missing = self.run_status("en", bins={})
+        by_m = {c["name"]: c for c in missing["checks"]}
+        self.assertIn("sudo apt install ufw", by_m["Firewall (UFW)"]["action"])
+        self.assertNotIn("Store", by_m["Firewall (UFW)"]["action"])
+        self.assertIn("sudo apt install light-locker", by_m["Session lock"]["action"])
+        # Inactive firewall points at the real Settings > Security control
+        off = self.run_status("en", bins={"ufw": "/usr/sbin/ufw"}, ufw_on=False)
+        fw_off = {c["name"]: c for c in off["checks"]}["Firewall (UFW)"]
+        self.assertFalse(fw_off["ok"])
+        self.assertIn("Settings > Security", fw_off["action"])
+
+    def test_firewall_ui_keys_present_in_both_languages(self):
+        for k in ("security.firewall.on_desc", "security.firewall.off_desc",
+                  "security.firewall.missing", "security.firewall.enabling",
+                  "security.firewall.disabling", "security.firewall.enabled",
+                  "security.firewall.disabled", "security.firewall.failed",
+                  "security.action.none"):
+            self.assertIn(k, EN, k)
+            self.assertIn(k, UR, k)
+            self.assertTrue(EN[k].strip() and UR[k].strip(), k)
 
     def test_security_keys_referenced_exist(self):
         for key in re.findall(r'T\("(security\.[a-z0-9_.]+)"', API_SRC):

@@ -24,7 +24,7 @@ TREE = ast.parse(API.read_text(encoding="utf-8"), filename=str(API))
 FUNCTIONS = {"in_quiet_hours", "notify", "copy_paths", "archive_extract", "archive_create",
              "file_permissions", "set_file_permissions", "trash_restore",
              "snapshots_info", "system_check", "compat_info", "audio_outputs",
-             "first_run_status", "complete_first_run", "hibernate_capability"}
+             "first_run_status", "complete_first_run", "hibernate_capability", "find_bin"}
 SELECTED = [n for n in TREE.body if isinstance(n, ast.FunctionDef) and n.name in FUNCTIONS]
 
 
@@ -48,7 +48,7 @@ class ApiTests(unittest.TestCase):
               "installed_boot_checks": lambda: {"ok": True, "checks": [{"name": "Boot", "ok": True}]},
               "is_live_session": lambda: False, "session_user": lambda: "lumina",
               "SETUP_DONE": str(Path(self.temp.name) / "setup-done"),
-              "DEFAULTS": {}}
+              "DEFAULTS": {}, "SYSTEM_BIN_DIRS": (), "ufw_enabled": lambda: False}
         exec(compile(ast.Module(body=SELECTED, type_ignores=[]), str(API), "exec"), ns)
         self.api = ns
 
@@ -154,6 +154,41 @@ class ApiTests(unittest.TestCase):
         self.assertFalse(by["Office suite (Writer, Calc, Impress)"]["ok"])
         self.assertTrue(by["Office suite (Writer, Calc, Impress)"]["hint"])
         self.assertEqual(len({x["name"] for x in res["checks"]}), len(res["checks"]))
+
+    def test_find_bin_falls_back_to_system_dirs(self):
+        with tempfile.TemporaryDirectory(prefix="lumina-bin-") as tmp:
+            p = os.path.join(tmp, "ufw")
+            with open(p, "w") as f:
+                f.write("#!/bin/sh\n")
+            os.chmod(p, 0o755)
+            self.api["SYSTEM_BIN_DIRS"] = (tmp,)
+            self.api["shutil"] = types.SimpleNamespace(which=lambda name: None)
+            self.assertEqual(self.api["find_bin"]("ufw"), p)
+            self.assertIsNone(self.api["find_bin"]("missing-tool"))
+            self.api["shutil"] = types.SimpleNamespace(which=lambda name: "/custom/" + name if name == "ufw" else None)
+            self.assertEqual(self.api["find_bin"]("ufw"), "/custom/ufw")
+
+    def test_system_check_firewall_reports_enabled_inactive_and_missing(self):
+        self.api["shutil"] = types.SimpleNamespace(which=lambda name: "/usr/sbin/ufw" if name == "ufw" else None)
+        self.api["ufw_enabled"] = lambda: True
+        res = self.api["system_check"]()
+        fw = {c["name"]: c for c in res["checks"]}["Firewall (UFW)"]
+        self.assertTrue(fw["ok"])
+        self.assertEqual(fw["detail"], "Enabled")
+        self.assertEqual(fw["hint"], "")
+        self.api["ufw_enabled"] = lambda: False
+        res = self.api["system_check"]()
+        fw = {c["name"]: c for c in res["checks"]}["Firewall (UFW)"]
+        self.assertFalse(fw["ok"])
+        self.assertEqual(fw["detail"], "Installed (inactive)")
+        self.assertIn("Settings > Security", fw["hint"])
+        self.api["shutil"] = types.SimpleNamespace(which=lambda name: None)
+        res = self.api["system_check"]()
+        fw = {c["name"]: c for c in res["checks"]}["Firewall (UFW)"]
+        self.assertFalse(fw["ok"])
+        self.assertEqual(fw["detail"], "Not installed")
+        self.assertIn("sudo apt install ufw", fw["hint"])
+        self.assertNotIn("Store", fw["hint"])
 
     def test_audio_outputs_parses_pactl(self):
         self.api["shutil"] = types.SimpleNamespace(which=lambda name: "/usr/bin/" + name if name == "pactl" else None)
@@ -689,6 +724,14 @@ class SourceTests(unittest.TestCase):
         settings = self.read("src/ui/apps/settings.html")
         self.assertIn("security", settings)
         self.assertIn("maintenance", settings)
+        # Real firewall control in Settings > Security and the Security Centre app
+        for marker in ("/api/firewall/status", "/api/firewall/toggle", "sw('fw'", "security.firewall.enabled"):
+            self.assertIn(marker, settings, "settings.html missing " + marker)
+        for marker in ("/api/firewall/status", "/api/firewall/toggle", 'id="fw"', "security.firewall.enabled"):
+            self.assertIn(marker, security, "security.html missing " + marker)
+        # Passing checks do not render a bogus "Next:" instruction
+        self.assertIn("!c.ok && c.action", settings)
+        self.assertIn("!c.ok && c.action", security)
         # lumina-app recognizes new apps
         app = self.read("src/bin/lumina-app")
         for aid in ("security", "maintenance"):
