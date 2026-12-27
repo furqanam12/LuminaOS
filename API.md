@@ -318,7 +318,7 @@ AI runs in-process under the session token; the key is stored in the keyring or 
 | `/api/clipboard/copy` | POST | Copy a history item to the clipboard (body: `{index}`) |
 | `/api/clipboard/clear` | POST | Clear clipboard history (body: `{index?, all?}`) |
 | `/api/launch` | POST | Launch a Lumina app (body: `{id, args?}`) |
-| `/api/app/open` | POST | Open a built-in app (body: `{id, args?}`; id validated, launched via execve) |
+| `/api/app/open` | POST | Open a built-in app (body: `{id, args?}`; id validated, launched as `lumina-app <id> [args...]` with an argv list, no shell) |
 | `/api/open-url` | POST | Open an `http`/`https` URL (body: `{url}`) |
 | `/api/ui` | POST | Send a UI command to the shell (body: `{cmd, arg?}`) |
 | `/api/snip` | POST | Start a screenshot (body: `{mode: "full\|region\|window", delay?}`; returns `{ok, path}` immediately and emits the result as an SSE `snip` event; `503` when the shell is not running) |
