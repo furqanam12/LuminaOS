@@ -90,6 +90,32 @@ class CatalogueTests(unittest.TestCase):
                                           vars={"names": "Firefox"}),
                             "Firefox installed")
 
+    def test_translate_falls_back_to_english_when_urdu_key_missing(self):
+        mod = load_i18n()
+        with tempfile.TemporaryDirectory(prefix="lumina-i18n-fallback-") as tmp:
+            with open(os.path.join(tmp, "en.json"), "w", encoding="utf-8") as f:
+                json.dump({"k": "Hello {name}"}, f)
+            with open(os.path.join(tmp, "ur.json"), "w", encoding="utf-8") as f:
+                json.dump({}, f)
+            self.assertEqual(mod.translate("ur", "k", vars={"name": "A"}, base=tmp), "Hello A")
+            self.assertEqual(mod.translate("ur", "missing", "Def", base=tmp), "Def")
+            self.assertEqual(mod.translate("ur", "missing", base=tmp), "missing")
+
+    def test_validate_reports_missing_and_extra_keys(self):
+        mod = load_i18n()
+        with tempfile.TemporaryDirectory(prefix="lumina-i18n-validate-") as tmp:
+            with open(os.path.join(tmp, "en.json"), "w", encoding="utf-8") as f:
+                json.dump({"a": "A", "b": "B"}, f)
+            with open(os.path.join(tmp, "ur.json"), "w", encoding="utf-8") as f:
+                json.dump({"a": "ا", "c": "ج"}, f)
+            rep = mod.validate(tmp)
+            self.assertFalse(rep["ok"])
+            self.assertEqual(rep["missing"]["ur"], ["b"])
+            self.assertEqual(rep["extra"]["ur"], ["c"])
+            with open(os.path.join(tmp, "ur.json"), "w", encoding="utf-8") as f:
+                json.dump({"a": "ا", "b": "ب"}, f)
+            self.assertTrue(mod.validate(tmp)["ok"])
+
     def test_backend_namespaces_present(self):
         for prefix, minimum in (("store.app.", 42), ("security.check.", 100),
                                 ("notif.backend.", 40), ("settings.idx.", 72),
@@ -378,6 +404,18 @@ class LanguageCacheTests(unittest.TestCase):
     def test_set_settings_invalidates_language_cache(self):
         self.assertIn('if "language" in changed:', API_SRC)
         self.assertIn('globals().get("_lang_cache", {}).update(key=None)', API_SRC)
+
+    def test_current_language_corrupt_settings_falls_back_to_english(self):
+        tmp = tempfile.mkdtemp(prefix="lumina-i18n-corrupt-")
+        self.addCleanup(lambda: __import__("shutil").rmtree(tmp, ignore_errors=True))
+        settings_file = os.path.join(tmp, "settings.json")
+        with open(settings_file, "w", encoding="utf-8") as f:
+            f.write("{ broken")
+        i18n = load_i18n()
+        ns = api_namespace({"current_language", "_lang_cache"}, {
+            "_i18n": i18n, "SETTINGS_FILE": settings_file,
+            "get_settings": lambda: json.load(open(settings_file, encoding="utf-8"))})
+        self.assertEqual(ns["current_language"](), "en")
 
 
 if __name__ == "__main__":

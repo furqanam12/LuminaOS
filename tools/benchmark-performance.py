@@ -20,10 +20,13 @@ import urllib.parse
 import urllib.request
 
 
+_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
 def read_json(base, endpoint, headers=None):
     start = time.perf_counter()
     req = urllib.request.Request(base + endpoint, headers=headers or {})
-    with urllib.request.urlopen(req, timeout=8) as response:
+    with _OPENER.open(req, timeout=8) as response:
         result = json.load(response)
     return result, (time.perf_counter() - start) * 1000
 
@@ -45,17 +48,104 @@ def summary(values):
             "min": round(min(values), 2), "max": round(max(values), 2)}
 
 
+def validate_url(url):
+    parsed = urllib.parse.urlsplit(url)
+    if (parsed.scheme != "http" or parsed.hostname not in ("127.0.0.1", "localhost", "::1")
+            or parsed.path not in ("", "/") or parsed.query or parsed.fragment
+            or parsed.username or parsed.password):
+        return "--url must be a loopback HTTP origin without credentials or a path"
+    return None
+
+
+def _self_test():
+    import http.server
+    import tempfile
+    import threading
+    checks = 0
+
+    def check(cond, msg):
+        nonlocal checks
+        if not cond:
+            raise AssertionError(msg)
+        checks += 1
+
+    check(summary([1, 2, 3, 4]) == {"mean": 2.5, "median": 2.5, "min": 1, "max": 4}, "summary stats")
+    check(summary([5]) == {"mean": 5, "median": 5, "min": 5, "max": 5}, "summary single")
+    for good in ("http://127.0.0.1:7700", "http://localhost:7700/", "http://[::1]:7700"):
+        check(validate_url(good) is None, "valid url " + good)
+    for bad in ("https://127.0.0.1:7700", "http://example.com:7700", "http://127.0.0.1:7700/path",
+                "http://127.0.0.1:7700/?x=1", "http://user:pass@127.0.0.1:7700", "http://127.0.0.1:7700/#frag"):
+        check(validate_url(bad) is not None, "invalid url " + bad)
+    old_home = os.environ.get("HOME")
+    old_profile = os.environ.get("USERPROFILE")
+    with tempfile.TemporaryDirectory(prefix="lumina-bench-") as tmp:
+        os.environ["HOME"] = tmp
+        os.environ["USERPROFILE"] = tmp
+        try:
+            check(api_token() is None, "missing token")
+            os.makedirs(os.path.join(tmp, ".cache", "lumina"))
+            with open(os.path.join(tmp, ".cache", "lumina", "api-token"), "w") as f:
+                f.write("tok-123\n")
+            check(api_token() == "tok-123", "token read")
+        finally:
+            if old_home is None:
+                os.environ.pop("HOME", None)
+            else:
+                os.environ["HOME"] = old_home
+            if old_profile is None:
+                os.environ.pop("USERPROFILE", None)
+            else:
+                os.environ["USERPROFILE"] = old_profile
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.path == "/api/ping":
+                body = b'{"ok": true, "value": 7}'
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+            else:
+                self.send_response(404)
+                self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        base = "http://127.0.0.1:%d" % server.server_address[1]
+        data, latency = read_json(base, "/api/ping")
+        check(data == {"ok": True, "value": 7}, "read_json payload")
+        check(latency >= 0, "read_json latency")
+        try:
+            read_json(base, "/api/missing")
+            check(False, "read_json 404 must raise")
+        except urllib.error.HTTPError as exc:
+            check(exc.code == 404, "read_json 404 status")
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(2)
+    print("Benchmark self-test: %d checks passed" % checks)
+    return 0
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seconds", type=int, default=30, help="Idle sample count (5 to 600)")
     parser.add_argument("--label", default="baseline", help="Identify this benchmark run")
     parser.add_argument("--url", default="http://127.0.0.1:7700", help="Local Lumina API origin")
+    parser.add_argument("--self-test", action="store_true", help="Run built-in checks and exit")
     args = parser.parse_args()
-    parsed = urllib.parse.urlsplit(args.url)
-    if (parsed.scheme != "http" or parsed.hostname not in ("127.0.0.1", "localhost", "::1")
-            or parsed.path not in ("", "/") or parsed.query or parsed.fragment
-            or parsed.username or parsed.password):
-        parser.error("--url must be a loopback HTTP origin without credentials or a path")
+    if args.self_test:
+        return _self_test()
+    err = validate_url(args.url)
+    if err:
+        parser.error(err)
     if not 5 <= args.seconds <= 600:
         parser.error("--seconds must be between 5 and 600")
     base = args.url.rstrip("/")

@@ -9,7 +9,11 @@ swipeable notifications, and the Full/Subtle/Off setting.
 They do not replace a real GPU/llvmpipe boot; see release/QA_MATRIX.md for that.
 """
 import ast
+import json
 import pathlib
+import re
+import shutil
+import subprocess
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -237,6 +241,213 @@ class MotionContractTests(unittest.TestCase):
         self.assertTrue((ROOT / "docs/architecture/ADR-011-motion-system.md").is_file())
         prism = (ROOT / "docs/PRISM-DESIGN-SYSTEM.md").read_text(encoding="utf-8")
         self.assertIn("MOTION-SYSTEM.md", prism)
+
+
+class MotionRuntimeTests(unittest.TestCase):
+    """Execute the real Aurora motion layer from lumina.js in Node with a DOM mock."""
+
+    @classmethod
+    def setUpClass(cls):
+        node = shutil.which("node")
+        if not node:
+            raise unittest.SkipTest("node is required for motion runtime checks")
+        script = r"""
+const fs = require('fs'), vm = require('vm');
+const src = fs.readFileSync('src/ui/js/lumina.js', 'utf8');
+const timers = [];
+function makeEl(tag) {
+  const e = {
+    tagName: (tag || 'div').toUpperCase(), children: [], attrs: {}, parentNode: null, dataset: {},
+    style: { setProperty(k, v) { this[k] = String(v); }, getPropertyValue(k) { return this[k] || ''; } },
+    classList: { _s: new Set(), add(...n) { n.forEach(x => this._s.add(x)); }, remove(...n) { n.forEach(x => this._s.delete(x)); },
+      toggle(n, on) { on = on === undefined ? !this._s.has(n) : !!on; on ? this._s.add(n) : this._s.delete(n); return on; },
+      contains(n) { return this._s.has(n); } },
+    setAttribute(k, v) { this.attrs[k] = String(v); }, getAttribute(k) { return this.attrs[k]; },
+    hasAttribute(k) { return k in this.attrs; }, appendChild(c) { c.parentNode = this; this.children.push(c); return c; },
+    remove() { if (this.parentNode) this.parentNode.children = this.parentNode.children.filter(x => x !== this); this.parentNode = null; },
+    addEventListener() {}, removeEventListener() {}, focus() {},
+    querySelector() { return null; }, querySelectorAll() { return []; },
+    getBoundingClientRect() { return this._rect || { left: 0, top: 0, width: 100, height: 40 }; },
+  };
+  let html = '';
+  Object.defineProperty(e, 'innerHTML', { get() { return html; }, set(v) { html = String(v); } });
+  Object.defineProperty(e, 'className', { get() { return [...e.classList._s].join(' '); }, set(v) { e.classList._s = new Set(String(v).split(/\s+/).filter(Boolean)); } });
+  return e;
+}
+const root = makeEl('html'), body = makeEl('body');
+const document = {
+  documentElement: root, body,
+  createElement: tag => makeEl(tag),
+  querySelector() { return null; }, querySelectorAll() { return []; },
+  addEventListener() {}, removeEventListener() {},
+};
+let reduced = false;
+const context = vm.createContext({
+  document, console, URL, URLSearchParams, location: { search: '', origin: 'http://127.0.0.1' },
+  screen: { width: 1280, height: 800 }, innerWidth: 1280, innerHeight: 800,
+  setTimeout: (fn, ms) => { timers.push(fn); return timers.length; }, clearTimeout() {}, setInterval() { return 1; }, clearInterval() {},
+  requestAnimationFrame: () => 1, cancelAnimationFrame() {}, addEventListener() {}, removeEventListener() {},
+  matchMedia: () => ({ get matches() { return reduced; }, addEventListener() {} }),
+  localStorage: { _d: {}, getItem(k) { return this._d[k] ?? null; }, setItem(k, v) { this._d[k] = String(v); } },
+});
+context.window = context;
+vm.runInContext(src, context, { filename: 'lumina.js' });
+const L = context.Lumina;
+const out = {};
+out.stagger = [0, 1, 2, 6, 7, 10].map(i => L.motion.stagger(i, 24, 6));
+out.staggerDefault = [L.motion.stagger(3), L.motion.stagger(-2)];
+const se = L.motion.springEasing('pop');
+out.spring = { css: se.css.slice(0, 7), ends: se.css.slice(-1), dur: se.duration, cached: L.motion.springEasing('pop') === se };
+out.springSoft = L.motion.springEasing('soft').duration;
+out.springObj = L.motion.springEasing({ preset: 'snap' }).css.slice(0, 7);
+L.settings = { motionLevel: 'full', effectiveMotionLevel: 'full' };
+out.full = { level: L.motion.level(), on: L.motion.on(), dur: L.motion.duration(300), durShort: L.motion.duration(80) };
+L.settings = { motionLevel: 'subtle', effectiveMotionLevel: 'subtle' };
+out.subtle = { on: L.motion.on(), dur: L.motion.duration(300), durShort: L.motion.duration(80) };
+L.settings = { motionLevel: 'off', effectiveMotionLevel: 'off' };
+out.off = { on: L.motion.on(), dur: L.motion.duration(300) };
+L.settings = { motionLevel: 'full', effectiveMotionLevel: 'full' };
+reduced = true;
+out.osReduced = { os: L.motion.osReduced(), on: L.motion.on(), dur: L.motion.duration(300) };
+reduced = false;
+const el = makeEl('div'); const animCalls = [];
+function attachAnim(node) {
+  node.animate = (frames, opts) => { const a = { frames, opts, cancelled: false, cancel() { this.cancelled = true; animCalls.push('cancelled'); }, finished: Promise.resolve() }; animCalls.push({ frames, opts, anim: a }); return a; };
+}
+attachAnim(el);
+const a = L.motion.play(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 300 });
+out.playFull = { hasAnim: !!a, calls: animCalls.length, dur: animCalls[0].opts.duration };
+L.settings = { motionLevel: 'subtle', effectiveMotionLevel: 'subtle' };
+const a2 = L.motion.play(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 300 });
+out.playSubtle = { isNull: a2 === null, calls: animCalls.length };
+const aForce = L.motion.play(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 300, force: true });
+out.playForce = { hasAnim: !!aForce, dur: animCalls[animCalls.length - 1].opts.duration };
+L.settings = { motionLevel: 'off', effectiveMotionLevel: 'off' };
+const a3 = L.motion.play(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 300 });
+out.playOff = { isNull: a3 === null, calls: animCalls.length };
+L.settings = { motionLevel: 'full', effectiveMotionLevel: 'full' };
+L.motion.play(el, [{ transform: 'scale(.9)' }, { transform: 'none' }], { easing: { preset: 'pop' } });
+out.playSpring = { dur: animCalls[animCalls.length - 1].opts.duration, easing: String(animCalls[animCalls.length - 1].opts.easing).slice(0, 7) };
+const oel = makeEl('div'); oel._rect = { left: 100, top: 50, width: 200, height: 100 }; attachAnim(oel);
+L.motion.origin(oel, 150, 100);
+out.origin = oel.style.transformOrigin;
+L.motion.origin(oel, -50, 999);
+out.originClamp = oel.style.transformOrigin;
+const cap = L.motion.capture([oel, null]);
+out.capture = cap.size;
+const rel = makeEl('button'); rel._rect = { left: 0, top: 0, width: 40, height: 20 };
+L.motion.ripple(rel, { clientX: 10, clientY: 10 });
+out.ripple = { children: rel.children.length, cls: rel.children[0] && rel.children[0].className, rip: rel.classList.contains('rip'), css: rel.children[0] && rel.children[0].style.cssText };
+timers.splice(0).forEach(fn => fn());
+out.rippleAfter = rel.children.length;
+L.settings = { motionLevel: 'off', effectiveMotionLevel: 'off' };
+const relOff = makeEl('button'); L.motion.ripple(relOff, {});
+out.rippleOff = relOff.children.length;
+let updates = [];
+L.motion.spring({ from: 0, to: 1, onUpdate: (v) => updates.push(v), onComplete: () => updates.push('done') });
+out.springOff = updates;
+L.settings = { motionLevel: 'full', effectiveMotionLevel: 'full' };
+let cancelled = false;
+const h = L.motion.spring({ from: 0, to: 1, onCancel: () => { cancelled = true; } });
+out.springTracked = L.motion._springs.size;
+h.cancel();
+out.springCancel = { size: L.motion._springs.size, cancelled };
+const before = L.motion.capture([oel]);
+oel._rect = { left: 130, top: 50, width: 200, height: 100 };
+const n0 = animCalls.length;
+L.motion.flip([oel], before);
+out.flip = { calls: animCalls.length - n0, frames: animCalls[animCalls.length - 1] && animCalls[animCalls.length - 1].frames[0].transform };
+const c1 = makeEl('div'); c1.dataset.id = 'a'; c1._rect = { left: 0, top: 0, width: 10, height: 10 }; attachAnim(c1);
+const c2 = makeEl('div'); c2.dataset.id = 'b'; c2._rect = { left: 0, top: 20, width: 10, height: 10 }; attachAnim(c2);
+const container = { children: [c1, c2] };
+const n1 = animCalls.length;
+L.motion.flipList(container, () => { c2._rect = { left: 0, top: 40, width: 10, height: 10 }; });
+out.flipList = { calls: animCalls.length - n1, frames: animCalls[animCalls.length - 1] && animCalls[animCalls.length - 1].frames[0].transform };
+L.motion.sync();
+const tracked = L.motion.play(el, [{ opacity: 0 }, { opacity: 1 }], { duration: 200 });
+L.settings = { motionLevel: 'subtle', effectiveMotionLevel: 'subtle' };
+L.motion.sync();
+out.syncCancel = { trackedCancelled: tracked.cancelled, anims: L.motion._anims.size };
+L.applySettings();
+out.classesSubtle = { reduce: root.classList.contains('reduce-motion'), subtle: root.classList.contains('motion-subtle'), off: root.classList.contains('motion-off'), stored: context.localStorage.getItem('lumina-motion') };
+L.settings = { motionLevel: 'off', effectiveMotionLevel: 'off' };
+L.applySettings();
+out.classesOff = { reduce: root.classList.contains('reduce-motion'), subtle: root.classList.contains('motion-subtle'), off: root.classList.contains('motion-off'), stored: context.localStorage.getItem('lumina-motion') };
+L.settings = { motionLevel: 'full', effectiveMotionLevel: 'full' };
+L.applySettings();
+out.classesFull = { reduce: root.classList.contains('reduce-motion'), subtle: root.classList.contains('motion-subtle'), off: root.classList.contains('motion-off'), stored: context.localStorage.getItem('lumina-motion') };
+console.log(JSON.stringify(out));
+"""
+        result = subprocess.run([node, "-e", script], capture_output=True, text=True,
+                                encoding="utf-8", cwd=str(ROOT), timeout=30)
+        if result.returncode != 0:
+            raise AssertionError(result.stderr or result.stdout)
+        cls.out = json.loads(result.stdout)
+
+    def test_stagger_is_capped_and_never_negative(self):
+        self.assertEqual(self.out["stagger"], [0, 24, 48, 144, 144, 144])
+        self.assertEqual(self.out["staggerDefault"], [72, 0])
+
+    def test_spring_easing_builds_cached_linear_curves(self):
+        spring = self.out["spring"]
+        self.assertEqual(spring["css"], "linear(")
+        self.assertEqual(spring["ends"], ")")
+        self.assertGreater(spring["dur"], 120)
+        self.assertLessEqual(spring["dur"], 900)
+        self.assertTrue(spring["cached"])
+        self.assertNotEqual(self.out["springSoft"], spring["dur"])
+        self.assertEqual(self.out["springObj"], "linear(")
+
+    def test_duration_and_on_follow_level_and_os_reduced_motion(self):
+        self.assertEqual(self.out["full"], {"level": "full", "on": True, "dur": 300, "durShort": 80})
+        self.assertEqual(self.out["subtle"], {"on": False, "dur": 120, "durShort": 80})
+        self.assertEqual(self.out["off"], {"on": False, "dur": 0})
+        self.assertEqual(self.out["osReduced"], {"os": True, "on": False, "dur": 0})
+
+    def test_play_respects_motion_gate_and_spring_easing(self):
+        self.assertTrue(self.out["playFull"]["hasAnim"])
+        self.assertEqual(self.out["playFull"]["dur"], 300)
+        self.assertTrue(self.out["playSubtle"]["isNull"])
+        self.assertEqual(self.out["playSubtle"]["calls"], 1)
+        self.assertTrue(self.out["playForce"]["hasAnim"])
+        self.assertEqual(self.out["playForce"]["dur"], 300)
+        self.assertTrue(self.out["playOff"]["isNull"])
+        self.assertEqual(self.out["playSpring"]["easing"], "linear(")
+        self.assertEqual(self.out["playSpring"]["dur"], self.out["spring"]["dur"])
+
+    def test_origin_capture_ripple_and_flip_are_real(self):
+        self.assertEqual(self.out["origin"], "25.0% 50.0%")
+        self.assertEqual(self.out["originClamp"], "0.0% 100.0%")
+        self.assertEqual(self.out["capture"], 1)
+        ripple = self.out["ripple"]
+        self.assertEqual(ripple["children"], 1)
+        self.assertEqual(ripple["cls"], "ripple")
+        self.assertTrue(ripple["rip"])
+        self.assertIn("width:44px", ripple["css"])
+        self.assertEqual(self.out["rippleAfter"], 0)
+        self.assertEqual(self.out["rippleOff"], 0)
+        self.assertEqual(self.out["flip"], {"calls": 1, "frames": "translate(-30px, 0px)"})
+        self.assertEqual(self.out["flipList"], {"calls": 1, "frames": "translate(0px, -20px)"})
+
+    def test_spring_off_completes_immediately_and_cancel_untracks(self):
+        self.assertEqual(self.out["springOff"], [1, "done"])
+        self.assertEqual(self.out["springTracked"], 1)
+        self.assertEqual(self.out["springCancel"], {"size": 0, "cancelled": True})
+
+    def test_sync_cancels_tracked_animations_when_motion_drops(self):
+        self.assertEqual(self.out["syncCancel"], {"trackedCancelled": True, "anims": 0})
+
+    def test_apply_settings_toggles_motion_classes_and_stores_level(self):
+        self.assertEqual(self.out["classesSubtle"], {"reduce": True, "subtle": True, "off": False, "stored": "subtle"})
+        self.assertEqual(self.out["classesOff"], {"reduce": True, "subtle": False, "off": True, "stored": "off"})
+        self.assertEqual(self.out["classesFull"], {"reduce": False, "subtle": False, "off": False, "stored": "full"})
+
+    def test_motion_token_durations_are_ordered(self):
+        tokens = dict(re.findall(r"(--m-[a-z]+):\s*(\d+)ms", CSS))
+        order = ["--m-feedback", "--m-swift", "--m-standard", "--m-spatial", "--m-screen"]
+        values = [int(tokens[name]) for name in order]
+        self.assertEqual(values, sorted(values))
+        self.assertEqual(len(set(values)), len(values))
 
 
 if __name__ == "__main__":

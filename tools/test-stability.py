@@ -181,6 +181,44 @@ class ApiErrorHandlingTests(unittest.TestCase):
         self.assertIn('sh_rc(["cpupower", "frequency-set", "-g", gov], 10)', API)
         self.assertIn('sh(["pactl", "get-sink-volume", "@DEFAULT_SINK@"], 4)', API)
 
+    def test_power_failed_notifies_and_swallows_errors(self):
+        tree = ast.parse(API)
+        fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "_power_failed")
+        calls = []
+        ns = {"_t": lambda key, default=None, **vars: (default or key).replace("{action}", vars.get("action", "")),
+              "notify": lambda *a, **k: calls.append(a)}
+        exec(compile(ast.Module(body=[fn], type_ignores=[]), "api.py", "exec"), ns)
+        ns["_power_failed"]("suspend", "boom")
+        self.assertEqual(len(calls), 1)
+        self.assertIn("Could not suspend", calls[0][0])
+        self.assertEqual(calls[0][1], "boom")
+        def boom(*a, **k):
+            raise RuntimeError("notify failed")
+        ns["notify"] = boom
+        ns["_power_failed"]("hibernate", "boom")
+
+    def test_prune_store_jobs_keeps_newest_and_never_drops_running(self):
+        tree = ast.parse(API)
+        fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "_prune_store_jobs")
+        jobs = {}
+        for i in range(5):
+            jobs[f"run{i}"] = {"id": f"run{i}", "state": "running", "started": i}
+        for i in range(55):
+            jobs[f"done{i}"] = {"id": f"done{i}", "state": "done", "started": 100 + i}
+        ns = {"STORE_JOBS": jobs}
+        exec(compile(ast.Module(body=[fn], type_ignores=[]), "api.py", "exec"), ns)
+        ns["_prune_store_jobs"](keep=50)
+        self.assertEqual(len(jobs), 50)
+        for i in range(5):
+            self.assertIn(f"run{i}", jobs)
+        for i in range(10):
+            self.assertNotIn(f"done{i}", jobs)
+        for i in range(10, 55):
+            self.assertIn(f"done{i}", jobs)
+        before = dict(jobs)
+        ns["_prune_store_jobs"](keep=50)
+        self.assertEqual(jobs, before)
+
     def test_offline_update_check_and_bounded_jobs(self):
         pkg = (ROOT / "src/libexec/lumina-pkg").read_text(encoding="utf-8")
         self.assertIn('echo "WARN: You appear to be offline; showing cached package information." >&2', pkg)

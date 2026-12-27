@@ -7,12 +7,100 @@ source contracts and marks every reboot/hardware/boot step as runtime-pending.
 It never reports a source check as a runtime pass.
 """
 import argparse
+import ast
+import importlib.util
 import json
 import os
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+LIB = ROOT / "src/lib/lumina"
+
+
+def _load_lib(name):
+    spec = importlib.util.spec_from_file_location("lumina_journey_" + name, LIB / (name + ".py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _perf_namespace():
+    api = LIB / "api.py"
+    tree = ast.parse(api.read_text(encoding="utf-8"), filename=str(api))
+    functions = {"performance_patch"}
+    globals_ = {"DEFAULTS", "PERFORMANCE_PRESETS", "PERFORMANCE_KEYS", "BOOL_PERF_KEYS", "MOTION_LEVELS", "_MOTION_RANK"}
+    selected = [n for n in tree.body
+                if (isinstance(n, ast.FunctionDef) and n.name in functions)
+                or (isinstance(n, ast.Assign)
+                    and any(isinstance(t, ast.Name) and t.id in globals_ for t in n.targets))]
+    ns = {}
+    exec(compile(ast.Module(body=selected, type_ignores=[]), str(api), "exec"), ns)
+    return ns
+
+
+def _perf_patch(request, current=None):
+    ns = _perf_namespace()
+    return ns["performance_patch"](request, ns["DEFAULTS"] if current is None else current)
+
+
+def _urdu_welcome():
+    return _load_lib("i18n").load("ur", str(ROOT / "src/data/i18n")).get("welcome") == "خوش آمدید"
+
+
+def _live_policy_clean():
+    lp = _load_lib("live_policy")
+    with tempfile.TemporaryDirectory() as tmp:
+        if not lp.check_installed_root(tmp)["ok"]:
+            return False
+        os.makedirs(os.path.join(tmp, "etc/sudoers.d"), exist_ok=True)
+        with open(os.path.join(tmp, "etc/sudoers.d/lumina-live"), "w", encoding="utf-8") as f:
+            f.write("lumina ALL=(root) NOPASSWD: /usr/libexec/lumina/lumina-pkg\n")
+        return not lp.check_installed_root(tmp)["ok"]
+
+
+def _balanced_semantics():
+    p = _perf_patch({"performancePreset": "balanced"})
+    return (p.get("powerMotionCap") == "full" and p.get("transparency") is True
+            and p.get("dockMagnify") is True and p.get("perfShadows") is True)
+
+
+def _motion_validation():
+    p = _perf_patch({"motionLevel": "subtle"})
+    if p.get("reduceMotion") is not True:
+        return False
+    try:
+        _perf_patch({"motionLevel": "cinematic"})
+    except ValueError:
+        return True
+    return False
+
+
+def _low_power_semantics():
+    p = _perf_patch({"performancePreset": "low-power"})
+    return (p.get("powerMotionCap") == "subtle" and p.get("transparency") is False
+            and p.get("dockMagnify") is False and p.get("perfShadows") is False)
+
+
+def _effective_motion_respected():
+    ns = _perf_namespace()
+    current = dict(ns["DEFAULTS"], motionLevel="off", performancePreset="balanced")
+    low = ns["performance_patch"]({"performancePreset": "low-power"}, current)
+    return "motionLevel" not in low and low.get("powerMotionCap") == "subtle"
+
+
+def _balanced_restores_cap():
+    ns = _perf_namespace()
+    current = dict(ns["DEFAULTS"], motionLevel="off", performancePreset="low-power", powerMotionCap="subtle")
+    back = ns["performance_patch"]({"performancePreset": "balanced"}, current)
+    return back.get("powerMotionCap") == "full" and "motionLevel" not in back
+
+
+def _battery_saving_state():
+    lc = _load_lib("lifecycle")
+    policy = lc.compute_policy({}, {"battery": {"percent": 15, "plugged": False}})
+    return "battery_saving" in policy.get("states", [])
 
 
 def _read(rel):
@@ -32,7 +120,10 @@ def contract(fn, evidence):
 
 
 def runtime_pending(evidence="Requires a freshly built ISO and real hardware/session"):
-    return (lambda: False, evidence)
+    def check():
+        return False
+    check.runtime_pending = True
+    return (check, evidence)
 
 
 JOURNEYS = [
@@ -41,7 +132,7 @@ JOURNEYS = [
         "steps": [
             ("Boot ISO", runtime_pending("Live ISO boot on a Debian build host")),
             ("Open Welcome", contract(lambda: has_any("src/ui/apps/welcome.html", "Welcome"), "src/ui/apps/welcome.html")),
-            ("Select language (English / Urdu)", contract(lambda: has_any("src/ui/apps/settings.html", "s.language === 'ur'") and has_any("src/data/i18n/ur.json", "خوش آمدید"), "src/ui/apps/settings.html + src/data/i18n/ur.json")),
+            ("Select language (English / Urdu)", contract(lambda: has_any("src/ui/apps/settings.html", "s.language === 'ur'") and _urdu_welcome(), "settings language switch + i18n.load('ur')['welcome']")),
             ("Connect to network", contract(lambda: has_any("src/lib/lumina/api.py", '"/api/net"'), "api.py /api/net")),
             ("Open Files", contract(lambda: has_any("src/lib/lumina/api.py", '"/api/fs/list"'), "api.py /api/fs/list")),
             ("Launch Settings", contract(lambda: has_any("src/lib/lumina/api.py", '"/api/app/open"'), "api.py /api/app/open")),
@@ -63,7 +154,7 @@ JOURNEYS = [
             ("Restart", runtime_pending("Restart with unsaved/saved state")),
             ("Confirm the document remains available", runtime_pending("Runtime persistence check after reboot")),
             ("Confirm personal settings persist", contract(lambda: has_any("src/lib/lumina/api.py", "SETTINGS_FILE") and has_any("src/lib/lumina/api.py", "def _record_revision"), "settings.json + revisions")),
-            ("Confirm live-session defaults are absent", contract(lambda: has_any("src/lib/lumina/live_policy.py", "def check_installed_root") and has_any("src/libexec/lumina-live-cleanup", "remove_path /etc/lightdm/lightdm.conf.d/55-lumina-live.conf"), "live_policy.py + lumina-live-cleanup")),
+            ("Confirm live-session defaults are absent", contract(lambda: _live_policy_clean() and has_any("src/libexec/lumina-live-cleanup", "remove_path /etc/lightdm/lightdm.conf.d/55-lumina-live.conf"), "live_policy.check_installed_root + lumina-live-cleanup")),
         ],
     },
     {
@@ -73,7 +164,7 @@ JOURNEYS = [
             ("Open it", contract(lambda: has_any("system/etc/xdg/mimeapps.list", "application/pdf"), "mimeapps.list PDF association")),
             ("Create notes", contract(lambda: has_any("src/ui/apps/notepad.html", "scheduleDraft"), "notepad.html draft autosave")),
             ("Save a document", contract(lambda: has_any("src/ui/apps/notepad.html", "async function save"), "notepad.html save")),
-            ("Use Calculator", contract(lambda: has_any("src/ui/apps/calculator.html", "calculate"), "calculator.html")),
+            ("Use Calculator", contract(lambda: has_any("src/ui/apps/calculator.html", "function evaluate(tokens)", "const OPS = {"), "calculator.html shunting-yard evaluator")),
             ("Organize files", contract(lambda: has_any("src/lib/lumina/api.py", '"/api/fs/copy"'), "api.py /api/fs/copy")),
             ("Connect a USB drive", contract(lambda: has_any("src/lib/lumina/api.py", '"/api/fs/places"'), "api.py /api/fs/places (udisks2)")),
             ("Copy the assignment", contract(lambda: has_any("src/lib/lumina/api.py", '"/api/fs/copy"'), "api.py /api/fs/copy")),
@@ -84,13 +175,13 @@ JOURNEYS = [
     {
         "id": 4, "title": "Performance profile",
         "steps": [
-            ("Select Balanced", contract(lambda: has_any("src/lib/lumina/api.py", '"balanced": {'), "PERFORMANCE_PRESETS balanced")),
-            ("Enable accessibility reduced motion", contract(lambda: has_any("src/lib/lumina/api.py", '"motionLevel" in patch'), "performance_patch motionLevel validation")),
-            ("Select Low-power", contract(lambda: has_any("src/lib/lumina/api.py", '"powerMotionCap": "subtle"'), "PERFORMANCE_PRESETS low-power")),
+            ("Select Balanced", contract(lambda: _balanced_semantics(), "performance_patch balanced preset")),
+            ("Enable accessibility reduced motion", contract(lambda: _motion_validation(), "performance_patch motionLevel validation")),
+            ("Select Low-power", contract(lambda: _low_power_semantics(), "performance_patch low-power preset")),
             ("Restart the session", runtime_pending("Session restart on booted system")),
-            ("Confirm effective settings", contract(lambda: has_any("src/lib/lumina/api.py", "def _effective_motion") and has_any("src/lib/lumina/api.py", '"/api/settings/state"'), "_effective_motion + /api/settings/state")),
-            ("Return to Balanced", contract(lambda: has_any("src/lib/lumina/api.py", '"powerMotionCap": "full"'), "balanced powerMotionCap")),
-            ("Confirm accessibility preferences remain respected", contract(lambda: has_any("tools/test-performance.py", "test_accessibility_motion_survives_power_profiles"), "test_accessibility_motion_survives_power_profiles")),
+            ("Confirm effective settings", contract(lambda: _effective_motion_respected() and has_any("src/lib/lumina/api.py", '"/api/settings/state"'), "performance_patch + /api/settings/state")),
+            ("Return to Balanced", contract(lambda: _balanced_restores_cap(), "performance_patch balanced powerMotionCap")),
+            ("Confirm accessibility preferences remain respected", contract(lambda: _effective_motion_respected(), "performance_patch keeps saved motionLevel")),
             ("Verify standard desktop operation", runtime_pending("Visual/interaction check on real display")),
         ],
     },
@@ -100,7 +191,7 @@ JOURNEYS = [
             ("Establish a known working test installation", runtime_pending("Clean installed ISO")),
             ("Apply a controlled test update", contract(lambda: has_any("src/lib/lumina/api.py", "def updates_install"), "api.py updates_install journal")),
             ("Verify application compatibility", runtime_pending("Runtime app launch verification after update")),
-            ("Validate recovery from a simulated interrupted update", contract(lambda: has_any("src/lib/lumina/api.py", "def update_recovery_needed") and has_any("src/ui/apps/updates.html", '"/api/update/recover"'), "update journal + repair UI")),
+            ("Validate recovery from a simulated interrupted update", contract(lambda: has_any("src/lib/lumina/api.py", "def update_recovery_needed") and has_any("src/ui/apps/updates.html", "/api/update/recover"), "update journal + repair UI")),
             ("Confirm package consistency", contract(lambda: has_any("src/libexec/lumina-pkg", "dpkg --configure -a"), "lumina-pkg recover")),
             ("Reboot", runtime_pending("Reboot after repair")),
             ("Confirm user data remains intact", runtime_pending("Runtime personal-data verification")),
@@ -111,8 +202,8 @@ JOURNEYS = [
         "steps": [
             ("Connect Wi-Fi", contract(lambda: has_any("src/lib/lumina/api.py", "NetworkManager"), "NetworkManager integration")),
             ("Open several applications", contract(lambda: has_any("src/lib/lumina/api.py", '"/api/app/open"'), "api.py /api/app/open")),
-            ("Connect an external display", contract(lambda: has_any("src/lib/lumina/api.py", '"display" in b'), "api.py /api/display")),
-            ("Disconnect AC power", contract(lambda: has_any("src/lib/lumina/api.py", "battery_saving"), "lifecycle.py battery_saving state")),
+            ("Connect an external display", contract(lambda: has_any("src/lib/lumina/api.py", 'if p == "/api/display":', "def display_get("), "api.py /api/display + display_get")),
+            ("Disconnect AC power", contract(lambda: _battery_saving_state(), "lifecycle.compute_policy battery_saving state")),
             ("Close the lid", contract(lambda: has_any("src/bin/lumina-session", "xss-lock --transfer-sleep-lock -- lumina-ctl lock"), "lumina-session xss-lock + light-locker")),
             ("Resume", runtime_pending("Physical lid suspend/resume")),
             ("Change display configuration", contract(lambda: has_any("src/lib/lumina/api.py", '"/api/display"'), "api.py /api/display")),
@@ -126,13 +217,25 @@ JOURNEYS = [
 
 def report():
     out = []
+    failures = []
     for j in JOURNEYS:
         steps = []
         for n, (desc, (fn, evidence)) in enumerate(j["steps"], 1):
-            ok = bool(fn())
-            steps.append({"step": n, "description": desc,
-                          "status": "source-verified" if ok else "runtime-pending",
-                          "evidence": evidence})
+            is_runtime = bool(getattr(fn, "runtime_pending", False))
+            try:
+                ok = bool(fn())
+            except Exception as exc:
+                ok = False
+                if not is_runtime:
+                    evidence = "%s (check raised %s: %s)" % (evidence, type(exc).__name__, exc)
+            if ok:
+                status = "source-verified"
+            elif is_runtime:
+                status = "runtime-pending"
+            else:
+                status = "source-failed"
+                failures.append({"journey": j["id"], "step": n, "description": desc, "evidence": evidence})
+            steps.append({"step": n, "description": desc, "status": status, "evidence": evidence})
         pending = [s["step"] for s in steps if s["status"] != "source-verified"]
         out.append({
             "id": j["id"], "title": j["title"],
@@ -140,10 +243,11 @@ def report():
             "steps": steps, "pendingStepNumbers": pending,
         })
     return {
-        "ok": True,
+        "ok": not failures,
         "format": "lumina-journey-report",
         "version": 1,
         "journeys": out,
+        "sourceFailures": failures,
         "note": ("A journey passes only when every step works on a real image, through real "
                  "sessions and across a reboot. 'source-verified' steps are NOT runtime passes; "
                  "any pending step keeps the whole journey runtime-pending."),
@@ -163,8 +267,11 @@ def main():
         v = sum(1 for s in j["steps"] if s["status"] == "source-verified")
         print("Journey %d — %s: %d/%d source-verified, status=%s" % (
             j["id"], j["title"], v, len(j["steps"]), j["status"]))
+    for f in r["sourceFailures"]:
+        print("SOURCE CONTRACT FAILED — Journey %d step %d (%s): %s" % (
+            f["journey"], f["step"], f["description"], f["evidence"]))
     print("Note:", r["note"])
-    return 0
+    return 0 if r["ok"] else 1
 
 
 if __name__ == "__main__":

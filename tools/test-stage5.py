@@ -4,6 +4,7 @@ certification database, and built-in application quality gates."""
 import importlib.util
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -205,6 +206,26 @@ class Stage5UIContracts(unittest.TestCase):
         s = p.read_text(encoding="utf-8")
         for needle in ("collect", "list", "validate", "add", "catalog.py"):
             self.assertIn(needle, s)
+        cat = load_lib("catalog")
+        with tempfile.TemporaryDirectory(prefix="lumina-hw-cert-") as tmp:
+            env = dict(os.environ, HOME=tmp, USERPROFILE=tmp)
+            listed = subprocess.run([sys.executable, str(p), "list"], capture_output=True, text=True, env=env, timeout=30)
+            self.assertEqual(listed.returncode, 0, listed.stderr)
+            db = json.loads(listed.stdout)
+            self.assertEqual(len(db["fields"]), 18)
+            self.assertEqual(db["records"], [])
+            bad = Path(tmp) / "bad.json"
+            bad.write_text(json.dumps({"certificationLevel": "Verified", "manufacturer": "Dell"}), encoding="utf-8")
+            r = subprocess.run([sys.executable, str(p), "validate", str(bad)], capture_output=True, text=True, env=env, timeout=30)
+            self.assertEqual(r.returncode, 1)
+            self.assertFalse(json.loads(r.stdout)["ok"])
+            good_rec = {"certificationLevel": "Verified", **{k: "tested" for k in cat.HW_FIELDS},
+                        "installationResult": "Passed", "suspendResult": "Passed", "batteryResult": "Passed"}
+            good = Path(tmp) / "good.json"
+            good.write_text(json.dumps(good_rec), encoding="utf-8")
+            r2 = subprocess.run([sys.executable, str(p), "validate", str(good)], capture_output=True, text=True, env=env, timeout=30)
+            self.assertEqual(r2.returncode, 0, r2.stdout + r2.stderr)
+            self.assertTrue(json.loads(r2.stdout)["ok"])
 
 
 if __name__ == "__main__":
