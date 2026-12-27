@@ -478,6 +478,49 @@ def api_endpoint(fn):
     return _wrapped
 
 
+def error_payload(code, body):
+    """Return the standard error shape for an HTTP error response.
+
+    Every 4xx/5xx JSON response carries ``ok: false`` and a non-empty string
+    ``error``.  Endpoint-specific fields (msg, persisted, outputs, snapshots,
+    journal, ...) are preserved so existing callers keep working.
+    """
+    if not isinstance(body, dict):
+        return body
+    out = dict(body)
+    out["ok"] = False
+    err = out.get("error")
+    if isinstance(err, str) and err.strip():
+        return out
+    if err is not None and not isinstance(err, str):
+        out["error"] = str(err)
+        return out
+    for key in ("msg", "note"):
+        alt = out.get(key)
+        if isinstance(alt, str) and alt.strip():
+            out["error"] = alt.strip()
+            return out
+    out["error"] = "Request failed (HTTP %d)" % code
+    return out
+
+
+def exception_status(exc):
+    """HTTP status for an exception caught by an API route handler."""
+    if isinstance(exc, FileNotFoundError):
+        return 404
+    if isinstance(exc, PermissionError):
+        return 403
+    if isinstance(exc, (ValueError, KeyError, TypeError)):
+        return 400
+    no_such = getattr(psutil, "NoSuchProcess", None)
+    if no_such is not None and isinstance(exc, no_such):
+        return 404
+    denied = getattr(psutil, "AccessDenied", None)
+    if denied is not None and isinstance(exc, denied):
+        return 403
+    return 500
+
+
 def performance_patch(patch, current):
     """Expand an explicit preset; individual effect changes become custom.
 
@@ -1919,7 +1962,10 @@ def mount_dev(dev):
     if rc != 0:
         rc, out = sh_rc(["udisksctl", "mount", "-b", dev], 60)
     m = re.search(r" at (.+?)\.?$", out)
-    return {"ok": rc == 0, "path": m.group(1) if m else None, "msg": out}
+    path = m.group(1) if m else None
+    ok = rc == 0
+    return {"ok": ok, "path": path, "mount": path, "msg": out,
+            "error": "" if ok else (out or "Could not mount the drive")}
 
 def safe_path(p):
     p = os.path.abspath(os.path.expanduser(p or HOME))
@@ -1954,9 +2000,9 @@ def list_dir(path, hidden=False):
                             "size": st.st_size, "mtime": st.st_mtime, "mime": mime, "link": e.is_symlink(),
                             "desktopApp": desktop})
     except PermissionError:
-        return {"error": "Permission denied", "path": path, "items": []}
+        return {"ok": False, "error": "Permission denied", "path": path, "items": [], "status": 403}
     except FileNotFoundError:
-        return {"error": "Folder not found", "path": path, "items": []}
+        return {"ok": False, "error": "Folder not found", "path": path, "items": [], "status": 404}
     res.sort(key=lambda x: (not x["dir"], x["name"].lower()))
     du = None
     try:
@@ -2485,7 +2531,8 @@ def bt_set(enabled):
                 "available": False, "enabled": False, "devices": []}
     _bt_cache_clear()
     state = bt_get()
-    state.update({"ok": state["enabled"] == bool(enabled), "error": "" if state["enabled"] == bool(enabled) else last_err})
+    ok = state["enabled"] == bool(enabled)
+    state.update({"ok": ok, "error": "" if ok else (last_err or "Could not change the Bluetooth radio state")})
     return state
 
 def bt_action(action, address=""):
@@ -2504,10 +2551,12 @@ def bt_action(action, address=""):
         args, timeout = cmd_map[action]
         rc, out = sh_rc(priv_prefix() + args, timeout)
         _bt_cache_clear()
-        return {"ok": rc == 0, "msg": out, "devices": bt_devices()}
+        ok = rc == 0
+        return {"ok": ok, "msg": out, "devices": bt_devices(),
+                "error": "" if ok else (out or "Bluetooth action failed")}
     if action == "scan":
         if not shutil.which("bluetoothctl"):
-            return {"ok": False, "error": "BlueZ is not installed", "found": []}
+            return {"ok": False, "error": "BlueZ is not installed", "found": [], "available": False}
         out = sh(["bluetoothctl", "--timeout", "6", "scan", "on"], 12)
         paired = {d["address"] for d in bt_devices()}
         found, seen = [], set()
@@ -2679,14 +2728,16 @@ def display_set(output, mode):
     output = str(output or "").strip()
     mode = str(mode or "").strip()
     if not re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", output) or not re.fullmatch(r"\d{3,5}x\d{3,5}", mode):
-        return {"ok": False, "msg": "Invalid display output or mode"}
+        return {"ok": False, "msg": "Invalid display output or mode",
+                "error": "Invalid display output or mode"}
     rc, out = sh_rc(["xrandr", "--output", output, "--mode", mode])
     if rc == 0:
         try:
             set_settings({"displayOutput": output, "displayMode": mode})
         except Exception:
             pass
-    return {"ok": rc == 0, "msg": out}
+    ok = rc == 0
+    return {"ok": ok, "msg": out, "error": "" if ok else (out or "Could not change the display mode")}
 
 
 def apply_saved_display():
@@ -4091,6 +4142,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def _send(self, code, body, ctype="application/json", extra=None):
         self._last_status = code
+        if code >= 400 and isinstance(body, dict):
+            body = error_payload(code, body)
         if isinstance(body, (dict, list)) or body is None:
             body = json.dumps(body).encode()
         elif isinstance(body, str):
@@ -4261,6 +4314,9 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 audit_log(ip, "POST", p, True, "")
             return result
+        except ValueError as e:
+            audit_log(ip, "POST", p, False, str(e))
+            return self._send(400, {"ok": False, "error": str(e) or "Invalid request"})
         except Exception as e:
             import traceback; traceback.print_exc()
             audit_log(ip, "POST", p, False, str(e))
@@ -4397,7 +4453,10 @@ class Handler(BaseHTTPRequestHandler):
                 u["procs"] = len(ps)
             return self._send(200, users)
         if p == "/api/fs/list":
-            return self._send(200, list_dir(q.get("path"), q.get("hidden") == "1"))
+            r = list_dir(q.get("path"), q.get("hidden") == "1")
+            if isinstance(r, dict) and r.get("ok") is False:
+                return self._send(int(r.pop("status", 400)), r)
+            return self._send(200, r)
         if p == "/api/fs/places":
             return self._send(200, {"places": places(), "drives": drives(), "home": HOME})
         if p == "/api/fs/recent":
@@ -4558,7 +4617,8 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/api/spaces":
             return self._send(200, _spaces.get_state(CONF_DIR))
         if p == "/api/help/guide":
-            return self._send(200, help_guide())
+            r = help_guide()
+            return self._send(200 if r.get("ok") else 404, r)
         if p == "/api/lens/status":
             return self._send(200, _lens.status(get_settings(), CONF_DIR))
         if p == "/api/lens/search":
@@ -4734,13 +4794,16 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(400, {"error": str(e)})
         if p == "/api/first-run/complete":
             if is_live_session():
-                return self._send(200, {"ok": False, "error": "Setup is available only after installation."})
-            return self._send(200, complete_first_run())
+                return self._send(400, {"ok": False, "error": "Setup is available only after installation."})
+            res = complete_first_run()
+            return self._send(200 if res.get("ok") else 500, res)
         if p == "/api/launch":
             ok = bool(S.launch(b.get("id"), b.get("args") or [])) if S else False
             if ok:
                 return self._send(200, {"ok": True})
-            return self._send(200, {"ok": False, "error": "App not found or could not be started"})
+            if not S:
+                return self._send(503, {"ok": False, "error": "The desktop shell is not running."})
+            return self._send(404, {"ok": False, "error": "App not found or could not be started"})
         if p == "/api/app/open":
             # Launches built-in apps: the id is validated against the known app
             # list and the command is passed to execve directly, so no shell is
@@ -4770,7 +4833,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, {"ok": True})
         if p == "/api/install/launch":
             if not (shutil.which("lumina-install") or os.path.exists("/usr/bin/lumina-install")):
-                return self._send(200, {"ok": False, "error": "The installer is not available in this session"})
+                return self._send(503, {"ok": False, "error": "The installer is not available in this session"})
             spawn(["lumina-install"])
             return self._send(200, {"ok": True})
         if p == "/api/clipboard/image":
@@ -4779,7 +4842,7 @@ class Handler(BaseHTTPRequestHandler):
             if not b.get("path") or not os.path.isfile(src) or not mime.startswith("image/"):
                 return self._send(400, {"ok": False, "error": "That picture could not be found"})
             if not shutil.which("xclip"):
-                return self._send(200, {"ok": False, "error": "xclip is not installed"})
+                return self._send(503, {"ok": False, "error": "xclip is not installed"})
             spawn(["xclip", "-selection", "clipboard", "-t", mime, "-i", src])
             return self._send(200, {"ok": True})
         if p == "/api/input/accel":
@@ -4790,7 +4853,7 @@ class Handler(BaseHTTPRequestHandler):
             if value < -10 or value > 10:
                 return self._send(400, {"ok": False, "error": "Pointer speed must be between -10 and 10"})
             if not shutil.which("xinput"):
-                return self._send(200, {"ok": False, "error": "xinput is not installed"})
+                return self._send(503, {"ok": False, "error": "xinput is not installed"})
             speed = value / 10.0
             applied = 0
             for dev in sh(["xinput", "list", "--id-only"]).split():
@@ -4810,8 +4873,9 @@ class Handler(BaseHTTPRequestHandler):
                 error = "No pointer devices accepted the setting"
             elif persist_error:
                 error = "Pointer speed was applied but could not be saved: %s" % persist_error
-            return self._send(200, {"ok": ok, "value": value, "devices": applied,
-                                    "error": error, "persisted": not persist_error})
+            code = 200 if ok else (500 if persist_error else 400)
+            return self._send(code, {"ok": ok, "value": value, "devices": applied,
+                                     "error": error, "persisted": not persist_error})
         if p == "/api/input/touchpad":
             patch = {}
             for key, setting in (("tapToClick", "touchpadTap"), ("naturalScroll", "touchpadNaturalScroll"),
@@ -4841,7 +4905,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200 if res.get("ok") else 400, st)
         if p == "/api/network/editor":
             if not shutil.which("nm-connection-editor"):
-                return self._send(200, {"ok": False, "error": "Network connection editor is not installed"})
+                return self._send(503, {"ok": False, "error": "Network connection editor is not installed"})
             spawn(["nm-connection-editor"])
             return self._send(200, {"ok": True})
         if p == "/api/settings/reset":
@@ -4936,14 +5000,19 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 return self._send(200, diagnostics_export())
             except Exception as e:
-                return self._send(200, {"ok": False, "error": str(e)})
+                return self._send(500, {"ok": False, "error": str(e) or type(e).__name__})
         if p == "/api/window":
             xid = int(b.get("xid", 0))
             action = b.get("action")
             if action == "close":
                 for k in [k for k in _WINTHUMB_CACHE if k[0] == str(xid)]:
                     _WINTHUMB_CACHE.pop(k, None)
-            return self._send(200, {"ok": S.window_action(xid, action) if S else False})
+            ok = bool(S.window_action(xid, action)) if S else False
+            if ok:
+                return self._send(200, {"ok": True})
+            if not S:
+                return self._send(503, {"ok": False, "error": "The desktop shell is not running."})
+            return self._send(404, {"ok": False, "error": "Window not found"})
         if p == "/api/workspace":
             S.set_workspace(int(b.get("n", 0)))
             return self._send(200, {"ok": True})
@@ -4956,16 +5025,18 @@ class Handler(BaseHTTPRequestHandler):
                 pr.terminate() if not b.get("force") else pr.kill()
                 return self._send(200, {"ok": True})
             except Exception as e:
-                return self._send(200, {"ok": False, "error": str(e)})
+                return self._send(exception_status(e), {"ok": False, "error": str(e) or type(e).__name__})
         if p == "/api/proc/efficiency":
             try:
                 pr = psutil.Process(int(b["pid"]))
                 pr.nice(19 if b.get("on", True) else 0)
                 return self._send(200, {"ok": True})
             except Exception as e:
-                return self._send(200, {"ok": False, "error": str(e)})
+                return self._send(exception_status(e), {"ok": False, "error": str(e) or type(e).__name__})
         if p == "/api/startup":
-            return self._send(200, {"ok": autostart_set(b["id"], bool(b["enabled"]))})
+            ok = autostart_set(b["id"], bool(b["enabled"]))
+            return self._send(200 if ok else 404, {"ok": ok,
+                                                   "error": "" if ok else "Startup app not found or could not be changed"})
         if p == "/api/service":
             action = str(b.get("action", "")).strip()
             name = str(b.get("name", "")).strip()
@@ -4974,9 +5045,12 @@ class Handler(BaseHTTPRequestHandler):
             if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9@_.:-]{0,127}", name):
                 return self._send(400, {"ok": False, "error": "Invalid service name"})
             rc, out = sh_rc(["systemctl", action, name], 30)
-            return self._send(200, {"ok": rc == 0, "msg": out})
+            ok = rc == 0
+            return self._send(200 if ok else 500, {"ok": ok, "msg": out,
+                                                   "error": "" if ok else (out or "Service action failed")})
         if p == "/api/fs/open":
-            return self._send(200, open_path(b.get("path")))
+            r = open_path(b.get("path"))
+            return self._send(200 if r.get("ok") else 400, r)
         if p == "/api/fs/write":
             path = safe_path(b["path"])
             os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -5007,11 +5081,13 @@ class Handler(BaseHTTPRequestHandler):
             src = safe_path(b["path"])
             dst = os.path.join(os.path.dirname(src), safe_name(b.get("name") or ""))
             if os.path.exists(dst):
-                return self._send(200, {"ok": False, "error": "A file with that name already exists."})
+                return self._send(409, {"ok": False, "error": "A file with that name already exists."})
             os.rename(src, dst)
             return self._send(200, {"ok": True, "path": dst})
         if p == "/api/fs/trash":
-            return self._send(200, {"ok": trash([safe_path(x) for x in b["paths"]])})
+            ok = trash([safe_path(x) for x in b["paths"]])
+            return self._send(200 if ok else 500, {"ok": ok,
+                                                   "error": "" if ok else "Could not move the items to the Trash"})
         if p == "/api/fs/delete":
             for x in b["paths"]:
                 x = safe_path(x)
@@ -5022,34 +5098,37 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, {"ok": True})
         if p == "/api/fs/restore":
             try:
-                return self._send(200, {"ok": trash_restore(b["path"])})
+                ok = trash_restore(b["path"])
+                return self._send(200 if ok else 404, {"ok": ok,
+                                                       "error": "" if ok else "Item not found in the Trash"})
             except Exception as e:
-                return self._send(200, {"ok": False, "error": str(e)})
+                return self._send(exception_status(e), {"ok": False, "error": str(e) or type(e).__name__})
         if p == "/api/fs/copy":
             try:
                 return self._send(200, {"ok": True, "paths": copy_paths(b["paths"], b["dest"], b.get("move"), b.get("conflict", "rename"))})
             except Exception as e:
-                return self._send(200, {"ok": False, "error": str(e)})
+                return self._send(exception_status(e), {"ok": False, "error": str(e) or type(e).__name__})
         if p == "/api/fs/archive/extract":
             try:
                 return self._send(200, {"ok": archive_extract(b["path"], b.get("dest", os.path.dirname(safe_path(b["path"]))))})
             except Exception as e:
-                return self._send(200, {"ok": False, "error": str(e)})
+                return self._send(exception_status(e), {"ok": False, "error": str(e) or type(e).__name__})
         if p == "/api/fs/archive/create":
             try:
                 target = archive_create(b["paths"], b.get("dest"), b.get("name", "Archive.zip"))
                 return self._send(200, {"ok": True, "path": target})
             except Exception as e:
-                return self._send(200, {"ok": False, "error": str(e)})
+                return self._send(exception_status(e), {"ok": False, "error": str(e) or type(e).__name__})
         if p == "/api/fs/permissions":
             try:
                 if "mode" in b:
                     return self._send(200, {"ok": True, "info": set_file_permissions(b["path"], b["mode"])})
                 return self._send(200, {"ok": True, "info": file_permissions(b["path"])})
             except Exception as e:
-                return self._send(200, {"ok": False, "error": str(e)})
+                return self._send(exception_status(e), {"ok": False, "error": str(e) or type(e).__name__})
         if p == "/api/fs/mount":
-            return self._send(200, mount_dev(b["dev"]))
+            r = mount_dev(b["dev"])
+            return self._send(200 if r.get("ok") else 500, r)
         if p == "/api/audio":
             return self._send(200, audio_set(b.get("volume"), b.get("muted")))
         if p == "/api/audio/output/set":
@@ -5058,12 +5137,18 @@ class Handler(BaseHTTPRequestHandler):
                 rc, out = sh_rc(priv_prefix() + ["audio-sink", sink], 20)
                 if rc != 0:
                     rc, out = sh_rc(["pactl", "set-default-sink", sink], 10)
-                return self._send(200, {"ok": rc == 0, "msg": out, "outputs": audio_outputs()})
-            return self._send(200, {"ok": False, "error": "Unknown output device", "outputs": audio_outputs()})
+                ok = rc == 0
+                return self._send(200 if ok else 500, {"ok": ok, "msg": out, "outputs": audio_outputs(),
+                                                       "error": "" if ok else (out or "Could not switch output device")})
+            return self._send(400, {"ok": False, "error": "Unknown output device", "outputs": audio_outputs()})
         if p == "/api/bt":
             if b.get("action"):
-                return self._send(200, bt_action(b.get("action"), b.get("address", "")))
-            return self._send(200, bt_set(bool(b.get("enabled"))))
+                r = bt_action(b.get("action"), b.get("address", ""))
+            else:
+                r = bt_set(bool(b.get("enabled")))
+            if r.get("ok"):
+                return self._send(200, r)
+            return self._send(503 if r.get("available") is False else 400, r)
         if p == "/api/net":
             if "enabled" in b:
                 sh(["nmcli", "networking", "on" if b["enabled"] else "off"])
@@ -5072,20 +5157,23 @@ class Handler(BaseHTTPRequestHandler):
                 if b.get("password"):
                     args += ["password", b["password"]]
                 rc, out = sh_rc(args, 40)
-                return self._send(200, {"ok": rc == 0, "msg": out})
+                ok = rc == 0
+                return self._send(200 if ok else 400, {"ok": ok, "msg": out,
+                                                       "error": "" if ok else (out or "Could not connect to the network")})
             globals().get("_NET_CACHE", {}).update(t=0.0, data=None)
             r = net_get()
             HUB.emit("net", r)
             return self._send(200, r)
         if p == "/api/display":
-            return self._send(200, display_set(b["output"], b["mode"]))
+            r = display_set(b["output"], b["mode"])
+            return self._send(200 if r.get("ok") else 400, r)
         if p == "/api/power":
             a = b.get("action")
             if a == "lock":
                 ok, mech = real_session_lock()
                 return self._send(200 if ok else 503, {
                     "ok": ok, "mechanism": mech,
-                    "error": None if ok else "No trusted session locker is available (install light-locker)."})
+                    "error": "" if ok else "No trusted session locker is available (install light-locker)."})
             elif a == "shutdown":
                 try:
                     spawn(["systemctl", "poweroff"])
@@ -5129,18 +5217,23 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/api/password":
             user = pwd.getpwuid(os.getuid()).pw_name
             if not pam_auth(user, b.get("old", "")):
-                return self._send(200, {"ok": False, "error": "Current password is wrong."})
+                return self._send(400, {"ok": False, "error": "Current password is wrong."})
             new = str(b.get("new", ""))
             if not _valid_password(new):
-                return self._send(200, {"ok": False, "error": "Enter a valid new password."})
+                return self._send(400, {"ok": False, "error": "Enter a valid new password."})
             rc, out = sh_rc(priv_prefix() + ["user-passwd", user], 30, inp=new + "\n")
-            return self._send(200, {"ok": rc == 0, "error": "" if rc == 0 else out})
+            ok = rc == 0
+            return self._send(200 if ok else 500, {"ok": ok,
+                                                   "error": "" if ok else (out or "Could not change the password")})
         if p == "/api/notify":
             return self._send(200, notify(b.get("title", ""), b.get("body", ""), b.get("icon", ""), b.get("app", "LuminaOS")))
         if p == "/api/clipboard/copy":
-            return self._send(200, clipboard_copy(b.get("index", 0)))
+            r = clipboard_copy(b.get("index", 0))
+            return self._send(200 if r.get("ok") else 400, r)
         if p == "/api/clipboard/clear":
-            return self._send(200, {"ok": clipboard_clear(b.get("index"), b.get("all", False))})
+            ok = clipboard_clear(b.get("index"), b.get("all", False))
+            return self._send(200 if ok else 400, {"ok": ok,
+                                                   "error": "" if ok else "Could not clear the clipboard history"})
         if p == "/api/notifications/action":
             HUB.emit("notification-action", b)
             cmd = b.get("cmd")
@@ -5227,20 +5320,26 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 return self._send(400, {"ok": False, "error": "Unknown snapshot action"})
             rc, out = sh_rc(cmd, 120)
-            return self._send(200 if rc == 0 else 500,
-                              {"ok": rc == 0, "msg": out, "snapshots": snapshots_info()})
+            ok = rc == 0
+            return self._send(200 if ok else 500,
+                              {"ok": ok, "msg": out, "snapshots": snapshots_info(),
+                               "error": "" if ok else (out or "Snapshot action failed")})
         if p == "/api/timezone":
             zone = str(b.get("zone", "")).strip()
             if not re.fullmatch(r"[A-Za-z0-9_+\-/]{1,64}", zone) or ".." in zone:
                 return self._send(400, {"ok": False, "error": "Invalid timezone"})
             rc, out = sh_rc(["timedatectl", "set-timezone", zone], 30)
-            return self._send(200, {"ok": rc == 0, "msg": out})
+            ok = rc == 0
+            return self._send(200 if ok else 500, {"ok": ok, "msg": out,
+                                                   "error": "" if ok else (out or "Could not set the time zone")})
         if p == "/api/hostname":
             name = str(b.get("name", "")).strip()
             if not re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?", name):
                 return self._send(400, {"ok": False, "error": "Use letters, digits and hyphens (1-63 characters)"})
             rc, out = sh_rc(["hostnamectl", "set-hostname", name], 30)
-            return self._send(200, {"ok": rc == 0, "msg": out})
+            ok = rc == 0
+            return self._send(200 if ok else 500, {"ok": ok, "msg": out,
+                                                   "error": "" if ok else (out or "Could not change the device name")})
         if p == "/api/terminal":
             mode = b.get("mode", "standard")
             if mode not in ("standard", "kali"):
@@ -5250,9 +5349,11 @@ class Handler(BaseHTTPRequestHandler):
                 cwd = safe_path(str(cwd))
                 if not os.path.isdir(cwd):
                     return self._send(400, {"ok": False, "error": "Folder not found"})
-            return self._send(200, launch_terminal(mode, cwd))
+            r = launch_terminal(mode, cwd)
+            return self._send(200 if r.get("ok") else 503, r)
         if p == "/api/terminal/kali":
-            return self._send(200, launch_terminal("kali"))
+            r = launch_terminal("kali")
+            return self._send(200 if r.get("ok") else 503, r)
         if p == "/api/compat/setup":
             what = b.get("what")
             sudo_cmd = priv_prefix("/usr/libexec/lumina/lumina-pkg")
@@ -5293,6 +5394,10 @@ class Handler(BaseHTTPRequestHandler):
                                       "{label} started. Enter your administrator password if prompted; you will be notified when it finishes.",
                                       label=label)}
 
+            def _started(argv, label):
+                r = _start(argv, label)
+                return self._send(200 if r.get("ok") else 503, r)
+
             if what == "wine":
                 def _wine_boot():
                     rc = 1
@@ -5315,23 +5420,23 @@ class Handler(BaseHTTPRequestHandler):
                                         "message": _t("compat.setup.wine_started",
                                                       "Wine prefix initialisation started. You will be notified when it is ready.")})
             if what == "winecfg":
-                return self._send(200, _start(["winecfg"], "Wine configuration"))
+                return _started(["winecfg"], "Wine configuration")
             if what == "winetricks":
-                return self._send(200, _start(["winetricks"], "Winetricks"))
+                return _started(["winetricks"], "Winetricks")
             if what == "wine-install":
-                return self._send(200, _start(sudo_cmd + ["wine-setup"], "Wine installation"))
+                return _started(sudo_cmd + ["wine-setup"], "Wine installation")
             if what == "flatpak-setup":
-                return self._send(200, _start(sudo_cmd + ["flatpak-setup"], "Flatpak setup"))
+                return _started(sudo_cmd + ["flatpak-setup"], "Flatpak setup")
             if what == "appimage-setup":
-                return self._send(200, _start(sudo_cmd + ["appimage-setup"], "AppImage setup"))
+                return _started(sudo_cmd + ["appimage-setup"], "AppImage setup")
             if what == "snap-setup":
-                return self._send(200, _start(sudo_cmd + ["snap-setup"], "Snap setup"))
+                return _started(sudo_cmd + ["snap-setup"], "Snap setup")
             if what == "kali-setup":
-                return self._send(200, _start(sudo_cmd + ["kali-setup"], "Kali repository setup"))
+                return _started(sudo_cmd + ["kali-setup"], "Kali repository setup")
             if what == "kali-top10":
-                return self._send(200, _start(sudo_cmd + ["kali-install", "nmap", "wireshark", "john", "aircrack-ng", "sqlmap", "hydra"], "Kali tools installation"))
+                return _started(sudo_cmd + ["kali-install", "nmap", "wireshark", "john", "aircrack-ng", "sqlmap", "hydra"], "Kali tools installation")
             if what == "terminal-fix":
-                return self._send(200, _start(sudo_cmd + ["terminal-fix"], "Terminal repair"))
+                return _started(sudo_cmd + ["terminal-fix"], "Terminal repair")
             if what == "android":
                 def _android_setup():
                     rc = 1
@@ -5361,19 +5466,19 @@ class Handler(BaseHTTPRequestHandler):
                                         "message": _t("compat.setup.android_started",
                                                       "Android setup started. Enter your administrator password if prompted; you will be notified when it finishes.")})
             if what == "printer-setup":
-                return self._send(200, _start(sudo_cmd + ["printer-setup"], "Printer setup"))
+                return _started(sudo_cmd + ["printer-setup"], "Printer setup")
             if what == "bt-setup":
-                return self._send(200, _start(sudo_cmd + ["bt-setup"], "Bluetooth setup"))
+                return _started(sudo_cmd + ["bt-setup"], "Bluetooth setup")
             if what == "darling":
-                return self._send(200, {"ok": False,
+                return self._send(400, {"ok": False,
                                         "error": "Darling is not bundled with LuminaOS; no macOS runtime is installed. Use native alternatives or inspect DMG archives."})
-            return self._send(200, {"ok": False, "error": "Unknown compatibility setup action."})
+            return self._send(400, {"ok": False, "error": "Unknown compatibility setup action."})
         # ---------------------------------------------------------------- power profiles (5.1)
         if p == "/api/power/profile":
             prof = b.get("profile", "balanced")
             target = {"powersaver": "low-power", "performance": "custom"}.get(prof, prof)
             if target not in ("custom", "balanced", "low-power"):
-                return self._send(200, {"ok": False, "error": "unknown profile"})
+                return self._send(400, {"ok": False, "error": "unknown profile"})
             patch = {"performancePreset": target}
             if prof == "performance":
                 patch.update({"reduceMotion": False, "motionLevel": "full", "transparency": True,
@@ -5406,8 +5511,10 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 rc, out = sh_rc(["pactl", "set-default-source", name], 10)
             except Exception as e:
-                return self._send(200, {"ok": False, "error": str(e)})
-            return self._send(200, {"ok": rc == 0, "msg": "" if rc == 0 else out})
+                return self._send(500, {"ok": False, "error": str(e) or type(e).__name__})
+            ok = rc == 0
+            return self._send(200 if ok else 500, {"ok": ok, "msg": "" if ok else out,
+                                                   "error": "" if ok else (out or "Could not set the input device")})
         # ---------------------------------------------------------------- firewall (5.4)
         if p == "/api/firewall/toggle":
             on = bool(b.get("on", True))
@@ -5416,7 +5523,7 @@ class Handler(BaseHTTPRequestHandler):
             ok = (rc == 0 and actual == on)
             return self._send(200 if ok else 400, {
                 "ok": ok, "enabled": actual, "effective": actual, "requested": on,
-                "msg": out.strip(), "error": None if ok else (out.strip() or "Could not change firewall state")})
+                "msg": out.strip(), "error": "" if ok else (out.strip() or "Could not change firewall state")})
         # ---------------------------------------------------------------- backup / restore (Activity Centre jobs)
         if p == "/api/backup/create":
             scopes = b.get("scopes")
@@ -5459,8 +5566,10 @@ class Handler(BaseHTTPRequestHandler):
             update_journal_write({"id": journal.get("id", ""), "state": state,
                                   "started": journal.get("started", 0), "finished": time.time(),
                                   "kind": "update", "detail": detail})
-            return self._send(200 if rc == 0 else 500, {"ok": rc == 0, "msg": out,
-                                                        "journal": update_journal_read()})
+            ok = rc == 0
+            return self._send(200 if ok else 500, {"ok": ok, "msg": out,
+                                                   "error": "" if ok else (detail or "Package recovery failed"),
+                                                   "journal": update_journal_read()})
         # ---------------------------------------------------------------- auto-updates (5.6)
         if p == "/api/update/auto":
             enable = bool(b.get("enable", True))
@@ -5470,57 +5579,69 @@ class Handler(BaseHTTPRequestHandler):
             ok = (rc == 0 and actual == enable)
             return self._send(200 if ok else 400, {
                 "ok": ok, "enabled": actual, "effective": actual, "requested": enable,
-                "msg": out.strip(), "error": None if ok else (out.strip() or "Could not change automatic updates")})
+                "msg": out.strip(), "error": "" if ok else (out.strip() or "Could not change automatic updates")})
         # ---------------------------------------------------------------- user accounts (5.7)
         if p == "/api/users/add":
             name = str(b.get("name", "")).strip()
             full = str(b.get("fullname", "")).strip()
             password = str(b.get("password", ""))
             if not re.fullmatch(r"[a-z_][a-z0-9_-]{0,31}", name):
-                return self._send(200, {"ok": False, "error": "Use lowercase letters, digits, _ or - (max 32)."})
+                return self._send(400, {"ok": False, "error": "Use lowercase letters, digits, _ or - (max 32)."})
             if name in ("root", "lumina"):
-                return self._send(200, {"ok": False, "error": "That account name is reserved."})
+                return self._send(400, {"ok": False, "error": "That account name is reserved."})
             if not _valid_password(password):
-                return self._send(200, {"ok": False, "error": "A password is required."})
+                return self._send(400, {"ok": False, "error": "A password is required."})
             rc, out = sh_rc(priv_prefix() + ["user-add", name, full], 60, inp=password + "\n")
-            return self._send(200, {"ok": rc == 0, "msg": out, "error": "" if rc == 0 else out})
+            ok = rc == 0
+            return self._send(200 if ok else 500, {"ok": ok, "msg": out,
+                                                   "error": "" if ok else (out or "Could not create the account")})
         if p == "/api/users/remove":
             name = str(b.get("name", "")).strip()
             if not re.fullmatch(r"[a-z_][a-z0-9_-]{0,31}", name):
-                return self._send(200, {"ok": False, "error": "Invalid username."})
+                return self._send(400, {"ok": False, "error": "Invalid username."})
             if name == session_user() or name == "lumina":
-                return self._send(200, {"ok": False, "error": "You cannot remove the signed-in account."})
+                return self._send(400, {"ok": False, "error": "You cannot remove the signed-in account."})
             rc, out = sh_rc(priv_prefix() + ["user-remove", name], 60)
-            return self._send(200, {"ok": rc == 0, "msg": out, "error": "" if rc == 0 else out})
+            ok = rc == 0
+            return self._send(200 if ok else 500, {"ok": ok, "msg": out,
+                                                   "error": "" if ok else (out or "Could not remove the account")})
         if p == "/api/users/password":
             name = str(b.get("name", "")).strip()
             password = str(b.get("password", ""))
             if not re.fullmatch(r"[a-z_][a-z0-9_-]{0,31}", name) or not _valid_password(password):
-                return self._send(200, {"ok": False, "error": "Enter a valid username and password."})
+                return self._send(400, {"ok": False, "error": "Enter a valid username and password."})
             if name == "root":
-                return self._send(200, {"ok": False, "error": "The root account cannot be changed here."})
+                return self._send(400, {"ok": False, "error": "The root account cannot be changed here."})
             try:
                 uid = pwd.getpwnam(name).pw_uid
             except KeyError:
-                return self._send(200, {"ok": False, "error": "User not found."})
+                return self._send(404, {"ok": False, "error": "User not found."})
             if uid < 1000:
-                return self._send(200, {"ok": False, "error": "System accounts cannot be changed here."})
+                return self._send(400, {"ok": False, "error": "System accounts cannot be changed here."})
             rc, out = sh_rc(priv_prefix() + ["user-passwd", name], 30, inp=password + "\n")
-            return self._send(200, {"ok": rc == 0, "msg": out, "error": "" if rc == 0 else out})
+            ok = rc == 0
+            return self._send(200 if ok else 500, {"ok": ok, "msg": out,
+                                                   "error": "" if ok else (out or "Could not change the password")})
         # ---------------------------------------------------------------- printers (5.8)
         if p == "/api/printers/add":
             uri = str(b.get("uri", "")).strip()
             name = str(b.get("name", "")).strip()
             rc, out = sh_rc(priv_prefix() + ["printer-add", name, uri], 60)
-            return self._send(200, {"ok": rc == 0, "msg": out, "error": "" if rc == 0 else out})
+            ok = rc == 0
+            return self._send(200 if ok else 500, {"ok": ok, "msg": out,
+                                                   "error": "" if ok else (out or "Could not add the printer")})
         if p == "/api/printers/default":
             name = str(b.get("name", "")).strip()
             rc, out = sh_rc(priv_prefix() + ["printer-default", name], 30)
-            return self._send(200, {"ok": rc == 0, "msg": out, "error": "" if rc == 0 else out})
+            ok = rc == 0
+            return self._send(200 if ok else 500, {"ok": ok, "msg": out,
+                                                   "error": "" if ok else (out or "Could not set the default printer")})
         if p == "/api/printers/remove":
             name = str(b.get("name", "")).strip()
             rc, out = sh_rc(priv_prefix() + ["printer-remove", name], 30)
-            return self._send(200, {"ok": rc == 0, "msg": out, "error": "" if rc == 0 else out})
+            ok = rc == 0
+            return self._send(200 if ok else 500, {"ok": ok, "msg": out,
+                                                   "error": "" if ok else (out or "Could not remove the printer")})
         if p == "/api/printers/discover":
             rc, out = sh_rc(priv_prefix() + ["printer-uri", str(b.get("uri", "")).strip()], 30)
             found, capturing = [], False
@@ -5533,7 +5654,9 @@ class Handler(BaseHTTPRequestHandler):
                     parts = line.strip().split(None, 1)
                     if len(parts) == 2:
                         found.append({"uri": parts[1], "kind": parts[0]})
-            return self._send(200, {"ok": rc == 0, "found": found, "msg": out if rc != 0 else ""})
+            ok = rc == 0
+            return self._send(200 if ok else 500, {"ok": ok, "found": found, "msg": out if not ok else "",
+                                                   "error": "" if ok else (out or "Could not discover printers")})
         # ---------------------------------------------------------------- AI POST routes (in-process)
         if p == "/api/ai/chat":
             code, out = _ai.chat(b)
@@ -5570,7 +5693,7 @@ class Handler(BaseHTTPRequestHandler):
             if act == "repair-packages":
                 rc, out = sh_rc(priv_prefix() + ["recover"], 300)
                 return self._send(200 if rc == 0 else 500, {"ok": rc == 0, "msg": out.strip(),
-                                                            "error": None if rc == 0 else "Package repair failed; check the details."})
+                                                            "error": "" if rc == 0 else "Package repair failed; check the details."})
             if act == "kernels":
                 return self._send(200, {"ok": True, **_rescue.installed_kernels()})
             if act == "snapshot-info":
@@ -5665,7 +5788,7 @@ class Handler(BaseHTTPRequestHandler):
                        _t("notif.backend.sticky.body", "Modifier keys stay pressed until the next key is pressed."),
                        "access", "Accessibility")
             return self._send(200 if ok else 400, {"ok": ok, "enabled": enable, "msg": out,
-                                                    "error": "" if ok else out})
+                                                    "error": "" if ok else (out or "Could not change Sticky Keys")})
         if p == "/api/accessibility/keys":
             feature = str(b.get("feature") or "").strip().lower()
             enable = bool(b.get("enable", True))
@@ -5685,7 +5808,7 @@ class Handler(BaseHTTPRequestHandler):
                 notify(_t(tk, te), _t(bk, be) if bk else "", "access", "Accessibility")
             return self._send(200 if ok else 400, {"ok": ok, "feature": feature, "enabled": enable,
                                                     "state": _xkbset_state(), "msg": out,
-                                                    "error": "" if ok else out})
+                                                    "error": "" if ok else (out or "Could not change the accessibility feature")})
         if p == "/api/accessibility/magnifier":
             enable = bool(b.get("enable", True))
             if not shutil.which("xmag"):
@@ -5704,7 +5827,9 @@ class Handler(BaseHTTPRequestHandler):
             if not shutil.which("gsettings"):
                 return self._send(400, {"ok": False, "error": "gsettings is not available"})
             rc, out = sh_rc(["gsettings", "set", "org.gnome.desktop.interface", "cursor-size", str(size)], 10)
-            return self._send(200 if rc == 0 else 400, {"ok": rc == 0, "size": size, "msg": out})
+            ok = rc == 0
+            return self._send(200 if ok else 400, {"ok": ok, "size": size, "msg": out,
+                                                   "error": "" if ok else (out or "Could not change the pointer size")})
         if p == "/api/ops/cancel":
             r = OPS.cancel(str(b.get("id") or ""))
             return self._send(200 if r.get("ok") else 400, r)
