@@ -75,10 +75,13 @@ if [ ! -f "$STATE_DIR/first-boot-done" ]; then
 fi
 
 AUTOLOGIN=""
-if [ -f "$OPT_IN" ]; then
+if [ -f "$OPT_IN" ] && [ "$(stat -c %u "$OPT_IN" 2>/dev/null || echo 1)" = "0" ]; then
   cand=$(tr -d ' \t\r\n' < "$OPT_IN")
-  if printf '%s' "$cand" | grep -Eq '^[a-z_][a-z0-9_-]{0,31}$' && [ "$cand" != "lumina" ] && id "$cand" >/dev/null 2>&1; then
-    AUTOLOGIN="$cand"
+  if printf '%s' "$cand" | grep -Eq '^[a-z_][a-z0-9_-]{0,31}$' && [ "$cand" != "lumina" ] && [ "$cand" != "root" ]; then
+    uid=$(id -u "$cand" 2>/dev/null || echo "")
+    if [ -n "$uid" ] && [ "$uid" -ge 1000 ] && [ "$uid" -lt 65000 ]; then
+      AUTOLOGIN="$cand"
+    fi
   fi
 fi
 

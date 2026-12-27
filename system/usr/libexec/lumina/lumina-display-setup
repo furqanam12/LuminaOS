@@ -11,11 +11,26 @@
 # greeter-setup-script) with DISPLAY and XAUTHORITY set.  One helper serves
 # the whole seat: the user session reuses it instead of starting another.
 [ -n "${DISPLAY:-}" ] || exit 0
-command -v VBoxClient >/dev/null 2>&1 || exit 0
+VBOXCLIENT=$(command -v VBoxClient 2>/dev/null) || exit 0
 [ -c /dev/vboxguest ] || exit 0
 
 display_of() {
   tr '\0' '\n' < "/proc/$1/environ" 2>/dev/null | sed -n 's/^DISPLAY=//p' | head -1
+}
+
+auth_of() {
+  tr '\0' '\n' < "/proc/$1/environ" 2>/dev/null | sed -n 's/^XAUTHORITY=//p' | head -1
+}
+
+proc_uid() {
+  awk '/^Uid:/ {print $2; exit}' "/proc/$1/status" 2>/dev/null
+}
+
+# Only trust processes that really are the VBoxClient binary: any local user
+# can run a process whose command line looks like "VBoxClient --vmsvga".
+is_vboxclient() {
+  exe=$(readlink -f "/proc/$1/exe" 2>/dev/null) || return 1
+  [ "$exe" = "$(readlink -f "$VBOXCLIENT" 2>/dev/null)" ]
 }
 
 # RandR helpers.  A connected output that is actually scanned out carries a
@@ -63,7 +78,11 @@ fi
 # A helper already attached to THIS X display (the greeter's X server is
 # reused for the user session) needs no second copy.  A helper left over from
 # a previous X server must not count: it is not watching the new display.
+# Only a root-owned VBoxClient counts here: this script starts the helper for
+# the greeter as root, so a user process cannot spoof one to skip setup.
 for p in $(pgrep -f 'VBoxClient --vmsvga' 2>/dev/null); do
+  is_vboxclient "$p" || continue
+  [ "$(proc_uid "$p")" = "0" ] || continue
   if [ "$(display_of "$p")" = "$DISPLAY" ]; then
     ensure_crtc
     exit 0
@@ -74,18 +93,32 @@ done
 # light-locker) runs the greeter on its own X server, and VBoxClient can only
 # drive one display.  Copy that display's mode here with RandR so the lock
 # screen is as sharp as the session it covers.
+#
+# This script runs as root, so the other display's DISPLAY/XAUTHORITY values
+# are untrusted input from another process.  Only accept a local unix display
+# (:N, never TCP) and an Xauthority file owned by the process's own uid: a
+# user process must not be able to make root read a root-only Xauthority file
+# (the greeter's) and send its cookie to a display the user controls.
 other=""
+other_auth=""
 for p in $(pgrep -f 'VBoxClient --vmsvga' 2>/dev/null); do
+  is_vboxclient "$p" || continue
   d=$(display_of "$p")
-  if [ -n "$d" ] && [ "$d" != "$DISPLAY" ]; then
-    other="$d"
-    other_auth=$(tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | sed -n 's/^XAUTHORITY=//p' | head -1)
-    break
-  fi
+  [ -n "$d" ] || continue
+  [ "$d" != "$DISPLAY" ] || continue
+  printf '%s' "$d" | grep -Eq '^:[0-9]+(\.[0-9]+)?$' || continue
+  a=$(auth_of "$p")
+  [ -n "$a" ] && [ -f "$a" ] || continue
+  puid=$(proc_uid "$p")
+  [ -n "$puid" ] || continue
+  [ "$(stat -c %u -- "$a" 2>/dev/null)" = "$puid" ] || continue
+  other="$d"
+  other_auth="$a"
+  break
 done
 if [ -n "$other" ]; then
   out=$(xrandr --query 2>/dev/null | sed -n 's/^\([A-Za-z0-9._-]*\) connected.*/\1/p' | head -1)
-  modeline=$(DISPLAY=$other XAUTHORITY=$other_auth xrandr --verbose 2>/dev/null | awk '
+  modeline=$(env DISPLAY="$other" XAUTHORITY="$other_auth" xrandr --verbose 2>/dev/null | awk '
     /\*current/ {
       name = $1; clock = $3; sub(/MHz/, "", clock)
       getline; h1 = $3; h2 = $5; h3 = $7; h4 = $9
@@ -95,7 +128,8 @@ if [ -n "$other" ]; then
     }')
   mode=$(printf '%s' "$modeline" | cut -d'|' -f1)
   timing=$(printf '%s' "$modeline" | cut -d'|' -f2)
-  if [ -n "$out" ] && [ -n "$mode" ] && [ -n "$timing" ]; then
+  if [ -n "$out" ] && printf '%s' "$mode" | grep -Eq '^[A-Za-z0-9._-]+$' \
+     && printf '%s' "$timing" | grep -Eq '^[0-9]+([.][0-9]+)?( [0-9]+){8}$'; then
     if ! xrandr --query 2>/dev/null | grep -q "^   $mode "; then
       xrandr --newmode "$mode" $timing >/dev/null 2>&1 || true
       xrandr --addmode "$out" "$mode" >/dev/null 2>&1 || true
@@ -106,7 +140,7 @@ if [ -n "$other" ]; then
   exit 0
 fi
 
-setsid VBoxClient --vmsvga </dev/null >/dev/null 2>&1 &
+setsid "$VBOXCLIENT" --vmsvga </dev/null >/dev/null 2>&1 &
 
 # Wait for the mode to change (normally ~0.2 s) so the greeter's first frame
 # is already at the host size; never block LightDM for long.  Each xrandr
