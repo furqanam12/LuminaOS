@@ -12,7 +12,7 @@ import re
 import sys
 
 DROP = ("sources-media", "sources-media-unmount", "sources-final")
-DROP_RE = re.compile(r"^\s*-\s+(%s)\s*$" % "|".join(re.escape(x) for x in DROP))
+DROP_RE = re.compile(r"^\s*-\s+(%s)\s*(#.*)?$" % "|".join(re.escape(x) for x in DROP))
 
 
 def strip_settings(text):

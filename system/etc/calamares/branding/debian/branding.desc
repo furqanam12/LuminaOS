@@ -1,0 +1,46 @@
+# LuminaOS Calamares branding (Calamares 3.3, Debian 13 trixie).
+# Installed over Debian's /etc/calamares/branding/debian/branding.desc by
+# build.sh (rsync of system/); build.sh's sed then refreshes the version and
+# product strings from $VERSION and copies the artwork next to this file.
+---
+componentName:   debian
+welcomeStyleCalamares: true
+welcomeExpandingLogo: true
+windowExpanding: normal
+windowSize: 800px,580px
+windowPlacement: center
+
+strings:
+    productName:         "LuminaOS"
+    shortProductName:    "LuminaOS"
+    version:             "1.1"
+    shortVersion:        "1.1"
+    versionedName:       "LuminaOS 1.1"
+    shortVersionedName:  "LuminaOS 1.1"
+    bootloaderEntryName: "LuminaOS"
+    productUrl:          "https://www.debian.org/"
+    supportUrl:          "https://www.debian.org/"
+    knownIssuesUrl:      "https://www.debian.org/"
+    releaseNotesUrl:     "https://www.debian.org/"
+    donateUrl:           "https://www.debian.org/"
+
+sidebar: widget
+navigation: widget
+
+images:
+    productLogo:         "lumina-logo.png"
+    productIcon:         "lumina-logo.png"
+    productWelcome:      "lumina-welcome.png"
+
+slideshow:               "show.qml"
+
+# Calamares 3.3 style keys are capitalised (SidebarBackground, SidebarText,
+# SidebarTextCurrent, SidebarBackgroundCurrent); the lowercase names used by
+# older Calamares versions are rejected as unknown entries.
+style:
+   SidebarBackground:        "#16161c"
+   SidebarText:              "#ffffff"
+   SidebarTextCurrent:       "#ff375f"
+   SidebarBackgroundCurrent: "#22222c"
+
+slideshowAPI: 2
