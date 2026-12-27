@@ -57,6 +57,32 @@ Processes page blank (`3109216` on branch `1.1.1`) — plus minor Kali Terminal
 first-run sudo journal noise and a greeter CRITICAL log line (`1ab5885` on
 branch `1.1.1`); none of these fixes are in the 1.1 ISO.
 
+## Memory and endurance (honest numbers)
+
+- **2 h endurance run (C-10, D-12) — `observed`, not a pass.** Quiet window
+  18:00–19:14Z (149 samples, 74 min) on the installed 1.1 system: memory
+  914.2 → 983.2 MiB, OLS **+36.8 MiB/h (95% CI ±6.2, R² 0.48)**, Theil–Sen
+  +32.2 MiB/h, endpoint +69.0 MiB (+56.0 MiB/h). The whole-run linear trend
+  (−316.95 MiB/h) is dominated by test apps closing in the first ~45 min and
+  is not evidence of memory being freed. The quiet rise is not monotonic
+  (+68 MiB step at 18:12–18:13Z with 18–30% CPU, then decay to ~942 MiB and a
+  slow climb; last 15 min flat at −3.2 MiB/h); processes (140–144) and FDs
+  (4480–4640) stayed flat; the run ended 430 MiB below its start. **Not proven
+  to be a leak** — no per-process attribution and only 74 min of quiet data;
+  an 8 h+ run with per-process sampling is needed. The run must not be
+  described as showing flat memory.
+- **Idle RAM is up from 1.0:** 72.8% used (1436 MiB) balanced / 74.0%
+  (1460 MiB) low-power vs 57.2% (1128 MiB) on 1.0 — about 310–315 MiB more at
+  idle (23 lumina/WebKit processes, PSS 1136.7 MiB, vs 6 processes on 1.0);
+  1.1 swaps (315 MiB swapped at the environment snapshot).
+- **Deep-test cases that are not crashes:** Thunderbird's "window disappeared"
+  on the installed system was a harness timing race (first-run window replaced
+  during settle; process alive, main window on screen, closed cleanly via the
+  API); on live it was a slow start on 2 GB. Android apps' "process not alive"
+  is expected: Waydroid is not installed on a default install and
+  `lumina-android` exits 1 with a notification to run Android setup in the
+  Compatibility Wizard. Details in `KNOWN-ISSUES.md`.
+
 ## Completed
 
 - Security overhaul: per-session token auth, in-process `/api/ai/*` with fixed

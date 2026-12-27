@@ -7,7 +7,7 @@
  "sampleCount": 241,
  "intervalSeconds": 30,
  "verdict": "observed",
- "note": "Observed for 2.0 h; review sustained memory/FD growth and responsiveness before accepting this run as an endurance pass.",
+ "note": "Observed for 2.0 h; review sustained memory/FD growth and responsiveness before accepting this run as an endurance pass. Whole-run trend is dominated by test apps closing in the first ~45 min; quiet-window OLS trend is +36.77 MiB/h (95% CI +/-6.22, R2 0.477), Theil-Sen +32.19 MiB/h, endpoint +69.0 MiB; not proven a leak.",
  "milestones": [
   {
    "name": "2h",
@@ -115,7 +115,12 @@
     "min": 905.7,
     "max": 987.2,
     "median": 951.3,
-    "growthMiB": 69.0
+    "growthMiB": 69.0,
+    "trendMiBPerHour": 36.77,
+    "trendCi95MiBPerHour": 6.22,
+    "trendR2": 0.477,
+    "theilSenMiBPerHour": 32.19,
+    "endpointMiBPerHour": 55.99
    },
    "cpuPercent": {
     "median": 1.63,

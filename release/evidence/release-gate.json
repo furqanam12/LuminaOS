@@ -2,7 +2,7 @@
  "ok": true,
  "format": "lumina-release-gate",
  "version": 1,
- "generated": "2026-12-26T10:31:44+0500",
+ "generated": "2026-12-27T13:14:07+0500",
  "total": 71,
  "evidenced": 69,
  "pending": 2,
@@ -68,23 +68,15 @@
  "evidence": {
   "dir": "release/evidence",
   "schema": "release/evidence/schema/lumina-evidence.schema.json",
-  "head": "dcad3833971f8ddcf890d41769fd00342b55efe3",
+  "head": "2b4150ccdca1a325ab4bf257435225fb5068a4fd",
   "freshnessChecked": true,
-  "records": [
+  "records": [],
+  "problems": [
    {
     "file": "release/evidence/records/iso-build-2026-12-25.json",
-    "id": "iso-build-2026-12-25",
-    "generated": "2026-12-25T16:34:58Z",
-    "gitRevision": "226bf531f3c5fbeed9d32e916b1178b696ef0e1c",
-    "freshness": "non-build-commits",
-    "treeDirty": false,
-    "artifact": "verified",
-    "artifactDetail": "E:\\LuminaOS\\Source\\LuminaOS-1.1-tree\\release\\evidence\\iso-build.log",
-    "notes": "Rebuild after validation found the installed-system Store/Update Centre bug on ea06af85: polkit 126 pkexec strips DISPLAY/XAUTHORITY unless the action has org.freedesktop.policykit.exec.allow_gui, so lumina-pkg's desktop-session guard refused every pkexec call (exit 13). Fix committed in 226bf53 (policy annotation + regression test). Reconstruction build: the rootfs is the 8916ec5 debootstrap/customize tree patched with the 900f37a and 226bf53 files (lumina.cfg, lumina-live-cleanup, org.luminaos.pkg.policy, build-info.json), re-squashed and re-packed with build.sh's exact flags; not a fresh debootstrap. mksquashfs wall clock 1 h 59 min includes ~57 min while the device was offline and the VM was suspended (~62 min effective on 4 vCPUs); grub-mkrescue 37 s. ea06af85 ISO archived as archive/LuminaOS-1.1-amd64-ea06af85.iso.",
-    "resultCount": 1
+    "reason": "stale: built from 226bf531f3c5, current HEAD is 2b4150ccdca1"
    }
-  ],
-  "problems": []
+  ]
  },
  "checks": [
   {
@@ -98,17 +90,7 @@
    "runtimeRequired": true,
    "runtimePending": false,
    "evidenceLevel": "runtime",
-   "evidenceRefs": [
-    {
-     "file": "release/evidence/records/iso-build-2026-12-25.json",
-     "id": "iso-build-2026-12-25",
-     "status": "pass",
-     "generated": "2026-12-25T16:34:58Z",
-     "detail": "ISO rebuilt from the patched 8916ec5 rootfs (build-info.json gitRevision 226bf531f3c5fbeed9d32e916b1178b696ef0e1c, built 2026-12-25T14:10:11Z) with the 900f37a + 226bf53 fixes (GRUB_GFXMODE=1920x1080,1280x800,1024x768,auto + GRUB_GFXPAYLOAD_LINUX=keep; lumina-live-cleanup removes /home/*/Desktop/Install LuminaOS.desktop; org.luminaos.pkg polkit action allow_gui=true) using build.sh mksquashfs flags (xz, 1M blocks, 4 vCPUs, 14:10:17-16:09:34 UTC, SQUASH_RC=0) and grub-mkrescue (16:17:35-16:18:12 UTC, GRUB_RC=0); ISO 2,653,388,800 bytes sha256 795b7ae8a3d0d2522d0d298500c66be047e2dddc68dc1acc414f4c3bf8160993; manifest gitRevision 226bf53, 2069 packages; sha256sum -c OK on E:\\LuminaOS-Artifacts",
-     "freshness": "non-build-commits",
-     "treeDirty": false
-    }
-   ],
+   "evidenceRefs": [],
    "gateEvidence": {
     "file": "release/evidence/gate-evidence.json",
     "artifact": "release/evidence/iso-build.log",
@@ -647,7 +629,7 @@
    "group": "C. Performance",
    "requirement": "Long-duration memory behavior evaluated",
    "status": "evidenced",
-   "evidence": "2 h endurance run (tools/endurance.py --duration 7200 --interval 30, 241 samples, 17:14:05Z-19:14:07Z) on the installed 1.1 system (final ISO 795b7ae8, 2048 MB / 2 vCPU). Quiet window 18:00-19:14Z (149 samples): memory used 914.2 -> 983.2 MiB, min 905.7, max 987.2, median 951.3 (oscillating band, no monotonic climb); CPU median 1.63%, mean 2.26%, p95 4.09%, max 30.22%; processes 140-144; open FDs 4480-4640; /tmp flat at 30.1 MB; Lumina log volume 382 -> 462 KB. Whole run incl. perf/probe phase: memory 1413.3 -> 983.2 MiB (max 1681.2 during app launches), processes 144 -> 141 (max 176), FDs 4608 -> 4480 (max 9248). Tool verdict 'observed' (never auto-pass); trends reviewed in release/evidence/reliability/endurance-summary.md; raw endurance-2h.json.",
+   "evidence": "2 h endurance run (tools/endurance.py --duration 7200 --interval 30, 241 samples, 17:14:05Z-19:14:07Z) on the installed 1.1 system (final ISO 795b7ae8, 2048 MB / 2 vCPU). Quiet window 18:00-19:14Z (149 samples, 74 min): memory used 914.2 -> 983.2 MiB (+69.0 MiB endpoint), OLS trend +36.8 MiB/h (95% CI +/-6.2, R2 0.48), Theil-Sen +32.2 MiB/h, min 905.7, max 987.2, median 951.3; not monotonic (a +68 MiB step at 18:12-18:13Z with 18-30% CPU, decay to ~942 MiB by 18:24Z, then a slow climb; last 15 min flat at -3.2 MiB/h); not proven a leak (no per-process attribution, 74 min only; an 8 h+ run with per-process sampling is needed); CPU median 1.63%, mean 2.26%, p95 4.09%, max 30.22%; processes 140-144; open FDs 4480-4640; /tmp flat at 30.1 MB; Lumina log volume 382 -> 462 KB (+63 KiB/h). Whole run incl. perf/probe phase: memory 1413.3 -> 983.2 MiB (max 1681.2 during app launches), processes 144 -> 141 (max 176), FDs 4608 -> 4480 (max 9248); the whole-run linear trend -316.95 MiB/h is dominated by test apps closing in the first ~45 min and is not evidence of memory being freed. Tool verdict 'observed' (never auto-pass); trends reviewed in release/evidence/reliability/endurance-summary.md; raw endurance-2h.json.",
    "sourceOk": null,
    "runtime": "pass",
    "runtimeRequired": true,
@@ -853,7 +835,7 @@
    "group": "D. Reliability",
    "requirement": "Extended endurance test passed",
    "status": "evidenced",
-   "evidence": "2 h endurance run completed on the installed 1.1 system (final ISO 795b7ae8): tools/endurance.py --duration 7200 --interval 30, 241 samples, 7200.0 s, 17:14:05Z-19:14:07Z, verdict 'observed' (the tool never auto-passes). Review: quiet window 18:00-19:14Z memory 914.2 -> 983.2 MiB in an oscillating 905.7-987.2 band (no monotonic growth), CPU median 1.63% p95 4.09%, processes 140-144, FDs 4480-4640, /tmp flat, log volume +80 KB; the desktop, API and shell (pid 7787) stayed up for the whole run and the subsequent low-memory, network and suspend/resume tests ran on the same session. Raw: release/evidence/reliability/endurance-2h.json; digest endurance-summary.md.",
+   "evidence": "2 h endurance run completed on the installed 1.1 system (final ISO 795b7ae8): tools/endurance.py --duration 7200 --interval 30, 241 samples, 7200.0 s, 17:14:05Z-19:14:07Z, verdict 'observed' (the tool never auto-passes). Review: quiet window 18:00-19:14Z (149 samples, 74 min) memory 914.2 -> 983.2 MiB (+69.0 MiB endpoint), OLS trend +36.8 MiB/h (95% CI +/-6.2, R2 0.48), Theil-Sen +32.2 MiB/h, in a 905.7-987.2 band; not monotonic (a +68 MiB step at 18:12-18:13Z with 18-30% CPU, then decay and a slow climb; last 15 min flat) and not proven a leak (no per-process attribution, 74 min only); the whole-run -316.95 MiB/h is dominated by test apps closing in the first ~45 min. CPU median 1.63% p95 4.09%, processes 140-144, FDs 4480-4640, /tmp flat, log volume +80 KB; the desktop, API and shell (pid 7787) stayed up for the whole run and the subsequent low-memory, network and suspend/resume tests ran on the same session. Raw: release/evidence/reliability/endurance-2h.json; digest endurance-summary.md.",
    "sourceOk": null,
    "runtime": "pass",
    "runtimeRequired": true,
