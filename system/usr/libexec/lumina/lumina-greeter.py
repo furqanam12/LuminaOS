@@ -1920,8 +1920,8 @@ class GreeterA11y:
             )
             Gtk.StyleContext.add_provider_for_screen(
                 Gdk.Screen.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
-        except Exception:
-            pass
+        except Exception as e:
+            log("accessibility CSS setup failed: %s" % e)
 
     def _build(self):
         self.clock = self._label(A11Y_LABELS["clock"][0], A11Y_LABELS["clock"][1])

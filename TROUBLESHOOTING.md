@@ -47,7 +47,7 @@ or set `LUMINA_GPU=never` in the session environment. `LUMINA_GPU=always` is the
 
 ### `401 authentication required` from the API
 **Cause:** A POST or data GET was made without a valid `X-Lumina-Token`.
-**Fix:** The JS client (`lumina.js`) handles this automatically — it fetches a token from `/api/auth/token` and retries. If calling the API manually, read the per-session token from `~/.cache/lumina/api-token` (mode 0600) and send it as `X-Lumina-Token` (or `?token=` for SSE/`<img>` URLs).
+**Fix:** The JS client (`lumina.js`) gets the token from the shell/app host (`window.__LUMINA_TOKEN__`), so this normally means the page was opened outside `lumina-shell`/`lumina-app` or the token file is missing. If calling the API manually, read the per-session token from `~/.cache/lumina/api-token` (mode 0600) and send it as `X-Lumina-Token` (or `?token=` for SSE/`<img>` URLs). There is no HTTP token endpoint (`/api/auth/token` returns 404).
 
 ### API endpoint returns 500
 **Cause:** A subprocess call failed (e.g. `nmcli`, `xrandr`, `systemctl` not available).

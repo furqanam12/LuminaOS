@@ -12,7 +12,7 @@ checker verifies the enforceable ones directly against the source tree:
        do_PUT/do_DELETE/do_PATCH handlers that could bypass the gate.
      - token_ok() compares in constant time and fails closed without a token.
      - do_GET requires the token for every route outside the documented
-       OPEN_GET allowlist (health + confined asset/bootstrap routes).
+       OPEN_GET allowlist (health + confined asset routes).
   2. No secrets are logged.
      - No log_error()/audit_log()/print() call in the API and its modules
        passes a token, password, key or other secret-bearing expression.
@@ -46,11 +46,11 @@ BUILD = ROOT / "build.sh"
 VERIFY = ROOT / "tools/verify-release.sh"
 SIGN = ROOT / "tools/sign-iso.sh"
 
-# Tokenless GETs are limited to the health probe and confined asset/bootstrap
-# routes consumed by <img>/CSS (docs/security/SESSION-ISOLATION.md).
+# Tokenless GETs are limited to the health probe and confined asset routes
+# consumed by <img>/CSS (docs/security/SESSION-ISOLATION.md).  There is no
+# token bootstrap endpoint: /api/auth/token is removed (404).
 ALLOWED_OPEN_GET = frozenset((
     "/api/health",
-    "/api/auth/token",
     "/api/icon",
     "/api/fs/thumb",
     "/api/winicon",

@@ -44,6 +44,15 @@ def _base():
     return "http://127.0.0.1:%d/ui/apps/" % _api_port()
 
 
+def _api_token():
+    """Read the session API token (0600, same user) for injection into app pages."""
+    try:
+        with open(os.path.join(os.path.expanduser("~"), ".cache", "lumina", "api-token"), "r") as f:
+            return f.read().strip()
+    except OSError:
+        return ""
+
+
 def zygote_socket():
     rt = os.environ.get("XDG_RUNTIME_DIR", "")
     if rt and os.path.isdir(rt):
@@ -354,6 +363,19 @@ def _load_gui():
             ucm = WebKit2.UserContentManager()
             ucm.register_script_message_handler("lumina")
             ucm.connect("script-message-received::lumina", self.on_msg)
+            # Hand the per-session API token to our own pages at document start.
+            # There is no HTTP token bootstrap: a local process that cannot read
+            # the 0600 token file must not be able to obtain the token.
+            tok = _api_token()
+            if tok:
+                origin = "http://127.0.0.1:%d" % _api_port()
+                script = ("(function(){try{if(location.origin===%s)window.__LUMINA_TOKEN__=%s;}"
+                          "catch(e){}})();" % (json.dumps(origin), json.dumps(tok)))
+                # WebKit URI patterns reject a port, so match loopback by host
+                # and let the script's exact location.origin check pin the port.
+                ucm.add_script(WebKit2.UserScript.new(
+                    script, WebKit2.UserContentInjectedFrames.TOP_FRAME,
+                    WebKit2.UserScriptInjectionTime.START, ["http://127.0.0.1/*"], None))
             self.view = WebKit2.WebView.new_with_user_content_manager(ucm)
             st = WebKit2.Settings()
             st.set_enable_developer_extras(bool(os.environ.get("LUMINA_DEVTOOLS")))
@@ -719,12 +741,7 @@ def _notify(title, body, icon="lumina-logo", app="LuminaOS"):
     """Post a notification to the running API (best effort, never raises)."""
     try:
         import urllib.request
-        tok = ""
-        try:
-            with open(os.path.join(os.path.expanduser("~"), ".cache", "lumina", "api-token"), "r") as f:
-                tok = f.read().strip()
-        except OSError:
-            pass
+        tok = _api_token()
         data = json.dumps({"title": title, "body": body, "icon": icon, "app": app}).encode()
         req = urllib.request.Request("http://127.0.0.1:%d/api/notify" % _api_port(), data=data,
                                      headers={"Content-Type": "application/json", "X-Lumina-Token": tok})

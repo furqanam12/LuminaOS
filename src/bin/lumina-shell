@@ -283,6 +283,19 @@ class ShellWindow(Gtk.Window):
         ucm = W.UserContentManager()
         ucm.register_script_message_handler("lumina")
         ucm.connect("script-message-received::lumina", self.on_msg)
+        # Hand the per-session API token to our own pages at document start.
+        # There is no HTTP token bootstrap: a local process that cannot read
+        # the 0600 token file must not be able to obtain the token.
+        tok = api.api_token() or api.ensure_token()
+        if tok:
+            origin = "http://127.0.0.1:%d" % PORT
+            script = ("(function(){try{if(location.origin===%s)window.__LUMINA_TOKEN__=%s;}"
+                      "catch(e){}})();" % (json.dumps(origin), json.dumps(tok)))
+            # WebKit URI patterns reject a port, so match loopback by host and
+            # let the script's exact location.origin check pin the session port.
+            ucm.add_script(W.UserScript.new(
+                script, W.UserContentInjectedFrames.TOP_FRAME,
+                W.UserScriptInjectionTime.START, ["http://127.0.0.1/*"], None))
         self.view = W.WebView.new_with_user_content_manager(ucm)
         self.view.set_settings(make_settings())
         self.view.set_background_color(Gdk.RGBA(0.043, 0.043, 0.063, 1) if opaque else Gdk.RGBA(0, 0, 0, 0))

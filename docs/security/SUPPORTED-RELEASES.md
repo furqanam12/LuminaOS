@@ -56,9 +56,11 @@ a fix. — **policy only**.
 - Android (Waydroid) support is experimental and requires kernel binder support.
 - Windows application compatibility is best-effort with Wine and is not
   guaranteed.
-- **API token bootstrap gap (1.1.1):** `GET /api/auth/token` is gated only by
-  forgeable browser same-origin headers, so any local process — including
-  another local user's — can obtain the session token. Target fix: LUMI-81
-  (branch `fix/api-auth`) removes the endpoint and injects the token into the
-  shell's own WebKit pages. See `SECURITY.md` and `KNOWN-ISSUES.md`.
+- **API token boundary is the user account, not the process:** there is no
+  HTTP token bootstrap (`/api/auth/token` returns `404`); `lumina-shell` and
+  `lumina-app` inject the token into their own WebKit pages, and native clients
+  read the `0600` token file. Other local users, cross-site pages and DNS
+  rebinding are protected against; processes of the same user can read the
+  token file by design. Tokenless pixel routes remain forgeable but expose only
+  confined pixel data. See `SECURITY.md` and `KNOWN-ISSUES.md`.
 - The 1.1 ISO is not GPG-signed; signing is opt-in via `LUMINA_GPG_KEY`.

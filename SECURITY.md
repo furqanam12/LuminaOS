@@ -19,33 +19,31 @@ logged-in desktop user.
 
 | Attack | Protection | Status |
 |---|---|---|
-| Web pages in any browser on the machine (cross-origin `fetch`, CSRF form posts, reading the token bootstrap) | `Origin` allowlist, no wildcard CORS, `Sec-Fetch-Site: cross-site` refused, POST/PUT/DELETE require a JSON content type and a JSON object body, bootstrap requires same-origin headers | **enforced** |
+| Web pages in any browser on the machine (cross-origin `fetch`, CSRF form posts, reading the token) | `Origin` allowlist, no wildcard CORS, `Sec-Fetch-Site: cross-site` refused, POST/PUT/DELETE require a JSON content type and a JSON object body; no HTTP token bootstrap (`/api/auth/token` returns 404) | **enforced** |
 | DNS rebinding | `Host` must be `127.0.0.1:<port>`, `localhost:<port>` or `[::1]:<port>` when the header is present | **enforced** |
 | Other local users reading the token file from disk | `~/.cache/lumina/api-token` is mode `0600` in the user's home and is rotated each session | **enforced** |
-| Other local users calling data/POST endpoints | Token required for data GETs and all POSTs — **but the HTTP bootstrap below is forgeable today** | **partially enforced** today; target model (LUMI-81) **enforced** |
+| Other local users calling data/POST endpoints | Token required for data GETs and all POSTs; the token is injected into the shell's own WebKit pages by `lumina-shell`/`lumina-app` and there is no HTTP bootstrap endpoint (`/api/auth/token` returns 404) | **enforced** |
 | Local processes forging same-origin headers on tokenless pixel routes | Routes are confined to icons, wallpapers and thumbnails; `/api/fs/thumb` can render 256 px thumbnails of image files under the desktop user's home | **partially enforced** (residual disclosure) |
 
 ### Not protected against
 
 - **Code running as the desktop user.** It can read the `0600` token file, call
   the API with the token, read the user's files and ptrace the user's
-  processes. This is by design; the token is not a boundary inside one user
-  account.
-- **Other local users today (1.1.1).** `GET /api/auth/token` is gated only by
-  browser same-origin headers (`Sec-Fetch-Site: same-origin` or a matching
-  `Referer`). Any local process — including another local user's process — can
-  forge those headers and obtain the session token. The `0600` token file stops
-  disk reads, not the HTTP bootstrap. See `KNOWN-ISSUES.md`.
-- **Residual exposure after the target model (LUMI-81, branch `fix/api-auth`).**
-  The bootstrap endpoint is removed (returns 404); `lumina-shell` and
-  `lumina-app` inject the token into their own WebKit pages as
-  `window.__LUMINA_TOKEN__`; native clients (`lumina-ctl`, tools) read the
-  `0600` file. A process that cannot read the file cannot obtain the token.
-  Tokenless pixel routes (`/api/icon`, `/api/fs/thumb`, `/api/winicon`,
-  `/api/wallpaper/*`) remain gated by the same forgeable headers: they expose
-  only confined pixel data, but `/api/fs/thumb` can render thumbnails of images
-  under the desktop user's home to any local process that forges the header.
-  Treat that as a residual disclosure, not a token boundary.
+  processes (including the shell's own WebKit processes). This is by design;
+  the token is not a boundary inside one user account.
+- **Other local users are protected against the token, not the pixel routes.**
+  They cannot read the `0600` token file and there is no HTTP endpoint that
+  hands out the token: `GET /api/auth/token` was removed and returns `404`.
+  `lumina-shell` and `lumina-app` inject the token into their own WebKit pages
+  at document start as `window.__LUMINA_TOKEN__` (restricted to the loopback
+  origin); native clients (`lumina-ctl`, tools) read the `0600` file. A process
+  that cannot read the file cannot obtain the token.
+- **Residual exposure on tokenless pixel routes.** `/api/icon`,
+  `/api/fs/thumb`, `/api/winicon` and `/api/wallpaper/*` remain gated by the
+  same forgeable same-origin headers: they expose only confined pixel data, but
+  `/api/fs/thumb` can render thumbnails of images under the desktop user's home
+  to any local process that forges the header. Treat that as a residual
+  disclosure, not a token boundary.
 - **Native X11/GTK applications.** Not sandboxed; per-app camera/mic controls
   are not enforceable (listed honestly in the Privacy Centre).
 - **Root, physical access, malicious Debian packages, or a compromised signing
@@ -62,8 +60,8 @@ logged-in desktop user.
 | Cross-site requests | `Sec-Fetch-Site: cross-site` refused | **enforced** |
 | Form-post CSRF | POST/PUT/DELETE with a non-JSON `Content-Type` refused; body must parse as a JSON object (max 4 MiB) | **enforced** |
 | Data access | per-session token (`secrets.token_urlsafe(32)`), rotated at session start (`ensure_token(rotate=True)`), atomic `0600` write, `hmac.compare_digest`; `X-Lumina-Token` header, or `?token=` for GET/SSE | **enforced** |
-| Endpoint coverage | POST is default-deny; data GETs require the token; `/api/health` is fully open; `/api/auth/token` and pixel routes (`/api/icon`, `/api/fs/thumb`, `/api/winicon`, `/api/wallpaper/{blur,file,preview,sized}`) allow tokenless same-origin browser loads | **enforced** (gate) / **partially enforced** (boundary: forgeable headers; see threat model) |
-| Token bootstrap | Current 1.1.1: `GET /api/auth/token` gated by `Sec-Fetch-Site: same-origin` or matching `Referer` — forgeable by any local process. Target (LUMI-81): endpoint removed; token injected into shell/app WebKit pages; native clients read the `0600` file | **partially enforced** today; target **enforced** |
+| Endpoint coverage | POST is default-deny; data GETs require the token; `/api/health` is fully open; `/api/auth/token` is removed (404); pixel routes (`/api/icon`, `/api/fs/thumb`, `/api/winicon`, `/api/wallpaper/{blur,file,preview,sized}`) allow tokenless same-origin browser loads | **enforced** (gate) / **partially enforced** (boundary: forgeable headers on pixel routes; see threat model) |
+| Token bootstrap | none over HTTP: `GET /api/auth/token` returns `404`; `lumina-shell` and `lumina-app` inject the token into their own WebKit pages at document start (`window.__LUMINA_TOKEN__`, origin-restricted); native clients read the `0600` file | **enforced** |
 | Rate limiting | in-memory sliding window: 60/10 s default, 30/10 s mutating, 10/60 s auth, 1200/10 s asset; keyed by token digest when authenticated, else per client IP | **enforced** (per process; resets on restart) |
 | Audit trail | API GET/POST logged to `~/.cache/lumina/audit.log` (`0600`, rotated at 512 KB, one generation): time, address, method, path, result, short detail; query strings, passwords and request bodies are never logged. Static `/ui/` files and OPTIONS are not logged; writes are buffered and best-effort | **partially enforced** |
 | Static files | `/ui/` confined via `realpath` + separator-safe prefix check | **enforced** |
@@ -107,11 +105,12 @@ root filesystem is encrypted.
 
 `python3 tools/test-security.py` and `python3 tools/test-security-policy.py`
 run in CI on every push and pull request through `tools/run-tests.sh`. They are
-source-level regression suites (AST-extracted functions and source/config
-contracts), not a live HTTP integration test. LUMI-86 adds a pytest API
-integration suite (`tools/test-api-integration.py`) and `tools/check-policies.py`
-to CI. Runtime checks that still need a booted image are tracked in the release
-gate (B-02, B-04, B-06, B-07).
+source-level regression suites plus a loopback HTTP regression for the removed
+token bootstrap (`TokenBootstrapHttpTests`), not a live-desktop integration
+test. LUMI-86 adds a pytest API integration suite
+(`tools/test-api-integration.py`) and `tools/check-policies.py` to CI. Runtime
+checks that still need a booted image are tracked in the release gate (B-02,
+B-04, B-06, B-07).
 
 ## Reporting
 

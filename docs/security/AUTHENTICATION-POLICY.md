@@ -35,21 +35,20 @@
 - Every POST requires `X-Lumina-Token` (header only) compared with
   `hmac.compare_digest`; data GETs require the token via header or `?token=`
   (EventSource and `<img>` consumers cannot set headers). — **enforced**.
+- **No token bootstrap endpoint.** `GET /api/auth/token` is removed and returns
+  `404`. `lumina-shell` and `lumina-app` inject the per-session token into
+  their own WebKit pages at document start as `window.__LUMINA_TOKEN__`
+  (restricted to the loopback origin); `lumina-ctl` and native tools read the
+  `0600` file. A process that cannot read the file cannot obtain the token.
+  — **enforced**.
 - Tokenless GETs are limited to `/api/health` and same-origin browser loads
-  (`Sec-Fetch-Site: same-origin` or a `Referer` from our own origin) for
-  `/api/auth/token` and the pixel routes (`/api/icon`, `/api/fs/thumb`,
-  `/api/winicon`, `/api/wallpaper/{blur,file,preview,sized}`). Those headers are
-  forgeable by any local process, including another local user: today
-  `/api/auth/token` hands the session token to any process that forges them.
-  — **partially enforced**.
-- **Target model (LUMI-81, branch `fix/api-auth`):** `/api/auth/token` is
-  removed (404); `lumina-shell` and `lumina-app` inject the token into their own
-  WebKit pages as `window.__LUMINA_TOKEN__`; `lumina-ctl` and native tools read
-  the `0600` file. A process that cannot read the file cannot obtain the token.
-  The pixel routes stay same-origin-gated and remain forgeable (confined pixel
-  data only; `/api/fs/thumb` can render thumbnails of images under the desktop
-  user's home). — target **enforced** for the token; **partially enforced** for
-  pixel routes.
+  (`Sec-Fetch-Site: same-origin` or a `Referer` from our own origin) for the
+  pixel routes (`/api/icon`, `/api/fs/thumb`, `/api/winicon`,
+  `/api/wallpaper/{blur,file,preview,sized}`). Those headers are forgeable by
+  any local process, including another local user, so those routes are confined
+  to pixel data and never expose the token; `/api/fs/thumb` can render
+  thumbnails of images under the desktop user's home. — **partially enforced**
+  (residual disclosure on pixel routes).
 - Rate limits (in-memory sliding window, per process): 60 data requests/10 s,
   30 mutations/10 s, 10 auth requests/60 s (`POST /api/auth`, `/api/password`,
   `/api/users/password`, `/api/users/add`, `/api/users/remove`), separate

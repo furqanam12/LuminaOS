@@ -23,20 +23,20 @@
   origin; `Sec-Fetch-Site: cross-site` is rejected; POST/PUT/DELETE with a
   non-JSON `Content-Type` are rejected and bodies must be JSON objects (blocks
   simple HTML form CSRF). — **enforced**.
+- The per-session token is injected into the shell's own WebKit pages by
+  `lumina-shell` and `lumina-app` at document start (`window.__LUMINA_TOKEN__`,
+  restricted to the loopback origin); there is no HTTP token bootstrap endpoint
+  (`/api/auth/token` returns `404`). Native clients read the `0600` token file.
+  — **enforced**.
 - Tokenless GET access is limited to `/api/health`, and to same-origin browser
   loads (`Sec-Fetch-Site: same-origin` or a `Referer` starting with our origin)
-  for `/api/auth/token` and the pixel routes consumed by `<img>`/CSS. Those
-  headers are forgeable by local processes: today `/api/auth/token` is not a
-  boundary against other local processes — including another local user's
-  process — that forge the header. The token file is `0600`, so other OS users
-  cannot read it from disk. — **partially enforced**.
-  **Target model (LUMI-81, branch `fix/api-auth`):** `/api/auth/token` is
-  removed; the shell/app inject the token into their own WebKit pages; native
-  clients read the `0600` file. Other local users then cannot obtain the token
-  or call data/POST endpoints; the pixel routes remain forgeable (confined
-  pixel data; `/api/fs/thumb` can render thumbnails of images under the desktop
-  user's home). — target **enforced** for the token; **partially enforced** for
-  pixel routes.
+  for the pixel routes consumed by `<img>`/CSS (`/api/icon`, `/api/fs/thumb`,
+  `/api/winicon`, `/api/wallpaper/*`). Those headers are forgeable by local
+  processes, so those routes are confined to pixel data and never expose the
+  token; `/api/fs/thumb` can render thumbnails of images under the desktop
+  user's home. Other local users cannot obtain the token or call data/POST
+  endpoints; the pixel routes remain forgeable. — **enforced** for the token;
+  **partially enforced** for pixel routes.
 - Logout terminates the session's systemd-logind session
   (`loginctl terminate-session $XDG_SESSION_ID`, falling back to
   `pkill -u <uid> lumina-session`), which ends the shell and its API.

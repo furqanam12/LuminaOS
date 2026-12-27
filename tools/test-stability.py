@@ -16,6 +16,7 @@ import sys
 import tempfile
 import threading
 import time
+import types
 import unittest
 from pathlib import Path
 
@@ -595,7 +596,10 @@ class UiErrorSurfacingTests(unittest.TestCase):
         self.assertIn("new AbortController()", JS)
         self.assertIn("this._fetch(u, { headers: h", JS)
         self.assertIn("this._fetch(path, { method: 'POST'", JS)
-        self.assertIn("if (r.status === 401 && !_retried)", JS)
+        # The old 401 -> /api/auth/token retry is gone: the shell/app host
+        # injects the token, so the client never bootstraps over HTTP.
+        self.assertNotIn("/api/auth/token", JS)
+        self.assertIn("window.__LUMINA_TOKEN__", JS)
         self.assertIn("const ms = opts && opts.timeoutMs;", JS)
         self.assertIn("opts && opts.timeoutMs", JS)
         self.assertIn("{ timeoutMs: 90000 }", UPDATES)

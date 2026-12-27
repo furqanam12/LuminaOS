@@ -336,8 +336,6 @@ class H(BaseHTTPRequestHandler):
                                "rootSubvolume": True, "dir": "/.snapshots",
                                "items": [{"name": "20261213-120000", "created": 1797163200},
                                          {"name": "20261206-120000", "created": 1796558400}]})
-        if p == "/api/auth/token":
-            return self._json({"token": ""})
         if p.startswith("/api/wallpaper/"):
             f = os.path.join(UI, "img", "wallpapers", "aurora.jpg")
             with open(f, "rb") as fh:
