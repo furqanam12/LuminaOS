@@ -1,5 +1,14 @@
 # LuminaOS 1.0 "Aurora" — Project Report
 
+> **Historical report — LuminaOS 1.0.** This is the 1.0 project report, kept
+> for the 1.0 release record. The current 1.1 "Aurora" status, evidence and
+> open gates are in `FINAL_SYSTEM_REPORT.md` (release gate: 40 closed, 29
+> implemented but untested, 2 pending hardware — NOT READY FOR STABLE). The
+> published 1.0 ISO is `E:\LuminaOS\ISO\LuminaOS-1.0-amd64.iso` (827,430,912
+> bytes, SHA-256 `16a8802f…dbc029a`); the 1.0 source and screenshots are
+> archived in `E:\LuminaOS\Archive\LuminaOS-1.0\`. Items marked **(1.1)** were
+> added after the 1.0 release and are described in `FINAL_SYSTEM_REPORT.md`.
+
 LuminaOS is an original desktop operating system that ships as a bootable ISO for VirtualBox (or any x86-64 PC or VM). It mixes three design languages:
 
 - the Windows 11 layout (Start menu, Explorer-style Files, Task Manager, Snip, caption buttons);
@@ -14,12 +23,12 @@ LuminaOS re-creates that look and feel with its own code, artwork and branding. 
 
 | Item | Path |
 |---|---|
-| Bootable ISO (hybrid BIOS + UEFI, 784 MB) | `lumina/LuminaOS-1.0-amd64.iso` |
-| SHA-256 checksum (`9cfe28e5…e2ed9e2`) | `lumina/LuminaOS-1.0-amd64.iso.sha256` |
-| VirtualBox VM creator (Windows) | `lumina/virtualbox/create-luminaos-vm.ps1` |
-| VirtualBox VM creator (Linux/macOS) | `lumina/virtualbox/create-luminaos-vm.sh` |
-| Full source + reproducible builder | `lumina/build.sh`, `lumina/src/`, `lumina/system/`, `lumina/tools/` |
-| Screenshots | `lumina/screenshots/` (`vm-*` = taken inside the booted ISO) |
+| Bootable ISO (hybrid BIOS + UEFI, 827,430,912 bytes / 789 MiB) | `E:\LuminaOS\ISO\LuminaOS-1.0-amd64.iso` |
+| SHA-256 checksum (`16a8802f…dbc029a`) | `E:\LuminaOS\ISO\LuminaOS-1.0-amd64.iso.sha256` |
+| VirtualBox VM creator (Windows) | `virtualbox/create-luminaos-vm.ps1` |
+| VirtualBox VM creator (Linux/macOS) | `virtualbox/create-luminaos-vm.sh` |
+| Full source + reproducible builder | 1.0 source archive `E:\LuminaOS\Archive\LuminaOS-1.0\LuminaOS 1.0 Source and Screenshots.gz` (`build.sh`, `src/`, `system/`, `tools/`, `virtualbox/`); the 1.1 source is this repository (`build.sh`, `src/`, `system/`, `tools/`) |
+| Screenshots | `screenshots/` (`vm-*` = taken inside the booted ISO) |
 
 Login for the live session: the user `lumina` is signed in automatically. If a password is ever asked for, it is `live`.
 
@@ -45,8 +54,8 @@ GRUB (Lumina theme) ─► Plymouth (Lumina logo) ─► LightDM autologin ─�
 Base: Debian 13 (trixie) live system, kernel 6.12, live-boot + live-config, Calamares installer
 ```
 
-- **Code size:** about 6,000 lines of HTML/CSS/JS/Python across 4 shell windows, 10 apps, and a 60+ endpoint local API. The API covers files, settings, processes, windows, workspaces, store, power, notifications, wallpapers and snip.
-- **Animations:** 19 keyframe sets, including:
+- **Code size (1.0 release):** about 5,200 lines of HTML/CSS/JS/Python across 5 shell pages (desktop, topbar, dock, overlay, toasts), 10 apps, and a 65-route local API (60+ endpoints). The API covers files, settings, processes, windows, workspaces, store, power, notifications, wallpapers and snip. (The 1.1 tree has 21,423 lines across 47 HTML/CSS/JS/Python files, 26 HTML pages and 175 API routes — see `FINAL_SYSTEM_REPORT.md`.)
+- **Animations (1.0 release):** 35 keyframe sets (73 in the 1.1 tree), including:
   - `winOpen`, `winClose`, `winMin`, `winRestore`;
   - `popIn`, `menuIn`, `riseIn`, `slideUp`;
   - `lpIn` (Launchpad), `twIn` (Task View), `zoomOut`, `breathe` (lock screen), `shake` (wrong password), `ripple`.
@@ -65,27 +74,27 @@ Base: Debian 13 (trixie) live system, kernel 6.12, live-boot + live-config, Cala
 | Quick settings | Quick Settings | Control Centre | Control panel tiles | – | Control Centre: Wi-Fi, Bluetooth, Dark mode, Focus, volume, brightness, workspaces |
 | Notifications | Notification Centre + calendar | Notification Centre | – | – | Notification Centre with calendar and toasts |
 | Window buttons | Min / Max / Close, red hover | – | – | Windows-style buttons | Win11 caption buttons on both web and native windows (xfwm4 theme) |
-| Icons | Fluent | Squircle | Super-ellipse, soft gradients | Own colourful icons | 21 original squircle SVG app icons + Papirus-Dark for the rest |
+| Icons | Fluent | Squircle | Super-ellipse, soft gradients | Own colourful icons | 21 original squircle SVG app icons + Papirus-Dark for the rest (1.0; 33 app icons in 1.1) |
 | Wallpapers | – | – | – | Real nature wallpapers ([guide](https://veloticstudios.com/blog/flowos/what-is-flowos/)) | 7 CC-licensed nature photos (credits below) |
 
 ## Built-in apps
 
 | App | Highlights |
 |---|---|
-| **Files** (File Explorer) | Home with Quick access and Recent; sidebar; tabs; grid/list; copy/move/rename/trash; search; thumbnails; drive mounting; undo/redo; split view; conflicts; archives; permissions |
-| **Settings** | System, Bluetooth & devices, Network, Personalisation, Accessibility, Apps, Accounts, Time & language, Notifications with app rules and quiet hours, Windows programs & Android, Update & drivers, About |
-| **Lumina Store** | Home with hero carousel, categories, app detail pages, install progress rings over SSE, Essentials multi-install, Library. Catalogue: 35 apps (apt, Flatpak, Android via Waydroid) across 7 categories |
+| **Files** (File Explorer) | Home with Quick access and Recent; sidebar; tabs; grid/list; copy/move/rename/trash; search; thumbnails; drive mounting; undo/redo; split view; conflicts; archives; permissions **(undo/redo, split view, conflicts, archives and permissions are 1.1)** |
+| **Settings** | System, Bluetooth & devices, Network, Personalisation, Accessibility, Apps, Accounts, Time & language, Notifications with app rules and quiet hours, Windows programs & Android, Update & drivers, About **(Accessibility and Notifications are 1.1)** |
+| **Lumina Store** | Home with hero carousel, categories, app detail pages, install progress rings over SSE, Essentials multi-install, Library. Catalogue: 35 apps (apt, Flatpak, Android via Waydroid) across 7 categories (1.0; 42 apps across 8 categories in 1.1) |
 | **Task Manager** | Processes (CPU / memory / disk with heat colouring), Performance graphs, App history, Startup apps, Users, Details, Services, End task |
 | **Notepad** | Tabs, File/Edit/View menus, word wrap, status bar |
 | **Calculator** | Standard mode, history, keyboard input |
 | **Photos** | Viewer with filmstrip, zoom, rotate, slideshow |
 | **Snip** | Rectangle / Window / Full-screen modes, delay, saves to Pictures/Screenshots with a toast |
-| **Command palette** | Ctrl+K search across actions, settings and apps |
-| **Compatibility wizard** | Guided Wine, Flatpak and Waydroid checks and setup |
-| **Welcome** | Live-session tour: theme, accent, wallpaper, Store essentials, shortcuts, and a branded "Install LuminaOS" button |
+| **Command palette** **(1.1)** | Ctrl+K search across actions, settings and apps |
+| **Compatibility wizard** **(1.1)** | Guided Wine, Flatpak and Waydroid checks and setup |
+| **Welcome** | Live-session tour: theme, accent, wallpaper, Store essentials, shortcuts, and a branded "Install LuminaOS" button **(1.1 wording; the 1.0 release had a 6-step first-run tour)** |
 | **About LuminaOS** | Device, processor, memory, graphics, storage, kernel, base; check for updates |
-| **First-run setup** | Installed-system wizard for account password, device name, time zone, appearance/performance, Store essentials and installed-system checks |
-| **Installer** | Calamares with LuminaOS branding and slides, a branded installer launcher, a correctly named desktop shortcut, hidden generic Calamares launchers, and a safe-graphics recovery entry on installed systems |
+| **First-run setup** **(1.1)** | Installed-system wizard for account password, device name, time zone, appearance/performance, Store essentials and installed-system checks |
+| **Installer** | Calamares with LuminaOS branding and slides, a branded installer launcher, a correctly named desktop shortcut, hidden generic Calamares launchers, and a safe-graphics recovery entry on installed systems **(branded launcher, hidden generic launchers and safe-graphics recovery are 1.1; the 1.0 ISO showed a generic `calamares-install-…` shortcut)** |
 
 Keyboard shortcuts:
 
@@ -103,7 +112,7 @@ Keyboard shortcuts:
 | Snip a region | Print or Super+Shift+S |
 | Snip full screen | Shift+Print |
 | Task Manager | Ctrl+Shift+Esc |
-| Command palette | Ctrl+K |
+| Command palette **(1.1)** | Ctrl+K |
 | Terminal | Ctrl+Alt+T |
 | Switch windows | Alt+Tab |
 | Close window | Alt+F4 |
@@ -130,7 +139,7 @@ Keyboard shortcuts:
 
 ## Test results
 
-Testing was done in QEMU (software CPU emulation, no KVM), using the same ISO you run in VirtualBox.
+Testing was done in QEMU (software CPU emulation, no KVM), using the same ISO you run in VirtualBox. (This is the 1.0 test record; the 1.1 ISO was validated in VirtualBox — see `FINAL_SYSTEM_REPORT.md`.)
 
 | Test | Result |
 |---|---|
@@ -163,8 +172,8 @@ Testing was done in QEMU (software CPU emulation, no KVM), using the same ISO yo
 
 1. Install [VirtualBox](https://www.virtualbox.org/wiki/Downloads) 7.x.
 2. Windows (PowerShell):
-   `.\create-luminaos-vm.ps1 -Iso "C:\Users\you\Downloads\LuminaOS-1.0-amd64.iso"`
-   Linux/macOS (Intel): `./create-luminaos-vm.sh ~/Downloads/LuminaOS-1.0-amd64.iso`
+   `.\virtualbox\create-luminaos-vm.ps1 -Iso "E:\LuminaOS\ISO\LuminaOS-1.0-amd64.iso"`
+   Linux/macOS (Intel): `./virtualbox/create-luminaos-vm.sh ~/Downloads/LuminaOS-1.0-amd64.iso`
 3. The script creates a VM with these settings and starts it:
    - Debian 64-bit, 4 GB RAM, 2 CPUs;
    - VMSVGA graphics, 128 MB video memory, 3D off;
@@ -181,8 +190,8 @@ Testing was done in QEMU (software CPU emulation, no KVM), using the same ISO yo
 - **Android apps are experimental.** They use Waydroid, which needs binder kernel support and a Wayland session, so they won't work in the live session.
 - **Performance in VMs:** with VirtualBox's 3D acceleration off, the glass and animation effects are drawn on the CPU. They are smooth on a modern host but slower on old hardware. "Reduce motion" and turning off "Transparency" in Settings help.
 - **QEMU only:** `-vga vmware` in QEMU isn't supported by the vmwgfx driver (black screen). Use `-vga std` or virtio there. VirtualBox VMSVGA is fine.
-- **Installer presentation:** fixed in this source update. Generic Calamares launchers are hidden, and the live user receives a branded "Install LuminaOS" desktop shortcut that launches through `lumina-install`.
-- **Installed first run:** fixed in this source update. Installed systems open a setup wizard once; it can be reopened from Settings → Accounts or the Help menu.
+- **Installer presentation (1.1):** fixed in the 1.1 source update. Generic Calamares launchers are hidden, and the live user receives a branded "Install LuminaOS" desktop shortcut that launches through `lumina-install`. The 1.0 ISO showed a generic `calamares-install-…` shortcut that still worked when double-clicked.
+- **Installed first run (1.1):** fixed in the 1.1 source update. Installed systems open a setup wizard once; it can be reopened from Settings → Accounts or the Help menu.
 - **Branding:** "Windows", "macOS", "HarmonyOS" and "FlowOS" are trademarks of their owners and are named here only to describe the design inspiration.
 
 ## Wallpaper credits
