@@ -110,7 +110,9 @@ class AppPageAuditTests(unittest.TestCase):
 
     def test_notepad_snip_calculator_taskmgr_fixes(self):
         notepad = self.read("src/ui/apps/notepad.html")
-        for marker in ("syncIn(); renderTabs(); find(1); scheduleDraft();", "newDoc(it.path || null, it.text)"):
+        for marker in ("syncIn(); renderTabs(); find(1); scheduleDraft();", "newDoc(it.path || null, it.text)",
+                       "if (d.sel) ed.setSelectionRange(...d.sel); else ed.setSelectionRange(0, 0);",
+                       "renderTabs(); status(); ed.focus(); ed.scrollTop = d.scroll || 0;"):
             self.assertIn(marker, notepad)
         snip = self.read("src/ui/apps/snip.html")
         for marker in ("Screenshot copied to the clipboard.", "Could not copy"):

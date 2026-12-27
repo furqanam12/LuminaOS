@@ -48,8 +48,10 @@ const D = () => docs[cur];
 const base = p => p ? p.split('/').pop() : tr('notepad.untitled', 'Untitled');
 function syncIn() { if (D()) { D().text = ed.value; D().sel = [ed.selectionStart, ed.selectionEnd]; D().scroll = ed.scrollTop; } }
 function show() {
-  const d = D(); ed.value = d.text; ed.scrollTop = d.scroll || 0; if (d.sel) ed.setSelectionRange(...d.sel);
-  renderTabs(); status(); ed.focus();
+  const d = D(); ed.value = d.text;
+  if (d.sel) ed.setSelectionRange(...d.sel); else ed.setSelectionRange(0, 0);
+  ed.scrollTop = d.scroll || 0;
+  renderTabs(); status(); ed.focus(); ed.scrollTop = d.scroll || 0;
   const md = /\.md$/i.test(d.path || ''); $('#mdb').style.display = md ? '' : 'none'; if (!md && preview) togglePreview();
   if (preview) renderMd();
 }
