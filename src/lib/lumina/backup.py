@@ -13,6 +13,7 @@ Master Plan section 27 and Assessment sections 6.3 / 8.4:
 """
 from __future__ import annotations
 
+import io
 import json
 import os
 import re
@@ -22,7 +23,6 @@ import stat as _st
 import sys
 import tarfile
 import tempfile
-import threading
 import time
 
 MANIFEST_NAME = "lumina-backup-manifest.json"
@@ -168,8 +168,13 @@ def _safe_rel_path(name):
     return rel
 
 
-def _allowed_restore(rel):
-    return any(rel == p.rstrip("/") or rel.startswith(p) for p in ALLOWED_RESTORE_PREFIXES)
+def _allowed_restore(rel, is_dir=False):
+    for p in ALLOWED_RESTORE_PREFIXES:
+        if rel.startswith(p):
+            return True
+        if is_dir and rel == p.rstrip("/"):
+            return True
+    return False
 
 
 def _walk_scope_files(home, scopes):
@@ -295,19 +300,20 @@ def create_backup(dest=None, scopes=None, progress=None, cancel_event=None, home
         def on_chunk(n):
             nonlocal done_bytes
             done_bytes += n
+            if cancel_event is not None and cancel_event.is_set():
+                raise BackupCancelled()
             if progress:
                 progress(done_bytes, total_bytes or 1)
 
         try:
-            tmp = "%s.part-%d-%d" % (dest, os.getpid(), threading.get_ident())
+            tmp = "%s.part-%d-%s" % (dest, os.getpid(), os.urandom(4).hex())
             fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
             with os.fdopen(fd, "wb") as raw, tarfile.open(fileobj=raw, mode="w:gz", compresslevel=6) as tf:
                 minfo = tarfile.TarInfo(MANIFEST_NAME)
                 minfo.size = len(manifest_bytes)
                 minfo.mtime = int(time.time())
                 minfo.mode = 0o600
-                import io as _io
-                tf.addfile(minfo, _io.BytesIO(manifest_bytes))
+                tf.addfile(minfo, io.BytesIO(manifest_bytes))
 
                 for full, rel, _sz in files:
                     check_cancel()
@@ -316,18 +322,44 @@ def create_backup(dest=None, scopes=None, progress=None, cancel_event=None, home
                     except OSError as e:
                         _log("skipping file that vanished during backup: %s" % full, e)
                         continue
+                    if info.islnk():
+                        # Hard links are stored as regular files: verify_backup
+                        # rejects link members, and every name must keep its data.
+                        info.type = tarfile.REGTYPE
+                        info.linkname = ""
                     if not info.isreg():
                         continue
                     try:
-                        with open(full, "rb") as fsrc:
-                            tf.addfile(info, _ProgressReader(fsrc, on_chunk))
-                        written_files += 1
-                    except BackupCancelled:
-                        raise
+                        fd = os.open(full, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
                     except OSError as e:
-                        # Skip files that disappeared or became unreadable mid-run.
                         _log("skipping unreadable file during backup: %s" % full, e)
                         continue
+                    try:
+                        st = os.fstat(fd)
+                        if not _st.S_ISREG(st.st_mode):
+                            continue
+                        info.size = st.st_size
+                        info.mtime = int(st.st_mtime)
+                        info.mode = st.st_mode & 0o777
+                        with os.fdopen(fd, "rb") as fsrc:
+                            fd = -1
+                            try:
+                                tf.addfile(info, _ProgressReader(fsrc, on_chunk))
+                            except BackupCancelled:
+                                raise
+                            except OSError as e:
+                                # tarfile cannot skip a member once its header is
+                                # written; stop cleanly instead of leaving a
+                                # corrupt archive behind.
+                                _log("could not finish reading %s during backup" % full, e)
+                                raise RuntimeError("Could not finish reading %s: %s" % (rel, e)) from e
+                        written_files += 1
+                    finally:
+                        if fd >= 0:
+                            try:
+                                os.close(fd)
+                            except OSError:
+                                pass
         except BackupCancelled:
             if tmp:
                 try:
@@ -393,6 +425,7 @@ def verify_backup(src, home=None, max_bytes=MAX_EXPANDED_BYTES):
     count = 0
     total = 0
     manifest = None
+    manifest_seen = False
     try:
         with tarfile.open(src, "r:gz") as tf:
             for m in tf:
@@ -403,6 +436,7 @@ def verify_backup(src, home=None, max_bytes=MAX_EXPANDED_BYTES):
                 if m.issym() or m.islnk() or m.isdev() or not (m.isfile() or m.isdir()):
                     raise UnsafeArchiveError("Backup contains links or special files (%s)" % rel[:60])
                 if rel == MANIFEST_NAME:
+                    manifest_seen = True
                     if m.isfile() and m.size <= 1024 * 1024:
                         f = tf.extractfile(m)
                         if f:
@@ -412,9 +446,9 @@ def verify_backup(src, home=None, max_bytes=MAX_EXPANDED_BYTES):
                                 _log("invalid manifest inside backup %s" % src, e)
                                 manifest = None
                     continue
-                if not _allowed_restore(rel):
+                if not _allowed_restore(rel, m.isdir()):
                     raise UnsafeArchiveError("Backup tries to write outside allowed personal folders: %s" % rel[:80])
-                total += int(m.size or 0)
+                total += max(0, int(m.size or 0))
                 if total > max_bytes:
                     raise UnsafeArchiveError("Backup expands to more data than the safety limit")
                 if m.isfile():
@@ -424,10 +458,40 @@ def verify_backup(src, home=None, max_bytes=MAX_EXPANDED_BYTES):
                             chunk = ef.read(1024 * 256)
                             if not chunk:
                                 break
-        return {"ok": True, "files": max(0, count - (1 if manifest is not None else 0)),
+            # tarfile stops quietly at an invalid header after the first entry
+            # and never reads the gzip trailer, so drain the stream: this checks
+            # the gzip CRC/length and rejects trailing non-zero data.
+            trailing = 0
+            while True:
+                chunk = tf.fileobj.read(1024 * 256) if tf.fileobj is not None else b""
+                if not chunk:
+                    break
+                trailing += len(chunk)
+                if trailing > 1024 * 1024:
+                    raise UnsafeArchiveError("Backup archive has too much trailing data after the last entry")
+                if any(chunk):
+                    raise UnsafeArchiveError("Backup archive has corrupt or trailing data after the last entry")
+        return {"ok": True, "files": max(0, count - (1 if manifest_seen else 0)),
                 "entries": count, "bytes": total, "manifest": manifest}
     except Exception as e:
         return {"ok": False, "error": "Backup verification failed: %s" % str(e)[:240]}
+
+
+def _ensure_dir(path, created):
+    """Create path and missing parents, recording each newly created directory."""
+    missing = []
+    p = path
+    while p and not os.path.lexists(p):
+        missing.append(p)
+        parent = os.path.dirname(p)
+        if parent == p:
+            break
+        p = parent
+    if os.path.lexists(p) and not os.path.isdir(p):
+        raise RuntimeError("Cannot replace a file with a folder: %s" % os.path.basename(path))
+    for d in reversed(missing):
+        os.mkdir(d)
+        created.append(d)
 
 
 def restore_backup(src, progress=None, cancel_event=None, home=None, on_phase=None):
@@ -459,17 +523,15 @@ def restore_backup(src, progress=None, cancel_event=None, home=None, on_phase=No
         return {"ok": False, "error": "Could not create a staging folder for the restore: %s" % str(e)[:200],
                 "preserved": "No files were changed."}
     applied = []  # list of (target_path, rollback_path_or_None)
-    manifest_seen = False
-
-    def stage_progress(done, total):
-        if progress:
-            progress(done, total)
+    created_dirs = []
+    staged_dirs = []
 
     try:
         done_bytes = 0
         member_count = 0
         total_bytes = 0
         with tarfile.open(src, "r:gz") as tf:
+            stage_real = os.path.realpath(stage)
             for m in tf:
                 if cancel_event is not None and cancel_event.is_set():
                     raise BackupCancelled()
@@ -479,18 +541,16 @@ def restore_backup(src, progress=None, cancel_event=None, home=None, on_phase=No
                 if m.issym() or m.islnk() or m.isdev() or not (m.isfile() or m.isdir()):
                     raise UnsafeArchiveError("Backup contains links or special files (%s)" % rel[:60])
                 if rel == MANIFEST_NAME:
-                    manifest_seen = True
                     continue
                 member_count += 1
                 if member_count > MAX_MEMBERS:
                     raise UnsafeArchiveError("Backup has too many entries")
-                total_bytes += int(m.size or 0)
+                total_bytes += max(0, int(m.size or 0))
                 if total_bytes > MAX_EXPANDED_BYTES:
                     raise UnsafeArchiveError("Backup expands to more data than the safety limit")
-                if not _allowed_restore(rel):
+                if not _allowed_restore(rel, m.isdir()):
                     raise UnsafeArchiveError("Unsafe target path: %s" % rel)
                 target = os.path.realpath(os.path.join(stage, *rel.split("/")))
-                stage_real = os.path.realpath(stage)
                 try:
                     inside_stage = os.path.commonpath([target, stage_real]) == stage_real
                 except ValueError:
@@ -499,6 +559,7 @@ def restore_backup(src, progress=None, cancel_event=None, home=None, on_phase=No
                     raise UnsafeArchiveError("Path escaped staging directory")
                 if m.isdir():
                     os.makedirs(target, exist_ok=True)
+                    staged_dirs.append(rel)
                     continue
                 os.makedirs(os.path.dirname(target), exist_ok=True)
                 ef = tf.extractfile(m)
@@ -520,9 +581,19 @@ def restore_backup(src, progress=None, cancel_event=None, home=None, on_phase=No
                         os.chmod(target, (m.mode & 0o777) | 0o600)
                     except OSError as e:
                         _log("could not set permissions on staged file %s" % target, e)
+                if m.mtime is not None:
+                    try:
+                        os.utime(target, (m.mtime, m.mtime))
+                    except (OSError, OverflowError, ValueError) as e:
+                        _log("could not set timestamp on staged file %s" % target, e)
 
         if on_phase:
             on_phase("apply", False)  # entering apply: cancellation disabled
+
+        # Restore directories from the archive first (shallowest first) so
+        # empty folders are recreated; track new ones for rollback.
+        for rel_dir in sorted(set(staged_dirs), key=lambda r: (r.count("/"), r)):
+            _ensure_dir(os.path.join(home, *rel_dir.split("/")), created_dirs)
 
         # Collect staged files only (skip directories so we never clobber dirs).
         staged_files = []
@@ -537,7 +608,7 @@ def restore_backup(src, progress=None, cancel_event=None, home=None, on_phase=No
         for idx, (sp, rel) in enumerate(staged_files, 1):
             target = os.path.join(home, rel)
             rb = os.path.join(rollback_dir, rel)
-            os.makedirs(os.path.dirname(target), exist_ok=True)
+            _ensure_dir(os.path.dirname(target), created_dirs)
             if os.path.lexists(target):
                 if os.path.isdir(target) and not os.path.islink(target):
                     raise RuntimeError("Cannot overwrite folder with a file: %s" % rel)
@@ -562,6 +633,11 @@ def restore_backup(src, progress=None, cancel_event=None, home=None, on_phase=No
         return {"ok": True, "src": src, "files": len(staged_files), "msg": note}
 
     except BackupCancelled:
+        for d in reversed(created_dirs):
+            try:
+                os.rmdir(d)
+            except OSError:
+                pass
         try:
             shutil.rmtree(stage)
         except OSError as e:
@@ -584,6 +660,11 @@ def restore_backup(src, progress=None, cancel_event=None, home=None, on_phase=No
             except Exception as re_err:
                 rollback_errors += 1
                 _log("rollback failed for %s" % target, re_err)
+        for d in reversed(created_dirs):
+            try:
+                os.rmdir(d)
+            except OSError:
+                pass
         if rollback_errors == 0:
             try:
                 shutil.rmtree(stage)
@@ -607,18 +688,28 @@ def list_backups(home=None, extra_dir=None):
             dirs.append(ed)
     seen = set()
     items = []
-    import glob
     for d in dirs:
-        for f in glob.glob(os.path.join(d, "lumina-backup*.tar.gz")):
-            rf = os.path.realpath(f)
-            if rf in seen or rf.endswith(".part"):
+        try:
+            names = sorted(os.listdir(d))
+        except OSError as e:
+            _log("could not list backup directory %s" % d, e)
+            continue
+        for name in names:
+            if not (name.startswith("lumina-backup") and name.endswith(".tar.gz")):
                 continue
-            seen.add(rf)
+            f = os.path.join(d, name)
             try:
+                if not os.path.isfile(f):
+                    continue
+                rf = os.path.realpath(f)
+                if rf in seen:
+                    continue
+                seen.add(rf)
                 st = os.stat(f)
-            except OSError:
+            except OSError as e:
+                _log("could not inspect backup file %s" % f, e)
                 continue
-            entry = {"name": os.path.basename(f), "path": f, "size": st.st_size,
+            entry = {"name": name, "path": f, "size": st.st_size,
                      "mtime": int(st.st_mtime), "scopes": None}
             sidecar = f + ".manifest.json"
             if os.path.isfile(sidecar):
