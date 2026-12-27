@@ -1,14 +1,27 @@
 # Subsystem ownership map (see docs/OWNERSHIP.md)
 # Owners are role placeholders for a solo/maintainer-led project; replace with
-# handles when collaborators join.
+# real GitHub handles or teams when collaborators join (GitHub only resolves
+# existing users/teams for review requests).
 /src/lib/lumina/            @lumina-platform
 /src/bin/                   @lumina-desktop
 /src/ui/                    @lumina-design @lumina-applications
+/src/data/                  @lumina-applications @lumina-design
 /src/libexec/               @lumina-security
-/system/                    @lumina-distribution
+/system/                    @lumina-distribution @lumina-security
 /packaging/                 @lumina-release
 /build.sh                   @lumina-distribution @lumina-release
+/packages.list              @lumina-distribution
+/iso-grub.cfg               @lumina-distribution
 /tools/                     @lumina-qa
+/tools/build-manifest.py    @lumina-release
+/tools/build-release.sh     @lumina-release
+/tools/build-repo.sh        @lumina-release
+/tools/sign-iso.sh          @lumina-release
+/tools/verify-release.sh    @lumina-release
+/virtualbox/                @lumina-qa
+*.md                        @lumina-docs
+/release/                   @lumina-release @lumina-qa
+/docs/                      @lumina-docs
 /docs/security/             @lumina-security
 /docs/architecture/         @lumina-platform
 /.github/workflows/         @lumina-release @lumina-qa

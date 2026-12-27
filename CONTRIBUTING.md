@@ -34,6 +34,8 @@ LuminaOS-1.1-tree/
 ├── ROADMAP.md                # 1.0 → 3.0 milestones
 ├── SECURITY.md               # Security model and reporting policy
 ├── REPORT.md                 # 1.0 project report
+├── CHANGELOG.md              # Release history
+├── CODEOWNERS                # Subsystem ownership map (see docs/OWNERSHIP.md)
 ├── docs/
 │   ├── architecture/         # ADR-001..011 (including ADR-011 motion system)
 │   ├── security/             # 10 security policy documents
@@ -73,7 +75,7 @@ LuminaOS-1.1-tree/
 │       ├── i18n/             # en.json / ur.json catalogue
 │       └── samples/          # sample documents installed to Documents/Lumina Samples
 ├── system/                   # filesystem overlay (LightDM, polkit, udev, autologin,
-│                             # VBox guest setup, xsession, sudoers, GRUB, Calamares)
+│                             # VBox guest setup, xsession, sudoers, GRUB, Calamares, APT)
 ├── packaging/                # build-packages.sh (6 versioned .deb packages)
 ├── tools/                    # tests (run-tests.sh, test-*.py), generators, release scripts
 ├── virtualbox/               # VM creators (Windows PowerShell + Linux/macOS sh)
@@ -91,7 +93,7 @@ This repository is the single canonical tree. Work on a branch rather than direc
 git switch -c fix/short-description
 ```
 
-If you are working from a copy without a configured remote, copy the tree and initialise git in it; commits and patches are still the unit of contribution.
+`master` is the 1.1 release state; branch `1.1.1` carries the post-ISO fixes for the next build. The canonical remote is `origin` (`https://github.com/furqanam12/LuminaOS.git`, where `master` is published as `main`). If you are working from a copy without a configured remote, copy the tree and initialise git in it; commits and patches are still the unit of contribution.
 
 ### 2. Make Changes
 
@@ -120,7 +122,7 @@ Run the complete local matrix with one command (Windows or Linux):
 bash tools/run-tests.sh
 ```
 
-It runs 653 checks across 23 suites at the 1.1 release state (`226bf53`; branch `1.1.1` adds more suites and tests): Python/shell/JS syntax checks, the security regression suite, security policy suite, module import smoke test, feature tests, platform module tests, systemd/swap tests, stage 2–6 tests, QA pyramid tools (journeys, endurance, release gate, evidence reader), AI Assistant tests, installer tests, release tests, motion contract tests, Python performance tests, JavaScript performance tests, built-in app page tests, hardware/i18n tests, accessibility audit, stability tests and backend i18n tests.
+It runs the full local matrix across 31 suites (653 checks across 23 suites at the 1.1 release state `226bf53`; branch `1.1.1` adds more suites and tests — see `release/RELEASE_NOTES_1.1.1.md`): Python/shell/JS syntax checks, the security regression suite, update-path security tests, security policy suite and enforcement checks, module import smoke test, feature tests, platform module tests, systemd/swap tests, stage 2–6 tests, QA pyramid tools (journeys, endurance, release gate, evidence reader), AI Assistant tests, installer tests, release tests, motion contract tests, API error-shape consistency tests, Python performance tests, JavaScript performance tests, built-in app page tests, hardware/i18n tests, accessibility audit, stability tests, lib module hardening tests, backend i18n tests, static code-quality scan, API integration tests and CLI tool error-handling tests.
 
 Useful individual commands:
 
@@ -141,16 +143,16 @@ The full ISO build is a separate, heavier check: `sudo bash build.sh` on Debian/
 
 - Commit your work on a branch with a clear message describing what changed and why.
 - Run `bash tools/run-tests.sh` before submitting and include the result in your description.
-- When a remote or fork is available, push the branch and open a pull request. Otherwise share the branch as a patch series (`git format-patch`) or a unified diff (`git diff master...HEAD`) with a description of what changed and why.
+- Push the branch to `origin` (or a fork) and open a pull request against the target branch (`1.1.1` for post-ISO fixes, `master` for release-state changes). If you are working from a copy without a remote, share the branch as a patch series (`git format-patch`) or a unified diff (`git diff master...HEAD`) with a description of what changed and why.
 - Do not include build artifacts, ISO files, `__pycache__` or large local evidence logs in commits; schema-valid evidence records in `release/evidence/records/` are small and may be committed.
 
 ## Where Help Is Useful
 
 These are the genuine open items from `KNOWN-ISSUES.md` and `ROADMAP.md`:
 
-- **ISO build and guest validation** — build a fresh ISO on Debian/Ubuntu, boot it (BIOS + UEFI), run `tools/validate-guest.py`, install and run `tools/verify-installed-system.py --root /`.
-- **Physical hardware validation** — Wi-Fi, Bluetooth, suspend/resume, battery, printers and audio on real laptops; populate the hardware certification database (`tools/hw-cert.py`).
-- **Native-app and external text** — native GTK apps, package names, command output, file names and external D-Bus notifications stay English; the LuminaOS UI and backend-generated strings are localized (2436-key catalogue).
+- **ISO build and guest validation** — build the next ISO from branch `1.1.1` on Debian/Ubuntu, boot it (BIOS + UEFI), run `tools/validate-guest.py`, install and run `tools/verify-installed-system.py --root /`.
+- **Physical hardware validation** — Wi-Fi, Bluetooth, suspend/resume, battery, printers and audio on real laptops (A-08 physical installation and C-11 battery behavior are the 2 pending-hardware gate checks); populate the hardware certification database (`tools/hw-cert.py`).
+- **Native-app and external text** — native GTK apps, package names, command output, file names and external D-Bus notifications stay English; the LuminaOS UI and backend-generated strings are localized (2487-key catalogue).
 - **Native Wayland / GTK4 / WebKitGTK 6.0 session** — the shell currently targets X11 + GTK3 + WebKitGTK 4.1.
 - **Documentation** — keep the user guides, troubleshooting and release docs in step with the code.
 
