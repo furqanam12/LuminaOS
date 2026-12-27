@@ -73,7 +73,7 @@
   .high-contrast .wg.glass { --glass: rgba(0,0,0,.9); }
   .high-contrast.light .wg.glass { --glass: rgba(255,255,255,.96); }
   .no-shadows .wg.glass { --shadow: 0 0 0 transparent; }
-  .light .cal-grid span.o { color: var(--fg-3); opacity: .8; }
+  .light .cal-grid span.o { color: var(--fg-3); }
   .wg:nth-child(2) { animation-delay: 40ms; }
   .wg:nth-child(3) { animation-delay: 80ms; }
   .wg:nth-child(4) { animation-delay: 120ms; }
@@ -110,7 +110,7 @@
   .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
   .cal-grid span { height: calc(28px * var(--ui-scale, 1)); display: grid; place-items: center; font-size: calc(12px * var(--ui-scale, 1)); border-radius: 9px; color: var(--fg-2); font-variant-numeric: tabular-nums; }
   .cal-grid span.h { font-size: calc(10.5px * var(--ui-scale, 1)); font-weight: 600; color: var(--fg-3); text-transform: uppercase; }
-  .cal-grid span.o { color: var(--fg-4); }
+  .cal-grid span.o { color: var(--fg-3); }
   .cal-grid span.t { background: var(--accent-solid, var(--accent)); color: #fff; font-weight: 700; }
   .cal-grid.cal-next { animation: calNext 180ms var(--ease-enter) backwards; }
   .cal-grid.cal-prev { animation: calPrev 180ms var(--ease-enter) backwards; }
@@ -162,7 +162,7 @@
     animation: bootWord 500ms var(--ease-enter) 240ms both; }
   #boot .bs { position: absolute; left: 0; right: 0; top: 62.2vh; text-align: center;
     font-family: Inter, "Segoe UI", sans-serif; font-size: 1.25vh; font-weight: 500; line-height: 1;
-    letter-spacing: .24em; text-indent: .24em; color: rgba(255,255,255,.42);
+    letter-spacing: .24em; text-indent: .24em; color: rgba(255,255,255,.62);
     animation: bootUp 500ms var(--ease-enter) 400ms both; }
   #boot .bp { position: absolute; left: 50%; top: 69.5vh; width: min(30vw, 380px); height: clamp(2px, .2315vh, 3px);
     transform: translate(-50%, -50%); border-radius: 999px; background: rgba(255,255,255,.08); overflow: hidden;
@@ -172,7 +172,7 @@
     animation: bootComet 1.9s ease-in-out 520ms infinite; }
   #boot .bf { position: absolute; left: 0; right: 0; bottom: 4.07vh; text-align: center;
     font-family: Inter, "Segoe UI", sans-serif; font-size: max(10px, 1.02vh); letter-spacing: .03em; line-height: 1;
-    color: rgba(255,255,255,.28); animation: bootFade 500ms ease 550ms both; }
+    color: rgba(255,255,255,.55); animation: bootFade 500ms ease 550ms both; }
   @keyframes bootSky { from { opacity: 0; } to { opacity: 1; } }
   @keyframes bootMark { from { opacity: 0; transform: scale(.92); } to { opacity: 1; transform: none; } }
   @keyframes bootMarkBreath { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.01); } }
@@ -193,8 +193,8 @@
 </style></head>
 <body>
 <div class="wall" id="w1"></div><div class="wall" id="w2"></div>
-<div id="icons" role="list" aria-label="Desktop icons" data-i18n-aria="desktop.desktop_icons_aria"></div>
-<div id="widgets" aria-label="Desktop widgets" data-i18n-aria="desktop.desktop_widgets_aria">
+<div id="icons" role="group" aria-label="Desktop icons" data-i18n-aria="desktop.desktop_icons_aria"></div>
+<div id="widgets" role="region" aria-label="Desktop widgets" data-i18n-aria="desktop.desktop_widgets_aria">
   <section class="wg glass" id="wg-clock">
     <div class="wg-top"><span class="wg-k" data-i18n="desktop.clock">Clock</span><span class="wg-sub" id="cl-greet"></span></div>
     <div class="cl-time"><b id="cl-t">--:--</b><i id="cl-ap"></i></div>
@@ -214,7 +214,7 @@
     <div class="sy-net"><span>↓ <b id="sy-dn">--</b></span><span>↑ <b id="sy-up">--</b></span><span id="sy-temp"></span></div>
   </section>
   <section class="wg glass" id="wg-cal">
-    <div class="wg-top"><span class="wg-k" id="cal-m" role="button" tabindex="0" title="Back to today" data-i18n-title="desktop.back_to_today_title"></span><span class="cal-nav"><button id="cal-prev" title="Previous month" aria-label="Previous month" data-i18n-title="desktop.previous_month_title" data-i18n-aria="desktop.previous_month_title">‹</button><button id="cal-next" title="Next month" aria-label="Next month" data-i18n-title="desktop.next_month_title" data-i18n-aria="desktop.next_month_title">›</button></span></div>
+    <div class="wg-top"><span class="wg-k" id="cal-m" role="button" tabindex="0" title="Back to today" aria-label="Back to today" data-i18n-title="desktop.back_to_today_title" data-i18n-aria="desktop.back_to_today_title"></span><span class="cal-nav"><button id="cal-prev" title="Previous month" aria-label="Previous month" data-i18n-title="desktop.previous_month_title" data-i18n-aria="desktop.previous_month_title">‹</button><button id="cal-next" title="Next month" aria-label="Next month" data-i18n-title="desktop.next_month_title" data-i18n-aria="desktop.next_month_title">›</button></span></div>
     <div class="cal-grid" id="cal-grid"></div>
   </section>
   <section class="wg glass" id="wg-notes">
@@ -399,6 +399,9 @@ async function loadIcons(force = false) {
     items.forEach((it, i) => {
       const el = document.createElement('div');
       el.className = 'di'; el.style.animationDelay = (iconsPainted ? 0 : Math.min(i, 6) * 24) + 'ms';
+      el.setAttribute('role', 'button');
+      el.setAttribute('tabindex', '0');
+      el.setAttribute('aria-label', it.name);
       el.innerHTML = `<img alt="" src="${L.esc(it.icon)}" onerror="Lumina.imgFail(this,'/ui/img/apps/files.svg')"><span>${L.esc(it.name)}</span>`;
       el.onmousedown = (e) => { e.stopPropagation(); if (!e.ctrlKey) { document.querySelectorAll('.di.sel').forEach(x => x.classList.remove('sel')); } el.classList.add('sel'); };
       el.addEventListener('pointerdown', (e) => {

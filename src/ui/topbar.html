@@ -49,7 +49,7 @@
   .light #tsearch:hover { background: rgba(0,0,0,.09); }
   #tsearch svg { width: 14px; height: 14px; opacity: .75; flex: none; }
   #tsearch .ph { flex: 1; min-width: 0; color: rgba(255,255,255,.55); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .light #tsearch .ph { color: rgba(0,0,0,.45); }
+  .light #tsearch .ph { color: rgba(0,0,0,.62); }
   .sp { flex: 1; }
   #clock { font-variant-numeric: tabular-nums; gap: 10px; font-weight: 500; }
   #focusdot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); display: none; }
@@ -57,15 +57,15 @@
 </style></head>
 <body data-blur-scale="0.25">
 <div id="bar" class="glass">
-  <div class="tb" id="logo" title="Start" aria-label="Start" data-i18n-title="start" data-i18n-aria="start"><img src="img/apps/logo.svg" alt=""></div>
-  <div class="tb" id="app"><span data-i18n="topbar.desktop">Desktop</span></div>
-  <div class="tb" id="tsearch" role="button" tabindex="0" aria-label="Search apps, files and the web" data-i18n-aria="overlay.search_apps_files_and_the_web_ph"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg><span class="ph" data-i18n="overlay.search_apps_files_and_the_web_ph">Search apps, files and the web</span></div>
+  <div class="tb" id="logo" title="Start" aria-label="Start" data-i18n-title="start" data-i18n-aria="start" role="button" tabindex="0"><img src="img/apps/logo.svg" alt=""></div>
+  <div class="tb" id="app" role="button" tabindex="0"><span data-i18n="topbar.desktop">Desktop</span></div>
+  <div class="tb" id="tsearch" role="button" tabindex="0" aria-label="Search apps, files and the web" data-i18n-aria="overlay.search_apps_files_and_the_web_ph"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6"/></svg><span class="ph" data-i18n="overlay.search_apps_files_and_the_web_ph">Search apps, files and the web</span></div>
   <div class="sp"></div>
-  <div class="tb" id="tray-more" title="Hidden windows" aria-label="Hidden windows" data-i18n-title="topbar.hidden_windows_title" data-i18n-aria="topbar.hidden_windows_title"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15l6-6 6 6"/></svg><span class="cnt" id="tray-cnt"></span></div>
-  <div class="tb" id="bat" title="Battery" aria-label="Battery" data-i18n-title="battery" data-i18n-aria="battery" style="display:none"><span id="bat-ic"></span><span id="bat-txt"></span></div>
-  <div class="tb" id="tray" title="Control Centre" aria-label="Control Centre" data-i18n-title="control_centre" data-i18n-aria="control_centre"><span id="focusdot"></span><span id="net"></span><span id="vol"></span><span id="disp"></span></div>
-  <div class="tb" id="clock" title="Notifications" aria-label="Notifications" data-i18n-title="notifications" data-i18n-aria="notifications"><span id="date"></span><span id="time"></span></div>
-  <div class="tb qbtn" id="qs-btn" title="Quick settings" aria-label="Quick settings" data-i18n-title="topbar.quick_settings_title" data-i18n-aria="topbar.quick_settings_title"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 0 1-4 0v-.1A1.7 1.7 0 0 0 7 19.4a1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 1.2 14H1a2 2 0 0 1 0-4h.1A1.7 1.7 0 0 0 2.6 7a1.6 1.6 0 0 0-.3-1.8l-.1-.1A2 2 0 1 1 5 2.3l.1.1a1.6 1.6 0 0 0 1.8.3H7a1.7 1.7 0 0 0 1-1.5V1a2 2 0 0 1 4 0v.1A1.7 1.7 0 0 0 16.9 2.6a1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V7a1.7 1.7 0 0 0 1.5 1H23a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></div>
+  <div class="tb" id="tray-more" title="Hidden windows" aria-label="Hidden windows" data-i18n-title="topbar.hidden_windows_title" data-i18n-aria="topbar.hidden_windows_title" role="button" tabindex="0"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M6 15l6-6 6 6"/></svg><span class="cnt" id="tray-cnt"></span></div>
+  <div class="tb" id="bat" title="Battery" aria-label="Battery" data-i18n-title="battery" data-i18n-aria="battery" style="display:none" role="button" tabindex="0"><span id="bat-ic"></span><span id="bat-txt"></span></div>
+  <div class="tb" id="tray" title="Control Centre" aria-label="Control Centre" data-i18n-title="control_centre" data-i18n-aria="control_centre" role="button" tabindex="0"><span id="focusdot"></span><span id="net"></span><span id="vol"></span><span id="disp"></span></div>
+  <div class="tb" id="clock" title="Notifications" aria-label="Notifications" data-i18n-title="notifications" data-i18n-aria="notifications" role="button" tabindex="0"><span id="date"></span><span id="time"></span></div>
+  <div class="tb qbtn" id="qs-btn" title="Quick settings" aria-label="Quick settings" data-i18n-title="topbar.quick_settings_title" data-i18n-aria="topbar.quick_settings_title" role="button" tabindex="0"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 0 1-4 0v-.1A1.7 1.7 0 0 0 7 19.4a1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 1.2 14H1a2 2 0 0 1 0-4h.1A1.7 1.7 0 0 0 2.6 7a1.6 1.6 0 0 0-.3-1.8l-.1-.1A2 2 0 1 1 5 2.3l.1.1a1.6 1.6 0 0 0 1.8.3H7a1.7 1.7 0 0 0 1-1.5V1a2 2 0 0 1 4 0v.1A1.7 1.7 0 0 0 16.9 2.6a1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V7a1.7 1.7 0 0 0 1.5 1H23a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></div>
 </div>
 <script src="js/lumina.js"></script>
 <script>

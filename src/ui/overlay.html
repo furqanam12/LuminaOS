@@ -6,7 +6,7 @@
 </head>
 <body>
 <!-- Start -->
-<div id="start" class="pop glass" role="dialog" aria-label="Start" data-i18n-aria="start">
+<div id="start" class="pop glass" role="dialog" aria-label="Start" aria-modal="true" data-i18n-aria="start">
   <div class="top"><label class="search"><span id="s-ic"></span><input id="sq" placeholder="Search apps, files and the web" aria-label="Search apps, files and the web" autocomplete="off" data-i18n-placeholder="overlay.search_apps_files_and_the_web_ph" data-i18n-aria="overlay.search_apps_files_and_the_web_ph"></label></div>
   <div class="body">
     <div class="pane" id="p-home">
@@ -27,21 +27,21 @@
 </div>
 
 <!-- Control Center -->
-<div id="cc" class="pop glass" role="dialog" aria-label="Control Centre" data-i18n-aria="control_centre">
+<div id="cc" class="pop glass" role="dialog" aria-label="Control Centre" aria-modal="true" data-i18n-aria="control_centre">
   <div class="ccg stg">
-    <div class="tile" id="t-net"><div class="tc"></div><div><b data-i18n="network">Network</b><small id="t-net-s" data-i18n="overlay.checking">Checking…</small></div></div>
-    <div class="tile" id="t-dark"><div class="tc"></div><div><b data-i18n="overlay.dark_mode">Dark Mode</b><small id="t-dark-s" data-i18n="overlay.on">On</small></div></div>
-    <div class="tile" id="t-bt"><div class="tc"></div><div><b data-i18n="bluetooth">Bluetooth</b><small id="t-bt-s" data-i18n="overlay.not_available">Not available</small></div></div>
-    <div class="tile" id="t-focus"><div class="tc"></div><div><b data-i18n="focus">Focus</b><small id="t-focus-s" data-i18n="overlay.off">Off</small></div></div>
+    <div class="tile" id="t-net" role="button" tabindex="0"><div class="tc"></div><div><b data-i18n="network">Network</b><small id="t-net-s" data-i18n="overlay.checking">Checking…</small></div></div>
+    <div class="tile" id="t-dark" role="button" tabindex="0"><div class="tc"></div><div><b data-i18n="overlay.dark_mode">Dark Mode</b><small id="t-dark-s" data-i18n="overlay.on">On</small></div></div>
+    <div class="tile" id="t-bt" role="button" tabindex="0"><div class="tc"></div><div><b data-i18n="bluetooth">Bluetooth</b><small id="t-bt-s" data-i18n="overlay.not_available">Not available</small></div></div>
+    <div class="tile" id="t-focus" role="button" tabindex="0"><div class="tc"></div><div><b data-i18n="focus">Focus</b><small id="t-focus-s" data-i18n="overlay.off">Off</small></div></div>
   </div>
   <div class="ccard"><div class="hd"><b data-i18n="sound">Sound</b><span id="volv">0%</span></div>
     <div class="fat-slider"><div class="fill" id="volf"></div><span id="voli"></span><input type="range" id="vol" min="0" max="100" aria-label="Volume" data-i18n-aria="volume"></div></div>
-  <div class="ccard"><div class="hd"><b data-i18n="display">Display</b><span><label style="cursor:pointer" id="nl" data-i18n="overlay.night_light">Night light</label></span></div>
+  <div class="ccard"><div class="hd"><b data-i18n="display">Display</b><span><label style="cursor:pointer" id="nl" role="button" tabindex="0" data-i18n="overlay.night_light">Night light</label></span></div>
     <div class="fat-slider"><div class="fill" id="brf"></div><span id="bri"></span><input type="range" id="br" min="30" max="100" aria-label="Brightness" data-i18n-aria="brightness"></div></div>
   <div class="ccard bat" id="cc-bat" style="display:none" role="button" tabindex="0" aria-label="Battery" data-i18n-aria="battery"><div class="hd"><b data-i18n="battery">Battery</b><span id="bat-pct"></span></div>
     <div class="batbar"><i id="bat-fill"></i></div><div class="batsub" id="bat-sub"></div></div>
   <div class="ccb stg">
-    <div class="tile" id="t-task"></div><div class="tile" id="b-snip"></div><div class="tile" id="b-set"></div><div class="tile" id="b-lock"></div><div class="tile" id="b-pow"></div>
+    <div class="tile" id="t-task" role="button" tabindex="0" aria-label="Task view" data-i18n-aria="taskview"></div><div class="tile" id="b-snip" role="button" tabindex="0" aria-label="Snip" data-i18n-aria="cc.snip"></div><div class="tile" id="b-set" role="button" tabindex="0" aria-label="Settings" data-i18n-aria="settings"></div><div class="tile" id="b-lock" role="button" tabindex="0" aria-label="Lock" data-i18n-aria="lock"></div><div class="tile" id="b-pow" role="button" tabindex="0" aria-label="Power" data-i18n-aria="power"></div>
   </div>
   <div class="ccard desks"><b data-i18n="desktops">Desktops</b><div class="d" id="desks"></div></div>
   <div class="ccard desks"><b data-i18n="spaces">Spaces</b><div class="d" id="spaces-quick"></div></div>
@@ -57,21 +57,21 @@
 </div>
 
 <!-- Spotlight search -->
-<div id="search" class="pop glass" role="dialog" aria-label="Search" data-i18n-aria="search"><div class="sbox"><span id="s2-ic"></span><input id="sq2" placeholder="Search LuminaOS" aria-label="Search LuminaOS" autocomplete="off" data-i18n-placeholder="overlay.search_luminaos_ph" data-i18n-aria="overlay.search_luminaos_ph"></div><div class="sres" id="sres2"></div></div>
+<div id="search" class="pop glass" role="dialog" aria-label="Search" aria-modal="true" data-i18n-aria="search"><div class="sbox"><span id="s2-ic"></span><input id="sq2" placeholder="Search LuminaOS" aria-label="Search LuminaOS" autocomplete="off" data-i18n-placeholder="overlay.search_luminaos_ph" data-i18n-aria="overlay.search_luminaos_ph"></div><div class="sres" id="sres2"></div></div>
 
 <!-- Command palette -->
-<div id="command" class="pop glass" role="dialog" aria-label="Command palette" data-i18n-aria="overlay.command_palette_aria"><div class="sbox"><span id="c-ic"></span><input id="cq" placeholder="Type a command or setting…" aria-label="Type a command or setting" autocomplete="off" data-i18n-placeholder="overlay.type_a_command_or_setting_ph" data-i18n-aria="overlay.type_a_command_or_setting_aria"><kbd>Ctrl K</kbd></div><div class="sres" id="cres"></div></div>
+<div id="command" class="pop glass" role="dialog" aria-label="Command palette" aria-modal="true" data-i18n-aria="overlay.command_palette_aria"><div class="sbox"><span id="c-ic"></span><input id="cq" placeholder="Type a command or setting…" aria-label="Type a command or setting" autocomplete="off" data-i18n-placeholder="overlay.type_a_command_or_setting_ph" data-i18n-aria="overlay.type_a_command_or_setting_aria"><kbd>Ctrl K</kbd></div><div class="sres" id="cres"></div></div>
 
 <!-- Launchpad -->
-<div id="launchpad" class="layer" role="dialog" aria-label="Launchpad" data-i18n-aria="overlay.launchpad_aria"><div class="lpin"><label class="search"><span id="lp-ic"></span><input id="lpq" placeholder="Search" aria-label="Search apps" autocomplete="off" data-i18n-placeholder="search" data-i18n-aria="overlay.search_apps_aria"></label><div id="lpgrid"></div></div></div>
+<div id="launchpad" class="layer" role="dialog" aria-label="Launchpad" aria-modal="true" data-i18n-aria="overlay.launchpad_aria"><div class="lpin"><label class="search"><span id="lp-ic"></span><input id="lpq" placeholder="Search" aria-label="Search apps" autocomplete="off" data-i18n-placeholder="search" data-i18n-aria="overlay.search_apps_aria"></label><div id="lpgrid"></div></div></div>
 
 <!-- Task view -->
-<div id="taskview" class="layer" role="dialog" aria-label="Task view" data-i18n-aria="taskview"><div id="tvwins"></div><div id="tvdesks"></div><div id="tvhint" data-i18n="overlay.click_a_window_to_switch_to_it_esc_to_close">Click a window to switch to it · Esc to close</div></div>
+<div id="taskview" class="layer" role="dialog" aria-label="Task view" aria-modal="true" data-i18n-aria="taskview"><div id="tvwins"></div><div id="tvdesks"></div><div id="tvhint" data-i18n="overlay.click_a_window_to_switch_to_it_esc_to_close">Click a window to switch to it · Esc to close</div></div>
 
 <!-- Power -->
-<div id="power" class="layer" role="dialog" aria-label="Power" data-i18n-aria="power"><div class="pc">
-  <div class="pb" data-a="lock"><i></i><span data-i18n="lock">Lock</span></div><div class="pb" data-a="suspend"><i></i><span data-i18n="sleep">Sleep</span></div><div class="pb" data-a="hibernate"><i></i><span data-i18n="settings.hibernate">Hibernate</span></div><div class="pb" data-a="logout"><i></i><span data-i18n="sign_out">Sign out</span></div>
-  <div class="pb" data-a="reboot"><i></i><span data-i18n="restart">Restart</span></div><div class="pb" data-a="shutdown"><i></i><span data-i18n="shutdown">Shut down</span></div></div><div class="note" data-i18n="overlay.press_esc_to_cancel">Press Esc to cancel</div></div>
+<div id="power" class="layer" role="dialog" aria-label="Power" aria-modal="true" data-i18n-aria="power"><div class="pc">
+  <div class="pb" data-a="lock" role="button" tabindex="0"><i></i><span data-i18n="lock">Lock</span></div><div class="pb" data-a="suspend" role="button" tabindex="0"><i></i><span data-i18n="sleep">Sleep</span></div><div class="pb" data-a="hibernate" role="button" tabindex="0"><i></i><span data-i18n="settings.hibernate">Hibernate</span></div><div class="pb" data-a="logout" role="button" tabindex="0"><i></i><span data-i18n="sign_out">Sign out</span></div>
+  <div class="pb" data-a="reboot" role="button" tabindex="0"><i></i><span data-i18n="restart">Restart</span></div><div class="pb" data-a="shutdown" role="button" tabindex="0"><i></i><span data-i18n="shutdown">Shut down</span></div></div><div class="note" data-i18n="overlay.press_esc_to_cancel">Press Esc to cancel</div></div>
 
 <script src="js/lumina.js"></script>
 <script>
@@ -207,6 +207,11 @@ function focusFor(m) {
   if (m === 'search') { const q = $('sq2').value; $('sq2').focus(); if (q) $('sq2').setSelectionRange(q.length, q.length); }
   if (m === 'command') { $('cq').value = ''; renderCommands(''); $('cq').focus(); }
   if (m === 'launchpad') { $('lpq').value = ''; $('lpq').focus(); }
+  if (m === 'cc' || m === 'notifications' || m === 'taskview' || m === 'power') {
+    const e = el(m);
+    const f = e && e.querySelector('button:not([disabled]), input:not([disabled]), [tabindex="0"]');
+    if (f) f.focus();
+  }
 }
 function prepare(m, arg) {
   if (m === 'start') renderStart();
@@ -553,7 +558,7 @@ function paintCcBattery(b) {
     : b.remainingSeconds != null ? tr('battery.left', '{t} left', { t: fmtLeft(b.remainingSeconds) })
     : tr('battery.on_battery', 'On battery');
   const label = tr('battery.open_settings', 'Open Power & battery settings');
-  card.title = label; card.setAttribute('aria-label', label);
+  card.title = label; card.setAttribute('aria-label', pct + '% — ' + label);
 }
 function renderCC() {
   ccSettings();
@@ -592,7 +597,7 @@ const volPost = L.debounce(v => L.post('/api/audio', { volume: v, muted: false }
 $('voli').parentElement.addEventListener('dblclick', () => audio && L.post('/api/audio', { muted: !audio.muted }));
 $('br').oninput = (e) => { const v = +e.target.value; setSlider('br', 'brf', v, 30); brPost(v); };
 const brPost = L.debounce(v => L.setSettings({ brightness: v }), 120);
-$('nl').onclick = () => { L.setSettings({ nightLight: !L.settings.nightLight }); $('nl').style.color = L.settings.nightLight ? 'var(--accent)' : ''; };
+$('nl').onclick = () => { L.setSettings({ nightLight: !L.settings.nightLight }); $('nl').style.color = L.settings.nightLight ? 'var(--accent-text, var(--accent))' : ''; };
 $('t-dark').onclick = () => { L.setSettings({ theme: L.settings.theme === 'light' ? 'dark' : 'light' }).then(ccSettings); };
 $('t-focus').onclick = () => { L.setSettings({ focus: !L.settings.focus }); ccSettings(); };
 $('t-net').onclick = (e) => { if (e.target.closest('.tc') && net && net.available) L.post('/api/net', { enabled: !net.enabled }).then(renderCC); else { close(); L.app('settings', ['network']); } };
@@ -734,7 +739,7 @@ async function renderActivity() {
     const retry = (op.recovery && op.recovery.action === 'retry' && op.status !== 'completed')
       ? `<button class="btn small" data-retry="${L.esc(op.id)}">${L.esc(op.recovery.label || tr('retry', 'Retry'))}</button>` : '';
     return `<div class="op"><div class="top"><b>${L.esc(op.title)}</b><span class="pill ${pill}">${L.esc(tr('act.status.' + op.status, op.status))}</span></div>
-      <div class="op-bar ${pct == null ? 'indet' : ''}"><i ${pct != null ? 'style="--p:' + (pct / 100) + '"' : ''}></i></div>
+      <div class="op-bar ${pct == null ? 'indet' : ''}" role="progressbar" aria-valuemin="0" aria-valuemax="100"${pct != null ? ` aria-valuenow="${pct}"` : ''}><i ${pct != null ? 'style="--p:' + (pct / 100) + '"' : ''}></i></div>
       <div class="muted" style="font-size:11px">${pct == null ? L.esc(tr('act.preparing', 'Preparing…')) : pct + '%'}${op.etaSeconds != null ? L.esc(tr('act.eta', ' · about {n} s left', { n: op.etaSeconds })) : ''}</div>
       ${err}${cancel || retry ? `<div class="acts">${cancel}${retry}</div>` : ''}</div>`;
   }).join('');
@@ -811,13 +816,18 @@ async function renderTaskview() {
   box.innerHTML = cur.length ? '' : `<div class="tvempty">${L.esc(tr('tv.empty', 'No open windows on this desktop'))}</div>`;
   cur.forEach((x, i) => {
     const d = document.createElement('div'); d.className = 'tw'; d.dataset.xid = String(x.xid); d.style.animationDelay = i * 40 + 'ms';
+    d.setAttribute('role', 'group');
+    d.setAttribute('tabindex', '0');
+    d.setAttribute('aria-label', x.title || tr('common.window', 'Window'));
     const icon = x.appId ? L.appIcon(byId[x.appId] || x.appId) : x.icon;
     d.innerHTML = `<div class="h"><img alt="" src="${icon}" onerror="Lumina.imgFail(this,'img/app-generic.svg')"><span>${L.esc(x.title)}</span><button class="x" type="button" aria-label="${L.esc(tr('tv.close_window', 'Close window'))}">${I('x')}</button></div>
       <div class="th">${x.minimized ? `<img alt="" class="big" src="${icon}">` : `<img alt="" class="shot" src="${L.tokenUrl('/api/winthumb?xid=' + x.xid + '&w=520&g=' + encodeURIComponent(x.geom || '') + '&t=' + tvToken)}" onerror="this.className='big';this.src='${L.esc(icon)}'">`}</div>`;
     d.onclick = (e) => { if (e.target.closest('.x')) return; close(); L.post('/api/window', { xid: x.xid, action: 'activate' }); };
+    d.onkeydown = (e) => { if (e.target === d && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); d.click(); } };
     d.querySelector('.x').onclick = (e) => { e.stopPropagation(); L.post('/api/window', { xid: x.xid, action: 'close' }); d.classList.add('out'); setTimeout(() => d.remove(), 220); };
     box.appendChild(d);
   });
+  if (mode === 'taskview' && !box.contains(document.activeElement)) { const f = box.querySelector('.tw'); if (f) f.focus(); }
   if (L.motion && L.motion.on()) {
     box.querySelectorAll('.tw').forEach(el => {
       const b = prev.get(el.dataset.xid); if (!b) return;
@@ -830,6 +840,7 @@ async function renderTaskview() {
   for (let i = 0; i < Math.min(w.count, 6); i++) {
     const c = wl.filter(x => x.workspace === i).length;
     const d = document.createElement('div'); d.className = 'tvd' + (i === w.active ? ' on' : ''); d.style.animationDelay = i * 40 + 'ms';
+    d.setAttribute('aria-label', tr('cc.desktop_n', 'Desktop {n}', { n: i + 1 }));
     d.innerHTML = `<div class="p">${c ? `<em>${L.esc(tr('tv.window_count', '{n} windows', { n: c }))}</em>` : ''}</div>${L.esc(tr('cc.desktop_n', 'Desktop {n}', { n: i + 1 }))}`;
     d.onclick = () => { L.post('/api/workspace', { n: i }); setTimeout(renderTaskview, 250); };
     dk.appendChild(d);
