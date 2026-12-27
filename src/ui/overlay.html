@@ -694,12 +694,15 @@ $('cc-bat').onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.pre
 $('desks').onclick = (e) => { const n = e.target.dataset.n; if (n != null) { L.post('/api/workspace', { n: +n }).catch(() => { }); ws.active = +n; ccSettings(); } };
 function paintSpaces(st) {
   const box = $('spaces-quick'); if (!box) return;
-  box.innerHTML = (st.spaces || []).slice(0, 7).map(s => `<i data-space="${L.esc(s.id)}" class="dchip${st.active === s.id ? ' on' : ''}" title="${L.esc(s.description || s.name || s.id)}" tabindex="0" role="button" aria-label="${L.esc(s.name || s.id)}">${I(s.icon || 'layout')}<span>${L.bdi(s.name || s.id)}</span></i>`).join('');
+  const list = st.spaces || [];
+  box.innerHTML = list.map(s => `<i data-space="${L.esc(s.id)}" class="dchip${st.active === s.id ? ' on' : ''}" title="${L.esc(s.description || s.name || s.id)}" tabindex="0" role="button" aria-label="${L.esc(s.name || s.id)}">${I(s.icon || 'layout')}<span>${L.bdi(s.name || s.id)}</span></i>`).join('');
   box.querySelectorAll('[data-space]').forEach(el => el.onclick = async () => {
     try {
       const r = await L.post('/api/spaces/activate', { id: el.dataset.space });
       if (r.ok) {
         await L.setSettings(r.settingsPatch || {});
+        const sp = list.find(x => x.id === el.dataset.space);
+        L.notify(tr('overlay.space', 'Space'), (sp && sp.name) || el.dataset.space, 'layout', 'LuminaOS');
         renderSpacesQuick();
       }
     } catch (e) { L.notify(tr('settings.unavailable_title', 'Unavailable'), (e && e.message) || tr('settings.try_again_short', 'Try again.'), 'lumina-settings', 'LuminaOS'); }

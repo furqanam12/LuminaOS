@@ -6142,15 +6142,41 @@ class Handler(BaseHTTPRequestHandler):
             r = _catalog.add_hw_record(b, CONF_DIR)
             return self._send(200 if r.get("ok") else 400, r)
         if p == "/api/spaces/activate":
-            r = _spaces.activate(str(b.get("id") or ""), CONF_DIR)
-            if r.get("ok"):
+            r = _spaces.plan_activate(str(b.get("id") or ""), CONF_DIR)
+            if not r.get("ok"):
+                return self._send(400, r)
+            prev = _spaces.desktop_snapshot(get_settings(), _spaces.get_state(CONF_DIR)["active"])
+            try:
                 r["settings"] = set_settings(r["settingsPatch"])
+            except ValueError as e:
+                return self._send(400, {"ok": False, "error": str(e) or "Could not apply this Space"})
+            r = _spaces.commit_activate(r, CONF_DIR, previous=prev)
+            if r.get("ok"):
+                r["settings"] = get_settings()
+            return self._send(200 if r.get("ok") else 400, r)
+        if p == "/api/spaces/restore":
+            r = _spaces.plan_restore(CONF_DIR)
+            if not r.get("ok"):
+                return self._send(400, r)
+            try:
+                r["settings"] = set_settings(r["settingsPatch"])
+            except ValueError as e:
+                return self._send(400, {"ok": False, "error": str(e) or "Could not restore the previous desktop"})
+            r = _spaces.commit_restore(r, CONF_DIR)
+            if r.get("ok"):
+                r["settings"] = get_settings()
             return self._send(200 if r.get("ok") else 400, r)
         if p == "/api/spaces/save":
-            r = _spaces.save_space(str(b.get("id") or ""), b.get("profile") or {}, CONF_DIR)
+            prof = b.get("profile") or {}
+            if isinstance(prof, dict) and "wallpaper" in prof:
+                pic = prof.get("wallpaper")
+                if not isinstance(pic, str) or not os.path.isfile(wallpaper_file(pic)):
+                    return self._send(400, {"ok": False, "error": "That picture could not be found"})
+            r = _spaces.save_space(str(b.get("id") or ""), prof, CONF_DIR)
             return self._send(200 if r.get("ok") else 400, r)
         if p == "/api/spaces/create":
-            r = _spaces.create_space(b.get("name"), CONF_DIR)
+            base = _spaces.desktop_snapshot(get_settings(), None)["settings"]
+            r = _spaces.create_space(b.get("name"), CONF_DIR, base=base)
             return self._send(200 if r.get("ok") else 400, r)
         if p == "/api/spaces/delete":
             r = _spaces.delete_space(str(b.get("id") or ""), CONF_DIR)

@@ -59,6 +59,7 @@
   box-shadow: 0 4px 10px rgba(var(--accent-rgb), .22), inset 0 1px 0 rgba(255,255,255,.28); }
 .group { margin-bottom: 4px; }
 .row .ctl { display: flex; align-items: center; gap: 10px; flex: none; }
+.row .rt small.sp-sum { color: var(--fg-2); margin-top: 4px; }
 .row.sub { margin-top: -4px; border-top-left-radius: 0; border-top-right-radius: 0; padding-left: 58px; }
 .row .slider { width: 220px; }
 .sw-row { display: flex; gap: 10px; flex-wrap: wrap; }
@@ -238,7 +239,9 @@ function head(title) {
   if (!s) return `<div class="crumbs">${L.esc(title || sectionLabel(page, page))}</div>`;
   if (s[0] === page) return `<div class="crumbs">${L.esc(sectionLabel(page, s[1]))}</div>`;
   const parent = SECTIONS.find(x => x[0] === s[0]);
-  return `<div class="crumbs"><a data-go="${s[0]}">${L.esc(sectionLabel(parent[0], parent[1]))}</a>${I('chevr')}<span>${L.esc(sectionLabel(page, s[1]))}</span></div>`;
+  const pl = sectionLabel(parent[0], parent[1]), sl = sectionLabel(s[0], s[1]);
+  if (pl === sl) return `<div class="crumbs"><span>${L.esc(sl)}</span></div>`;
+  return `<div class="crumbs"><a data-go="${s[0]}">${L.esc(pl)}</a>${I('chevr')}<span>${L.esc(sl)}</span></div>`;
 }
 function wire(m) {
   m.querySelectorAll('[data-go]').forEach(e => { if (e.dataset.go) e.onclick = () => go(e.dataset.go); });
@@ -1233,44 +1236,66 @@ const PAGES = {
     });
   },
   async spaces(pg) {
-    const st = await L.get('/api/spaces').catch(e => { console.warn('settings: could not load spaces', e); return { error: true }; });
+    const st = await L.get('/api/spaces').catch(e => { L.log('settings: could not load spaces', e); return { error: true }; });
     const list = st.spaces || [];
-    pg.innerHTML = head(tr('spaces', 'Spaces')) + `<div class="muted" style="margin-bottom:12px;line-height:1.6">${L.esc(st.error ? '' : (st.policy || tr('settings.spaces_policy', 'Organizational workspace profiles.')))}</div>`
+    const wallName = w => String(w || '').replace(/\.[a-z0-9]+$/i, '').replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+    const presetName = p => p === 'low-power' ? tr('settings.space_preset_low', 'Low-power') : p === 'balanced' ? tr('settings.preset_balanced', 'Balanced') : tr('settings.preset_custom', 'Custom');
+    const summary = sp => [tr('settings.space_wallpaper', 'Wallpaper: {name}', { name: wallName(sp.wallpaper) }),
+      tr('settings.space_pinned_n', '{n} pinned apps', { n: (sp.pinned || []).length }),
+      tr('focus', 'Focus') + ' ' + (sp.focus ? tr('overlay.on', 'On') : tr('overlay.off', 'Off')),
+      presetName(sp.performancePreset)].join(' · ');
+    pg.innerHTML = head(tr('spaces', 'Spaces'))
+      + `<div class="muted" style="margin-bottom:12px;line-height:1.6">${L.esc(tr('settings.spaces_intro', 'A Space is a saved desktop: wallpaper, pinned apps, focus mode and performance preset. Activating one applies it right away. Spaces do not separate files or accounts.'))}</div>`
       + `<div class="card" style="padding:0">${st.error ? `<div class="muted" style="padding:12px">${L.esc(tr('settings.spaces_load_failed', 'Could not load Spaces.'))}</div>` : list.map(sp => `<div class="row" style="align-items:center">
-          <div class="ri">${I(sp.icon || 'layout')}</div><div class="rt"><b>${L.esc(sp.name)}${st.active === sp.id ? ` <span class="pill ok">${L.esc(tr('settings.active_pill', 'Active'))}</span>` : ''}</b><small>${L.esc(sp.description || '')}</small></div>
-          <div class="ctl" style="display:flex;gap:6px"><button class="btn small ${st.active === sp.id ? '' : 'primary'}" data-act="${L.esc(sp.id)}">${L.esc(tr('settings.activate', 'Activate'))}</button><button class="btn small" data-save="${L.esc(sp.id)}">${L.esc(tr('settings.save_current', 'Save current'))}</button>${sp.id === 'personal' || sp.id === 'work' || sp.id === 'study' || sp.id === 'development' || sp.id === 'creative' || sp.id === 'gaming' || sp.id === 'presentation' ? '' : `<button class="btn small danger" data-del="${L.esc(sp.id)}">${L.esc(tr('settings.delete', 'Delete'))}</button>`}</div>
-        </div>`).join('') || `<div class="muted" style="padding:12px">${L.esc(tr('settings.no_spaces', 'No Spaces yet.'))}</div>`}</div>`
-      + `<div style="display:flex;gap:8px;margin-top:12px"><input class="input" id="sp-new" placeholder="${L.esc(tr('settings.new_space_name', 'New Space name'))}" style="width:220px"><button class="btn small" id="sp-create">${L.esc(tr('settings.create_space', 'Create Space'))}</button></div>`
-      + `<div class="muted" id="sp-msg" style="margin-top:10px;font-size:12.5px"></div>`;
+          <div class="ri">${I(sp.icon || 'layout')}</div><div class="rt"><b>${L.esc(sp.name)}${st.active === sp.id ? ` <span class="pill ok">${L.esc(tr('settings.active_pill', 'Active'))}</span>` : ''}</b><small>${L.esc(sp.description || '')}</small><small class="sp-sum">${L.esc(summary(sp))}</small></div>
+          <div class="ctl" style="display:flex;gap:6px"><button class="btn small ${st.active === sp.id ? '' : 'primary'}" data-act="${L.esc(sp.id)}">${L.esc(tr('settings.activate', 'Activate'))}</button><button class="btn small" data-save="${L.esc(sp.id)}">${L.esc(tr('settings.save_current', 'Save current'))}</button>${sp.builtin ? '' : `<button class="btn small danger" data-del="${L.esc(sp.id)}">${L.esc(tr('settings.delete', 'Delete'))}</button>`}</div>
+        </div>`).join('')}</div>`
+      + (st.previous ? `<div style="margin-top:12px"><button class="btn small" id="sp-restore">${L.esc(tr('settings.restore_previous_desktop', 'Restore previous desktop'))}</button></div>` : '')
+      + `<div style="display:flex;gap:8px;margin-top:12px"><input class="input" id="sp-new" placeholder="${L.esc(tr('settings.new_space_name', 'New Space name'))}" aria-label="${L.esc(tr('settings.new_space_name', 'New Space name'))}" style="width:220px"><button class="btn small" id="sp-create">${L.esc(tr('settings.create_space', 'Create Space'))}</button></div>`
+      + `<div class="muted" id="sp-msg" role="status" aria-live="polite" style="margin-top:10px;font-size:12.5px"></div>`;
     const msg = (t, err) => { const m = $('#sp-msg'); if (m) { m.textContent = t || ''; m.style.color = err ? '#ff6b6b' : ''; } };
+    const nameOf = id => (list.find(x => x.id === id) || {}).name || id;
     pg.querySelectorAll('[data-act]').forEach(b => b.onclick = async () => {
       try {
         const r = await L.post('/api/spaces/activate', { id: b.dataset.act });
-        if (r && r.ok) { await L.setSettings(r.settingsPatch || {}); msg(tr('settings.activated_space', 'Activated {id}.', { id: b.dataset.act })); PAGES.spaces(pg); }
+        if (r && r.ok) { await L.setSettings(r.settingsPatch || {}); await PAGES.spaces(pg); msg(tr('settings.activated_space', 'Activated {name}.', { name: nameOf(b.dataset.act) })); }
         else msg((r && r.error) || tr('settings.activate_failed', 'Could not activate Space.'), true);
       } catch (e) { L.log('settings: space activate failed', e); msg((e && e.message) || tr('settings.activate_failed', 'Could not activate Space.'), true); }
     });
     pg.querySelectorAll('[data-save]').forEach(b => b.onclick = async () => {
-      const s = S();
+      const s = S() || {};
       try {
-        const r = await L.post('/api/spaces/save', { id: b.dataset.save, profile: { wallpaper: s.wallpaper, pinned: s.pinned, focus: s.focus, performancePreset: s.performancePreset } });
-        msg(r && r.ok ? tr('settings.saved_to_space', 'Current desktop saved to this Space.') : ((r && r.error) || tr('settings.could_not_save', 'Could not save.')), !(r && r.ok));
+        const r = await L.post('/api/spaces/save', { id: b.dataset.save, profile: {
+          wallpaper: s.wallpaper, pinned: s.pinned || [], focus: !!s.focus,
+          performancePreset: s.performancePreset || 'custom',
+          transparency: s.transparency !== false, dockMagnify: s.dockMagnify !== false,
+          perfShadows: s.perfShadows !== false, powerMotionCap: s.powerMotionCap || 'full' } });
+        if (r && r.ok) { await PAGES.spaces(pg); msg(tr('settings.saved_to_space', 'Current desktop saved to this Space.')); }
+        else msg((r && r.error) || tr('settings.could_not_save', 'Could not save.'), true);
       } catch (e) { L.log('settings: space save failed', e); msg((e && e.message) || tr('settings.could_not_save', 'Could not save.'), true); }
     });
     pg.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
-      if (await L.dialog({ title: tr('settings.delete_space', 'Delete Space?'), text: tr('settings.delete_space_text', 'Remove this custom Space profile?'), buttons: [tr('settings.delete', 'Delete'), tr('cancel', 'Cancel')] }) !== true) return;
+      if (await L.dialog({ title: tr('settings.delete_space', 'Delete Space?'), text: tr('settings.delete_space_text', 'Remove this Space? Your desktop stays as it is.'), buttons: [tr('settings.delete', 'Delete'), tr('cancel', 'Cancel')] }) !== true) return;
       try {
         const r = await L.post('/api/spaces/delete', { id: b.dataset.del });
-        msg(r && r.ok ? tr('settings.space_deleted', 'Space deleted.') : ((r && r.error) || tr('settings.could_not_delete', 'Could not delete.')), !(r && r.ok));
+        if (r && r.ok) { await PAGES.spaces(pg); msg(tr('settings.space_deleted', 'Space deleted.')); }
+        else msg((r && r.error) || tr('settings.could_not_delete', 'Could not delete.'), true);
       } catch (e) { L.log('settings: space delete failed', e); msg((e && e.message) || tr('settings.could_not_delete', 'Could not delete.'), true); }
-      PAGES.spaces(pg);
     });
+    const rb = $('#sp-restore');
+    if (rb) rb.onclick = async () => {
+      try {
+        const r = await L.post('/api/spaces/restore', {});
+        if (r && r.ok) { await L.setSettings(r.settingsPatch || {}); await PAGES.spaces(pg); msg(tr('settings.restored_previous_desktop', 'Previous desktop restored.')); }
+        else msg((r && r.error) || tr('settings.space_restore_failed', 'Could not restore the previous desktop.'), true);
+      } catch (e) { L.log('settings: space restore failed', e); msg((e && e.message) || tr('settings.space_restore_failed', 'Could not restore the previous desktop.'), true); }
+    };
     $('#sp-create').onclick = async () => {
       const name = $('#sp-new').value.trim(); if (!name) return;
       try {
         const r = await L.post('/api/spaces/create', { name });
-        msg(r && r.ok ? tr('settings.space_created', 'Space created.') : ((r && r.error) || tr('settings.could_not_create', 'Could not create.')), !(r && r.ok));
-        if (r && r.ok) PAGES.spaces(pg);
+        if (r && r.ok) { await PAGES.spaces(pg); msg(tr('settings.space_created', 'Space created.')); }
+        else msg((r && r.error) || tr('settings.could_not_create', 'Could not create.'), true);
       } catch (e) { L.log('settings: space create failed', e); msg((e && e.message) || tr('settings.could_not_create', 'Could not create.'), true); }
     };
   },

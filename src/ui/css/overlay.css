@@ -112,7 +112,7 @@ body { color: var(--fg); }
 .ccb .tile svg { width: 18px; height: 18px; }
 .desks { display: flex; align-items: center; justify-content: space-between; }
 .desks b { font-size: calc(12.5px * var(--ui-scale, 1)); }
-.desks .d { display: flex; gap: 6px; }
+.desks .d { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 .desks .d i { font-style: normal; width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; font-size: 12px; font-weight: 600;
   background: rgba(255,255,255,.1); transition: background var(--t), transform 200ms var(--spring); }
 .light .desks .d i { background: rgba(0,0,0,.06); }

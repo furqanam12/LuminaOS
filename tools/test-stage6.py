@@ -101,16 +101,32 @@ class SpacesTests(unittest.TestCase):
             self.assertIn("not security", st["policy"].lower())
             study = [s for s in st["spaces"] if s["id"] == "study"][0]
             self.assertEqual(study["icon"], "filetext")
+            self.assertTrue(all(s["builtin"] for s in st["spaces"]))
+            self.assertIsNone(st["previous"])
             self.assertNotIn("if False", (LIB / "spaces.py").read_text(encoding="utf-8"))
+
+    def test_default_spaces_only_use_installed_wallpapers_and_apps(self):
+        walls = {p.name for p in (ROOT / "src/ui/img/wallpapers").glob("*.jpg")}
+        apps = {p.name for p in (ROOT / "src/data/applications").glob("*.desktop")}
+        installed = {"firefox-esr.desktop", "thunderbird.desktop", "libreoffice-writer.desktop",
+                     "libreoffice-impress.desktop", "org.gnome.Evince.desktop", "gimp.desktop", "vlc.desktop"}
+        for sid, sp in self.sp.DEFAULT_SPACES.items():
+            self.assertIn(sp["wallpaper"], walls, sid)
+            for app in sp["pinned"]:
+                self.assertIn(app, apps | installed, "%s pins %s which is not installed" % (sid, app))
+            self.assertIn(sp["performancePreset"], ("balanced", "low-power"), sid)
 
     def test_activate_save_create_delete(self):
         with tempfile.TemporaryDirectory() as tmp:
             r = self.sp.activate("study", tmp)
             self.assertTrue(r["ok"])
             self.assertTrue(r["settingsPatch"]["focus"])
-            self.assertEqual(r["workspace"], 2)
+            self.assertEqual(r["settingsPatch"]["wallpaper"], "dunes.jpg")
+            self.assertIn("org.gnome.Evince.desktop", r["settingsPatch"]["pinned"])
+            self.assertEqual(r["settingsPatch"]["performancePreset"], "balanced")
+            self.assertEqual(r["settingsPatch"]["focusUntil"], 0)
             self.assertEqual(self.sp.get_state(tmp)["active"], "study")
-            sv = self.sp.save_space("study", {"wallpaper": "breeze.jpg", "focus": False}, tmp)
+            sv = self.sp.save_space("study", {"wallpaper": "clearwater.jpg", "focus": False}, tmp)
             self.assertTrue(sv["ok"])
             self.assertEqual([s for s in self.sp.get_state(tmp)["spaces"] if s["id"] == "study"][0]["focus"], False)
             cr = self.sp.create_space("Music Lab", tmp)
@@ -119,6 +135,59 @@ class SpacesTests(unittest.TestCase):
             self.assertFalse(self.sp.delete_space("study", tmp)["ok"], "built-in spaces cannot be deleted")
             self.assertTrue(self.sp.delete_space("music-lab", tmp)["ok"])
             self.assertFalse(self.sp.activate("nonexistent", tmp)["ok"])
+
+    def test_activate_remembers_previous_desktop_and_restores_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            before = self.sp.desktop_snapshot({"wallpaper": "aurora.jpg", "pinned": ["lumina-files.desktop"],
+                                               "focus": False, "performancePreset": "custom",
+                                               "transparency": False, "dockMagnify": True,
+                                               "perfShadows": False, "powerMotionCap": "subtle",
+                                               "theme": "light"}, "personal")
+            self.assertNotIn("theme", before["settings"])
+            r = self.sp.activate("presentation", tmp, previous=before)
+            self.assertTrue(r["ok"])
+            self.assertEqual(r["settingsPatch"]["performancePreset"], "low-power")
+            st = self.sp.get_state(tmp)
+            self.assertEqual(st["active"], "presentation")
+            self.assertEqual(st["previous"]["active"], "personal")
+            self.assertEqual(st["previous"]["settings"]["wallpaper"], "aurora.jpg")
+            rest = self.sp.restore_previous(tmp)
+            self.assertTrue(rest["ok"])
+            self.assertEqual(rest["active"], "personal")
+            self.assertEqual(rest["settingsPatch"]["wallpaper"], "aurora.jpg")
+            self.assertEqual(rest["settingsPatch"]["performancePreset"], "custom")
+            self.assertFalse(rest["settingsPatch"]["transparency"])
+            self.assertEqual(rest["settingsPatch"]["focusUntil"], 0)
+            st2 = self.sp.get_state(tmp)
+            self.assertEqual(st2["active"], "personal")
+            self.assertIsNone(st2["previous"])
+            self.assertFalse(self.sp.restore_previous(tmp)["ok"])
+
+    def test_save_round_trips_custom_performance_profile(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            prof = {"wallpaper": "kirkjufell.jpg", "pinned": ["lumina-terminal.desktop"], "focus": True,
+                    "performancePreset": "custom", "transparency": False, "dockMagnify": False,
+                    "perfShadows": True, "powerMotionCap": "subtle"}
+            self.assertTrue(self.sp.save_space("development", prof, tmp)["ok"])
+            r = self.sp.activate("development", tmp)
+            self.assertTrue(r["ok"])
+            patch = r["settingsPatch"]
+            for key, value in prof.items():
+                self.assertEqual(patch[key], value, key)
+
+    def test_create_space_starts_from_given_desktop(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            base = {"wallpaper": "clearwater.jpg", "pinned": ["vlc.desktop"], "focus": True,
+                    "performancePreset": "low-power"}
+            cr = self.sp.create_space("Music Lab", tmp, base=base)
+            self.assertTrue(cr["ok"])
+            created = [s for s in self.sp.get_state(tmp)["spaces"] if s["id"] == "music-lab"][0]
+            self.assertEqual(created["wallpaper"], "clearwater.jpg")
+            self.assertEqual(created["pinned"], ["vlc.desktop"])
+            self.assertTrue(created["focus"])
+            self.assertEqual(created["performancePreset"], "low-power")
+            self.assertFalse(created["builtin"])
+            self.assertEqual(created["description"], "")
 
 
 class LensTests(unittest.TestCase):
