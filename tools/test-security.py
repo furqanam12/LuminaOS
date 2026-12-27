@@ -878,7 +878,9 @@ class SourceContractTests(unittest.TestCase):
         m2 = re.search(r'if p == "/api/update/auto":(.*?)if p == ', API_SRC, re.S)
         self.assertTrue(m2)
         self.assertIn("priv_prefix()", m2.group(1))
-        self.assertIn("lumina-auto-updates.timer", m2.group(1))
+        self.assertIn("auto_update_timer_state()", m2.group(1))
+        ds_src = (ROOT / "src/lib/lumina/data_saver.py").read_text(encoding="utf-8")
+        self.assertIn('AUTO_UPDATE_TIMER = "lumina-auto-updates.timer"', ds_src)
         self.assertNotIn("unattended-upgrades", API_SRC)
 
     def test_backup_routes_use_operation_manager(self):

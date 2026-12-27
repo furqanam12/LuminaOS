@@ -28,7 +28,7 @@ class UpdateCentreTests(unittest.TestCase):
         cls.up = load_lib("updates")
 
     def test_channels_honest_about_unconfigured(self):
-        info = self.up.channel_info({"updateChannel": "stable", "dataSaver": True})
+        info = self.up.channel_info({"updateChannel": "stable"})
         self.assertEqual(info["current"], "stable")
         by = {c["id"]: c for c in info["channels"]}
         self.assertTrue(by["stable"]["configured"])
@@ -37,7 +37,7 @@ class UpdateCentreTests(unittest.TestCase):
         self.assertNotIn("Stage", by["beta"]["description"])
         self.assertIn("not available", by["beta"]["description"].lower())
         self.assertTrue(info["securityUpdatesAlwaysVisible"])
-        self.assertTrue(info["dataSaver"])
+        self.assertNotIn("dataSaver", info)
 
     def test_check_updates_parses_simulation_and_security(self):
         sim = """Reading package lists...
@@ -82,7 +82,7 @@ After this operation, 1,024 kB of additional disk space will be used."""
         finally:
             self.up._security_packages = orig
 
-    def test_check_updates_print_uris_size_and_data_saver(self):
+    def test_check_updates_print_uris_size(self):
         sim = "Inst foo [1.0] (1.1 Debian:trixie/stable [amd64])\n"
         uris = ("Reading package lists...\n"
                 "Need to get 43.0 MB of archives.\n"
@@ -93,26 +93,21 @@ After this operation, 1,024 kB of additional disk space will be used."""
             if "--print-uris" in cmd:
                 return 0, uris
             return 0, sim
-        r = self.up.check_updates(lambda *a, **k: "", sh_rc, force=True, cache_ttl=0,
-                                  settings={"dataSaver": True})
+        r = self.up.check_updates(lambda *a, **k: "", sh_rc, force=True, cache_ttl=0)
         self.assertTrue(r["ok"])
         self.assertEqual(r["downloadSize"], "43.0 MB")
-        self.assertTrue(r["dataSaver"])
+        self.assertNotIn("dataSaver", r)
         self.assertTrue(any("--print-uris" in c for c in calls))
         # Per-file byte sizes are summed when APT omits the summary line.
         uris2 = ("'http://example/a.deb' a.deb 1048576 SHA256:a\n"
                  "'http://example/b.deb' b.deb 2097152 SHA256:b\n")
         def sh_rc2(cmd, timeout=20, inp=None):
             return (0, uris2) if "--print-uris" in cmd else (0, sim)
-        r2 = self.up.check_updates(lambda *a, **k: "", sh_rc2, force=True, cache_ttl=0,
-                                   settings={"dataSaver": False})
+        r2 = self.up.check_updates(lambda *a, **k: "", sh_rc2, force=True, cache_ttl=0)
         self.assertEqual(r2["downloadSize"], "3.0 MB")
-        self.assertFalse(r2["dataSaver"])
-        # Cached results still reflect the current Data Saver setting.
-        cached = self.up.check_updates(lambda *a, **k: "", sh_rc2, force=False, cache_ttl=60,
-                                       settings={"dataSaver": True})
+        cached = self.up.check_updates(lambda *a, **k: "", sh_rc2, force=False, cache_ttl=60)
         self.assertTrue(cached.get("cached"))
-        self.assertTrue(cached["dataSaver"])
+        self.assertEqual(cached["downloadSize"], "3.0 MB")
 
 
 class PackagingContracts(unittest.TestCase):

@@ -567,7 +567,7 @@ class DataSaverHardeningTests(unittest.TestCase):
     def test_report_tolerates_non_dict_settings(self):
         r = self.ds.report(None, lambda *a, **k: "")
         self.assertFalse(r["enabled"])
-        self.assertEqual(len(r["controls"]), 6)
+        self.assertEqual(len(r["controls"]), 1)
 
 
 class I18nHardeningTests(unittest.TestCase):

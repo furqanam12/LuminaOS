@@ -314,7 +314,7 @@ def query(q, home=None, settings=None, recent_fn=None, catalog_fn=None, apps_fn=
         scanned = 0
 
     # Store catalogue if supplied (local metadata search)
-    if catalog_fn and not settings.get("dataSaver", False):
+    if catalog_fn:
         try:
             cat = catalog_fn() or {}
             for a in (cat.get("apps") or []):

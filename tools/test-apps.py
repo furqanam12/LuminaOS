@@ -101,7 +101,7 @@ class AppPageAuditTests(unittest.TestCase):
             self.assertIn(marker, files)
         self.assertIn("s.cpu == null ? NaN : Number(s.cpu)", self.read("src/ui/apps/performance.html"))
         updates = self.read("src/ui/apps/updates.html")
-        for marker in ("Could not reach the update service.", "dataSaver = !!info.dataSaver"):
+        for marker in ("Could not reach the update service.", "pausedByDataSaver"):
             self.assertIn(marker, updates)
         welcome = self.read("src/ui/apps/welcome.html")
         for marker in ("Installer unavailable", "if (!r || !r.ok)"):
