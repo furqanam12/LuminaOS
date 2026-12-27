@@ -12,9 +12,10 @@ interruption without inventing a new package format.
 
 ## Decision
 Option 2. `lumina-auto-updates.timer` installs daily security updates;
-`lumina-pkg` is the sole privileged helper; the update journal records state so
-`/api/update/history` reports `recoveryNeeded` and the UI offers repair;
-`tools/build-repo.sh` builds a signed local repository prototype.
+`lumina-pkg` is the sole privileged package helper; the update journal records
+state so `/api/update/history` reports `recoveryNeeded` and the UI offers
+repair; `tools/build-repo.sh` builds a local repository prototype (signed when
+`LUMINA_REPO_GPG_KEY` is set, otherwise explicitly marked UNSIGNED).
 
 ## Reasons
 Established signing/dependency machinery is stronger than a novel scheme

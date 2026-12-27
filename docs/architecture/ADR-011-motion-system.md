@@ -50,7 +50,7 @@ the tested `html.reduce-motion *` rule intact.
   gives one place to enforce reduced motion and cleanup.
 
 ## Disadvantages
-- `lumina.js` grows by the motion layer (loaded by every page, ~6 KB).
+- `lumina.js` grows by the motion layer (loaded by every page, ~11 KB).
 - Dock magnification and native window geometry remain layout/compositor
   owned; documented as limits.
 - The OSD lives in the notification strip until the shell gains a dedicated
