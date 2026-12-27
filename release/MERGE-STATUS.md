@@ -1,6 +1,6 @@
 # Merge status — `fix/*` branches into `1.1.1`
 
-> **Final state (27 December 2026):** all 41 `fix/*` branches are merged into `1.1.1` (tip `85ebdab`). The dry-run below is a point-in-time snapshot taken at `1.1.1` `2375239` before the remaining merges landed. At the final tip the suite is **1002 checks / 31 suites** (653 / 23 at `226bf53`), the en/ur catalogue is **2487 keys** each, and the release gate reads **40 closed / 29 implemented but untested / 2 pending hardware** (69 of 71 evidenced, 97.18%; 28 valid gate-evidence entries, 0 problems; 0 valid evidence records, 1 problem — the stale ISO build record).
+> **Final state (27 December 2026):** all 41 `fix/*` branches are merged into `1.1.1` (tip `85ebdab`). The dry-run below is a point-in-time snapshot taken at `1.1.1` `2375239` before the remaining merges landed. At the final tip the suite is **1040 checks / 31 suites** (653 / 23 at `226bf53`), the en/ur catalogue is **2527 keys** each, and the release gate reads **40 closed / 29 implemented but untested / 2 pending hardware** (69 of 71 evidenced, 97.18%; 28 valid gate-evidence entries, 0 problems; 0 valid evidence records, 1 problem — the stale ISO build record).
 
 Dry-run of `git merge --no-commit --no-ff <branch>` for every `fix/*` branch against `1.1.1`, run in a scratch worktree (`E:/LuminaOS/Source/wt-merge-dryrun`, branch `fix/merge-dryrun`). Every merge was aborted afterwards; no branch was modified and nothing was pushed.
 
@@ -80,7 +80,7 @@ the backup-review changes, then run `tools/test-platform.py`.
 
 - `FINAL_SYSTEM_REPORT.md` (6 hunks) — 1.1.1 has newer test counts from
   `fix/reports-accuracy` (`e25edfb`) and `fix/final-verify`; the final 1.1.1
-  tip is 1002 checks / 31 suites (`85ebdab`), and the branch carried older
+  tip is 1040 checks / 31 suites (`85ebdab`), and the branch carried older
   numbers (superseded).
 - `docs/TECHNICAL-DELIVERABLES.md` (4 hunks) — 1.1.1 has `fix/arch-docs`
   (`67ff10b`) and `fix/reports-accuracy` updates; branch rewrites the same

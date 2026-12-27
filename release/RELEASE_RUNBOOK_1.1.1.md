@@ -61,7 +61,7 @@ Expected baseline (at `aa399f1`; counts grow as fix branches merge):
 
 ```text
 ==> All local tests passed
-==> Total: 1002 checks passed across 31 suites
+==> Total: 1040 checks passed across 31 suites
 ```
 
 ```text
@@ -954,7 +954,7 @@ exits 0 and prints the verdict. Commit the regenerated
 After validation, update every document that carries the old ISO facts
 (`795b7ae8…0993`, `226bf53`, 2,653,388,800 bytes, 2069 packages,
 2026-12-25T21:33:18+0500, `69 evidenced, 2 pending, 0 failed`, 40/29/2, 1002
-checks / 31 suites at 1.1.1 (653 / 23 at 226bf53), 2487 i18n keys) and the hard-coded assertions in
+checks / 31 suites at 1.1.1 (653 / 23 at 226bf53), 2527 i18n keys) and the hard-coded assertions in
 `tools/test-release.py`:
 
 - `release/RELEASE_STATUS.md` — status, ISO table, "Validated on the final
@@ -977,7 +977,7 @@ checks / 31 suites at 1.1.1 (653 / 23 at 226bf53), 2487 i18n keys) and the hard-
   hardware and 29 checks remain implemented-untested; otherwise rejected).
 - `KNOWN-ISSUES.md`, `README.md`, `FINAL_SYSTEM_REPORT.md`, `CHANGELOG.md`,
   `docs/TECHNICAL-DELIVERABLES.md` — ISO facts, test counts, gate numbers,
-  1.1.1 fix list, i18n key count (2487 at 1.1.1), memory-growth disclosure,
+  1.1.1 fix list, i18n key count (2527 at 1.1.1), memory-growth disclosure,
   README verdict wording.
 - `release/evidence/README.md` — its "Current state" section still says
   `gate-evidence.json` is `{}` / 41 evidenced / 30 pending; update it to the

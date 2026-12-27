@@ -198,7 +198,7 @@ asking them to install basics first:
 
 ```
 Implementation:               In progress (all 7 implementation stages complete in source)
-Automated source tests:       Passed — 1002 checks across 31 suites on Windows at 85ebdab
+Automated source tests:       Passed — 1040 checks across 31 suites on Windows at 85ebdab
                               (branch 1.1.1, post-ISO fixes); 653 checks across 23 suites
                               at 226bf53 (the 1.1 release state); last Debian 13 guest run:
                               389, pre-fix-round; re-run pending

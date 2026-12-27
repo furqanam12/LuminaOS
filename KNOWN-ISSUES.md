@@ -251,7 +251,7 @@ and the Android apps process not staying alive) are investigated in
   native clients.
 - **Native GTK/X11 applications stay English.** The shell, all 26 Lumina pages,
   notifications, Store/Security/Privacy backend strings and the 23 desktop
-  entries are localized through the 2487-key `en.json`/`ur.json` catalogue
+  entries are localized through the 2527-key `en.json`/`ur.json` catalogue
   (RTL + Nastaliq), but native apps (Terminal, GTK dialogs, package names and
   command output) keep their own English interface.
 

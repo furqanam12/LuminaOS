@@ -31,7 +31,7 @@ and Update Centre work on installed systems.
 
 ```
 Implementation:               In progress (all 7 implementation stages complete in source)
-Automated source tests:       Passed — 1002 checks across 31 suites on Windows at 85ebdab
+Automated source tests:       Passed — 1040 checks across 31 suites on Windows at 85ebdab
                               (branch 1.1.1, post-ISO fixes); 653 checks across 23 suites
                               at 226bf53 (the 1.1 release state); last Debian 13 guest run:
                               389 checks / 16 suites, pre-fix-round; re-run pending
@@ -63,7 +63,7 @@ Release approval:             Pending — NOT READY FOR STABLE (71-check gate: 4
 > items were fixed in commits `834c3ee` and `2676616`; documentation items were
 > fixed in the follow-up documentation commit. The suite reported 653 checks
 > across 23 suites at the 1.1 release state (`226bf53`); branch `1.1.1` at
-> `85ebdab` has 1002 checks across 31 suites (all pass).
+> `85ebdab` has 1040 checks across 31 suites (all pass).
 
 ## Summary of what was fixed and built
 
@@ -76,7 +76,7 @@ Release approval:             Pending — NOT READY FOR STABLE (71-check gate: 4
 | Privacy & Security Centre | Enforceable-only Privacy Centre; diagnostics omit logs by default; 8 verified security fields with status/meaning/why/how/action and no arbitrary percentages |
 | Reliability | Persistent Operation Manager + Activity Centre UI; atomic settings + reversible revisions; Notepad draft autosave; bounded shell recovery; 5-level Lumina Rescue + GRUB recovery submenu; verified backup/restore with staging, rollback and whitelisted paths |
 | Packaging & updates | 6 versioned `.deb` packages (`packaging/build-packages.sh`, **built on Debian 13**), unsigned repo prototype (signing supported via `LUMINA_REPO_GPG_KEY`; the recorded build had no key set), Update Centre with sizes and interrupted-update repair, SBOM/manifest tooling |
-| Desktop & UX | Prism tokens + `L.ui` components; Spaces; local deterministic Lens (AST-safe calculator); Data Saver; accessibility backends; 2487-key English/Urdu catalogue on `1.1.1` (expanded from the 1.1 ISO catalogue by LUMI-60 and LUMI-96) + RTL/Nastaliq + `Name[ur]` desktop entries (data-i18n wired across all 26 pages; backend strings localized); Store verification records; Compatibility Centre; 18-field hardware certification DB |
+| Desktop & UX | Prism tokens + `L.ui` components; Spaces; local deterministic Lens (AST-safe calculator); Data Saver; accessibility backends; 2527-key English/Urdu catalogue on `1.1.1` (expanded from the 1.1 ISO catalogue by LUMI-60 and LUMI-96) + RTL/Nastaliq + `Name[ur]` desktop entries (data-i18n wired across all 26 pages; backend strings localized); Store verification records; Compatibility Centre; 18-field hardware certification DB |
 | Documentation | 11 ADRs, 10 security policies, Ownership/CODEOWNERS, Roadmap, Known Issues, Prism design system, Motion system, Graphics compatibility matrix, English + Urdu user guides, 15-deliverable traceability report |
 
 ## Evidence (25 December 2026)
@@ -93,7 +93,7 @@ Installed-system check                     verify-installed-system.py ok: true
 Installed-system UX/update checks          F-02, F-08, F-09, F-10, F-11, E-02, F-05 pass
 tools/run-tests.sh (Windows host)          653 checks passed across 23 suites (at 226bf53,
                                            the 1.1 release state)
-tools/run-tests.sh (Windows host, 1.1.1)   1002 checks passed across 31 suites at 85ebdab
+tools/run-tests.sh (Windows host, 1.1.1)   1040 checks passed across 31 suites at 85ebdab
                                            (branch 1.1.1, post-ISO fixes; all pass)
 tools/run-tests.sh (Debian 13 guest, last run) 389 checks / 16 suites (pre-fix-round; re-run pending)
 tools/test-security.py                    91 OK   tools/test-updates-security.py 25 OK

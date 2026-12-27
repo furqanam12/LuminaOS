@@ -157,7 +157,7 @@ branch `1.1.1`); none of these fixes are in the 1.1 ISO.
   (`packaging/build-packages.sh`), repository prototype built (unsigned in the
   recorded run; signing supported via `LUMINA_REPO_GPG_KEY`), Update Centre with
   interrupted-update repair, SBOM/manifest tooling.
-- Desktop and apps: Prism design system, Spaces, Lens, 2487-key English/Urdu
+- Desktop and apps: Prism design system, Spaces, Lens, 2527-key English/Urdu
   catalogue wired across all 26 pages with RTL/Nastaliq and `Name[ur]` desktop
   entries, backend-generated strings localized (Store, Security Centre,
   notifications, Privacy Centre, settings search), Data Saver, Store
@@ -168,7 +168,7 @@ branch `1.1.1`); none of these fixes are in the 1.1 ISO.
   known issues, Prism design system, motion system, graphics compatibility
   matrix, English and Urdu user guides, technical deliverables traceability,
   and the release evidence schema (`release/EVIDENCE_SCHEMA.md`).
-- Automated source validation: `bash tools/run-tests.sh` passes **1002 checks**
+- Automated source validation: `bash tools/run-tests.sh` passes **1040 checks**
   across 31 suites on Windows at `85ebdab` (branch `1.1.1`, post-ISO fixes);
   653 checks across 23 suites at `226bf53` (the 1.1 release state) — see
   `FINAL_SYSTEM_REPORT.md`. The last

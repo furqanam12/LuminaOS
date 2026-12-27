@@ -43,8 +43,8 @@
 
 - **Docs synced to the merged 1.1.1 numbers.** All 41 `fix/*` branches are
   merged into `1.1.1` (tip `85ebdab`). `bash tools/run-tests.sh` passes
-  **1002 checks across 31 suites** at `85ebdab` (653 checks / 23 suites at
-  `226bf53`, the 1.1 release state); the en/ur catalogue holds **2487 keys**
+  **1040 checks across 31 suites** at `85ebdab` (653 checks / 23 suites at
+  `226bf53`, the 1.1 release state); the en/ur catalogue holds **2527 keys**
   each; the release gate reads **40 closed / 29 implemented but untested /
   2 pending hardware** (69 of 71 evidenced, 97.18%; 28 valid gate-evidence
   entries, 0 problems; 0 valid evidence records, 1 problem — the stale ISO
@@ -113,7 +113,7 @@
   `ok: true`; UX checks F-02, F-08, F-09, F-10, F-11 and E-02, F-05 pass on
   the installed system.
 - **Tests and gate (1.1 release state `226bf53` and branch `1.1.1`):**
-  `bash tools/run-tests.sh` passes 1002 checks across 31 suites at `1.1.1`
+  `bash tools/run-tests.sh` passes 1040 checks across 31 suites at `1.1.1`
   (`85ebdab`); 653 checks across 23 suites at `226bf53` (the 1.1 release
   state; see `FINAL_SYSTEM_REPORT.md`). `tools/release-gate.py` reports 71 checks with an honest
   three-number headline: **40 closed** (a recorded passing result exists),

@@ -122,7 +122,7 @@ Run the complete local matrix with one command (Windows or Linux):
 bash tools/run-tests.sh
 ```
 
-It runs the full local matrix (1002 checks across 31 suites on branch `1.1.1` at `85ebdab`; 653 checks across 23 suites at the 1.1 release state `226bf53` — see `release/RELEASE_NOTES_1.1.1.md`): Python/shell/JS syntax checks, the security regression suite, update-path security tests, security policy suite and enforcement checks, module import smoke test, feature tests, platform module tests, systemd/swap tests, stage 2–6 tests, QA pyramid tools (journeys, endurance, release gate, evidence reader), AI Assistant tests, installer tests, release tests, motion contract tests, API error-shape consistency tests, Python performance tests, JavaScript performance tests, built-in app page tests, hardware/i18n tests, accessibility audit, stability tests, lib module hardening tests, backend i18n tests, static code-quality scan, API integration tests and CLI tool error-handling tests.
+It runs the full local matrix (1040 checks across 31 suites on branch `1.1.1` at `85ebdab`; 653 checks across 23 suites at the 1.1 release state `226bf53` — see `release/RELEASE_NOTES_1.1.1.md`): Python/shell/JS syntax checks, the security regression suite, update-path security tests, security policy suite and enforcement checks, module import smoke test, feature tests, platform module tests, systemd/swap tests, stage 2–6 tests, QA pyramid tools (journeys, endurance, release gate, evidence reader), AI Assistant tests, installer tests, release tests, motion contract tests, API error-shape consistency tests, Python performance tests, JavaScript performance tests, built-in app page tests, hardware/i18n tests, accessibility audit, stability tests, lib module hardening tests, backend i18n tests, static code-quality scan, API integration tests and CLI tool error-handling tests.
 
 Useful individual commands:
 
@@ -152,7 +152,7 @@ These are the genuine open items from `KNOWN-ISSUES.md` and `ROADMAP.md`:
 
 - **ISO build and guest validation** — build the next ISO from branch `1.1.1` on Debian/Ubuntu, boot it (BIOS + UEFI), run `tools/validate-guest.py`, install and run `tools/verify-installed-system.py --root /`.
 - **Physical hardware validation** — Wi-Fi, Bluetooth, suspend/resume, battery, printers and audio on real laptops (A-08 physical installation and C-11 battery behavior are the 2 pending-hardware gate checks); populate the hardware certification database (`tools/hw-cert.py`).
-- **Native-app and external text** — native GTK apps, package names, command output, file names and external D-Bus notifications stay English; the LuminaOS UI and backend-generated strings are localized (2487-key catalogue).
+- **Native-app and external text** — native GTK apps, package names, command output, file names and external D-Bus notifications stay English; the LuminaOS UI and backend-generated strings are localized (2527-key catalogue).
 - **Native Wayland / GTK4 / WebKitGTK 6.0 session** — the shell currently targets X11 + GTK3 + WebKitGTK 4.1.
 - **Documentation** — keep the user guides, troubleshooting and release docs in step with the code.
 

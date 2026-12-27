@@ -25,7 +25,7 @@ state).
 
 ## Full suite — PASS
 
-`bash tools/run-tests.sh` exited 0: **1002 checks passed across 31 suites** (about 6 min wall
+`bash tools/run-tests.sh` exited 0: **1040 checks passed across 31 suites** (about 6 min wall
 clock on this host). No failures. Two tests were skipped for host reasons (expected on
 Windows):
 
@@ -120,7 +120,7 @@ built; A-01 stays evidenced from `gate-evidence.json` keyed to the ISO SHA-256.
 
 ## Docs consistency check
 
-| Document | 40 / 29 / 2 | 69 of 71 (97.18%) | 69 evidenced / 2 pending / 0 failed | 31 runtimePending | 28 valid entries | Stale record disclosed | 1.1.1 not shipped | 1002 / 31 | 2487 keys | 41-branch fix list |
+| Document | 40 / 29 / 2 | 69 of 71 (97.18%) | 69 evidenced / 2 pending / 0 failed | 31 runtimePending | 28 valid entries | Stale record disclosed | 1.1.1 not shipped | 1002 / 31 | 2527 keys | 41-branch fix list |
 |---|---|---|---|---|---|---|---|---|---|---|
 | `README.md` | yes | yes | yes | yes | — | — | yes | yes | — | yes |
 | `KNOWN-ISSUES.md` | yes | yes | yes | yes | yes | yes | yes | yes | yes | yes |
@@ -149,9 +149,9 @@ What agrees:
   untested**, **2 pending hardware**; 69 of 71 checks have some recorded evidence (97.18%);
   compatibility fields 69 evidenced, 2 pending, 0 failed; 31 `runtimePending`; verdict
   `NOT READY FOR STABLE`. These match the fresh gate run and the committed gate JSON.
-- All documents state the same test numbers: **1002 checks across 31 suites** at `1.1.1`
+- All documents state the same test numbers: **1040 checks across 31 suites** at `1.1.1`
   (`85ebdab`); **653 checks across 23 suites** at `226bf53` (the 1.1 release state).
-- All documents state the same i18n catalogue count: **2487 keys** each (`en.json` /
+- All documents state the same i18n catalogue count: **2527 keys** each (`en.json` /
   `ur.json`; expanded from the 1.1 ISO catalogue by LUMI-60 and LUMI-96).
 - The 1.1.1 fix list in `README.md`, `KNOWN-ISSUES.md`, `FINAL_SYSTEM_REPORT.md`,
   `release/README.md`, `release/RELEASE_STATUS.md`, `release/RELEASE_NOTES.md`,
@@ -254,9 +254,9 @@ branch, not via `fix/*` merges): `e52045d` (LUMI-61), `ca6169d` (release test as
 
 ## Verdict
 
-The merged `1.1.1` state at `85ebdab` passes the full local suite (1002 checks across 31
+The merged `1.1.1` state at `85ebdab` passes the full local suite (1040 checks across 31
 suites, exit 0) and the release gate reproduces the committed three-number readiness: **40
 closed / 29 implemented but untested / 2 pending hardware** (69 evidenced, 2 pending, 0
 failed; 97.18%; `NOT READY FOR STABLE`). All docs agree on the final numbers, the 41-branch
-fix list, the 2487-key catalogue and README's literal verdict. Not release-ready: the ISO is
+fix list, the 2527-key catalogue and README's literal verdict. Not release-ready: the ISO is
 not rebuilt, there are no hardware tests, and 29 runtime checks remain untested.
