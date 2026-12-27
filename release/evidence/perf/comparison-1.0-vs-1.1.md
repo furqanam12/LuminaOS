@@ -49,7 +49,7 @@ Caveats that matter when reading the table:
 | 60 s `/proc/stat` idle CPU median / mean / p95 / max | 0.5% / 3.38% / 30.1% / 39.5% | — | 1.01% / 1.77% / 8.12% / 9.69% | 0.98% / 1.24% / 4.12% / 4.12% |
 | API-reported CPU median / p95 | 0.7% / 18.5% | — | 1.4% / 6.3% | 1.1% / 2.7% |
 | API latency median / p95 | 4.06 / 5.96 ms | — | 5.12 / 12.79 ms | 6.25 / 11.3 ms |
-| Memory used (60 s probe) | 57.2% (1121 MiB) | — | 72.8% (1436 MiB) | 74.0% (1460 MiB) |
+| Memory used (60 s probe) | 57.2% (1128 MiB) | — | 72.8% (1436 MiB) | 74.0% (1460 MiB) |
 | lumina PSS total (incl. WebKit) | 159.5 MiB* | — | 1136.7 MiB | 1137.4 MiB |
 
 \* 1.0 probe listed WebKit processes by truncated `comm` and did not include them in the

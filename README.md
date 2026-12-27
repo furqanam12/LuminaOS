@@ -241,6 +241,19 @@ desktop icons), and `1327c82` (match widget glass to the taskbar: translucent
 blurred glass); `master` is the release state (`226bf53` plus evidence, docs
 and tests only).
 
+**Memory and endurance (honest numbers):** the 2 h endurance run on the
+installed system is `observed`, not a pass. The quiet window (18:00–19:14Z,
+149 samples, 74 min) drifted from 914.2 to 983.2 MiB — OLS +36.8 MiB/h
+(95% CI ±6.2, R² 0.48), Theil–Sen +32.2 MiB/h, endpoint +69.0 MiB — while the
+whole-run −316.95 MiB/h is dominated by test apps closing in the first
+~45 min. The quiet rise is not monotonic (+68 MiB step at 18:12–18:13Z, then
+decay and a slow climb; last 15 min flat) and is not proven to be a leak (no
+per-process attribution, 74 min only; an 8 h+ run with per-process sampling is
+needed). Idle RAM is 72.8% (1436 MiB) vs 57.2% (1128 MiB) on 1.0 — about
+310–315 MiB more at idle. The runtime deep-test cases that look like crashes
+(Thunderbird's window disappearing, the Android apps process exiting) are
+documented in `KNOWN-ISSUES.md`; neither is a crash.
+
 See `KNOWN-ISSUES.md` for honest disclosure of every open gate.
 
 ## The Ten Principles of LuminaOS

@@ -66,6 +66,8 @@ The final 1.1 ISO is built and validated in VirtualBox:
 - No GPG-signed release artifact has been published yet; signing tooling is available (`LUMINA_GPG_KEY`).
 - Guest validation of LUKS, btrfs snapshots, Orca, Waydroid, CUPS printing, Bluetooth pairing, audio output switching, user creation, Wine and the daily-driver application launch flows on the final ISO is still pending.
 - Android support remains experimental and unavailable in the live session.
+- **Memory and endurance (honest numbers):** the 2 h endurance run on the installed system is `observed`, not a pass. The quiet window (18:00–19:14Z, 74 min) drifted from 914.2 to 983.2 MiB — OLS **+36.8 MiB/h (95% CI ±6.2)**, Theil–Sen +32.2 MiB/h, endpoint +69.0 MiB — while the whole-run −316.95 MiB/h is dominated by test apps closing in the first ~45 min. The quiet rise is not monotonic (+68 MiB step at 18:12–18:13Z, then decay and a slow climb; last 15 min flat) and is **not proven to be a leak** (no per-process attribution, 74 min only; an 8 h+ run with per-process sampling is needed). Idle RAM is 72.8% (1436 MiB) vs 57.2% (1128 MiB) on 1.0 — about 310–315 MiB more at idle. See `KNOWN-ISSUES.md`.
+- **Deep-test cases that are not crashes:** Thunderbird's "window disappeared" was a harness timing race (process alive, main window on screen, closed cleanly via the API; slow start on live); Android apps' "process not alive" is expected because Waydroid is not installed (the launcher exits 1 with a notification to run Android setup in the Compatibility Wizard). See `KNOWN-ISSUES.md`.
 - Windows application compatibility remains app-dependent.
 - Compositing is intentionally kept enabled; disabling it caused black areas in VirtualBox on 1.0.
 

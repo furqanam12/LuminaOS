@@ -16,11 +16,32 @@ terminal, scripts fetched from a host HTTP server through the NAT gateway 10.0.2
 - Whole run: memory used 1413.3 → 983.2 MiB (min 850.1, max 1681.2, median 956.3);
   CPU median 1.85%, mean 7.71%, p95 48.23%, max 91.44%; processes 144 → 141 (max 176);
   open FDs 4608 → 4480 (max 9248); /tmp 22.1 → 30.1 MB; Lumina log volume 31 KB → 462 KB.
-- The first ~45 min included the performance suite, the launch/frame probes and the UX
-  verification run on the same VM (that is where the CPU max 91% and memory max 1681 MiB
-  come from). Quiet window 18:00–19:14Z (149 samples): memory 914.2 → 983.2 MiB
-  (min 905.7, max 987.2, median 951.3 — an oscillating band, no monotonic climb);
-  CPU median 1.63%, mean 2.26%, p95 4.09%, max 30.22%; processes 140–144; FDs 4480–4640.
+- **The whole-run linear trend (−316.95 MiB/h, R² 0.50) is not evidence of memory being
+  freed or of a leak.** It is dominated by the first ~45 min, when the performance suite,
+  the launch/frame probes and the UX verification run closed their test apps
+  (1413.3 → 914.3 MiB in the early phase, 17:14–17:59Z, 92 samples; that is also where
+  the CPU max 91% and memory max 1681 MiB come from). The whole-run Theil–Sen slope is
+  −53.8 MiB/h and the endpoint change is −430.1 MiB.
+- **Quiet window 18:00–19:14Z (149 samples, 74 min): memory drifted up, not flat.**
+  914.2 → 983.2 MiB endpoint (+69.0 MiB, +56.0 MiB/h); ordinary least-squares slope
+  **+36.8 MiB/h (95% CI ±6.2, R² 0.48)**; Theil–Sen +32.2 MiB/h; min 905.7, max 987.2,
+  median 951.3. The rise is not monotonic: a step at 18:12–18:13Z (+68 MiB, CPU 18–30%,
+  ~148 KB network, /tmp +23 KB — unidentified background activity; the sampler records no
+  per-process data), then decay to ~942 MiB by 18:24Z and a slow climb to 983.2 MiB
+  (18:24–19:14Z: +41.4 MiB, OLS +30.4 MiB/h, R² 0.66). The last 15 min were flat
+  (−3.2 MiB/h, R² 0.00). CPU median 1.63%, mean 2.26%, p95 4.09%, max 30.22%;
+  processes 140–144 and FDs 4480–4640 stayed flat; Lumina log volume (shell + crash +
+  audit logs) grew 382 → 462 KB (+63 KiB/h).
+- **What the 2 h run proves and does not prove.** It proves the desktop, API and shell
+  stayed up for 2 h, processes and FDs did not grow, and the quiet-window memory band
+  stayed between 905.7 and 987.2 MiB. It does **not** prove that memory is flat or that
+  there is no leak: the quiet window drifted up ≈ +37 MiB/h over 74 min, there is no per-process
+  attribution, the run ended 430 MiB below its start, and the tool verdict is `observed`,
+  not a pass. An 8 h+ run with per-process sampling is needed to attribute the drift.
+- **Idle RAM is higher than 1.0:** 72.8% used (1436 MiB of 1974 MiB, 537 MiB available)
+  balanced and 74.0% (1460 MiB) low-power, versus 57.2% (1128 MiB) on 1.0 — about
+  310–315 MiB more at idle, because 1.1 runs 23 lumina/WebKit processes (PSS 1136.7 MiB)
+  against 6 on 1.0 (159.5 MiB). See `release/evidence/perf/comparison-1.0-vs-1.1.md`.
 - Background network per 30 s sample: median 0 bytes; the only large samples (2.8 / 13.2 /
   37.9 MB at 17:36–17:37Z) happened while a leftover Firefox window from the UX run was
   still open; after it was closed the samples stayed at 0.

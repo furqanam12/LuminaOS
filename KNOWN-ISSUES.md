@@ -49,7 +49,10 @@ results from runs on the installed system from the final ISO
 system 58/65 apps pass, 28/28 Settings pages pass, and notifications, search,
 Start, Control Centre and the command palette pass; on the live session 53/65
 apps pass (the 12 live fails are slow-start / harness-limit cases on the 2 GB
-live VM, no crashes). The one real shipped defect found is listed below.
+live VM, no crashes). The one real shipped defect found is listed below; the
+two deep-test cases that look like crashes (Thunderbird's window disappearing
+and the Android apps process not staying alive) are investigated in
+"Memory, endurance and the runtime deep test" below — neither is a crash.
 
 ## Known issues in the shipped 1.1 ISO (fixed on branch `1.1.1`)
 
@@ -67,6 +70,56 @@ live VM, no crashes). The one real shipped defect found is listed below.
   `lightdm_greeter_set_resettable()` call in
   `system/usr/libexec/lumina/lumina-greeter.py` logged a CRITICAL on every
   greeter start. Fixed on branch `1.1.1` (`1ab5885`); not in the shipped ISO.
+
+## Memory, endurance and the runtime deep test (honest numbers)
+
+- **2 h endurance run (C-10, D-12) — `observed`, not a pass.** On the installed
+  1.1 system (final ISO `795b7ae8`, 2048 MB / 2 vCPU) the quiet window
+  18:00–19:14Z (149 samples, 74 min) drifted from 914.2 to 983.2 MiB: OLS
+  **+36.8 MiB/h (95% CI ±6.2, R² 0.48)**, Theil–Sen +32.2 MiB/h, endpoint
+  +69.0 MiB (+56.0 MiB/h). The whole-run linear trend of −316.95 MiB/h is
+  dominated by the first ~45 min, when the performance/UX test apps closed
+  (1413.3 → 914.3 MiB), and is not evidence of memory being freed. The quiet
+  rise is not monotonic: a +68 MiB step at 18:12–18:13Z with 18–30% CPU
+  (unidentified background activity; the sampler records no per-process data),
+  then decay to ~942 MiB by 18:24Z and a slow climb to 983.2 MiB; the last
+  15 min were flat (−3.2 MiB/h). Processes (140–144) and FDs (4480–4640)
+  stayed flat, and the run ended 430 MiB below its start. **This is not proven
+  to be a leak** — there is no per-process attribution and only 74 min of quiet
+  data; an 8 h+ run with per-process sampling is needed. The run must not be
+  described as showing flat or non-growing memory.
+- **Idle RAM is up from 1.0.** 72.8% used (1436 MiB of 1974 MiB, 537 MiB
+  available) balanced and 74.0% (1460 MiB) low-power, versus 57.2% (1128 MiB)
+  on 1.0 — about 310–315 MiB more at idle, because 1.1 runs 23 lumina/WebKit
+  processes (PSS 1136.7 MiB) against 6 on 1.0 (159.5 MiB). On a 2 GB VM this
+  leaves ~537 MiB available and 1.1 swaps (315 MiB swapped at the environment
+  snapshot); the low-memory test (D-07) exercised that headroom.
+- **Runtime deep-test cases that are not crashes** (report `LUMI-63`):
+  - **Thunderbird (installed): "window disappeared before check" — harness
+    timing race, not a crash.** The harness matched a Thunderbird window at
+    5.9 s; Thunderbird's first-run window was replaced during the settle
+    period, and the harness's 6 s re-check did not match the replacement. The
+    process stayed alive (pid 61573, RSS 350 MB), the screenshot shows the
+    Thunderbird main window on screen, and the harness then closed it through
+    the API and the process exited cleanly (`processGoneAfterClose: true`). No
+    LuminaOS defect is confirmed. Contributing observation: `/api/windows`
+    returns `[]` when the shell's GTK main loop is busy for more than 5 s
+    (`run_main` timeout in `lumina-shell` → `S.windows()` returns `None` →
+    the API returns an empty list), which can make automation believe windows
+    disappeared; in the same run Blender was reported closed while its window
+    stayed on screen with a "Save changes before closing?" dialog. Under
+    investigation as a follow-up (not fixed in 1.1.1).
+  - **Thunderbird (live): no window within 60 s, process alive — slow start
+    on the 2 GB live session**, the same category as GIMP, Kdenlive, Krita
+    and LibreOffice on live; not a crash.
+  - **Android apps (`lumina-android.desktop`): "process not alive" — expected,
+    Waydroid is not installed.** The default install does not include Waydroid
+    (`validate-guest-installed.json`: `waydroid: False`); `src/bin/lumina-android`
+    checks `command -v waydroid` and exits 1 with the notification "Android
+    support is not installed — Open Compatibility Wizard to set up Waydroid."
+    Android support is experimental and requires "Set up Android support" in
+    the Compatibility Wizard (downloads the image; needs kernel binder and
+    Weston) and is unavailable in the live session by design. Not a crash.
 
 ## P0 / release-blocking work still pending
 - **Physical hardware validation** — A-08 (physical installation) and C-11

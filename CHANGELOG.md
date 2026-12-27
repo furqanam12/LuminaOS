@@ -7,6 +7,30 @@
 > `231211d`, `36175a2` and `ef5f365`. Branch `1.1.1` commit hashes in the docs have been updated to
 > the rewritten hashes.
 
+## Documentation corrections (27 December 2026)
+
+- **Memory and endurance claims corrected.** The 2 h endurance run is
+  `observed`, not a pass. The quiet window (18:00–19:14Z, 149 samples, 74 min)
+  drifted from 914.2 to 983.2 MiB: OLS +36.8 MiB/h (95% CI ±6.2, R² 0.48),
+  Theil–Sen +32.2 MiB/h, endpoint +69.0 MiB (+56.0 MiB/h). The whole-run
+  linear trend of −316.95 MiB/h is dominated by test apps closing in the first
+  ~45 min and is not evidence of memory being freed. The quiet rise is not
+  monotonic (+68 MiB step at 18:12–18:13Z with 18–30% CPU, then decay and a
+  slow climb; last 15 min flat), and it is not proven to be a leak (no
+  per-process attribution, 74 min only; an 8 h+ run with per-process sampling
+  is needed). Idle RAM is 72.8% (1436 MiB) vs 57.2% (1128 MiB) on 1.0 — about
+  310–315 MiB more at idle. Docs updated: `KNOWN-ISSUES.md`,
+  `FINAL_SYSTEM_REPORT.md`, `release/RELEASE_STATUS.md`,
+  `release/RELEASE_NOTES.md`, `README.md`, `CHANGELOG.md`,
+  `release/evidence/reliability/README.md`, `endurance-summary.md/.json`.
+- **Runtime deep-test cases documented as not crashes.** Thunderbird's "window
+  disappeared" on the installed system was a harness timing race (first-run
+  window replaced during settle; process alive, main window on screen, closed
+  cleanly via the API; on live it was a slow start on 2 GB). Android apps'
+  "process not alive" is expected: Waydroid is not installed on a default
+  install and `lumina-android` exits 1 with a notification to run Android setup
+  in the Compatibility Wizard. Both are documented in `KNOWN-ISSUES.md`.
+
 ## 1.1 "Aurora" — final ISO build and validation (25 December 2026)
 
 - **Final ISO built.** `E:\LuminaOS\Artifacts\LuminaOS-1.1-amd64.iso` —
