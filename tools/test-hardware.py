@@ -224,6 +224,46 @@ class HardwareTests(unittest.TestCase):
         self.assertIn("libinput Accel Speed -0.30", flat)
         self.assertIn("libinput Tapping Enabled 0", flat)
 
+    def test_apply_saved_keyboard_noop_without_setxkbmap(self):
+        self.settings = {"keyboardLayout": "us,ur"}
+        self.api["apply_saved_keyboard"]()
+        self.assertEqual(self.calls, [])
+
+    def test_pointer_status_without_xinput_reports_unavailable(self):
+        st = self.api["pointer_status"]()
+        self.assertTrue(st["ok"])
+        self.assertFalse(st["available"])
+        self.assertFalse(st["touchpad"])
+        self.assertEqual(st["devices"], [])
+        self.assertEqual(st["pointer"], 0)
+        res = self.api["apply_pointer_settings"]({"pointer": 0})
+        self.assertFalse(res["ok"])
+        self.assertIn("xinput", res["error"])
+        self.assertEqual(res["applied"], 0)
+
+    def test_xinput_devices_parses_slave_pointers_only(self):
+        self.which.add("xinput")
+        self.xinput_list = (
+            "⎡ Virtual core pointer                    \tid=2\t[master pointer  (3)]\n"
+            "⎜   ↳ VirtualBox mouse integration        \tid=9\t[slave  pointer  (2)]\n"
+            "⎜   ↳ SynPS/2 Synaptics TouchPad          \tid=14\t[slave  pointer  (2)]\n"
+            "⎣ Virtual core keyboard                   \tid=3\t[master keyboard (2)]\n"
+        )
+        self.assertEqual(self.api["_xinput_devices"](), [
+            ("9", "VirtualBox mouse integration"),
+            ("14", "SynPS/2 Synaptics TouchPad"),
+        ])
+
+    def test_apply_saved_governor_uses_power_profile(self):
+        self.which.add("cpupower")
+        self.settings = {"performancePreset": "low-power"}
+        self.api["apply_saved_governor"]()
+        self.assertIn(["cpupower", "frequency-set", "-g", "powersave"], self.calls)
+        self.calls.clear()
+        self.settings = {"performancePreset": "balanced"}
+        self.api["apply_saved_governor"]()
+        self.assertIn(["cpupower", "frequency-set", "-g", "schedutil"], self.calls)
+
     def test_brightness_xrandr_failure_is_reported(self):
         self.which.add("xrandr")
         self.xrandr_rc = 1

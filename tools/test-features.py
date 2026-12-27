@@ -248,9 +248,11 @@ class SourceTests(unittest.TestCase):
                        "['start', 'cc', 'notifications', 'search', 'command', 'launchpad'", "performance', 'bolt'"):
             self.assertIn(marker, overlay)
         shortcuts = self.read("system/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-keyboard-shortcuts.xml")
-        self.assertIn("&lt;Primary&gt;k", shortcuts)
-        self.assertIn("lumina-ctl command", shortcuts)
-        self.assertIn("lumina-ctl command", shortcuts)
+        import xml.etree.ElementTree as ET
+        root = ET.fromstring(shortcuts)
+        props = {p.get("name"): p.get("value") for p in root.iter("property") if p.get("name")}
+        self.assertEqual(props.get("<Primary>k"), "lumina-ctl command")
+        self.assertEqual(props.get("<Primary><Alt>t"), "lumina-ctl terminal")
         self.assertIn('\\"cmd\\":\\"$cmd\\"', self.read("src/bin/lumina-ctl"))
 
     def test_files_features(self):
@@ -472,6 +474,25 @@ class SourceTests(unittest.TestCase):
         settings = self.read("src/ui/apps/settings.html")
         self.assertIn("Lock after sign-in", settings)
         self.assertIn("lockOnStartup: e.target.checked", settings)
+
+    def test_real_session_lock_prefers_light_locker_and_falls_back(self):
+        tree = ast.parse(API.read_text(encoding="utf-8"), filename=str(API))
+        fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "real_session_lock")
+        calls = []
+        state = {"which": {"light-locker-command": "/usr/bin/light-locker-command", "dm-tool": "/usr/bin/dm-tool"},
+                 "rcs": {"light-locker-command": 0, "dm-tool": 0}}
+        ns = {
+            "shutil": types.SimpleNamespace(which=lambda name: state["which"].get(name)),
+            "sh_rc": lambda cmd, timeout=10: (calls.append(cmd) or (state["rcs"].get(cmd[0], 1), "")),
+        }
+        exec(compile(ast.Module(body=[fn], type_ignores=[]), str(API), "exec"), ns)
+        self.assertEqual(ns["real_session_lock"](), (True, "light-locker"))
+        self.assertEqual(calls[-1], ["light-locker-command", "--lock"])
+        state["rcs"]["light-locker-command"] = 1
+        self.assertEqual(ns["real_session_lock"](), (True, "lightdm"))
+        self.assertEqual(calls[-1], ["dm-tool", "lock"])
+        state["which"] = {}
+        self.assertEqual(ns["real_session_lock"](), (False, ""))
 
     def test_no_unreachable_post_routes(self):
         """Every POST route must be reachable: no return before later handlers."""

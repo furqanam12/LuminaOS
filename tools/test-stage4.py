@@ -3,6 +3,7 @@
 installer user policy and live-only package separation."""
 import importlib.util
 import os
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -184,8 +185,36 @@ class PackagingContracts(unittest.TestCase):
         self.assertIn("remove_path /etc/sudoers.d/lumina-live", cleanup)
         self.assertIn("remove_path /etc/live", cleanup)
         self.assertIn("remove_path /home/lumina", cleanup)
-        self.assertEqual(len([r for r in [p for p, _ in policy.LIVE_ONLY_PATHS]]), len(policy.LIVE_ONLY_PATHS))
         self.assertTrue((ROOT / "docs/PACKAGING.md").is_file())
+        # Every live-only entry is a relative path with a documented reason.
+        for rel, reason in policy.LIVE_ONLY_PATHS:
+            self.assertIsInstance(rel, str)
+            self.assertIsInstance(reason, str)
+            self.assertTrue(rel and not rel.startswith("/") and ".." not in rel.split("/"), rel)
+            self.assertTrue(reason.strip(), rel)
+        self.assertEqual([x["path"] for x in policy.describe()["liveOnly"]],
+                         [p for p, _ in policy.LIVE_ONLY_PATHS])
+        # Real check_installed_root behaviour on a temporary root tree.
+        with tempfile.TemporaryDirectory(prefix="lumina-live-policy-") as tmp:
+            self.assertTrue(policy.check_installed_root(tmp)["ok"])
+            os.makedirs(os.path.join(tmp, "etc/sudoers.d"), exist_ok=True)
+            with open(os.path.join(tmp, "etc/sudoers.d/lumina-live"), "w", encoding="utf-8") as f:
+                f.write("lumina ALL=(root) NOPASSWD: /usr/libexec/lumina/lumina-pkg\n")
+            dirty = policy.check_installed_root(tmp)
+            self.assertFalse(dirty["ok"])
+            self.assertIn("etc/sudoers.d/lumina-live", [v["path"] for v in dirty["violations"]])
+        with tempfile.TemporaryDirectory(prefix="lumina-live-autologin-") as tmp:
+            os.makedirs(os.path.join(tmp, "etc/lightdm/lightdm.conf.d"), exist_ok=True)
+            with open(os.path.join(tmp, "etc/lightdm/lightdm.conf.d/60-lumina-session.conf"), "w", encoding="utf-8") as f:
+                f.write("[Seat:*]\nautologin-user=alice\n")
+            self.assertFalse(policy.check_installed_root(tmp)["ok"], "autologin without opt-in is a violation")
+            os.makedirs(os.path.join(tmp, "etc/lumina"), exist_ok=True)
+            with open(os.path.join(tmp, "etc/lumina/autologin-user"), "w", encoding="utf-8") as f:
+                f.write("alice\n")
+            self.assertTrue(policy.check_installed_root(tmp)["ok"], "explicit opt-in allows autologin")
+            with open(os.path.join(tmp, "etc/lightdm/lightdm.conf.d/60-lumina-session.conf"), "w", encoding="utf-8") as f:
+                f.write("[Seat:*]\nautologin-user=lumina\n")
+            self.assertFalse(policy.check_installed_root(tmp)["ok"], "live demo account is never allowed")
 
 
 if __name__ == "__main__":

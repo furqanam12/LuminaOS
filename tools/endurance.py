@@ -160,13 +160,82 @@ def analyze(samples, elapsed, proc_root="/proc"):
     }
 
 
+def _self_test():
+    import tempfile
+    checks = 0
+
+    def check(cond, msg):
+        nonlocal checks
+        if not cond:
+            raise AssertionError(msg)
+        checks += 1
+
+    busy, total = _proc_stat_cpu("cpu  100 0 50 800 50 0 0 0 0 0\n")
+    check(busy == 150.0 and total == 1000.0, "proc stat busy/total")
+    check(_proc_stat_cpu("garbage\n") == (None, None), "proc stat garbage")
+    with tempfile.TemporaryDirectory(prefix="lumina-endurance-") as tmp:
+        proc = os.path.join(tmp, "proc")
+        home = os.path.join(tmp, "home")
+        os.makedirs(os.path.join(proc, "net"))
+        os.makedirs(os.path.join(proc, "sys", "fs"))
+        os.makedirs(os.path.join(proc, "1"))
+        os.makedirs(os.path.join(proc, "42"))
+        os.makedirs(os.path.join(home, ".cache", "lumina"))
+        with open(os.path.join(proc, "stat"), "w") as f:
+            f.write("cpu  100 0 50 800 50 0 0 0 0 0\ncpu0 50 0 25 400 25 0 0 0 0 0\n")
+        with open(os.path.join(proc, "meminfo"), "w") as f:
+            f.write("MemTotal:       16000000 kB\nMemAvailable:    8000000 kB\n")
+        with open(os.path.join(proc, "net", "dev"), "w") as f:
+            f.write("Inter-|   Receive\n face |bytes\n    lo: 999 1 0 0 0 0 0 0 999 1 0 0 0 0 0 0\n"
+                    "  eth0: 1000 10 0 0 0 0 0 0 2000 20 0 0 0 0 0 0\n")
+        with open(os.path.join(proc, "sys", "fs", "file-nr"), "w") as f:
+            f.write("1234\t0\t0\n")
+        with open(os.path.join(home, ".cache", "lumina-shell.log"), "w") as f:
+            f.write("0123456789")
+        with open(os.path.join(home, ".cache", "lumina", "audit.log"), "w") as f:
+            f.write("abcde")
+        first = sample(proc, None, home)
+        check(first is not None, "sample returns data")
+        check(first["cpu_percent"] is None, "first cpu sample unknown")
+        check(first["memory_bytes"] == 8000000 * 1024, "memory bytes")
+        check(first["process_count"] == 2, "process count")
+        check(first["fd_count"] == 1234, "fd count")
+        check(first["log_volume_bytes"] == 15, "log volume")
+        check(first["background_network_bps"] is None, "first network unknown")
+        with open(os.path.join(proc, "stat"), "w") as f:
+            f.write("cpu  130 0 50 870 50 0 0 0 0 0\ncpu0 65 0 25 435 25 0 0 0 0 0\n")
+        with open(os.path.join(proc, "net", "dev"), "w") as f:
+            f.write("Inter-|   Receive\n face |bytes\n    lo: 999 1 0 0 0 0 0 0 999 1 0 0 0 0 0 0\n"
+                    "  eth0: 1500 10 0 0 0 0 0 0 2500 20 0 0 0 0 0 0\n")
+        second = sample(proc, first, home)
+        check(second["cpu_percent"] == 30.0, "cpu delta percent")
+        check(second["background_network_bps"] == 1000, "network delta")
+        short = analyze([first, second], 3.0, proc_root=proc)
+        check(short["verdict"] == "inconclusive", "short run inconclusive")
+        check(short["ok"] is True and short["sampleCount"] == 2, "short run summary")
+        check(short["summary"]["memoryGrowthBytes"] == 0, "memory growth")
+        check(short["summary"]["fdGrowth"] == 0, "fd growth")
+        long_run = analyze([first, second], 7200, proc_root=proc)
+        check(long_run["verdict"] == "observed", "2h run observed")
+        check(long_run["milestones"][0]["reached"] is True, "2h milestone reached")
+        check(long_run["milestones"][1]["reached"] is False, "8h milestone not reached")
+        pending = analyze([], 3.0, proc_root=os.path.join(tmp, "missing"))
+        check(pending["verdict"] == "pending-linux-runtime" and pending["ok"] is False, "missing proc pending")
+        check(_dir_size(os.path.join(home, ".cache")) == 15, "dir size")
+    print("Endurance self-test: %d checks passed" % checks)
+    return 0
+
+
 def main():
     ap = argparse.ArgumentParser(description="LuminaOS endurance monitor")
     ap.add_argument("--duration", type=float, default=7200, help="Total seconds (default 7200 = 2h; short runs are inconclusive)")
     ap.add_argument("--interval", type=float, default=30, help="Seconds between samples")
     ap.add_argument("--proc", default="/proc")
     ap.add_argument("--json", dest="json_out", default=None)
+    ap.add_argument("--self-test", action="store_true", help="Run built-in checks against a fake /proc tree and exit")
     args = ap.parse_args()
+    if args.self_test:
+        return _self_test()
     start = time.time()
     samples = []
     previous = None

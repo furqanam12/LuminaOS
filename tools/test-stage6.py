@@ -41,6 +41,23 @@ class I18nTests(unittest.TestCase):
         self.assertEqual(mod.load("ur", base)["welcome"], "خوش آمدید")
         self.assertEqual(mod.load("xx", base), mod.load("en", base))
 
+    def test_validate_reports_missing_and_extra_keys(self):
+        mod = load_lib("i18n")
+        with tempfile.TemporaryDirectory(prefix="lumina-i18n-validate-") as tmp:
+            with open(os.path.join(tmp, "en.json"), "w", encoding="utf-8") as f:
+                json.dump({"a": "A", "b": "B"}, f)
+            with open(os.path.join(tmp, "ur.json"), "w", encoding="utf-8") as f:
+                json.dump({"a": "ا", "c": "ج"}, f)
+            rep = mod.validate(tmp)
+            self.assertFalse(rep["ok"])
+            self.assertEqual(rep["missing"]["ur"], ["b"])
+            self.assertEqual(rep["extra"]["ur"], ["c"])
+            self.assertEqual(rep["languages"]["en"]["count"], 2)
+            self.assertEqual(rep["languages"]["ur"]["count"], 2)
+            with open(os.path.join(tmp, "ur.json"), "w", encoding="utf-8") as f:
+                json.dump({"a": "ا", "b": "ب"}, f)
+            self.assertTrue(mod.validate(tmp)["ok"])
+
     def test_urdu_names_in_desktop_entries(self):
         for app in ("lumina-files.desktop", "lumina-settings.desktop", "lumina-store.desktop",
                     "lumina-security.desktop", "lumina-maintenance.desktop", "lumina-rescue.desktop",
@@ -568,6 +585,69 @@ console.log(JSON.stringify(out));
         # focus ring falls back to the foreground colour.
         self.assertNotEqual(out["solid"], "#ffd60a")
         self.assertEqual(out["ring"], "#1c1c22")
+
+
+class UiRuntimeTests(unittest.TestCase):
+    """Execute L.esc and the L.ui RPC bridge from lumina.js in Node."""
+
+    @classmethod
+    def setUpClass(cls):
+        node = shutil.which("node")
+        if not node:
+            raise unittest.SkipTest("node is required for UI runtime checks")
+        script = r"""
+const fs = require('fs'), vm = require('vm');
+const src = fs.readFileSync('src/ui/js/lumina.js', 'utf8');
+function makeEl(tag) {
+  const e = { tagName: (tag || 'div').toUpperCase(), children: [], attrs: {}, dataset: {},
+    style: { setProperty() {}, getPropertyValue() { return ''; } },
+    classList: { _s: new Set(), add(...n) { n.forEach(x => this._s.add(x)); }, remove(...n) { n.forEach(x => this._s.delete(x)); },
+      toggle(n, on) { on = on === undefined ? !this._s.has(n) : !!on; on ? this._s.add(n) : this._s.delete(n); return on; },
+      contains(n) { return this._s.has(n); } },
+    setAttribute(k, v) { this.attrs[k] = String(v); }, getAttribute(k) { return this.attrs[k]; },
+    appendChild(c) { this.children.push(c); return c; }, remove() {}, addEventListener() {}, focus() {},
+    querySelector() { return null; }, querySelectorAll() { return []; } };
+  let html = '';
+  Object.defineProperty(e, 'innerHTML', { get() { return html; }, set(v) { html = String(v); } });
+  Object.defineProperty(e, 'className', { get() { return [...e.classList._s].join(' '); }, set(v) { e.classList._s = new Set(String(v).split(/\s+/).filter(Boolean)); } });
+  return e;
+}
+const root = makeEl('html'), body = makeEl('body');
+const document = { documentElement: root, body, createElement: makeEl, querySelector() { return null; },
+  querySelectorAll() { return []; }, addEventListener() {}, removeEventListener() {} };
+const context = vm.createContext({ document, console, URL, URLSearchParams, location: { search: '', origin: 'http://127.0.0.1' },
+  screen: { width: 1280, height: 800 }, innerWidth: 1280, innerHeight: 800,
+  setTimeout: () => 1, clearTimeout() {}, setInterval() { return 1; }, clearInterval() {}, requestAnimationFrame() { return 1; },
+  cancelAnimationFrame() {}, addEventListener() {}, removeEventListener() {},
+  matchMedia: () => ({ matches: false, addEventListener() {} }),
+  localStorage: { _d: {}, getItem(k) { return this._d[k] ?? null; }, setItem(k, v) { this._d[k] = String(v); } } });
+context.window = context;
+vm.runInContext(src, context, { filename: 'lumina.js' });
+const L = context.Lumina;
+const calls = [];
+L.post = (path, body) => { calls.push([path, body]); return Promise.resolve({ ok: true }); };
+L.ui('start');
+L.ui('menu', { x: 1 });
+L.ui('dockrect', { rects: [] });
+const out = { esc: L.esc('<&>"\''), calls, uiType: typeof L.ui };
+console.log(JSON.stringify(out));
+"""
+        result = subprocess.run([node, "-e", script], capture_output=True, text=True,
+                                encoding="utf-8", cwd=str(ROOT), timeout=30)
+        if result.returncode != 0:
+            raise AssertionError(result.stderr or result.stdout)
+        cls.out = json.loads(result.stdout)
+
+    def test_esc_escapes_html_metacharacters(self):
+        self.assertEqual(self.out["esc"], "&lt;&amp;&gt;&quot;&#39;")
+
+    def test_ui_rpc_posts_command_and_extra_payload(self):
+        self.assertEqual(self.out["uiType"], "function")
+        self.assertEqual(self.out["calls"], [
+            ["/api/ui", {"cmd": "start"}],
+            ["/api/ui", {"cmd": "menu", "x": 1}],
+            ["/api/ui", {"cmd": "dockrect", "rects": []}],
+        ])
 
 
 if __name__ == "__main__":

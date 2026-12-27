@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Regression checks for the LUMI-21 built-in app page audit (P1/P2)."""
+import ast
 import json
 import re
 import shutil
@@ -129,6 +130,140 @@ class AppPageAuditTests(unittest.TestCase):
             src = self.read(rel)
             self.assertTrue("L.t(k)" in src or "L.tr(k" in src, rel)
             self.assertIn("L.on('i18n'", src, rel)
+
+
+class AppRuntimeTests(unittest.TestCase):
+    """Run the real inline JS helpers from app pages in Node with a DOM mock."""
+
+    @classmethod
+    def setUpClass(cls):
+        node = shutil.which("node")
+        if not node:
+            raise unittest.SkipTest("node is required for app runtime checks")
+        script = r"""
+const fs = require('fs'), vm = require('vm');
+function makeEl(tag) {
+  const e = { tagName: (tag || 'div').toUpperCase(), children: [], attrs: {}, dataset: {},
+    style: { setProperty() {}, getPropertyValue() { return ''; } },
+    classList: { _s: new Set(), add(...n) { n.forEach(x => this._s.add(x)); }, remove(...n) { n.forEach(x => this._s.delete(x)); },
+      toggle(n, on) { on = on === undefined ? !this._s.has(n) : !!on; on ? this._s.add(n) : this._s.delete(n); return on; },
+      contains(n) { return this._s.has(n); } },
+    setAttribute(k, v) { this.attrs[k] = String(v); }, getAttribute(k) { return this.attrs[k]; },
+    appendChild(c) { this.children.push(c); return c; }, remove() {}, addEventListener() {}, focus() {},
+    querySelector() { return null; }, querySelectorAll() { return []; },
+    getBoundingClientRect() { return { left: 0, top: 0, width: 10, height: 10 }; } };
+  let html = '';
+  Object.defineProperty(e, 'innerHTML', { get() { return html; }, set(v) { html = String(v); } });
+  Object.defineProperty(e, 'className', { get() { return [...e.classList._s].join(' '); }, set(v) { e.classList._s = new Set(String(v).split(/\s+/).filter(Boolean)); } });
+  return e;
+}
+function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+function runPage(file) {
+  const html = fs.readFileSync(file, 'utf8');
+  const blocks = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map(m => m[1]);
+  const root = makeEl('html'), body = makeEl('body');
+  const document = { documentElement: root, body, createElement: makeEl, getElementById() { return makeEl('div'); },
+    querySelector() { return makeEl('div'); }, querySelectorAll() { return []; }, addEventListener() {}, removeEventListener() {} };
+  const L = { esc, tr: (k, en, vars) => { let s = en || k; if (vars) for (const [a, b] of Object.entries(vars)) s = s.replace('{' + a + '}', b); return s; },
+    on() {}, icon() { return ''; }, menu() {}, native() {}, appName: a => a, bytes: n => String(n),
+    get: async () => ({}), post: async () => ({ ok: true }), locale: () => 'en-GB', isRTL: () => false,
+    qs: new URLSearchParams(''), settings: {}, ready: false, sys: {}, dialog: async () => null, debounce: f => f,
+    wallpaper: async () => {}, launch: async () => ({ ok: true }), app: async () => ({ ok: true }), notify() {},
+    setSettings: async () => ({}), ui: async () => ({}), motion: { on() { return false; }, ripple() {}, sync() {}, cancelAll() {} },
+    initKeyboardNav() {}, applyI18n() {}, applySettings() {}, emit() {} };
+  const LWin = { init: () => ({ then() {} }), setTitle() {}, close() {}, minimize() {}, args: [], onArgs: null };
+  const ctx = vm.createContext({ document, console, URL, URLSearchParams, location: { search: '', origin: 'http://127.0.0.1' },
+    screen: { width: 1280, height: 800 }, innerWidth: 1280, innerHeight: 800,
+    setTimeout: () => 1, clearTimeout() {}, setInterval() { return 1; }, clearInterval() {}, requestAnimationFrame() { return 1; },
+    cancelAnimationFrame() {}, addEventListener() {}, removeEventListener() {},
+    matchMedia: () => ({ matches: false, addEventListener() {} }),
+    localStorage: { _d: {}, getItem(k) { return this._d[k] ?? null; }, setItem(k, v) { this._d[k] = String(v); } },
+    navigator: { clipboard: { writeText() {}, readText: async () => '' } }, Lumina: L, LWin, CSS: { escape: s => s } });
+  ctx.window = ctx;
+  for (const b of blocks) vm.runInContext(b, ctx, { filename: file });
+  return ctx;
+}
+const out = {};
+const calc = runPage('src/ui/apps/calculator.html');
+out.calc = JSON.parse(vm.runInContext('JSON.stringify([evaluate([2,"+",3,"*",4]), evaluate(["(",2,"+",3,")","*",4]), evaluate([2,"^",3,"^",2]), closeParens([2,"+","(",3,"*",4]).join(" ")])', calc));
+const store = runPage('src/ui/apps/store.html');
+out.store = JSON.parse(vm.runInContext('CAT = {apps:[{id:"a",installed:false,kind:"apt"},{id:"b",installed:true,kind:"apt"},{id:"c",installed:false,kind:"flatpak"},{id:"d",installed:false,kind:"android"},{id:"e",installed:false,kind:"exe"}]}; JSON.stringify(installableIds())', store));
+const tm = runPage('src/ui/apps/taskmgr.html');
+out.tm = JSON.parse(vm.runInContext('JSON.stringify([heat(25,25), heat(0.1,25), appId({cmd:"lumina-app notepad /tmp/x"}), appId({cmd:"/usr/bin/firefox"}), nameOf({name:"lumina-shell"}), nameOf({name:"weird-proc"})])', tm));
+const files = runPage('src/ui/apps/files.html');
+out.files = JSON.parse(vm.runInContext('JSON.stringify([nameOf("home:"), nameOf("computer:"), nameOf("search:budget"), nameOf("/home/u/Documents"), nameOf("/"), (()=>{sortKey="size";sortDir=1;return sorted([{name:"b",dir:0,size:20},{name:"a",dir:0,size:10},{name:"z",dir:1,size:0}]).map(x=>x.name);})(), (()=>{sortKey="name";sortDir=-1;return sorted([{name:"a",dir:0,size:1},{name:"b",dir:0,size:2}]).map(x=>x.name);})()])', files));
+console.log(JSON.stringify(out));
+"""
+        result = subprocess.run([node, "-e", script], capture_output=True, text=True,
+                                encoding="utf-8", cwd=str(ROOT), timeout=30)
+        if result.returncode != 0:
+            raise AssertionError(result.stderr or result.stdout)
+        cls.out = json.loads(result.stdout)
+
+    def test_calculator_evaluates_precedence_parentheses_and_powers(self):
+        self.assertEqual(self.out["calc"], [14, 20, 512, "2 + ( 3 * 4 )"])
+
+    def test_store_installable_ids_filters_installed_and_non_package_kinds(self):
+        self.assertEqual(self.out["store"], ["a", "c"])
+
+    def test_taskmgr_heat_app_id_and_friendly_names(self):
+        heat, cold, app_id, no_app, friendly, raw = self.out["tm"]
+        self.assertTrue(heat.startswith("background:rgba(var(--accent-rgb),"))
+        self.assertEqual(cold, "")
+        self.assertEqual(app_id, "notepad")
+        self.assertIsNone(no_app)
+        self.assertEqual(friendly, "Lumina desktop")
+        self.assertEqual(raw, "weird-proc")
+
+    def test_files_name_resolution_and_sorting(self):
+        home, computer, search, doc, root, by_size, by_name_desc = self.out["files"]
+        self.assertEqual([home, computer, search, doc, root], ["Home", "This PC", "Search: budget", "Documents", "System"])
+        self.assertEqual(by_size, ["z", "a", "b"])
+        self.assertEqual(by_name_desc, ["b", "a"])
+
+
+class AppWiringTests(unittest.TestCase):
+    def test_app_api_references_are_registered_in_api(self):
+        tree = ast.parse(API.read_text(encoding="utf-8"), filename=str(API))
+        routes = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Compare) and isinstance(node.left, ast.Name) and node.left.id == "p":
+                for comparator in node.comparators:
+                    if isinstance(comparator, ast.Constant) and isinstance(comparator.value, str) and comparator.value.startswith("/api/"):
+                        routes.add(comparator.value)
+            if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                    and node.func.attr == "startswith" and isinstance(node.func.value, ast.Name)
+                    and node.func.value.id == "p"):
+                for arg in node.args:
+                    if isinstance(arg, ast.Constant) and isinstance(arg.value, str) and arg.value.startswith("/api/"):
+                        routes.add(arg.value + "*")
+        self.assertGreaterEqual(len(routes), 150)
+        ui = ROOT / "src/ui"
+        pages = list((ui / "apps").glob("*.html")) + list(ui.glob("*.html")) + list((ui / "js").glob("*.js"))
+        missing = []
+        for page in pages:
+            for endpoint in re.findall(r"['\"`](/api/[A-Za-z0-9_/-]+)", page.read_text(encoding="utf-8")):
+                if endpoint in routes:
+                    continue
+                if any(route.endswith("*") and endpoint.startswith(route[:-1]) for route in routes):
+                    continue
+                missing.append((page.name, endpoint))
+        self.assertEqual(missing, [], "UI references unregistered API endpoints")
+
+    def test_every_app_page_has_a_lumina_app_window_size(self):
+        app = (ROOT / "src/bin/lumina-app").read_text(encoding="utf-8")
+        tree = ast.parse(app)
+        sizes = None
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "SIZES" for t in node.targets):
+                sizes = ast.literal_eval(node.value)
+                break
+        self.assertIsNotNone(sizes)
+        pages = {p.stem for p in (ROOT / "src/ui/apps").glob("*.html")}
+        self.assertEqual(set(sizes), pages)
+        for aid, dims in sizes.items():
+            self.assertEqual(len(dims), 2, aid)
+            self.assertTrue(all(isinstance(v, int) and v > 0 for v in dims), aid)
 
 
 if __name__ == "__main__":

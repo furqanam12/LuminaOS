@@ -5,12 +5,25 @@ Behavioural tests live in tools/test-platform.py (AITests) and are executed
 here too, so `python tools/test-ai.py` checks both the wiring and the actual
 allowlist / key-storage / error-handling behaviour.
 """
+import ast
 import importlib.util
+import json
+import re
+import shutil
+import subprocess
 import sys
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).parent.parent
+
+
+def load_ai_service():
+    spec = importlib.util.spec_from_file_location("lumina_ai_service_contract", ROOT / "src/lib/lumina/ai_service.py")
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = mod
+    spec.loader.exec_module(mod)
+    return mod
 
 
 def load_platform_tests():
@@ -62,13 +75,25 @@ def test_ai_service_module_and_wrapper():
         assert marker in core_src, f"ai_service.py missing {marker}"
     assert "AIHandler" in wrap_src, "wrapper must import AIHandler"
     assert "shell=True" not in core_src, "AI service must never use shell=True"
+    ai = load_ai_service()
+    assert isinstance(ai.AIHandler, type), "AIHandler must be a class"
+    for name in ("resolve_action", "execute", "extract_actions", "get_config", "status"):
+        assert callable(getattr(ai, name, None)), f"ai_service missing callable {name}"
+    assert ai.SAFE_ACTIONS, "SAFE_ACTIONS must not be empty"
     print("  [OK] AI core module and wrapper present")
 
 
 def test_ai_api_endpoints():
     api = (ROOT / "src/lib/lumina/api.py").read_text(encoding="utf-8")
+    tree = ast.parse(api)
+    routes = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Compare) and isinstance(node.left, ast.Name) and node.left.id == "p":
+            for comparator in node.comparators:
+                if isinstance(comparator, ast.Constant) and isinstance(comparator.value, str):
+                    routes.add(comparator.value)
     for endpoint in ("/api/ai/models", "/api/ai/status", "/api/ai/config", "/api/ai/chat", "/api/ai/execute"):
-        assert endpoint in api, f"API missing {endpoint}"
+        assert endpoint in routes, f"API route table missing {endpoint}"
     assert "127.0.0.1:7701" not in api, "AI must be served in-process, not proxied to an unauthenticated port"
     print("  [OK] AI endpoints served in-process via main API")
 
@@ -101,7 +126,93 @@ def test_safe_commands_are_read_only_and_exact():
     assert '"rm"' not in defs and "'rm'" not in defs
     assert "shell=True" not in core
     assert "COMMAND_INDEX.get(" in core and "re.search(safe_info" not in core
+    ai = load_ai_service()
+    assert ai.SAFE_ACTIONS, "SAFE_ACTIONS must not be empty"
+    for aid, action in ai.SAFE_ACTIONS.items():
+        resolved, _ = ai.resolve_action({"action_id": aid})
+        assert resolved is not None and resolved["id"] == aid, f"action {aid} must resolve by id"
+        for token in action.get("argv") or []:
+            assert token not in ("rm", "sudo", "apt-get"), f"unsafe token {token} in {aid}"
+            assert re.search(r"[;|&$`\n]", token) is None, f"shell metacharacter in {aid}: {token}"
+    action, _ = ai.resolve_action({"command": "free -m"})
+    assert action is not None and action["id"] == "memory_info"
+    assert ai.resolve_action({"command": "free -m -s 1"})[0] is None
+    assert ai.resolve_action({"command": "free -m; id"})[0] is None
+    code, out = ai.execute({"command": "free -m; id"})
+    assert code == 403 and not out["ok"], "injection command must be refused"
     print("  [OK] Safe action allowlist is read-only and exact-match")
+
+
+def test_ai_assistant_escapes_markdown_and_matches_allowlist():
+    node = shutil.which("node")
+    assert node, "node is required for AI assistant runtime checks"
+    script = r"""
+const fs = require('fs'), vm = require('vm');
+function makeEl(tag) {
+  const e = { tagName: (tag || 'div').toUpperCase(), children: [], attrs: {}, dataset: {},
+    style: { setProperty() {}, getPropertyValue() { return ''; } },
+    classList: { _s: new Set(), add(...n) { n.forEach(x => this._s.add(x)); }, remove(...n) { n.forEach(x => this._s.delete(x)); },
+      toggle(n, on) { on = on === undefined ? !this._s.has(n) : !!on; on ? this._s.add(n) : this._s.delete(n); return on; },
+      contains(n) { return this._s.has(n); } },
+    setAttribute(k, v) { this.attrs[k] = String(v); }, getAttribute(k) { return this.attrs[k]; },
+    appendChild(c) { this.children.push(c); return c; }, remove() {}, addEventListener() {}, focus() {},
+    querySelector() { return null; }, querySelectorAll() { return []; } };
+  let html = '';
+  Object.defineProperty(e, 'innerHTML', { get() { return html; }, set(v) { html = String(v); } });
+  Object.defineProperty(e, 'className', { get() { return [...e.classList._s].join(' '); }, set(v) { e.classList._s = new Set(String(v).split(/\s+/).filter(Boolean)); } });
+  return e;
+}
+function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+const html = fs.readFileSync('src/ui/apps/ai-assistant.html', 'utf8');
+const blocks = [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].map(m => m[1]);
+const root = makeEl('html'), body = makeEl('body');
+const document = { documentElement: root, body, createElement: makeEl, getElementById() { return makeEl('div'); },
+  querySelector() { return makeEl('div'); }, querySelectorAll() { return []; }, addEventListener() {}, removeEventListener() {} };
+const L = { esc, tr: (k, en) => en || k, on() {}, icon() { return ''; }, menu() {}, native() {}, appName: a => a,
+  bytes: n => String(n), get: async () => ({}), post: async () => ({ ok: true }), locale: () => 'en-GB', isRTL: () => false,
+  qs: new URLSearchParams(''), settings: {}, ready: false, sys: {}, dialog: async () => null, debounce: f => f,
+  launch: async () => ({ ok: true }), app: async () => ({ ok: true }), notify() {}, setSettings: async () => ({}),
+  ui: async () => ({}), motion: { on() { return false; }, ripple() {}, sync() {}, cancelAll() {} },
+  initKeyboardNav() {}, applyI18n() {}, applySettings() {}, emit() {} };
+const LWin = { init: () => ({ then() {} }), setTitle() {}, close() {}, minimize() {}, args: [], onArgs: null };
+const ctx = vm.createContext({ document, console, URL, URLSearchParams, location: { search: '', origin: 'http://127.0.0.1' },
+  screen: { width: 1280, height: 800 }, innerWidth: 1280, innerHeight: 800,
+  setTimeout: () => 1, clearTimeout() {}, setInterval() { return 1; }, clearInterval() {}, requestAnimationFrame() { return 1; },
+  cancelAnimationFrame() {}, addEventListener() {}, removeEventListener() {},
+  matchMedia: () => ({ matches: false, addEventListener() {} }),
+  localStorage: { _d: {}, getItem(k) { return this._d[k] ?? null; }, setItem(k, v) { this._d[k] = String(v); } },
+  navigator: { clipboard: { writeText() {}, readText: async () => '' } }, Lumina: L, LWin, CSS: { escape: s => s } });
+ctx.window = ctx;
+for (const b of blocks) vm.runInContext(b, ctx, { filename: 'ai-assistant.html' });
+const out = vm.runInContext(`JSON.stringify({
+  script: fmt('<script>alert(1)</script>'),
+  markdown: fmt('**bold** and \`code\`'),
+  jsUrl: fmt('[x](javascript:alert(1))'),
+  httpsUrl: fmt('[ok](https://example.com/a)'),
+  bubble: bubbleHTML('assistant', '<img src=x onerror=alert(1)>', false),
+  actions: LOCAL_ACTIONS,
+})`, ctx);
+console.log(out);
+"""
+    result = subprocess.run([node, "-e", script], capture_output=True, text=True,
+                            encoding="utf-8", cwd=str(ROOT), timeout=30)
+    assert result.returncode == 0, result.stderr or result.stdout
+    out = json.loads(result.stdout)
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in out["script"]
+    assert "<script>" not in out["script"]
+    assert "<strong>bold</strong>" in out["markdown"]
+    assert "<code>code</code>" in out["markdown"]
+    assert "<a href=\"javascript:" not in out["jsUrl"]
+    assert "[x](javascript:alert(1))" in out["jsUrl"]
+    assert '<a href="https://example.com/a" target="_blank" rel="noopener noreferrer">ok</a>' in out["httpsUrl"]
+    assert "&lt;img" in out["bubble"] and "<img" not in out["bubble"]
+    ai = load_ai_service()
+    for aid, action in out["actions"].items():
+        assert aid in ai.SAFE_ACTIONS, f"LOCAL_ACTIONS {aid} missing from SAFE_ACTIONS"
+        if action.get("cmd"):
+            resolved, _ = ai.resolve_action({"command": action["cmd"]})
+            assert resolved is not None and resolved["id"] == aid, f"LOCAL_ACTIONS command for {aid} is not canonical"
+    print("  [OK] AI assistant escapes rendered output and matches the backend allowlist")
 
 
 def test_docs_honest():
@@ -120,7 +231,7 @@ def main():
     tests = [test_ai_app_exists, test_ai_icon_exists, test_ai_desktop_entry,
              test_ai_service_module_and_wrapper, test_ai_api_endpoints, test_build_integration,
              test_systemd_unit_is_hardened_user_unit, test_safe_commands_are_read_only_and_exact,
-             test_docs_honest]
+             test_ai_assistant_escapes_markdown_and_matches_allowlist, test_docs_honest]
     failed = []
     for t in tests:
         try:

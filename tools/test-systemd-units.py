@@ -90,6 +90,42 @@ class SystemdUnitTests(unittest.TestCase):
             cp.read(f, encoding="utf-8")
             self.assertTrue(cp.sections(), "no sections in " + str(f))
 
+    def test_unit_value_parser_handles_comments_and_crlf(self):
+        text = ("# After=network.target\r\n[Unit]\r\n; After=network-online.target\r\n"
+                "After=a.service b.service\r\n[Service]\r\nAfter=ignored\r\n")
+        self.assertEqual(unit_value(text, "After"), "a.service b.service")
+        self.assertIsNone(unit_value(text, "Before"))
+
+    def test_execstart_helpers_exist_and_parse(self):
+        helpers = []
+        for unit in sorted(UNITS.glob("*.service")):
+            for line in read(unit).splitlines():
+                s = line.strip()
+                if not s.startswith("ExecStart="):
+                    continue
+                cmd = s.split("=", 1)[1].strip().lstrip("-@+").split()[0]
+                if cmd.startswith("/usr/libexec/lumina/") or cmd.startswith("/usr/lib/live/"):
+                    repo_path = ROOT / "system" / cmd.lstrip("/")
+                    self.assertTrue(repo_path.is_file(), f"{unit.name} ExecStart helper missing: {cmd}")
+                    helpers.append(repo_path)
+        self.assertGreaterEqual(len(helpers), 2)
+        shell = shutil.which("sh")
+        if shell:
+            for helper in helpers:
+                result = subprocess.run([shell, "-n", str(helper)], capture_output=True, text=True, timeout=30)
+                self.assertEqual(result.returncode, 0, f"{helper.name}: {result.stderr}")
+
+    def test_enabled_units_declare_service_and_install(self):
+        for unit in sorted(UNITS.glob("*.service")):
+            cp = configparser.RawConfigParser(strict=False)
+            cp.optionxform = str
+            cp.read(unit, encoding="utf-8")
+            self.assertIn("Service", cp, unit.name)
+            self.assertTrue(cp["Service"].get("ExecStart"), unit.name)
+            if "Install" in cp:
+                self.assertTrue(cp["Install"].get("WantedBy") or cp["Install"].get("RequiredBy"), unit.name)
+            self.assertNotIn("User=root", read(unit), unit.name)
+
     @unittest.skipUnless(shutil.which("systemd-analyze") and os.path.isdir("/run/systemd/system")
                          and os.path.isfile("/usr/libexec/lumina/lumina-autologin"),
                          "systemd-analyze / installed LuminaOS units not available on this host")
