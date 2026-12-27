@@ -163,13 +163,25 @@ function inputRegion() {
   if (x < W) rects.push([x, dt, W - x, H - dt]);
   L.native('input', { rects });
 }
+const PANELS = ['start', 'cc', 'notifications', 'search', 'command', 'menu', 'launchpad', 'taskview', 'power'];
+let showRaf = 0;
+function cancelShow() { if (showRaf) { cancelAnimationFrame(showRaf); showRaf = 0; } }
+function hidePanel(p) {
+  if (!p) return;
+  p.classList.remove('show');
+  if (p.classList.contains('layer')) p.classList.remove('vis');
+}
 function open(m, arg) {
   if (mode === m) return close();
   clearTimeout(hideT);
   closeSeq++;
+  cancelShow();
   if (closingEl) { closingEl.classList.remove('vis'); closingEl = null; }
   const prev = mode;
-  if (prev) { const p = el(prev); if (p) { p.classList.remove('show'); if (p.classList.contains('layer')) p.classList.remove('vis'); } if (prev === 'menu') L.closeMenu(); }
+  if (prev === 'menu') L.closeMenu();
+  // Only the requested panel may stay visible: clear every other panel, including
+  // one whose delayed show callback was interrupted by this open.
+  PANELS.forEach(k => { if (k !== m) hidePanel(el(k)); });
   mode = m;
   // Inline search (clicked in the taskbar): the overlay window is only the
   // search field + dropdown strip, positioned exactly over the taskbar field.
@@ -186,17 +198,30 @@ function open(m, arg) {
   L.native('overlay', { show: true, full: m === 'power', rect });
   const e = el(m);
   prepare(m, arg);
-  if (e) { if (e.classList.contains('layer')) e.classList.add('vis'); glassPos(e); requestAnimationFrame(() => requestAnimationFrame(() => { e.classList.add('show'); if (m === 'launchpad') { const g = $('lpgrid'); g.classList.remove('anim'); void g.offsetWidth; g.classList.add('anim'); setTimeout(() => g.classList.remove('anim'), 600); } })); }
+  if (e) {
+    if (e.classList.contains('layer')) e.classList.add('vis');
+    const seq = closeSeq;
+    glassPos(e); requestAnimationFrame(() => {
+      if (seq !== closeSeq || mode !== m) return;
+      showRaf = requestAnimationFrame(() => {
+        if (seq !== closeSeq || mode !== m) return;
+        showRaf = 0;
+        e.classList.add('show');
+        if (m === 'launchpad') { const g = $('lpgrid'); g.classList.remove('anim'); void g.offsetWidth; g.classList.add('anim'); setTimeout(() => g.classList.remove('anim'), 600); }
+      });
+    });
+  }
   inputRegion();
   syncActPoll();
   L.ui('overlay-state', { mode: m });
-  setTimeout(() => focusFor(m), 60);
+  setTimeout(() => { if (mode === m) focusFor(m); }, 60);
 }
 function close(cb) {
   if (!mode) return;
+  cancelShow();
   const m = mode, e = el(m); mode = null; closingEl = e && e.classList.contains('layer') ? e : null;
   searchInline = false; searchRect = null; searchFieldH = 0;
-  if (e) e.classList.remove('show');
+  PANELS.forEach(k => { const p = el(k); if (p) p.classList.remove('show'); });
   if (m === 'menu') L.closeMenu();
   syncActPoll();
   L.ui('overlay-state', { mode: null });
