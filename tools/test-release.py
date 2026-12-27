@@ -97,7 +97,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertNotIn("`main`", supported)
         self.assertIn("`master`", incident)
         self.assertIn("`master`", supported)
-        self.assertIn("24 Dec 2026", supported)
+        self.assertIn("27 Dec 2026", supported)
 
         signoff = (RELEASE / "SIGNOFF_TEMPLATE.md").read_text(encoding="utf-8")
         self.assertIn("tools/run-tests.sh", signoff)
