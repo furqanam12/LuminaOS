@@ -225,6 +225,46 @@ class ApiTests(unittest.TestCase):
         self.assertFalse(by["Windows programs (Wine)"]["ok"])
         self.assertTrue(by["Windows programs (Wine)"]["hint"])
 
+    def test_compat_info_binder_and_android_readiness(self):
+        """Binder needs binderfs or all three device nodes; Android is Ready only with image."""
+        self.api["shutil"] = types.SimpleNamespace(
+            which=lambda name: "/usr/bin/" + name if name in ("waydroid", "weston") else None)
+        self.api["sh"] = lambda *a, **k: ""
+        fake_os = types.SimpleNamespace(
+            path=types.SimpleNamespace(
+                exists=lambda p: p in ("/dev/binder", "/dev/vndbinder", "/dev/hwbinder",
+                                       "/var/lib/waydroid/waydroid.cfg"),
+                isdir=lambda p: p in ("/var/lib/waydroid/rootfs",),
+                join=os.path.join),
+            environ={})
+        self.api["os"] = fake_os
+        info = self.api["compat_info"]()
+        self.assertTrue(info["binder"])
+        self.assertFalse(info["binderfs"])
+        self.assertEqual(info["binderDevices"], ["binder", "vndbinder", "hwbinder"])
+        self.assertTrue(info["waydroid"])
+        self.assertTrue(info["waydroidImage"])
+        by = {c["name"]: c for c in self.api["system_check"]()["checks"]}
+        self.assertTrue(by["Android apps (Waydroid)"]["ok"])
+        self.assertEqual(by["Android apps (Waydroid)"]["detail"], "Ready")
+        # Only /dev/binder (module loaded without vndbinder/hwbinder) is not enough.
+        fake_os.path.exists = lambda p: p in ("/dev/binder", "/var/lib/waydroid/waydroid.cfg")
+        info2 = self.api["compat_info"]()
+        self.assertFalse(info2["binder"])
+        self.assertEqual(info2["binderDevices"], ["binder"])
+        # binderfs in /proc/filesystems is enough even before the device nodes exist.
+        self.api["sh"] = lambda *a, **k: "nodev\tbinder\n"
+        fake_os.path.exists = lambda p: False
+        info3 = self.api["compat_info"]()
+        self.assertTrue(info3["binder"])
+        self.assertTrue(info3["binderfs"])
+        # Waydroid + binder without the Android image is not Ready.
+        self.api["sh"] = lambda *a, **k: ""
+        fake_os.path.exists = lambda p: p in ("/dev/binder", "/dev/vndbinder", "/dev/hwbinder")
+        by2 = {c["name"]: c for c in self.api["system_check"]()["checks"]}
+        self.assertFalse(by2["Android apps (Waydroid)"]["ok"])
+        self.assertEqual(by2["Android apps (Waydroid)"]["detail"], "Android image not downloaded")
+
     def test_hibernate_capability_requires_disk_state_and_swap(self):
         with tempfile.TemporaryDirectory(prefix="lumina-hib-") as tmp:
             state = os.path.join(tmp, "state")
@@ -600,6 +640,51 @@ class SourceTests(unittest.TestCase):
         self.assertIn("systemctl enable cups bluetooth", build)
         self.assertIn("lumina-android", build)
         self.assertIn("update-desktop-database", build)
+
+    def test_android_integration(self):
+        """Waydroid ships from trixie-backports, binder loads at boot, setup works end to end."""
+        pkgs = {line.strip() for line in self.read("packages.list").splitlines()
+                if line.strip() and not line.strip().startswith("#")}
+        self.assertIn("waydroid", pkgs)
+        self.assertIn("weston", pkgs)
+        build = self.read("build.sh")
+        for marker in ("trixie-backports", 'BACKPORTS_PKGS="waydroid"',
+                       "-t trixie-backports $BACKPORTS_PKGS",
+                       "systemctl enable waydroid-container"):
+            self.assertIn(marker, build)
+        self.assertIn('options binder_linux devices="binder,hwbinder,vndbinder"',
+                      self.read("system/etc/modprobe.d/lumina-binder.conf"))
+        self.assertIn("binder_linux", self.read("system/etc/modules-load.d/lumina-binder.conf"))
+        pkg = self.read("src/libexec/lumina-pkg")
+        for marker in ("binder_ok()", 'binder_linux devices="binder,hwbinder,vndbinder"',
+                       'bp_suite="${suite}-backports"', "apt-cache policy waydroid",
+                       'install -t "$bp_suite" waydroid weston', "waydroid init -f",
+                       "systemctl enable --now waydroid-container", "/run/live/medium"):
+            self.assertIn(marker, pkg)
+        android = self.read("src/bin/lumina-android")
+        for marker in ("/run/live/medium", "Android is unavailable in the live session",
+                       "/dev/vndbinder", "/dev/hwbinder", "grep -qw binder /proc/filesystems",
+                       "weston --backend=x11-backend.so", "waydroid session start"):
+            self.assertIn(marker, android)
+        html = self.read("src/ui/apps/compat.html")
+        for marker in ("compat.row_android_support", "androidReady", "c.waydroidImage",
+                       "c.binder", "compat.sum_android"):
+            self.assertIn(marker, html)
+        settings = self.read("src/ui/apps/settings.html")
+        for marker in ("settings.android_image", "c.waydroidImage", "settings.android_ready"):
+            self.assertIn(marker, settings)
+        api = API.read_text(encoding="utf-8")
+        for marker in ('"binderfs": binderfs', '"binderDevices": binder_devices',
+                       "len(binder_devices) == 3", 'compat["waydroidImage"]',
+                       '"Android image not downloaded"'):
+            self.assertIn(marker, api)
+        en = json.loads(self.read("src/data/i18n/en.json"))
+        ur = json.loads(self.read("src/data/i18n/ur.json"))
+        for key in ("compat.row_android_support", "compat.android_ready", "compat.android_not_ready",
+                    "compat.sum_android", "settings.android_image", "settings.android_image_ready",
+                    "settings.android_image_missing", "settings.android_ready"):
+            self.assertIn(key, en)
+            self.assertIn(key, ur)
 
     def test_laptop_power_hotkeys_and_vbox_guest_rules(self):
         """Laptop hotkeys, power/firmware packages and the late-sorting vboxguest rule ship."""

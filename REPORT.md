@@ -187,7 +187,7 @@ Testing was done in QEMU (software CPU emulation, no KVM), using the same ISO yo
 
 - **macOS apps don't run.** There is no legal or technical way to run macOS apps on a Linux base, so the macOS influence is visual only.
 - **Windows apps are partial.** Wine is not preinstalled; install "Wine (Windows apps)" from the Store. Compatibility depends on the app.
-- **Android apps are experimental.** They use Waydroid, which needs binder kernel support and a Wayland session, so they won't work in the live session.
+- **Android apps are experimental.** Waydroid and Weston are preinstalled and the kernel binder module loads at boot, but the first setup downloads the Android system image (about 1 GB) and Android is unavailable in the live session by design.
 - **Performance in VMs:** with VirtualBox's 3D acceleration off, the glass and animation effects are drawn on the CPU. They are smooth on a modern host but slower on old hardware. "Reduce motion" and turning off "Transparency" in Settings help.
 - **QEMU only:** `-vga vmware` in QEMU isn't supported by the vmwgfx driver (black screen). Use `-vga std` or virtio there. VirtualBox VMSVGA is fine.
 - **Installer presentation (1.1):** fixed in the 1.1 source update. Generic Calamares launchers are hidden, and the live user receives a branded "Install LuminaOS" desktop shortcut that launches through `lumina-install`. The 1.0 ISO showed a generic `calamares-install-…` shortcut that still worked when double-clicked.

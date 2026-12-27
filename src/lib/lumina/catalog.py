@@ -182,6 +182,8 @@ def compat_overview(compat, conf=None, live=False):
         pending.append("Waydroid is not installed (run Compatibility Wizard -> Set up Android).")
     if not compat.get("weston"):
         pending.append("Weston (nested Wayland compositor) is not installed.")
+    if compat.get("waydroid") and not compat.get("waydroidImage"):
+        pending.append("Android system image is not initialised (run Compatibility Wizard -> Set up Android).")
     ready = can_setup and not pending
     status = {
         "linux": "Verified" if compat.get("apt") else "Unknown",
@@ -210,7 +212,8 @@ def compat_overview(compat, conf=None, live=False):
         "androidGate": gate,
         "fileAssociations": [{"mime": k, "applications": v} for k, v in sorted(assoc.items())][:200],
         "layers": {k: compat.get(k) for k in ("wine", "wineVersion", "bottles", "proton", "flatpak",
-                                              "snap", "appimage", "waydroid", "kali", "sessionType")},
+                                              "snap", "appimage", "waydroid", "waydroidImage", "binder",
+                                              "weston", "kali", "sessionType")},
         "note": "Compatibility labels describe the tested environment. Unknown means not tested, never 'should work'.",
     }
 

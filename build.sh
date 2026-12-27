@@ -94,6 +94,9 @@ sudo tee "$CH/etc/apt/sources.list" >/dev/null <<SRCS
 deb $MIRROR trixie main contrib non-free non-free-firmware
 deb $MIRROR trixie-updates main contrib non-free non-free-firmware
 deb http://security.debian.org/debian-security trixie-security main contrib non-free non-free-firmware
+# Android (Waydroid) is packaged in Debian trixie-backports; default pin 100
+# keeps it out of normal upgrades unless a package is requested from there.
+deb $MIRROR trixie-backports main contrib non-free non-free-firmware
 SRCS
 echo luminaos | sudo tee "$CH/etc/hostname" >/dev/null
 mnt(){ for d in dev dev/pts proc sys run; do mountpoint -q "$CH/$d" || sudo mount --bind "/$d" "$CH/$d"; done; }
@@ -111,8 +114,15 @@ BASE="linux-image-amd64 live-boot live-config live-config-systemd user-setup sys
 sudo chroot "$CH" bash -c "echo 'locales locales/default_environment_locale select en_US.UTF-8' | debconf-set-selections
   echo 'locales locales/locales_to_be_generated multiselect en_US.UTF-8 UTF-8' | debconf-set-selections"
 sudo chroot "$CH" apt-get update -qq
+# Android (Waydroid) ships in Debian trixie-backports, not trixie main.
+# Install it separately with -t trixie-backports so the rest of packages.list
+# keeps its trixie versions (backports has a default pin of 100).
+BACKPORTS_PKGS="waydroid"
+MAIN_PKGS="$(grep -v '^#' "$HERE/packages.list" | grep -vxF "$(printf '%s\n' $BACKPORTS_PKGS)" | tr '\n' ' ')"
 sudo chroot "$CH" env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
-  $BASE $(grep -v '^#' "$HERE/packages.list" | tr '\n' ' ')
+  $BASE $MAIN_PKGS
+sudo chroot "$CH" env DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends \
+  -t trixie-backports $BACKPORTS_PKGS
 
 echo "==> Removing leftovers from older desktop builds (if the chroot was re-used)"
 sudo chroot "$CH" env DEBIAN_FRONTEND=noninteractive apt-get purge -y -qq plank rofi xfce4-panel xfdesktop4 \
@@ -289,6 +299,9 @@ systemctl enable cups bluetooth >/dev/null 2>&1 || true
 # modprobe (some laptops do not auto-load btusb before bluetoothd starts).
 mkdir -p /etc/modules-load.d
 printf 'btusb\nbluetooth\n' > /etc/modules-load.d/lumina-bluetooth.conf
+# Android (Waydroid) container manager; the binder module is loaded at boot by
+# /etc/modules-load.d/lumina-binder.conf with options from modprobe.d.
+systemctl enable waydroid-container >/dev/null 2>&1 || true
 # Faster boot: LuminaOS uses none of these units, and snapd.seeded and
 # blueman-mechanism sat on the critical path to graphical.target (seconds).
 # accounts-daemon and udisks2 are D-Bus activated when something asks for them.

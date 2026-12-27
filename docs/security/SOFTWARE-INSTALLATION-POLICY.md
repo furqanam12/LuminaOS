@@ -26,8 +26,10 @@
    example via `pkexec`) they go to `/usr/local/bin`. — **enforced**.
 6. **Windows/Android** compatibility is best-effort: Wine/Flatpak/Waydroid
    installation is explicit, requires internet, and Android setup is refused in
-   the live session or when the kernel lacks binder support. — **enforced**
-   (helper checks; runtime validation pending).
+   the live session or when the kernel lacks binder support. Waydroid is
+   preinstalled from Debian `trixie-backports` (signed by the Debian archive
+   key); the `repo.waydro.id` fallback uses a dedicated validated keyring. —
+   **enforced** (helper checks; runtime validation pending).
 7. **Software sources** must be signed. The Security Centre scans
    `/etc/apt/sources.list`, `sources.list.d/*.list`, `*.sources` and
    `apt.conf.d/*` for `trusted=yes`, `allow-insecure`, `allow-unauthenticated`,

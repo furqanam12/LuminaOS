@@ -174,14 +174,18 @@ and the Android apps process not staying alive) are investigated in
   - **Thunderbird (live): no window within 60 s, process alive — slow start
     on the 2 GB live session**, the same category as GIMP, Kdenlive, Krita
     and LibreOffice on live; not a crash.
-  - **Android apps (`lumina-android.desktop`): "process not alive" — expected,
-    Waydroid is not installed.** The default install does not include Waydroid
-    (`validate-guest-installed.json`: `waydroid: False`); `src/bin/lumina-android`
-    checks `command -v waydroid` and exits 1 with the notification "Android
-    support is not installed — Open Compatibility Wizard to set up Waydroid."
-    Android support is experimental and requires "Set up Android support" in
-    the Compatibility Wizard (downloads the image; needs kernel binder and
-    Weston) and is unavailable in the live session by design. Not a crash.
+  - **Android apps (`lumina-android.desktop`): "process not alive" — expected
+    on the 1.1 ISO, where Waydroid is not installed.** The 1.1 ISO does not
+    include Waydroid (`validate-guest-installed.json`: `waydroid: False`);
+    `src/bin/lumina-android` checks `command -v waydroid` and exits 1 with the
+    notification "Android support is not installed — Open Compatibility Wizard
+    to set up Waydroid." On branch `1.1.1` Waydroid is preinstalled from
+    Debian `trixie-backports`, the kernel `binder_linux` module is loaded at
+    boot with `/dev/binder`, `/dev/vndbinder` and `/dev/hwbinder`, and the
+    Compatibility Wizard's "Set up Android support" downloads the Android
+    system image (about 1 GB) and initialises Waydroid. Android support is
+    still experimental and unavailable in the live session by design. Not a
+    crash.
 
 ## P0 / release-blocking work still pending
 - **Physical hardware validation** — A-08 (physical installation) and C-11
@@ -210,8 +214,11 @@ and the Android apps process not staying alive) are investigated in
   (`docs/GRAPHICS-COMPATIBILITY.md`).
 - Secure Boot is not claimed as tested; the Security Centre reports the
   firmware state accurately.
-- Android (Waydroid) is experimental and gated on kernel binder, Weston and an
-  installed system; disabled with an explanation when unsupported.
+- Android (Waydroid) is experimental: Waydroid and Weston are preinstalled
+  (from Debian `trixie-backports`) and the kernel binder module loads at boot,
+  but the Android system image is downloaded by "Set up Android support" and
+  Android is unavailable in the live session by design; disabled with an
+  explanation when unsupported.
 - Windows (Wine) compatibility is best-effort; no application profiles are
   marked Verified until tested and recorded in the Compatibility Centre.
 - AI Assistant is optional; cloud chat needs a user-supplied Nous Portal API

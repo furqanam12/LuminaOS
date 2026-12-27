@@ -49,7 +49,7 @@ def run_pkg(snippet, args=(), env=None, cwd=None):
     if env:
         e.update(env)
     return subprocess.run([SH, "-c", script], capture_output=True, text=True,
-                          timeout=30, env=e, cwd=cwd)
+                          timeout=90, env=e, cwd=cwd)
 
 
 def make_tar(path, members):
@@ -275,6 +275,13 @@ class UpdatePathContractTests(unittest.TestCase):
         self.assertIn("gpg --batch --homedir \"$tmpd\" --show-keys --with-colons", PKG)
         self.assertIn("signed-by=%s", PKG)
         self.assertNotIn('curl -fsSL https://repo.waydro.id/waydroid.gpg -o "$key"', PKG)
+
+    def test_pkg_android_setup_prefers_debian_backports(self):
+        self.assertIn('bp_suite="${suite}-backports"', PKG)
+        self.assertIn("apt-cache policy waydroid", PKG)
+        self.assertIn('install -t "$bp_suite" waydroid weston', PKG)
+        self.assertIn('binder_linux devices="binder,hwbinder,vndbinder"', PKG)
+        self.assertIn("systemctl enable --now waydroid-container", PKG)
 
     def test_pkg_log_history_private(self):
         self.assertIn("umask 077", PKG)

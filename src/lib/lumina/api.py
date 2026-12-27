@@ -2799,6 +2799,8 @@ def compat_info():
         ptr = pointer_devices()
     except Exception:
         ptr = []
+    binderfs = "binder" in sh(["cat", "/proc/filesystems"], 5)
+    binder_devices = [n for n in ("binder", "vndbinder", "hwbinder") if os.path.exists("/dev/" + n)]
     return {
         "apt": bool(shutil.which("apt-get")),
         "wine": bool(shutil.which("wine")),
@@ -2807,9 +2809,11 @@ def compat_info():
         "bottles": bool(shutil.which("bottles")) or os.path.exists("/var/lib/flatpak/app/com.usebottles.bottles"),
         "proton": bool(shutil.which("steam")),
         "waydroid": bool(shutil.which("waydroid")),
-        "waydroidImage": os.path.exists("/var/lib/waydroid/waydroid.cfg"),
+        "waydroidImage": os.path.exists("/var/lib/waydroid/waydroid.cfg") and os.path.isdir("/var/lib/waydroid/rootfs"),
         "waydroidLive": bool(shutil.which("waydroid")) and os.path.exists("/run/live/medium"),
-        "binder": os.path.exists("/dev/binder") or "binder" in sh(["cat", "/proc/filesystems"], 5),
+        "binder": binderfs or len(binder_devices) == 3,
+        "binderfs": binderfs,
+        "binderDevices": binder_devices,
         "flatpak": bool(shutil.which("flatpak")),
         "sessionType": session,
         "wayland": bool(os.environ.get("WAYLAND_DISPLAY")),
@@ -2869,9 +2873,13 @@ def system_check():
     add("Compatibility", "Portable Linux apps (AppImage)", has("fusermount3") or os.path.exists("/dev/fuse"),
         "FUSE ready" if has("fusermount3") or os.path.exists("/dev/fuse") else "FUSE missing",
         "Compatibility Wizard > Enable AppImage Runner")
-    add("Compatibility", "Android apps (Waydroid)", compat["waydroid"] and compat["binder"] and not live,
-        "Ready" if (compat["waydroid"] and compat["binder"] and not live) else
-        ("Live session" if live else ("Missing binder kernel support" if not compat["binder"] else "Not installed")),
+    android_ready = compat["waydroid"] and compat["binder"] and compat["waydroidImage"] and not live
+    android_detail = ("Ready" if android_ready else
+                      "Live session" if live else
+                      "Missing binder kernel support" if not compat["binder"] else
+                      "Android image not downloaded" if compat["waydroid"] and not compat["waydroidImage"] else
+                      "Not installed")
+    add("Compatibility", "Android apps (Waydroid)", android_ready, android_detail,
         "Compatibility Wizard > Set up Android")
     add("Compatibility", "Remote desktop & SSH", has("remmina") or has("ssh"),
         "Remmina / OpenSSH" if has("remmina") or has("ssh") else "Not installed", "Install from the Store")
