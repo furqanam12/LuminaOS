@@ -20,7 +20,6 @@ kept for compatibility and only means some recorded evidence exists
 """
 import argparse
 import json
-import os
 import sys
 import time
 from pathlib import Path

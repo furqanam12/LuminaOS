@@ -6,9 +6,11 @@ rendered in a real browser at 1920x1080 without a VM.
   GET /_ctl?open=start   -> arms an overlay event for the next SSE connection
   GET /_shot?page=overlay.html&open=start&w=1920&h=1080  -> just arms state
 """
-import json, os, sys, time, threading, queue, mimetypes
+import json, logging, os, time, threading, mimetypes
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 import urllib.parse
+
+logger = logging.getLogger("lumina.ui-harness")
 
 TREE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 UI = os.path.join(TREE, "src", "ui")
@@ -82,8 +84,8 @@ class H(BaseHTTPRequestHandler):
         self.end_headers()
         try:
             self.wfile.write(body)
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("client disconnected before response was written: %s", exc)
 
     def _json(self, o, code=200):
         self._send(code, o)

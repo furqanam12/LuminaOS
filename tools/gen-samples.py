@@ -10,7 +10,6 @@ Run from anywhere:  python3 tools/gen-samples.py
 Requires reportlab, python-docx, Pillow and opencv-python.
 """
 import io
-import os
 import zipfile
 from pathlib import Path
 
@@ -86,7 +85,6 @@ def _write_deterministic_zip(raw, path):
 
 def make_docx(path):
     from docx import Document
-    from docx.shared import Pt
 
     doc = Document()
     doc.add_heading("LuminaOS Sample Document", level=0)

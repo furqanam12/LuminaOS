@@ -13,12 +13,15 @@ import argparse
 import datetime
 import hashlib
 import json
+import logging
 import os
 import platform
 import re
 import subprocess
 import sys
 from pathlib import Path
+
+logger = logging.getLogger("lumina.evidence")
 
 FORMAT = "lumina-evidence"
 VERSION = 1
@@ -173,8 +176,8 @@ def git_head(root):
                            capture_output=True, text=True, timeout=10)
         if r.returncode == 0:
             return r.stdout.strip()
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("git rev-parse HEAD failed in %s: %s", root, exc)
     return None
 
 
@@ -194,8 +197,8 @@ def git_tree_dirty(root):
             if path.startswith(EVIDENCE_PREFIX) or is_non_build_path(path):
                 continue
             return True
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("git status failed in %s: %s", root, exc)
     return False
 
 
@@ -214,8 +217,8 @@ def git_changed_paths(root, rev, head):
                            capture_output=True, text=True, timeout=10)
         if r.returncode == 0:
             return [line.strip() for line in r.stdout.splitlines() if line.strip()]
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("git diff %s..%s failed in %s: %s", rev, head, root, exc)
     return None
 
 

@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 """Focused checks for the LuminaOS 1.1 release-readiness kit."""
-import ast
 import hashlib
 import json
 import os
