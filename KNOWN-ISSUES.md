@@ -5,9 +5,9 @@ never hidden behind a "stable" label (Master Plan section 53, Assessment section
 
 ## Release status
 LuminaOS 1.1 is **not a stable release**. The canonical source tree passes
-`tools/run-tests.sh` (653 local checks across 23 suites at `226bf53`, the 1.1
-release state; branch `1.1.1` adds more suites and tests — see
-`FINAL_SYSTEM_REPORT.md`), and the
+`tools/run-tests.sh` (1002 local checks across 31 suites on branch `1.1.1` at
+`85ebdab`; 653 checks across 23 suites at `226bf53`, the 1.1 release state —
+see `FINAL_SYSTEM_REPORT.md`), and the
 final ISO `795b7ae8` (gitRevision `226bf53`, 2,653,388,800 bytes, 2069
 packages, built 2026-12-25T21:33:18+0500) was built and validated in
 VirtualBox: BIOS and UEFI live desktop (`tools/validate-guest.py` 38/38,
@@ -29,21 +29,74 @@ has a passing runtime result.
 **Release state:** `master` is the release state — the final ISO `795b7ae8`
 (gitRevision `226bf53`) plus evidence, documentation and test updates only.
 Branch `1.1.1` carries the post-ISO fixes for the next build, which are
-**not** in the 1.1 ISO: `e52045d` (surface swallowed backend error-handling
-failures), `ca6169d` (release test assertions for the final ISO docs),
-`713300d` (localize UI strings, fix accessibility gaps, surface UI errors),
-`3109216` (Task Manager Processes page blank fix), `1ab5885` (Kali Terminal
-first-run sudo journal noise; misplaced greeter
+**not** in the 1.1 ISO: `e52045d` (LUMI-61: surface swallowed backend error-handling failures),
+`ca6169d` (release test assertions for the final ISO docs), `713300d`
+(LUMI-60: localize UI strings, fix accessibility gaps, surface UI errors),
+`3109216` (LUMI-66: Task Manager Processes page blank fix), `1ab5885`
+(LUMI-67: Kali Terminal first-run sudo journal noise; misplaced greeter
 `lightdm_greeter_set_resettable()` call that logged a CRITICAL on every
-greeter start), `de889e3` (separate desktop widget cards: tighter card
-shadow, wider gap), `9da96df` (redesigned This PC and Trash desktop icons),
-`1327c82` (match widget glass to the taskbar: translucent blurred glass),
-`acf8c6d` (document the offline build pool, log its status, record its
-checksum in the manifest), `90fdf8b` (release gate reports closed /
-implemented-untested / pending-hardware), `ccdbbef` (harden Operation Manager:
-save retry, bounded pool, watchdog, archive rotation, word-boundary scrubber,
-schema version), and `400186e` (rewrite security docs with real threat model
-and enforcement status). `1.1.1` also includes master's release-state docs and
+greeter start), `de889e3` (LUMI-71: separate desktop widget cards: tighter
+card shadow, wider gap), `9da96df` (LUMI-72: redesigned This PC and Trash
+desktop icons), `1327c82` (LUMI-71: match widget glass to the taskbar:
+translucent blurred glass), plus the merged `fix/*` branches: `fix/build-pool`
+`acf8c6d` (LUMI-88: document the offline build pool, log its status, record
+its checksum in the manifest), `fix/gate-honesty` `90fdf8b` (LUMI-80: release
+gate reports closed / implemented-untested / pending-hardware),
+`fix/ops-hardening` `ccdbbef` (LUMI-82: harden Operation Manager: save retry,
+bounded pool, watchdog, archive rotation, word-boundary scrubber, schema
+version), `fix/security-docs` `400186e` (LUMI-93: rewrite security docs with
+real threat model and enforcement status), `fix/lib-modules` `35eced7`
+(LUMI-89: harden remaining src/lib/lumina modules), `fix/a11y` `fe4a06f`
+(LUMI-95: accessibility audit and fixes: AT-SPI, labels, focus, contrast),
+`fix/ui-audit` `d140f04` (LUMI-99: fix UI blank states, swallowed errors and
+empty states), `fix/error-shape` `9754069` (LUMI-123: consistent API error
+shape (ok:false + error) and proper statuses), `fix/evidence-tooling`
+`61d7df2` (LUMI-91: map rewritten build revision, warn on unreachable
+gitRevision, reject gate verdict as evidence), `fix/claims-crashes` `a0e77d7`
+(LUMI-84: honest memory numbers and deep-test crash investigation),
+`fix/release-runbook` `313f4e4` (1.1.1 release runbook: merge, tag, build,
+sign, validate, publish), `fix/final-verify` `bd53e86`/`0931ea4` (1.1.1
+verification report and post-snapshot note), `fix/repo-polish` `18ef483`
+(LUMI-116: issue and PR templates, SECURITY.md link), `fix/reports-accuracy`
+`e25edfb` (LUMI-119: correct FINAL_SYSTEM_REPORT and REPORT against release
+evidence), `fix/arch-docs` `67ff10b` (LUMI-121: sync architecture docs and
+ADRs with current code), `fix/memory` `68ec1fb` (LUMI-97: memory analysis:
+idle RAM 57.2% -> 72.8% and quiet-period +37 MiB/h, not a leak),
+`fix/test-audit` `36b8dc6` (LUMI-90: audit test suite and add behavioural
+checks), `fix/packaging-review` `5256fe1` (LUMI-108: fix .deb packaging
+versioning, contents, maintainer scripts and reproducibility),
+`fix/shell-perf` `e0b35b8` (LUMI-105: shell startup/idle performance: splash
+first, lazy API import, relaxed polling), `fix/installer-review` `5861d1e`
+(LUMI-102: Calamares installer config review: password policy, LVM, welcome,
+branding, patchers), `fix/urdu-guide` `23e0379` (LUMI-114: align Urdu user
+guide with English guide and real UI), `fix/release-notes` `4446510` (1.1.1
+release notes draft), `fix/api-docs` `3da9c63`/`37aaf64` (LUMI-111: API.md
+audit and /api/app/open clarification), `fix/merge-dryrun` `13c6bb5`/`6b63eca`
+(LUMI-124: merge status table for fix/* branches), `fix/js-errors` `51fa401`
+(LUMI-120: handle promise rejections and remove console.error in shell UI JS),
+`fix/rtl-i18n` `53dfbe5` (LUMI-96: i18n fallback chain, plural forms and RTL
+bidi isolation), `fix/updates-review` `2fea8b8` (LUMI-103: harden update path:
+lumina-pkg, updates.py, APT, Update Centre), `fix/backup-review` `d896596`
+(LUMI-104: harden backup/restore and snapshot CLI), `fix/asset-audit`
+`f775f2b` (LUMI-122: losslessly recompress UI wallpapers and noise texture),
+`fix/code-quality` `eb39873` (LUMI-113: static code-quality scan; log silent
+excepts and drop unused imports in tools), `fix/real-tests` `4ee4c3a`
+(LUMI-86: add pytest API integration tests and mechanical security policy
+checks), `fix/runtime-hardening` `a15b9f5` (LUMI-87: harden AI request
+timeouts, supervise API server, log greeter errors), `fix/system-overlay`
+`483b4b8` (LUMI-101: harden system/ overlay: polkit, udev, autologin, display
+setup), `fix/boot-review` `4e22f43` (boot chain review: installed GRUB
+recovery entries, live hook mode, btrfs swap setup), `fix/infra-tail`
+`5c5abe9` (LUMI-92: harden build/infra helper scripts: atomic writes,
+timeouts, traversal, bounded threads), `fix/cli-audit` `a02f826` (LUMI-118:
+harden CLI tool error handling), `fix/api-hardening` `d17726d` (LUMI-83:
+harden api.py request pool, SSE reaper, rate buckets, imports, locks),
+`fix/api-auth` `fbbe16b` (LUMI-81: remove forgeable /api/auth/token bootstrap;
+inject token into shell pages), `fix/cross-review`
+`3510ec2`/`13183df`/`669c509` (LUMI-107: docs consistency pass and regenerated
+gate), `fix/secrets-scan` `2a579b4` (LUMI-112: secrets scan of tracked files
+and git history, report), `fix/docs-accuracy` `ff4f976` (LUMI-117: update
+ROADMAP, CONTRIBUTING and CODEOWNERS for the 1.1.1 state). `1.1.1` also includes master's release-state docs and
 evidence (merge `20d447e`).
 
 The 12 runtime performance/reliability/endurance checks (C-01, C-02, C-03,
@@ -191,7 +244,7 @@ and the Android apps process not staying alive) are investigated in
   native clients.
 - **Native GTK/X11 applications stay English.** The shell, all 26 Lumina pages,
   notifications, Store/Security/Privacy backend strings and the 23 desktop
-  entries are localized through the 2,300+ key `en.json`/`ur.json` catalogue
+  entries are localized through the 2487-key `en.json`/`ur.json` catalogue
   (RTL + Nastaliq), but native apps (Terminal, GTK dialogs, package names and
   command output) keep their own English interface.
 

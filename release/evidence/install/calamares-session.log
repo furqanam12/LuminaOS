@@ -638,7 +638,7 @@
 2026-12-25 - 11:57:26 [6]:     .. Running QList("chown", "-R", "furqan:furqan", "/home/furqan") 
 2026-12-25 - 11:57:26 [6]: virtual void Calamares::JobThread::run()
 2026-12-25 - 11:57:26 [6]:     Starting job "Set password for user furqan" ( 21 / 37 ) 
-2026-12-25 - 11:57:26 [6]:     .. Running "usermod" "-p" "$y$j9T$XnSKbOIB2GrQOcrw6mkS11$pEshALj6CSmlfBE8mKrvDhHDgTT3nACTUZ1ddN0jA50" "furqan" 
+2026-12-25 - 11:57:26 [6]:     .. Running "usermod" "-p" "[redacted-hash]" "furqan" 
 2026-12-25 - 11:57:27 [6]: virtual void Calamares::JobThread::run()
 2026-12-25 - 11:57:27 [6]:     Starting job "Set password for user root" ( 22 / 37 ) 
 2026-12-25 - 11:57:27 [6]:     .. Running "usermod" "-p" "!" "root" 
