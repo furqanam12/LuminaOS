@@ -155,8 +155,15 @@ source condition.
 
 ## Current state
 
-`gate-evidence.json` holds the runtime evidence entries recorded on the final
-ISO (see the gate output for the current counts). Validation threads add
-entries as runs complete; `tools/evidence.py validate` checks the records and
-warns about any build-time revision that is not reachable in the current
-history.
+At the merged `1.1.1` tip (`85ebdab`) the gate reads **40 closed / 29
+implemented but untested / 2 pending hardware** (71 checks; 69 of 71 evidenced,
+97.18%; compatibility fields: 69 evidenced, 2 pending, 0 failed; 31
+`runtimePending`). `gate-evidence.json` holds 30 entries, 28 valid, 0 problems
+(A-11 and A-12 are ignored as source checks); `tools/evidence.py validate`
+reports 0 valid evidence records and 1 problem — the ISO build record
+`release/evidence/records/iso-build-2026-12-25.json` is stale because it was
+built from `226bf53` (pre-rewrite hash of `591c482`) and the 1.1.1 post-ISO
+fixes changed source after the ISO was built, so A-01 is evidenced from
+`gate-evidence.json`. Validation threads add entries as runs complete;
+`tools/evidence.py validate` checks the records and warns about any build-time
+revision that is not reachable in the current history.

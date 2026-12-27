@@ -6,6 +6,13 @@ hardware and measurement checks are **never** inferred from source code: they
 are resolved only from evidence records that validate against the schema in
 `release/evidence/schema/lumina-evidence.schema.json`.
 
+**Current state at the merged `1.1.1` tip (`85ebdab`):** 40 closed / 29
+implemented but untested / 2 pending hardware; 69 of 71 checks evidenced
+(97.18%); compatibility fields 69 evidenced, 2 pending, 0 failed; 31
+`runtimePending`; 28 valid gate-evidence entries, 0 problems; 0 valid evidence
+records, 1 problem (the stale ISO build record); verdict `NOT READY FOR
+STABLE`.
+
 > **Honesty rule:** an evidence record is a claim about a real run. Do not
 > write a `pass` result for a check that was not actually exercised. Use
 > `inconclusive` when a run happened but cannot prove the requirement (for

@@ -52,7 +52,7 @@ chmod +x tools/build-release.sh
 ```
 
 The wrapper checks dependencies and disk space, runs `tools/run-tests.sh`
-(syntax checks and all 23 test suites), starts the build, verifies the ISO
+(syntax checks and all 31 test suites), starts the build, verifies the ISO
 checksum, verifies the GPG signature when signing is enabled, and writes
 `release/build-manifest.json`.
 

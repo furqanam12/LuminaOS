@@ -61,7 +61,7 @@ Expected baseline (at `aa399f1`; counts grow as fix branches merge):
 
 ```text
 ==> All local tests passed
-==> Total: 655 checks passed across 23 suites
+==> Total: 1002 checks passed across 31 suites
 ```
 
 ```text
@@ -141,7 +141,7 @@ bash tools/run-tests.sh
 ```
 
 Expected: `Merge made by the 'ort' strategy.`; tests end with
-`==> All local tests passed` and `==> Total: <N> checks passed across 23 suites`.
+`==> All local tests passed` and `==> Total: <N> checks passed across 31 suites`.
 If a merge conflicts, resolve it, `git add` the resolved files, commit, and
 re-run the tests. Do not force-push `1.1.1`.
 
@@ -232,8 +232,8 @@ Expected:
 - `git diff --stat origin/main..HEAD` lists the 1.1.1 changes (source, docs,
   evidence, tests).
 - Tests: `==> All local tests passed` and `==> Total: <N> checks passed across
-  23 suites` (655 at `aa399f1`; the total grows as fix branches merge — LUMI-82
-  added tests to `test-platform.py`; use the actual printed total).
+  31 suites` (1002 at the final `1.1.1` tip `85ebdab`; 653 at `226bf53`; use
+  the actual printed total).
 - Gate: `71 checks — 69 evidenced, 2 pending, 0 failed`, `Readiness: 40 closed,
   29 implemented but untested, 2 pending hardware`, `28 valid entries, 0
   problem(s)`, `Evidence records: 0 valid, 1 problem(s)` (the stale
@@ -377,7 +377,7 @@ bash tools/run-tests.sh
 ```
 
 Expected: `==> All local tests passed` and `==> Total: <N> checks passed across
-23 suites` (655 at `aa399f1`; the total grows as fix branches merge — record
+31 suites` (1002 at the final `1.1.1` tip `85ebdab`; 653 at `226bf53` — record
 the actual number for the sign-off). On Windows two tests skip for host reasons
 (`test_client_hands_request_to_zygote_socket`,
 `test_systemd_analyze_verify`); on Debian 13 they should run or skip only if
@@ -408,7 +408,7 @@ Version: 1.1
 ==> Running local validation suites
 ...
 ==> All local tests passed
-==> Total: <N> checks passed across 23 suites
+==> Total: <N> checks passed across 31 suites
 ==> Building ISO
 ==> Host tools
 ==> Generating artwork (icons, window theme, boot branding)
@@ -702,7 +702,7 @@ bash tools/run-tests.sh
 ```
 
 Expected: `==> All local tests passed` and `==> Total: <N> checks passed across
-23 suites` (655 at `aa399f1`; the total grows as fix branches merge — record
+31 suites` (1002 at the final `1.1.1` tip `85ebdab`; 653 at `226bf53` — record
 the actual total). Also re-run the full suite inside the installed 1.1.1 system
 if possible (the
 last Debian 13 guest run was 389 checks before the final fix rounds; this is a
@@ -953,8 +953,8 @@ exits 0 and prints the verdict. Commit the regenerated
 
 After validation, update every document that carries the old ISO facts
 (`795b7ae8…0993`, `226bf53`, 2,653,388,800 bytes, 2069 packages,
-2026-12-25T21:33:18+0500, `69 evidenced, 2 pending, 0 failed`, 40/29/2, 653/655
-checks, 2374 i18n keys) and the hard-coded assertions in
+2026-12-25T21:33:18+0500, `69 evidenced, 2 pending, 0 failed`, 40/29/2, 1002
+checks / 31 suites at 1.1.1 (653 / 23 at 226bf53), 2487 i18n keys) and the hard-coded assertions in
 `tools/test-release.py`:
 
 - `release/RELEASE_STATUS.md` — status, ISO table, "Validated on the final
@@ -977,7 +977,7 @@ checks, 2374 i18n keys) and the hard-coded assertions in
   hardware and 29 checks remain implemented-untested; otherwise rejected).
 - `KNOWN-ISSUES.md`, `README.md`, `FINAL_SYSTEM_REPORT.md`, `CHANGELOG.md`,
   `docs/TECHNICAL-DELIVERABLES.md` — ISO facts, test counts, gate numbers,
-  1.1.1 fix list, i18n key count (2436 at 1.1.1), memory-growth disclosure,
+  1.1.1 fix list, i18n key count (2487 at 1.1.1), memory-growth disclosure,
   README verdict wording.
 - `release/evidence/README.md` — its "Current state" section still says
   `gate-evidence.json` is `{}` / 41 evidenced / 30 pending; update it to the
@@ -1003,7 +1003,7 @@ python3 tools/release-gate.py --json release/evidence/release-gate.json --markdo
 ```
 
 Expected: tests pass (`==> All local tests passed`, `Total: <N> checks passed
-across 23 suites`); evidence validation 0 problems; gate matches the committed
+across 31 suites`); evidence validation 0 problems; gate matches the committed
 JSON/MD.
 
 ---
@@ -1328,7 +1328,7 @@ Any `ci.yml` change must keep the markers asserted by
 | Stage | Current `ci.yml` | Expected for a signed tag build |
 |---|---|---|
 | Trigger | `on.push.branches: ["**"]`, `on.push.tags: ["v*"]`, `pull_request` | Push tag `v1.1.1` → workflow runs; `build-iso` has `if: startsWith(github.ref, 'refs/tags/v')` and `needs: test` |
-| `test` job | `ubuntu-latest`; `actions/checkout@v4`; `bash tools/run-tests.sh`; `node --version && python3 --version` | `==> All local tests passed`, `Total: <N> checks passed across 23 suites` |
+| `test` job | `ubuntu-latest`; `actions/checkout@v4`; `bash tools/run-tests.sh`; `node --version && python3 --version` | `==> All local tests passed`, `Total: <N> checks passed across 31 suites` |
 | `build-iso` job | `ubuntu-latest`, `timeout-minutes: 90`, job env `GPG_KEY_ID: ${{ secrets.GPG_KEY_ID }}` | Needs `GPG_KEY_ID` + `GPG_PRIVATE_KEY` repository secrets |
 | Install tools | `apt-get install debootstrap squashfs-tools xorriso grub-pc-bin grub-efi-amd64-bin grub-common mtools dosfstools debian-archive-keyring librsvg2-bin imagemagick dpkg-dev rsync python3-pil fonts-inter` | Runner provides `python3`, `node`, `git`, `gpg`, `sudo`; verify `debootstrap` has the `trixie` script |
 | Import key | `if: env.GPG_KEY_ID != ''`; `printf '%s' "$GPG_PRIVATE_KEY" \| gpg --batch --import`; fails if `GPG_KEY_ID` set but `GPG_PRIVATE_KEY` empty | `gpg: key <ID>: public key imported` / `secret key imported` |

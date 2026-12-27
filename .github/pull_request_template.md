@@ -8,7 +8,7 @@
 
 ## Testing
 
-<!-- Paste the result line from `bash tools/run-tests.sh` (for example "N checks passed across 23 suites"), plus any manual or VM checks you ran. State what you could not test. -->
+<!-- Paste the result line from `bash tools/run-tests.sh` (for example "N checks passed across 31 suites"), plus any manual or VM checks you ran. State what you could not test. -->
 
 ## Checklist
 

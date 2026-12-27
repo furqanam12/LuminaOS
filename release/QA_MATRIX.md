@@ -6,12 +6,12 @@ Status legend: **Source-pass** = automated source validation passed. **Guest-pas
 |---|---|---|---|---|
 | BUILD-01 | Build | Build source on Debian/Ubuntu x86-64 | `LuminaOS-1.1-amd64.iso` created | Guest-pass — ISO `795b7ae8` built with `build.sh` (2069 packages) |
 | BUILD-02 | Build | Verify ISO checksum | `sha256sum -c` passes | Guest-pass — `795b7ae8…0993` matches `.sha256` |
-| TEST-00 | Automation | `tools/run-tests.sh` | 653 checks pass across 23 suites at `226bf53` (the 1.1 release state); branch `1.1.1` adds more suites and tests | Source-pass |
-| TEST-01 | Automation | `tools/test-features.py` | 48/48 pass | Source-pass |
-| TEST-02 | Automation | `tools/test-installer.py` | 9/9 pass | Source-pass |
-| TEST-03 | Automation | `tools/test-performance.py` | 138/138 pass | Source-pass |
+| TEST-00 | Automation | `tools/run-tests.sh` | 1002 checks pass across 31 suites at `1.1.1` (`85ebdab`); 653 checks pass across 23 suites at `226bf53` (the 1.1 release state) | Source-pass |
+| TEST-01 | Automation | `tools/test-features.py` | 49/49 pass | Source-pass |
+| TEST-02 | Automation | `tools/test-installer.py` | 17/17 pass | Source-pass |
+| TEST-03 | Automation | `tools/test-performance.py` | 154/154 pass | Source-pass |
 | TEST-04 | Automation | `tools/test-performance.js` | 30/30 pass | Source-pass |
-| TEST-05 | Automation | `tools/test-pyramid.py` (journeys, endurance, gate, evidence reader) | 24/24 pass | Source-pass |
+| TEST-05 | Automation | `tools/test-pyramid.py` (journeys, endurance, gate, evidence reader) | 29/29 pass | Source-pass |
 | BOOT-01 | Live ISO | Standard GRUB entry | Boots to usable desktop | Guest-pass — BIOS and UEFI live desktop; `validate-guest.py` 38/38; Calculator opens; 65 apps |
 | BOOT-02 | Live ISO | Safe-graphics GRUB entry | Boots to usable desktop with `nomodeset` | Guest-pending — not exercised on the final ISO (gate D-10 source-evidenced only) |
 | BOOT-03 | Live ISO | Automatic sign-in | User `lumina` signed in | Guest-pass — live session auto-login `lumina` on both BIOS and UEFI boots |
