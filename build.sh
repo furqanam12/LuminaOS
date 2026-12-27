@@ -4,14 +4,70 @@
 #  Debian 13 (trixie) live system + the Lumina shell (WebKitGTK + xfwm4)
 #  Run on Debian/Ubuntu x86_64 with sudo and ~8 GB free disk.
 #  Re-uses an existing chroot at work/chroot if present (fast rebuilds).
+#  Run with --help for usage and environment variables.
 # =====================================================================
 set -euo pipefail
+
+usage() {
+  cat <<'USAGE'
+Usage: bash build.sh [--help]
+
+Build LuminaOS-<version>-amd64.iso on a Debian/Ubuntu x86_64 host.
+The script calls sudo itself; run it as your normal user.
+
+Environment:
+  ORCHARDOS_POOL   Optional offline apt pool directory copied into the ISO
+                   (default: ../orchardos/work/iso/pool). Its sibling dists/
+                   directory is copied alongside it. When present, the
+                   installer can install packages from the ISO medium and the
+                   release manifest records the pool's file list and SHA-256
+                   checksum. When absent, the installer fetches packages
+                   online during installation.
+  LUMINA_GPG_KEY   GPG key id/email used to sign the ISO (.iso.asc).
+  INSTALL_OLLAMA   Set to 1 to install the optional local Ollama runtime.
+
+Options:
+  -h, --help       Show this help and exit.
+USAGE
+}
+
+case "${1:-}" in
+  -h|--help) usage; exit 0 ;;
+  "") ;;
+  *) echo "Unknown argument: $1" >&2; usage >&2; exit 2 ;;
+esac
+
 VERSION="1.1"; CODENAME="Aurora"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 WORK="$HERE/work"; CH="$WORK/chroot"; ISO="$WORK/iso"
 OUT="$HERE/LuminaOS-$VERSION-amd64.iso"
 MIRROR="http://deb.debian.org/debian"
 SRC="$HERE/src"; SYS="$HERE/system"; BRAND="$HERE/build/brand"
+
+# Optional offline apt pool for the installer. The default is the legacy
+# OrchardOS build tree next to this checkout; ORCHARDOS_POOL overrides it.
+# The pool directory and its sibling dists/ index are copied into the ISO
+# when present; without them the installer fetches packages online.
+stage_offline_pool() {
+  local src="${ORCHARDOS_POOL:-$HERE/../orchardos/work/iso/pool}"
+  local dists
+  dists="$(dirname "$src")/dists"
+  if [ -d "$ISO/pool" ] && [ -d "$ISO/dists" ]; then
+    echo "==> Offline package pool: reusing existing $ISO/pool and $ISO/dists (installer installs packages from the ISO medium)"
+  elif [ -d "$ISO/pool" ]; then
+    echo "==> Offline package pool: reusing existing $ISO/pool, but $ISO/dists is missing." >&2
+    echo "    The installer will fetch packages online during installation."
+  elif [ -d "$src" ] && [ -d "$dists" ]; then
+    cp -r "$src" "$dists" "$ISO/"
+    echo "==> Offline package pool: copied $src and $dists into $ISO (installer installs packages from the ISO medium)"
+  elif [ -d "$src" ]; then
+    echo "==> Offline package pool: $src has no sibling dists/ directory ($dists); skipping the pool." >&2
+    echo "    The installer will fetch packages online during installation."
+  else
+    echo "==> Offline package pool: not found at $src (set ORCHARDOS_POOL to use one)."
+    echo "    The installer will fetch packages online during installation."
+  fi
+}
 
 echo "==> Host tools"
 need=(debootstrap mksquashfs xorriso grub-mkrescue grub-mkfont rsvg-convert convert python3)
@@ -288,10 +344,7 @@ sudo rm -f "$CH/etc/resolv.conf"; sudo touch "$CH/etc/resolv.conf"
 
 echo "==> ISO tree"
 mkdir -p "$ISO/live" "$ISO/boot/grub/themes"
-# offline bootloader packages for the installer (from a previous build, if present)
-if [ ! -d "$ISO/pool" ] && [ -d "$HERE/../orchardos/work/iso/pool" ]; then
-  cp -r "$HERE/../orchardos/work/iso/pool" "$HERE/../orchardos/work/iso/dists" "$ISO/"
-fi
+stage_offline_pool
 sudo cp "$CH"/boot/vmlinuz-* "$ISO/live/vmlinuz"; sudo cp "$CH"/boot/initrd.img-* "$ISO/live/initrd.img"
 sudo chown -R "$USER" "$ISO"
 rm -rf "$ISO/boot/grub/themes/lumina"; cp -r "$BRAND/grub/lumina" "$ISO/boot/grub/themes/"
@@ -310,7 +363,8 @@ grub-mkrescue -o "$OUT" "$ISO" -- -volid LUMINAOS
 ( cd "$HERE" && sha256sum "$(basename "$OUT")" ) > "$OUT.sha256"
 # Release manifest: ISO digest + source revision + SBOM summary (Master Plan section 23)
 python3 "$HERE/tools/build-manifest.py" iso "$OUT" "$OUT.manifest.json" \
-  --sbom "$CH/usr/share/lumina/sbom.json" --version "$VERSION" --codename "$CODENAME" --repo "$HERE"
+  --sbom "$CH/usr/share/lumina/sbom.json" --version "$VERSION" --codename "$CODENAME" --repo "$HERE" \
+  --pool "$ISO/pool" --pool-dists "$ISO/dists"
 if [ -n "${LUMINA_GPG_KEY:-}" ]; then
   echo "==> Signing ISO (GPG)"
   bash "$HERE/tools/sign-iso.sh" "$OUT"

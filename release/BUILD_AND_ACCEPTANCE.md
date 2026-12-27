@@ -56,6 +56,17 @@ The wrapper checks dependencies and disk space, runs `tools/run-tests.sh`
 checksum, verifies the GPG signature when signing is enabled, and writes
 `release/build-manifest.json`.
 
+### Offline package pool (optional)
+
+`build.sh` copies an offline apt pool (`pool/` + `dists/`) into the ISO when
+one is available, so the installer can install packages without network
+access. It looks in `../orchardos/work/iso/pool` by default; set
+`ORCHARDOS_POOL=/path/to/pool` to use another pool directory (its sibling
+`dists/` directory is copied alongside it). The build log states whether the
+pool was used, and `LuminaOS-1.1-amd64.iso.manifest.json` records the pool's
+file list and SHA-256 checksum under `pool`. Without a pool the build still
+succeeds and the installer fetches packages online during installation.
+
 ### GPG signing (optional)
 
 ```bash

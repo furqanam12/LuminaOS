@@ -48,6 +48,19 @@ The output is a hybrid BIOS/UEFI ISO that boots live and installs via
 Calamares. For the VirtualBox experience use the launchers in the release
 folder or `virtualbox/create-luminaos-vm.*`.
 
+### Offline package pool (optional)
+
+`build.sh` can copy a pre-downloaded apt pool into the ISO so the Calamares
+installer can install packages without network access. By default it looks
+for `../orchardos/work/iso/pool` (with a sibling `dists/` directory) next to
+the source tree; set `ORCHARDOS_POOL=/path/to/pool` to use a pool stored
+elsewhere (its sibling `dists/` directory is copied alongside it). When the
+pool is present the build log says so and the release manifest
+(`LuminaOS-1.1-amd64.iso.manifest.json`) records the pool's file list and
+SHA-256 checksum under `pool`. When it is absent the build log says the
+installer will fetch packages online during installation; the build still
+succeeds. Run `bash build.sh --help` for the full usage.
+
 ## Test
 
 Run the complete local matrix with one command:
