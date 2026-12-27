@@ -6,13 +6,14 @@ Monitors the 11 signals over 2 h / 8 h / 24 h / 72 h milestones. A short
 Reads /proc directly so measurements are independent of the API being tested.
 """
 import argparse
-import glob
 import json
+import logging
 import os
 import platform
 import sys
 import time
-import urllib.request
+
+logger = logging.getLogger("lumina.endurance")
 
 MILESTONES = (("2h", 2 * 3600), ("8h", 8 * 3600), ("24h", 24 * 3600), ("72h", 72 * 3600))
 SIGNALS = (
@@ -69,8 +70,8 @@ def sample(proc_root="/proc", previous=None, home=None):
     try:
         with open(os.path.join(proc_root, "sys", "fs", "file-nr")) as f:
             fds = int(f.read().split()[0])
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("could not read file-nr under %s: %s", proc_root, exc)
     rx = tx = 0
     for line in (_read(os.path.join(proc_root, "net", "dev")) or "").splitlines()[2:]:
         if ":" not in line:

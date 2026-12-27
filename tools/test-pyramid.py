@@ -2,7 +2,6 @@
 """Tests for the QA pyramid tooling (journeys, endurance, release gate, evidence reader)."""
 import importlib.util
 import json
-import os
 import subprocess
 import sys
 import tempfile

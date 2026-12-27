@@ -9,11 +9,14 @@ modify settings, install packages, run a VM, or access the internet.
 """
 import argparse
 import json
+import logging
 import os
 import shutil
 import sys
 import urllib.error
 import urllib.request
+
+logger = logging.getLogger("lumina.validate-guest")
 
 BASE = "http://127.0.0.1:7700"
 FILES = {
@@ -128,8 +131,8 @@ def main():
         mime = open(FILES["MIME defaults"], encoding="utf-8", errors="ignore").read()
         mime_ok = all(m in mime for m in ("application/pdf=org.gnome.Evince.desktop",
                                           "text/plain=lumina-notepad.desktop"))
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("could not read MIME defaults %s: %s", FILES["MIME defaults"], exc)
     check("File associations", mime_ok, FILES["MIME defaults"])
 
     for name, path in FILES.items():

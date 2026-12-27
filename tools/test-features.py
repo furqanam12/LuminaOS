@@ -16,7 +16,7 @@ import time
 import types
 import unittest
 import zipfile
-from unittest.mock import Mock, mock_open, patch
+from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 API = ROOT / "src/lib/lumina/api.py"

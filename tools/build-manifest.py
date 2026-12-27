@@ -22,11 +22,14 @@ Subcommands:
 import argparse
 import hashlib
 import json
+import logging
 import os
 import platform
 import subprocess
 import sys
 import time
+
+logger = logging.getLogger("lumina.build-manifest")
 
 
 def sha256_file(path, chunk=1024 * 1024):
@@ -80,8 +83,8 @@ def git_revision(root="."):
                            capture_output=True, text=True, timeout=5)
         if r.returncode == 0:
             return r.stdout.strip()
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("git rev-parse failed in %s: %s", root, exc)
     return None
 
 

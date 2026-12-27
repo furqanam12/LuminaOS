@@ -2,13 +2,11 @@
 """Focused regression checks for the installer and first-run feature update."""
 import ast
 import configparser
-import json
 import os
 from pathlib import Path
 import re
 import shutil
 import subprocess
-import sys
 import tempfile
 import types
 import unittest

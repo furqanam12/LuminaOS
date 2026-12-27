@@ -1,5 +1,5 @@
 """Screenshot a LuminaOS shell surface through the static harness."""
-import os, subprocess, sys, time, urllib.request, urllib.parse
+import os, subprocess, sys, urllib.request, urllib.parse
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, "..", ".tmp-shots")

@@ -14,6 +14,7 @@ validation thread attaches to release/evidence/gate-evidence.json.
 """
 import argparse
 import json
+import logging
 import os
 import re
 import shutil
@@ -22,6 +23,8 @@ import sys
 import time
 import urllib.error
 import urllib.request
+
+logger = logging.getLogger("lumina.ux-evidence")
 
 HOME = os.path.expanduser("~")
 TOKEN_FILE = os.path.join(HOME, ".cache", "lumina", "api-token")
@@ -150,8 +153,8 @@ def wait_for(fn, timeout=20, interval=0.5):
             v = fn()
             if v:
                 return v
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("wait_for probe failed: %s", exc)
         time.sleep(interval)
     return None
 
@@ -164,8 +167,8 @@ def close_app_windows():
     for w in app_windows():
         try:
             close_window(w.get("xid", 0))
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.debug("closing window %s failed: %s", w.get("xid", 0), exc)
     time.sleep(1.0)
 
 
