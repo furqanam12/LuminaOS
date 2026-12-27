@@ -97,7 +97,7 @@ The shell UI and every app talk to a local API on `127.0.0.1` (default port 7700
   package names are validated, archives are member-checked before
   extraction, AppImages install into the user's `~/.local/bin`.
 
-See `SECURITY.md` for the full model and reporting policy.
+See [SECURITY.md](SECURITY.md) for the full model and reporting policy.
 
 ## Disk features
 
