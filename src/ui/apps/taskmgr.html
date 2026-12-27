@@ -62,7 +62,7 @@ function renderSide() {
   $('#tset').onclick = () => L.app('settings', ['apps']);
 }
 function header(title, extra) { return `<div class="phead"><h1>${title}</h1>${extra || ''}</div>`; }
-async function refreshProcs() { procs = await L.get('/api/procs'); }
+async function refreshProcs() { try { procs = await L.get('/api/procs'); } catch (e) { /* keep the last list */ } }
 const appId = p => { const m = /lumina-app (\w+)/.exec(p.cmd || ''); return m ? m[1] : null; };
 function nameOf(p) { const a = appId(p); if (a) return L.appName(a); const f = FRIENDLY[p.name]; return f ? (f[0] ? tr(f[0], f[1]) : f[1]) : p.name; }
 function iconOf(p) { const a = appId(p); if (a) return '/ui/img/apps/' + a + '.svg'; return p.app ? '/api/icon?name=' + encodeURIComponent(p.name) : '/ui/img/app-generic.svg'; }
@@ -74,7 +74,7 @@ const R = {
   async proc(fresh) {
     if (fresh || !procs.length) {
       try { await refreshProcs(); }
-      catch (e) { console.error('taskmgr: could not load processes', e); renderError(tr('tm.page_proc', 'Processes'), e); return; }
+      catch (e) { L.log('taskmgr: could not load processes', e); renderError(tr('tm.page_proc', 'Processes'), e); return; }
     }
     const cpuKnown = !!(last && last.cpuReady && typeof last.cpu === 'number');
     const tot = { cpu: cpuKnown ? last.cpu : null, mem: last ? last.mem.percent : 0 };
@@ -145,7 +145,7 @@ const R = {
   },
   async hist() {
     try { await refreshProcs(); }
-    catch (e) { console.error('taskmgr: could not load app history', e); renderError(tr('tm.page_hist', 'App history'), e); return; }
+    catch (e) { L.log('taskmgr: could not load app history', e); renderError(tr('tm.page_hist', 'App history'), e); return; }
     const apps = {}; procs.forEach(p => { const n = nameOf(p); if (!p.app && !/^Lumina|firefox|Web content/i.test(n)) return; (apps[n] = apps[n] || { n, cpu: 0, mem: 0, io: 0, c: 0 }); apps[n].cpu += p.cpu; apps[n].mem += p.mem; apps[n].io += p.io; apps[n].c++; });
     const l = Object.values(apps).sort((a, b) => b.mem - a.mem);
     const lum = l.filter(a => /^Lumina|WebKit|Web content|firefox/i.test(a.n));
@@ -160,13 +160,13 @@ const R = {
       try {
         const r = await L.post('/api/diagnostics/export', {});
         L.dialog({ title: r && r.ok ? tr('tm.diag_exported', 'Diagnostics exported') : tr('tm.export_failed', 'Export failed'), text: r && r.ok ? (r.path || '') + (r.logsIncluded === false ? tr('rescue.logs_excluded', ' (logs excluded by Privacy settings)') : '') : ((r && r.error) || tr('security.diag_failed', 'Could not export diagnostics.')) });
-      } catch (e) { console.error('taskmgr: diagnostics export failed', e); L.dialog({ title: tr('tm.export_failed', 'Export failed'), text: (e && e.message) || tr('security.diag_failed', 'Could not export diagnostics.') }); }
+      } catch (e) { L.log('taskmgr: diagnostics export failed', e); L.dialog({ title: tr('tm.export_failed', 'Export failed'), text: (e && e.message) || tr('security.diag_failed', 'Could not export diagnostics.') }); }
     };
   },
   async start() {
     let l;
     try { l = await L.get('/api/startup'); }
-    catch (e) { console.error('taskmgr: could not load startup apps', e); renderError(tr('tm.page_start', 'Startup apps'), e); return; }
+    catch (e) { L.log('taskmgr: could not load startup apps', e); renderError(tr('tm.page_start', 'Startup apps'), e); return; }
     $('#main').innerHTML = header(L.esc(tr('tm.page_start', 'Startup apps'))) + `<div class="scroll page-in"><table class="list"><thead><tr><th>${L.esc(tr('tm.name', 'Name'))}</th><th>${L.esc(tr('tm.description', 'Description'))}</th><th>${L.esc(tr('tm.status', 'Status'))}</th><th style="width:110px"></th></tr></thead><tbody>${l.map((x, i) =>
       `<tr><td><img alt="" src="/api/icon?name=${encodeURIComponent(x.icon || 'application-x-executable')}">${L.esc(x.name)}</td><td class="muted">${L.esc(x.comment || '')}</td><td>${L.esc(x.enabled ? tr('updates.enabled', 'Enabled') : tr('updates.disabled', 'Disabled'))}</td><td><button class="btn small" data-i="${i}">${L.esc(x.enabled ? tr('tm.disable', 'Disable') : tr('tm.enable', 'Enable'))}</button></td></tr>`).join('') || `<tr><td colspan="4" class="empty">${L.esc(tr('tm.no_startup', 'No startup apps.'))}</td></tr>`}</tbody></table></div>`;
     document.querySelectorAll('[data-i]').forEach(b => b.onclick = async () => {
@@ -174,21 +174,21 @@ const R = {
       try {
         const r = await L.post('/api/startup', { id: x.id, enabled: !x.enabled });
         if (!r || !r.ok) L.dialog({ title: tr('tm.startup_failed', 'Could not change startup app'), text: (r && (r.error || r.msg)) || tr('settings.startup_change_failed', 'Could not change this startup app.') });
-      } catch (e) { console.error('taskmgr: could not change startup app', e); L.dialog({ title: tr('tm.startup_failed', 'Could not change startup app'), text: (e && e.message) || tr('settings.startup_change_failed', 'Could not change this startup app.') }); }
+      } catch (e) { L.log('taskmgr: could not change startup app', e); L.dialog({ title: tr('tm.startup_failed', 'Could not change startup app'), text: (e && e.message) || tr('settings.startup_change_failed', 'Could not change this startup app.') }); }
       R.start();
     });
   },
   async users() {
     let u;
     try { u = await L.get('/api/users'); }
-    catch (e) { console.error('taskmgr: could not load users', e); renderError(tr('tm.page_users', 'Users'), e); return; }
+    catch (e) { L.log('taskmgr: could not load users', e); renderError(tr('tm.page_users', 'Users'), e); return; }
     $('#main').innerHTML = header(L.esc(tr('tm.page_users', 'Users'))) + `<div class="scroll page-in"><table class="list"><thead><tr><th>${L.esc(tr('tm.user', 'User'))}</th><th>${L.esc(tr('tm.session', 'Session'))}</th><th class="num">${L.esc(tr('tm.processes', 'Processes'))}</th><th class="num">${L.esc(tr('desktop.memory', 'Memory'))}</th></tr></thead><tbody>${u.map(x =>
       `<tr><td>${I('user')} ${L.esc(x.name)}</td><td class="muted">${L.esc(x.terminal || '')}</td><td class="num">${x.procs}</td><td class="num">${L.bytes(x.mem)}</td></tr>`).join('') || `<tr><td colspan="4" class="empty">${L.esc(tr('tm.no_users', 'No user sessions found.'))}</td></tr>`}</tbody></table></div>`;
   },
   async det(fresh) {
     if (fresh || !procs.length) {
       try { await refreshProcs(); }
-      catch (e) { console.error('taskmgr: could not load process details', e); renderError(tr('tm.page_det', 'Details'), e); return; }
+      catch (e) { L.log('taskmgr: could not load process details', e); renderError(tr('tm.page_det', 'Details'), e); return; }
     }
     const list = procs.filter(p => !q || p.name.toLowerCase().includes(q) || String(p.pid).includes(q)).sort((a, b) => sortD * (sortK === 'name' ? a.name.localeCompare(b.name) : (a[sortK] || 0) - (b[sortK] || 0)));
     const st = $('.scroll') ? $('.scroll').scrollTop : 0;
@@ -202,7 +202,7 @@ const R = {
     $('#main').innerHTML = header(L.esc(tr('tm.page_svc', 'Services'))) + '<div class="empty"><div class="spinner" style="margin:auto"></div></div>';
     let l;
     try { l = (await L.get('/api/services')).filter(s => !q || (s.name + s.desc).toLowerCase().includes(q)); }
-    catch (e) { console.error('taskmgr: could not load services', e); renderError(tr('tm.page_svc', 'Services'), e); return; }
+    catch (e) { L.log('taskmgr: could not load services', e); renderError(tr('tm.page_svc', 'Services'), e); return; }
     $('#main').innerHTML = header(L.esc(tr('tm.page_svc', 'Services')), `<button class="btn ghost" id="sstart" disabled>${I('play')}${L.esc(tr('tm.start', 'Start'))}</button><button class="btn ghost" id="sstop" disabled>${I('pause')}${L.esc(tr('tm.stop', 'Stop'))}</button><button class="btn ghost" id="sre" disabled>${I('restart')}${L.esc(tr('restart', 'Restart'))}</button>`)
       + `<div class="scroll page-in"><table class="list"><thead><tr><th>${L.esc(tr('tm.name', 'Name'))}</th><th>${L.esc(tr('tm.description', 'Description'))}</th><th>${L.esc(tr('tm.status', 'Status'))}</th></tr></thead><tbody>${l.map(s =>
       `<tr data-n="${L.esc(s.name)}"><td>${L.esc(s.name.replace(/\.service$/, ''))}</td><td class="muted">${L.esc(s.desc)}</td><td><span class="stat" style="--c:${s.sub === 'running' ? '#30d158' : s.active === 'failed' ? '#ff453a' : 'var(--fg-4)'}">${s.sub}</span></td></tr>`).join('') || `<tr><td colspan="3" class="empty">${L.esc(tr('tm.svc_unavailable', 'Services are not available'))}</td></tr>`}</tbody></table></div>`;
@@ -212,7 +212,7 @@ const R = {
       try {
         const r = await L.post('/api/service', { name: ss, action: a });
         if (!r || !r.ok) L.dialog({ title: tr('tm.svc_action_failed', "Couldn't {action} {name}", { action: tr('tm.' + a, a), name: ss }), text: (r && (r.msg || r.error)) || tr('tm.permission_denied', 'Permission denied') });
-      } catch (e) { console.error('taskmgr: service action failed', a, ss, e); L.dialog({ title: tr('tm.svc_action_failed', "Couldn't {action} {name}", { action: tr('tm.' + a, a), name: ss }), text: (e && e.message) || tr('tm.permission_denied', 'Permission denied') }); }
+      } catch (e) { L.log('taskmgr: service action failed', a, ss, e); L.dialog({ title: tr('tm.svc_action_failed', "Couldn't {action} {name}", { action: tr('tm.' + a, a), name: ss }), text: (e && e.message) || tr('tm.permission_denied', 'Permission denied') }); }
       R.svc();
     };
     $('#sstart').onclick = () => act('start'); $('#sstop').onclick = () => act('stop'); $('#sre').onclick = () => act('restart');
@@ -254,7 +254,7 @@ async function endTask(pid, force) {
   try {
     const r = await L.post('/api/proc/kill', { pid, force });
     if (!r || !r.ok) L.dialog({ title: tr('tm.end_failed', "Couldn't end task"), text: (r && (r.error || r.msg)) || tr('settings.try_again', 'Try again.') });
-  } catch (e) { console.error('taskmgr: could not end task', pid, e); L.dialog({ title: tr('tm.end_failed', "Couldn't end task"), text: (e && e.message) || tr('settings.try_again', 'Try again.') }); }
+  } catch (e) { L.log('taskmgr: could not end task', pid, e); L.dialog({ title: tr('tm.end_failed', "Couldn't end task"), text: (e && e.message) || tr('settings.try_again', 'Try again.') }); }
   sel = null; setTimeout(() => render(true), 400);
 }
 async function effMode(pid) {
@@ -262,7 +262,7 @@ async function effMode(pid) {
   try {
     const r = await L.post('/api/proc/efficiency', { pid, on: p.nice < 19 });
     if (!r || !r.ok) L.dialog({ title: tr('tm.efficiency', 'Efficiency mode'), text: (r && (r.error || r.msg)) || tr('settings.try_again', 'Try again.') });
-  } catch (e) { console.error('taskmgr: could not change efficiency mode', pid, e); L.dialog({ title: tr('tm.efficiency', 'Efficiency mode'), text: (e && e.message) || tr('settings.try_again', 'Try again.') }); }
+  } catch (e) { L.log('taskmgr: could not change efficiency mode', pid, e); L.dialog({ title: tr('tm.efficiency', 'Efficiency mode'), text: (e && e.message) || tr('settings.try_again', 'Try again.') }); }
   render(true);
 }
 async function runTask() {
@@ -273,7 +273,7 @@ async function runTask() {
     try {
       const r = await L.post('/api/fs/open', { path: v });
       if (!r || !r.ok) L.dialog({ title: tr('tm.open_path_failed', "Couldn't open that path"), text: (r && r.error) || tr('tm.check_path', 'Check the path and try again.') });
-    } catch (e) { console.error('taskmgr: could not open path', v, e); L.dialog({ title: tr('tm.open_path_failed', "Couldn't open that path"), text: (e && e.message) || tr('tm.check_path', 'Check the path and try again.') }); }
+    } catch (e) { L.log('taskmgr: could not open path', v, e); L.dialog({ title: tr('tm.open_path_failed', "Couldn't open that path"), text: (e && e.message) || tr('tm.check_path', 'Check the path and try again.') }); }
     return;
   }
   try {
@@ -291,7 +291,7 @@ async function runTask() {
     try {
       const r = await L.post('/api/terminal', { mode: 'standard' });
       if (!r || !r.ok) L.dialog({ title: tr('tm.terminal_failed', "Couldn't open Terminal"), text: (r && r.error) || tr('tm.no_terminal', 'No terminal emulator was found.') });
-    } catch (e) { console.error('taskmgr: could not open terminal', e); L.dialog({ title: tr('tm.terminal_failed', "Couldn't open Terminal"), text: (e && e.message) || tr('tm.no_terminal', 'No terminal emulator was found.') }); }
+    } catch (e) { L.log('taskmgr: could not open terminal', e); L.dialog({ title: tr('tm.terminal_failed', "Couldn't open Terminal"), text: (e && e.message) || tr('tm.no_terminal', 'No terminal emulator was found.') }); }
   }
 }
 let SYS = null;
@@ -300,13 +300,13 @@ function localize() {
   if (L.ready) { renderSide(); render(true); }
 }
 L.on('i18n', localize);
-LWin.init({ icon: '/ui/img/apps/taskmgr.svg', titlebar: `<div class="search tsearch nodrag"><span>${'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>'}</span><input id="tq" placeholder="${L.esc(tr('tm.search_ph', 'Type a name, publisher, or PID to search'))}"></div>`,
-  onArgs: a => { if (a[0]) { page = a[0]; renderSide(); render(true); } } }).then(async () => {
+Promise.resolve(LWin.init({ icon: '/ui/img/apps/taskmgr.svg', titlebar: `<div class="search tsearch nodrag"><span>${'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>'}</span><input id="tq" placeholder="${L.esc(tr('tm.search_ph', 'Type a name, publisher, or PID to search'))}"></div>`,
+  onArgs: a => { if (a[0]) { page = a[0]; renderSide(); render(true); } } })).then(async () => {
   localize();
   try { SYS = await L.get('/api/sys'); } catch (e) { console.warn('taskmgr: could not load system info', e); SYS = null; }
   if (['proc', 'perf', 'hist', 'start', 'users', 'det', 'svc'].includes(LWin.args[0])) page = LWin.args[0];
   renderSide(); render(true); poll(); setInterval(poll, 1000);
   $('#tq').oninput = L.debounce(e => { q = e.target.value.toLowerCase(); if (page === 'perf') { page = 'proc'; renderSide(); } render(); }, 150);
   document.addEventListener('keydown', e => { if (e.key === 'Delete' && sel) endTask(sel); if (e.ctrlKey && e.key === 'f') { e.preventDefault(); $('#tq').focus(); } });
-});
+}).catch(() => { });
 </script></body></html>

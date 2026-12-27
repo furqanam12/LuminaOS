@@ -85,7 +85,7 @@ async function load() {
     data = await L.get('/api/readiness');
     draw();
   } catch (e) {
-    console.error('check: readiness failed', e);
+    L.log('check: readiness failed', e);
     $('#err').textContent = (e && e.message) || tr('check.failed', 'Could not run the system check.');
     $('#pct').textContent = '–';
     $('#list').innerHTML = L.ui.error(tr('check.failed', 'Could not run the system check.') + ' ' + ((e && e.message) || tr('settings.try_again', 'Try again.')));

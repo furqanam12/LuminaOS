@@ -72,5 +72,5 @@ let frames = 0, jank = 0, sampleStart = performance.now(), lastFrame = sampleSta
   }
   requestAnimationFrame(sample);
 })(performance.now());
-L.init();
+L.init().catch(() => { });
 </script></body></html>

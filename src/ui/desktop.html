@@ -383,7 +383,7 @@ async function loadIcons(force = false) {
       const r = await L.get('/api/fs/list', { path: desktopPath });
       (r.items || []).forEach(f => items.push({ name: f.name, icon: fileIcon(f), path: f.path,
         appId: f.dir ? 'files' : (f.desktopApp ? String(typeof f.desktopApp === 'string' ? f.desktopApp : (f.desktopApp.id || '')).replace(/^lumina-/, '').replace(/\.desktop$/, '') : null),
-        metadata: [f.size, f.mtime, f.mime, !!f.dir], open: () => L.post('/api/fs/open', { path: f.path }) }));
+        metadata: [f.size, f.mtime, f.mime, !!f.dir], open: () => L.post('/api/fs/open', { path: f.path }).catch(() => { }) }));
     }
     const signature = JSON.stringify(items.map(it => JSON.stringify([it.name, it.path, it.icon, it.metadata])).sort());
     if (signature === iconsSignature) return;
@@ -433,15 +433,17 @@ async function loadIcons(force = false) {
           { label: tr('open', 'Open'), icon: 'external', action: it.open },
           ...(it.path ? [{ label: tr('common.rename', 'Rename'), icon: 'rename', action: async () => {
               const n = await L.dialog({ title: tr('common.rename', 'Rename'), input: 'text', value: it.name, buttons: [tr('common.rename', 'Rename'), tr('cancel', 'Cancel')], parent: document.body });
-              if (n) { const r = await L.post('/api/fs/rename', { path: it.path, name: n }); if (!r || !r.ok) L.dialog({ title: tr('common.rename', 'Rename'), text: (r && r.error) || tr('files.cant_rename', "Couldn't rename") }); loadIcons(); } } },
-            { label: tr('common.move_to_trash', 'Move to Trash'), icon: 'trash', danger: true, action: async () => { const r = await L.post('/api/fs/trash', { paths: [it.path] }); if (!r || !r.ok) L.dialog({ title: tr('common.move_to_trash', 'Move to Trash'), text: (r && r.error) || tr('files.cant_trash', "Couldn't move to Trash") }); loadIcons(); } }] : []),
+              if (!n) return;
+              try { const r = await L.post('/api/fs/rename', { path: it.path, name: n }); if (!r || !r.ok) L.dialog({ title: tr('common.rename', 'Rename'), text: (r && r.error) || tr('files.cant_rename', "Couldn't rename") }); loadIcons(); }
+              catch (e) { L.dialog({ title: tr('common.rename', 'Rename'), text: (e && e.message) || tr('files.cant_rename', "Couldn't rename") }); } } },
+            { label: tr('common.move_to_trash', 'Move to Trash'), icon: 'trash', danger: true, action: async () => { try { const r = await L.post('/api/fs/trash', { paths: [it.path] }); if (!r || !r.ok) L.dialog({ title: tr('common.move_to_trash', 'Move to Trash'), text: (r && r.error) || tr('files.cant_trash', "Couldn't move to Trash") }); loadIcons(); } catch (e) { L.dialog({ title: tr('common.move_to_trash', 'Move to Trash'), text: (e && e.message) || tr('files.cant_trash', "Couldn't move to Trash") }); } } }] : []),
         ]);
       };
       box.appendChild(el);
     });
     iconsSignature = signature;
     iconsPainted = true;
-  } catch (e) { console.error('desktop icons:', e); /* Keep existing icons on transient filesystem errors. */ }
+  } catch (e) { L.log('desktop icons: ' + ((e && e.message) || e)); /* Keep existing icons on transient filesystem errors. */ }
   finally {
     iconsLoading = false;
     if (iconsReloadPending) {
@@ -483,11 +485,11 @@ document.addEventListener('contextmenu', (e) => {
     { label: tr('common.view', 'View'), icon: 'grid', disabled: true },
     { label: tr('common.refresh', 'Refresh'), icon: 'refresh', action: () => loadIcons(true) },
     '-',
-    { label: tr('common.new_folder', 'New folder'), icon: 'folder', action: async () => { if (desktopPath) { const r = await L.post('/api/fs/mkdir', { path: desktopPath }); if (!r || !r.ok) L.dialog({ title: tr('common.new_folder', 'New folder'), text: (r && r.error) || tr('files.cant_create_folder', "Couldn't create folder") }); loadIcons(); } } },
-    { label: tr('common.new_text_document', 'New text document'), icon: 'filetext', action: async () => { if (desktopPath) { const r = await L.post('/api/fs/newfile', { path: desktopPath }); if (!r || !r.ok) L.dialog({ title: tr('common.new_text_document', 'New text document'), text: (r && r.error) || tr('files.cant_create_file', "Couldn't create file") }); loadIcons(); } } },
+    { label: tr('common.new_folder', 'New folder'), icon: 'folder', action: async () => { if (!desktopPath) return; try { const r = await L.post('/api/fs/mkdir', { path: desktopPath }); if (!r || !r.ok) L.dialog({ title: tr('common.new_folder', 'New folder'), text: (r && r.error) || tr('files.cant_create_folder', "Couldn't create folder") }); loadIcons(); } catch (e) { L.dialog({ title: tr('common.new_folder', 'New folder'), text: (e && e.message) || tr('files.cant_create_folder', "Couldn't create folder") }); } } },
+    { label: tr('common.new_text_document', 'New text document'), icon: 'filetext', action: async () => { if (!desktopPath) return; try { const r = await L.post('/api/fs/newfile', { path: desktopPath }); if (!r || !r.ok) L.dialog({ title: tr('common.new_text_document', 'New text document'), text: (r && r.error) || tr('files.cant_create_file', "Couldn't create file") }); loadIcons(); } catch (e) { L.dialog({ title: tr('common.new_text_document', 'New text document'), text: (e && e.message) || tr('files.cant_create_file', "Couldn't create file") }); } } },
     '-',
-    { label: tr('common.open_in_terminal', 'Open in Terminal'), icon: 'terminal', action: () => L.post('/api/terminal', { mode: 'standard', cwd: L.sys && L.sys.home ? L.sys.home + '/Desktop' : '~' }) },
-    { label: tr('common.show_desktop_widgets', 'Show desktop widgets'), icon: 'layout', kbd: L.settings.widgets ? '✓' : '', action: () => L.setSettings({ widgets: !L.settings.widgets }) },
+    { label: tr('common.open_in_terminal', 'Open in Terminal'), icon: 'terminal', action: () => L.post('/api/terminal', { mode: 'standard', cwd: L.sys && L.sys.home ? L.sys.home + '/Desktop' : '~' }).catch(() => L.notify(tr('compat.term_open_failed', 'Could not open a terminal.'), '', 'terminal', 'LuminaOS')) },
+    { label: tr('common.show_desktop_widgets', 'Show desktop widgets'), icon: 'layout', kbd: (L.settings && L.settings.widgets) ? '✓' : '', action: () => L.setSettings({ widgets: !(L.settings && L.settings.widgets) }).catch(() => { }) },
     '-',
     { label: tr('common.display_settings', 'Display settings'), icon: 'monitor', action: () => L.app('settings', ['display']) },
     { label: tr('common.personalise', 'Personalise'), icon: 'palette', action: () => L.app('settings', ['personalisation']) },
@@ -666,7 +668,7 @@ function apply(s) {
 L.init().then(s => {
   if (s) apply(s); else console.warn('desktop: settings unavailable; widgets stay off');
   loadIcons(); setInterval(loadIcons, 60000);
-});
+}).catch(() => { });
 L.on('settings', apply);
 L.on('i18n', () => { loadIcons(true); tick(); renderCal(); stats(); });
 let wgSlideTimer = null;

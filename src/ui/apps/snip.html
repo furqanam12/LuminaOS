@@ -50,7 +50,7 @@ LWin.init({ icon: '/ui/img/apps/snip.svg', onArgs: a => { if (a[0]) { mode = a[0
       if (!r || !r.ok) L.notify(tr('snip.copy_failed', 'Could not copy'), (r && r.error) || tr('snip.copy_failed_text', 'The screenshot could not be copied to the clipboard.'), 'lumina-snip', tr('snip', 'Snipping Tool'));
       else L.notify(tr('search.copied', 'Copied'), tr('snip.copied_text', 'Screenshot copied to the clipboard.'), 'lumina-snip', tr('snip', 'Snipping Tool'));
     } catch (e) {
-      console.error('snip: copy failed', e);
+      L.log('snip: copy failed', e);
       L.notify(tr('snip.copy_failed', 'Could not copy'), (e && e.message) || tr('snip.copy_failed_text', 'The screenshot could not be copied to the clipboard.'), 'lumina-snip', tr('snip', 'Snipping Tool'));
     }
   };

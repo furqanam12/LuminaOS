@@ -41,8 +41,8 @@ LWin.init({ icon: false }).then(async () => {
   $('#more').onclick = () => L.app('settings', ['about']); $('#upd').onclick = () => L.app('settings', ['update']);
   try { SYS = await L.get('/api/sys'); renderInfo(); }
   catch (e) {
-    console.error('about: could not load system info', e);
+    L.log('about: could not load system info', e);
     $('#dl').innerHTML = L.ui.error(tr('about.load_failed', 'Could not load device information.') + ' ' + ((e && e.message) || tr('settings.try_again', 'Try again.')));
   }
-});
+}).catch(() => { });
 </script></body></html>

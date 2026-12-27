@@ -181,7 +181,7 @@ async function install(ids, remove) {
   }
   let j;
   try { j = await L.post('/api/store/install', { ids, remove: !!remove }); }
-  catch (e) { console.error('store: could not start install', e); L.dialog({ title: tr('store.install_start_failed', 'Could not start installation'), text: (e && e.message) || tr('store.install_no_job', 'The Store service did not return an install job. Try again.'), buttons: [tr('ok', 'OK')] }); return; }
+  catch (e) { L.log('store: could not start install', e); L.dialog({ title: tr('store.install_start_failed', 'Could not start installation'), text: (e && e.message) || tr('store.install_no_job', 'The Store service did not return an install job. Try again.'), buttons: [tr('ok', 'OK')] }); return; }
   if (!j || !j.id) { L.dialog({ title: tr('store.install_start_failed', 'Could not start installation'), text: (j && (j.error || j.msg)) || tr('store.install_no_job', 'The Store service did not return an install job. Try again.'), buttons: [tr('ok', 'OK')] }); return; }
   JOBS[j.id] = j; refreshButtons();
 }
@@ -301,7 +301,7 @@ async function filePage(f) {
       const j = await L.post('/api/store/install', { ids: [], file: f });
       if (!j || !j.id) { $('#fst').textContent = (j && (j.error || j.msg)) || tr('store.install_start_failed_short', 'Could not start the installation.'); return; }
       j.names = [n]; JOBS[j.id] = j; go('library');
-    } catch (e) { console.error('store: could not start file install', e); $('#fst').textContent = (e && e.message) || tr('store.install_start_failed_short', 'Could not start the installation.'); }
+    } catch (e) { L.log('store: could not start file install', e); $('#fst').textContent = (e && e.message) || tr('store.install_start_failed_short', 'Could not start the installation.'); }
   };
 }
 async function uninstallPage(desk) {
@@ -315,7 +315,7 @@ async function uninstallPage(desk) {
     }
     go('library');
   } catch (e) {
-    console.error('store: could not uninstall', desk, e);
+    L.log('store: could not uninstall', desk, e);
     L.dialog({ title: tr('store.uninstall_failed_title', 'Could not uninstall {name}', { name: desk }), text: (e && e.message) || tr('store.uninstall_failed_text', 'The Store service did not start the removal.'), buttons: [tr('ok', 'OK')] });
     go('library');
   }
@@ -345,7 +345,7 @@ function localize() {
   updateInstallAll();
 }
 L.on('i18n', localize);
-LWin.init({ icon: '/ui/img/apps/store.svg', titlebar: `<div id="tbslot"><div class="tbsearch"><svg class="qi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input class="input" id="q" placeholder="${L.esc(tr('store.search_ph', 'Search apps and games'))}" aria-label="${L.esc(tr('store.search_ph', 'Search apps and games'))}"></div><button class="btn small" id="installAll">${L.esc(tr('updates.install_all', 'Install all'))}</button></div>`, onArgs: handleArgs }).then(async () => {
+Promise.resolve(LWin.init({ icon: '/ui/img/apps/store.svg', titlebar: `<div id="tbslot"><div class="tbsearch"><svg class="qi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input class="input" id="q" placeholder="${L.esc(tr('store.search_ph', 'Search apps and games'))}" aria-label="${L.esc(tr('store.search_ph', 'Search apps and games'))}"></div><button class="btn small" id="installAll">${L.esc(tr('updates.install_all', 'Install all'))}</button></div>`, onArgs: handleArgs })).then(async () => {
   localize();
   try { [CAT] = await Promise.all([L.get('/api/store')]); }
   catch (e) { document.getElementById('pane').innerHTML = `<div class="empty">${L.esc(tr('store.offline', 'Store catalogue unavailable while offline. Installed applications still work.'))}</div>`; return; }
@@ -358,5 +358,5 @@ LWin.init({ icon: '/ui/img/apps/store.svg', titlebar: `<div id="tbslot"><div cla
     if (j.state !== 'running') L.get('/api/store').then(c => { CAT = c; if (page === 'detail' && cur) cur = byId(cur.id); refreshButtons(); }).catch(e => console.warn('store: could not refresh catalogue', e)); else refreshButtons(); });
   document.addEventListener('keydown', e => { if (e.ctrlKey && e.key === 'f') { e.preventDefault(); $('#q').focus(); } });
   handleArgs(LWin.args);
-});
+}).catch(() => { });
 </script></body></html>

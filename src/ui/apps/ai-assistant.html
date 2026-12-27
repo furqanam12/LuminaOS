@@ -217,7 +217,7 @@ async function setupKey() {
   if (String(key).trim().length < 12) { L.dialog({ title: tr('ai.invalid_key_title', 'Invalid key'), text: tr('ai.invalid_key_text', 'That does not look like an API key (too short).') }); return; }
   let res;
   try { res = await L.post('/api/ai/config', { api_key: String(key).trim() }); }
-  catch (e) { console.error('ai: could not save key', e); L.dialog({ title: tr('ai.save_key_failed', 'Could not save key'), text: (e && e.message) || tr('ai.unknown_error', 'Unknown error') }); return; }
+  catch (e) { L.log('ai: could not save key', e); L.dialog({ title: tr('ai.save_key_failed', 'Could not save key'), text: (e && e.message) || tr('ai.unknown_error', 'Unknown error') }); return; }
   if (res && res.ok) {
     L.notify(tr('ai.key_saved', 'API key saved'), res.message || tr('ai.key_saved_msg', 'You can now use cloud chat'), 'sparkle', tr('ai', 'AI Assistant'));
     if (res.warning) L.dialog({ title: tr('ai.saved_unverified', 'Saved, not verified'), text: res.warning });
@@ -232,7 +232,7 @@ async function clearKey() {
   if (ok !== true) return;
   let res;
   try { res = await L.post('/api/ai/config', { clear: true }); }
-  catch (e) { console.error('ai: could not remove key', e); L.dialog({ title: tr('ai.remove_key_failed', 'Could not remove key'), text: (e && e.message) || tr('ai.unknown_error', 'Unknown error') }); return; }
+  catch (e) { L.log('ai: could not remove key', e); L.dialog({ title: tr('ai.remove_key_failed', 'Could not remove key'), text: (e && e.message) || tr('ai.unknown_error', 'Unknown error') }); return; }
   if (res && res.ok) {
     L.notify(tr('ai.key_removed', 'API key removed'), res.message || '', 'trash', tr('ai', 'AI Assistant'));
     await checkStatus();

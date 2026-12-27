@@ -111,7 +111,7 @@ async function openPath(p) {
   const ex = docs.findIndex(d => d.path === p); if (ex >= 0) { syncIn(); cur = ex; return show(); }
   let r;
   try { r = await L.get('/api/fs/read', { path: p }); }
-  catch (e) { console.error('notepad: could not read file', p, e); return L.dialog({ title: tr('notepad.open_failed', "Couldn't open file"), text: (e && e.message) || tr('settings.try_again', 'Try again.') }); }
+  catch (e) { L.log('notepad: could not read file', p, e); return L.dialog({ title: tr('notepad.open_failed', "Couldn't open file"), text: (e && e.message) || tr('settings.try_again', 'Try again.') }); }
   if (r.error) return L.dialog({ title: tr('notepad.open_failed', "Couldn't open file"), text: r.error });
   if (docs.length === 1 && !D().path && !D().text) docs = [];
   docs.push({ path: r.path, text: r.text, saved: r.text }); cur = docs.length - 1; show();
@@ -121,7 +121,7 @@ async function save(as) {
   if (!p || as) { p = await L.dialog({ title: tr('notepad.save_as', 'Save as'), text: tr('notepad.file_path', 'File path'), input: 'text', value: p || (L.sys ? '' : '') + '~/Documents/' + (p ? base(p) : tr('notepad.untitled', 'Untitled') + '.txt'), buttons: [tr('save', 'Save'), tr('cancel', 'Cancel')] }); if (!p) return false; }
   let r;
   try { r = await L.post('/api/fs/write', { path: p, text: d.text }); }
-  catch (e) { console.error('notepad: could not write file', p, e); L.dialog({ title: tr('notepad.save_failed', "Couldn't save"), text: (e && e.message) || '' }); return false; }
+  catch (e) { L.log('notepad: could not write file', p, e); L.dialog({ title: tr('notepad.save_failed', "Couldn't save"), text: (e && e.message) || '' }); return false; }
   if (!r.ok) { L.dialog({ title: tr('notepad.save_failed', "Couldn't save"), text: r.error || '' }); return false; }
   d.path = r.path; d.saved = d.text; await deleteDraft(d); renderTabs(); show(); return true;
 }

@@ -70,7 +70,7 @@ function load() {
   const p = list[idx], im = $('#img'); zoom = 0; rot = 0; pan = [0, 0];
   const n = decodeURIComponent(p.split('/').pop());
   im.classList.remove('enter'); im.onload = () => { fit(); void im.offsetWidth; im.classList.add('enter'); };
-  im.onerror = () => { console.error('photos: image failed to load', p); L.notify(tr('photos.open_failed', "Couldn't open that photo"), n, 'lumina-photos', tr('photos', 'Photos')); };
+  im.onerror = () => { L.log('photos: image failed to load', p); L.notify(tr('photos.open_failed', "Couldn't open that photo"), n, 'lumina-photos', tr('photos', 'Photos')); };
   im.src = src(p); im.alt = n;
   $('#ttl').textContent = n + '  ·  ' + tr('photos.of_n', '{i} of {n}', { i: idx + 1, n: list.length }); LWin.setTitle(tr('photos.title_n', '{name} - Photos', { name: n }));
   $('#strip').querySelectorAll('img').forEach(x => x.classList.toggle('on', +x.dataset.k === idx));
@@ -113,7 +113,7 @@ LWin.init({ icon: '/ui/img/apps/photos.svg', onArgs: a => a[0] && openPath(a[0])
       if (!r || !r.ok) throw new Error((r && r.error) || tr('photos.delete_failed', 'Could not move the photo to the Trash.'));
       list.splice(idx, 1); if (!list.length) return $('#back').onclick(); idx = Math.min(idx, list.length - 1); open(list, idx);
     } catch (e) {
-      console.error('photos: trash failed', e);
+      L.log('photos: trash failed', e);
       L.notify(tr('photos.delete_failed_title', 'Could not move to Trash'), (e && e.message) || '', 'lumina-photos', tr('photos', 'Photos'));
     }
   };

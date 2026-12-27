@@ -277,13 +277,13 @@ function launch(id, src) {
   L.launch(id);
 }
 function appCtx(e, a, where) {
-  const sp = L.settings.startPinned || [], dp = L.settings.pinned || [];
+  const st = L.settings || {}, sp = st.startPinned || [], dp = st.pinned || [];
   L.menu(e.clientX, e.clientY, [
     { label: tr('open', 'Open'), icon: 'external', action: () => launch(a.id) },
-    sp.includes(a.id) ? { label: tr('start.unpin', 'Unpin from Start'), icon: 'pinned', action: () => L.setSettings({ startPinned: sp.filter(x => x !== a.id) }).then(renderStart) }
-                      : { label: tr('start.pin', 'Pin to Start'), icon: 'pinned', action: () => L.setSettings({ startPinned: [...sp, a.id] }) },
-    dp.includes(a.id) ? { label: tr('dock.unpin', 'Unpin from dock'), icon: 'apps', action: () => L.setSettings({ pinned: dp.filter(x => x !== a.id) }) }
-                      : { label: tr('dock.pin', 'Pin to dock'), icon: 'apps', action: () => L.setSettings({ pinned: [...dp, a.id] }) },
+    sp.includes(a.id) ? { label: tr('start.unpin', 'Unpin from Start'), icon: 'pinned', action: () => L.setSettings({ startPinned: sp.filter(x => x !== a.id) }).then(renderStart).catch(() => { }) }
+                      : { label: tr('start.pin', 'Pin to Start'), icon: 'pinned', action: () => L.setSettings({ startPinned: [...sp, a.id] }).catch(() => { }) },
+    dp.includes(a.id) ? { label: tr('dock.unpin', 'Unpin from dock'), icon: 'apps', action: () => L.setSettings({ pinned: dp.filter(x => x !== a.id) }).catch(() => { }) }
+                      : { label: tr('dock.pin', 'Pin to dock'), icon: 'apps', action: () => L.setSettings({ pinned: [...dp, a.id] }).catch(() => { }) },
     '-', { label: tr('start.app_settings', 'App settings'), icon: 'gear', action: () => { close(); L.app('settings', ['apps']); } },
   ]);
 }
@@ -345,7 +345,7 @@ function renderAllApps() {
 }
 async function renderStart() {
   const box = $('pinned'); box.innerHTML = ''; box.classList.remove('stagger'); void box.offsetWidth; box.classList.add('stagger');
-  const pinnedApps = (L.settings.startPinned || []).map(id => byId[id]).filter(Boolean).slice(0, 18);
+  const pinnedApps = ((L.settings && L.settings.startPinned) || []).map(id => byId[id]).filter(Boolean).slice(0, 18);
   if (!pinnedApps.length) box.innerHTML = `<div class="empty" style="grid-column:1/-1">${L.esc(tr('start.pin_hint', 'Pin apps to see them here.'))}</div>`;
   else pinnedApps.forEach(a => box.appendChild(gi(a)));
   if (mode === 'start' && !$('p-all').classList.contains('off-r')) renderAllApps();
@@ -355,7 +355,7 @@ async function renderStart() {
   rec.forEach(f => {
     const d = document.createElement('div'); d.className = 'ri2';
     d.innerHTML = `<img alt="" src="${fileThumb(f)}" onerror="Lumina.imgFail(this,'img/app-generic.svg')"><div><b>${L.esc(f.name)}</b><small>${L.rel(Date.parse(f.modified) / 1000)}</small></div>`;
-    d.onclick = () => { close(); L.post('/api/fs/open', { path: f.path }); };
+    d.onclick = () => { close(); L.post('/api/fs/open', { path: f.path }).catch(() => { }); };
     rb.appendChild(d);
   });
   renderUser();
@@ -377,18 +377,22 @@ let sel = 0, results = [];
 // (AST whitelist in src/lib/lumina/lens.py) — no Function()/eval() in the shell.
 async function lensAction(x) {
   const p = x.payload || {};
-  if (x.action === 'files' || x.action === 'recent' || x.action === 'open') {
-    close(); L.post('/api/fs/open', { path: p.path });
-  } else if (x.action === 'app') {
-    close(); if (p.id === 'terminal') L.post('/api/terminal', {}); else L.app(p.id);
-  } else if (x.action === 'space') {
-    const r = await L.post('/api/spaces/activate', { id: p.id });
-    if (r.ok) { await L.setSettings(r.settingsPatch || {}); L.notify(tr('start.space_activated', 'Space activated'), p.id, 'layout', 'LuminaOS'); }
-  } else if (x.action === 'settings') {
-    close(); L.app('settings', [p.page]);
-    if (p.patch) setTimeout(() => L.setSettings(p.patch), 400);
-  } else if (x.action === 'store') {
-    close(); L.app('store');
+  try {
+    if (x.action === 'files' || x.action === 'recent' || x.action === 'open') {
+      close(); L.post('/api/fs/open', { path: p.path }).catch(() => { });
+    } else if (x.action === 'app') {
+      close(); if (p.id === 'terminal') L.post('/api/terminal', {}).catch(() => { }); else L.app(p.id);
+    } else if (x.action === 'space') {
+      const r = await L.post('/api/spaces/activate', { id: p.id });
+      if (r.ok) { await L.setSettings(r.settingsPatch || {}); L.notify(tr('start.space_activated', 'Space activated'), p.id, 'layout', 'LuminaOS'); }
+    } else if (x.action === 'settings') {
+      close(); L.app('settings', [p.page]);
+      if (p.patch) setTimeout(() => L.setSettings(p.patch).catch(() => { }), 400);
+    } else if (x.action === 'store') {
+      close(); L.app('store');
+    }
+  } catch (e) {
+    L.notify(tr('settings.unavailable_title', 'Unavailable'), (e && e.message) || tr('settings.try_again_short', 'Try again.'), 'lumina-settings', 'LuminaOS');
   }
 }
 let searchSeq = 0, searchAbort = null;
@@ -430,9 +434,9 @@ async function doSearch(q, box) {
   const files = filesR.status === 'fulfilled' ? filesR.value : [];
   if (seq !== searchSeq || (mode === 'start' ? $('sq') : $('sq2')).value.trim() !== q) return;
   (files.items || files).slice(0, 6).forEach(f => results.push({ g: tr('files', 'Files'), name: f.name, img: f.dir ? 'img/apps/files.svg' : fileThumb(f), sub: (f.path || '').replace(HOMEDIR || '', '~'),
-    act: () => { close(); L.post('/api/fs/open', { path: f.path }); } }));
+    act: () => { close(); L.post('/api/fs/open', { path: f.path }).catch(() => { }); } }));
   // Online web search is a separate, optional action (never required for local results)
-  results.push({ g: tr('search.g_web', 'Web'), name: tr('search.web_for', 'Search the web for “{q}”', { q }), gl: 'globe', sub: tr('search.optional_ddg', 'Optional · DuckDuckGo'), act: () => { close(); L.post('/api/open-url', { url: 'https://duckduckgo.com/?q=' + encodeURIComponent(q) }); } });
+  results.push({ g: tr('search.g_web', 'Web'), name: tr('search.web_for', 'Search the web for “{q}”', { q }), gl: 'globe', sub: tr('search.optional_ddg', 'Optional · DuckDuckGo'), act: () => { close(); L.post('/api/open-url', { url: 'https://duckduckgo.com/?q=' + encodeURIComponent(q) }).catch(() => { }); } });
   render(box, q);
   if (mode === 'start' && $('sq').value.trim()) fitStart('search');
 }
@@ -468,8 +472,8 @@ function commandItems() {
     { g: A, name: tr('cmd.show_notifications', 'Show notifications'), gl: 'bell', sub: 'Super + N', act: () => open('notifications') },
     { g: A, name: tr('cmd.lock_screen', 'Lock screen'), gl: 'lock', sub: 'Super + L', act: () => realLock() },
     { g: A, name: tr('taskview', 'Task view'), gl: 'taskview', sub: 'Super + Tab', act: () => open('taskview') },
-    { g: A, name: tr('cmd.snip', 'Snip a region'), gl: 'scissors', sub: 'Print', act: () => { close(); L.post('/api/snip', { mode: 'region', delay: .4 }); } },
-    { g: A, name: tr('cmd.open_terminal', 'Open Terminal'), gl: 'terminal', sub: 'Ctrl + Alt + T', act: () => { close(); L.post('/api/terminal', { mode: 'standard' }); } },
+    { g: A, name: tr('cmd.snip', 'Snip a region'), gl: 'scissors', sub: 'Print', act: () => { close(); L.post('/api/snip', { mode: 'region', delay: .4 }).catch(() => { }); } },
+    { g: A, name: tr('cmd.open_terminal', 'Open Terminal'), gl: 'terminal', sub: 'Ctrl + Alt + T', act: () => { close(); L.post('/api/terminal', { mode: 'standard' }).catch(() => { }); } },
     { g: A, name: tr('cmd.open_guide', 'Open user guide'), gl: 'info', sub: tr('settings.help', 'Help & user guide'), act: () => { close(); openGuide(); } },
     { g: A, name: tr('cmd.restart', 'Restart LuminaOS'), gl: 'restart', act: () => powerAction('reboot') },
     { g: A, name: tr('cmd.hibernate', 'Hibernate'), gl: 'hibernate', act: () => powerAction('hibernate') },
@@ -515,7 +519,7 @@ function holdSlider(el, set) {
   el.addEventListener('blur', () => set(false));
 }
 function ccSettings() {
-  const s = L.settings;
+  const s = L.settings || {};
   $('t-dark').classList.toggle('on', s.theme !== 'light'); $('t-dark-s').textContent = s.theme !== 'light' ? tr('overlay.on', 'On') : tr('overlay.off', 'Off');
   $('t-focus').classList.toggle('on', !!s.focus); $('t-focus-s').textContent = s.focus ? tr('overlay.on', 'On') : tr('overlay.off', 'Off');
   if (!brHeld && document.activeElement !== $('br')) setSlider('br', 'brf', s.brightness || 100, 30);
@@ -593,29 +597,31 @@ function setAudio(a) {
 holdSlider($('vol'), v => { volHeld = v; });
 holdSlider($('br'), v => { brHeld = v; });
 $('vol').oninput = (e) => { const v = +e.target.value; setSlider('vol', 'volf', v); $('volv').textContent = v + '%'; volPost(v); };
-const volPost = L.debounce(v => L.post('/api/audio', { volume: v, muted: false }), 60);
-$('voli').parentElement.addEventListener('dblclick', () => audio && L.post('/api/audio', { muted: !audio.muted }));
+const volPost = L.debounce(v => L.post('/api/audio', { volume: v, muted: false }).catch(() => { }), 60);
+$('voli').parentElement.addEventListener('dblclick', () => audio && L.post('/api/audio', { muted: !audio.muted }).catch(() => { }));
 $('br').oninput = (e) => { const v = +e.target.value; setSlider('br', 'brf', v, 30); brPost(v); };
-const brPost = L.debounce(v => L.setSettings({ brightness: v }), 120);
-$('nl').onclick = () => { L.setSettings({ nightLight: !L.settings.nightLight }); $('nl').style.color = L.settings.nightLight ? 'var(--accent-text, var(--accent))' : ''; };
-$('t-dark').onclick = () => { L.setSettings({ theme: L.settings.theme === 'light' ? 'dark' : 'light' }).then(ccSettings); };
-$('t-focus').onclick = () => { L.setSettings({ focus: !L.settings.focus }); ccSettings(); };
-$('t-net').onclick = (e) => { if (e.target.closest('.tc') && net && net.available) L.post('/api/net', { enabled: !net.enabled }).then(renderCC); else { close(); L.app('settings', ['network']); } };
+const brPost = L.debounce(v => L.setSettings({ brightness: v }).catch(() => { }), 120);
+$('nl').onclick = () => { const s = L.settings || {}; L.setSettings({ nightLight: !s.nightLight }).catch(() => { }); $('nl').style.color = s.nightLight ? 'var(--accent-text, var(--accent))' : ''; };
+$('t-dark').onclick = () => { L.setSettings({ theme: (L.settings && L.settings.theme) === 'light' ? 'dark' : 'light' }).then(ccSettings).catch(() => { }); };
+$('t-focus').onclick = () => { L.setSettings({ focus: !(L.settings && L.settings.focus) }).catch(() => { }); ccSettings(); };
+$('t-net').onclick = (e) => { if (e.target.closest('.tc') && net && net.available) L.post('/api/net', { enabled: !net.enabled }).then(renderCC).catch(() => { ccCache.t = 0; }); else { close(); L.app('settings', ['network']); } };
 $('t-bt').onclick = () => { close(); L.app('settings', ['bluetooth']); };
-$('b-snip').onclick = () => { close(); L.post('/api/snip', { mode: 'region', delay: .4 }); };
+$('b-snip').onclick = () => { close(); L.post('/api/snip', { mode: 'region', delay: .4 }).catch(() => { }); };
 $('b-set').onclick = () => { close(); L.app('settings'); };
 $('b-lock').onclick = () => realLock();
 $('b-pow').onclick = () => open('power');
 $('t-task').onclick = () => open('taskview');
 $('cc-bat').onclick = () => { close(); L.app('settings', ['power']); };
 $('cc-bat').onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); close(); L.app('settings', ['power']); } };
-$('desks').onclick = (e) => { const n = e.target.dataset.n; if (n != null) { L.post('/api/workspace', { n: +n }); ws.active = +n; ccSettings(); } };
+$('desks').onclick = (e) => { const n = e.target.dataset.n; if (n != null) { L.post('/api/workspace', { n: +n }).catch(() => { }); ws.active = +n; ccSettings(); } };
 function paintSpaces(st) {
   const box = $('spaces-quick'); if (!box) return;
   box.innerHTML = (st.spaces || []).slice(0, 7).map(s => `<i data-space="${L.esc(s.id)}" class="dchip${st.active === s.id ? ' on' : ''}" title="${L.esc(s.name)}" tabindex="0" role="button" aria-label="${L.esc(s.name || s.id)}">${L.esc((s.name || s.id).slice(0, 2))}</i>`).join('');
   box.querySelectorAll('[data-space]').forEach(el => el.onclick = async () => {
-    const r = await L.post('/api/spaces/activate', { id: el.dataset.space });
-    if (r.ok) { await L.setSettings(r.settingsPatch || {}); L.notify(tr('overlay.space', 'Space'), el.dataset.space, 'layout', 'LuminaOS'); renderSpacesQuick(); }
+    try {
+      const r = await L.post('/api/spaces/activate', { id: el.dataset.space });
+      if (r.ok) { await L.setSettings(r.settingsPatch || {}); L.notify(tr('overlay.space', 'Space'), el.dataset.space, 'layout', 'LuminaOS'); renderSpacesQuick(); }
+    } catch (e) { L.notify(tr('settings.unavailable_title', 'Unavailable'), (e && e.message) || tr('settings.try_again_short', 'Try again.'), 'lumina-settings', 'LuminaOS'); }
   });
 }
 async function renderSpacesQuick() {
@@ -655,11 +661,11 @@ async function renderNotifs() {
     const actions = (n.actions || []).slice(0, 3).map((a, j) => `<button class="btn small" data-a="${j}">${L.esc(a.label || a)}</button>`).join('');
     d.innerHTML = `<img alt="" src="${nIcon(n)}" onerror="Lumina.imgFail(this,'img/apps/logo.svg')"><div style="flex:1;min-width:0"><div class="a"><span>${L.esc(n.app)}</span><span>${L.rel(n.time)}</span></div>
       <b>${L.esc(n.title)}</b>${n.body ? `<p>${L.esc(n.body)}</p>` : ''}${actions ? `<div class="acts">${actions}</div>` : ''}</div><button class="x" type="button" aria-label="${L.esc(tr('notif.dismiss', 'Dismiss notification'))}">${I('x')}</button>`;
-    const dismiss = () => { d.classList.add('gone'); setTimeout(() => L.post('/api/notifications/clear', { id: n.id }), 250); };
+    const dismiss = () => { d.classList.add('gone'); setTimeout(() => L.post('/api/notifications/clear', { id: n.id }).catch(() => { }), 250); };
     d.querySelector('.x').onclick = (e) => { e.stopPropagation(); dismiss(); };
     d.querySelectorAll('[data-a]').forEach(btn => btn.onclick = e => {
       e.stopPropagation(); const action = n.actions[+btn.dataset.a];
-      L.post('/api/notifications/action', { id: n.id, action: action.id || action.label || action, cmd: action.cmd || '' });
+      L.post('/api/notifications/action', { id: n.id, action: action.id || action.label || action, cmd: action.cmd || '' }).catch(() => { });
       dismiss();
     });
     // Swipe to dismiss with velocity; a short drag springs back.
@@ -704,9 +710,9 @@ async function renderNotifs() {
       if (Math.abs(dy) > 1) L.motion.play(el, [{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.2,.8,.2,1)' });
     });
   }
-  $('fsw').checked = !!L.settings.focus;
+  $('fsw').checked = !!(L.settings && L.settings.focus);
 }
-$('nclear').onclick = () => { document.querySelectorAll('.nitem').forEach((d, i) => setTimeout(() => d.classList.add('gone'), i * 40)); setTimeout(() => L.post('/api/notifications/clear', {}), 300); };
+$('nclear').onclick = () => { document.querySelectorAll('.nitem').forEach((d, i) => setTimeout(() => d.classList.add('gone'), i * 40)); setTimeout(() => L.post('/api/notifications/clear', {}).catch(() => { }), 300); };
 $('nsnooze').onclick = async () => {
   const b = $('nsnooze');
   await L.post('/api/notifications/snooze', { minutes: 15 }).catch(() => ({}));
@@ -730,7 +736,7 @@ async function renderActivity() {
   const box = $('actlist');
   let r;
   try { r = await L.get('/api/ops', { limit: 40 }); }
-  catch (e) { console.error('overlay: could not load operations', e); box.innerHTML = `<div class="empty" style="margin:auto">${L.esc(tr('act.load_failed', 'Could not load operations.'))}</div>`; return; }
+  catch (e) { L.log('overlay: could not load operations', e); box.innerHTML = `<div class="empty" style="margin:auto">${L.esc(tr('act.load_failed', 'Could not load operations.'))}</div>`; return; }
   const ops = (r && r.operations) || [];
   if (!ops.length) { box.innerHTML = `<div class="empty" style="margin:auto">${L.esc(tr('act.empty', 'No active or recent operations'))}</div>`; return; }
   box.innerHTML = ops.map(op => {
@@ -761,7 +767,7 @@ function syncActPoll() {
   else if (!on && actTimer) { clearInterval(actTimer); actTimer = null; }
 }
 L.on('ops', () => { if (mode === 'notifications') { updateActBadge(); if (activityOpen) renderActivity(); } });
-$('fsw').onchange = (e) => L.setSettings({ focus: e.target.checked, focusUntil: 0 });
+$('fsw').onchange = (e) => L.setSettings({ focus: e.target.checked, focusUntil: 0 }).catch(() => { });
 let calOff = 0;
 function renderCal(dir) {
   const now = new Date(); const d = new Date(now.getFullYear(), now.getMonth() + calOff, 1);
@@ -812,7 +818,7 @@ async function renderTaskview() {
   const box = $('tvwins');
   let wl, w;
   try { [wl, w] = await Promise.all([L.get('/api/windows'), L.get('/api/workspaces')]); }
-  catch (e) { console.error('overlay: could not load task view', e); box.innerHTML = `<div class="tvempty">${L.esc(tr('tv.load_failed', 'Could not load open windows.'))}</div>`; return; }
+  catch (e) { L.log('overlay: could not load task view', e); box.innerHTML = `<div class="tvempty">${L.esc(tr('tv.load_failed', 'Could not load open windows.'))}</div>`; return; }
   ws = w; windows = wl;
   tvSig = JSON.stringify(wl.map(x => [x.xid, x.title, x.minimized, x.active, x.workspace, x.geom]));
   const cur = wl.filter(x => x.workspace === w.active || x.workspace < 0);
@@ -826,9 +832,9 @@ async function renderTaskview() {
     const icon = x.appId ? L.appIcon(byId[x.appId] || x.appId) : x.icon;
     d.innerHTML = `<div class="h"><img alt="" src="${icon}" onerror="Lumina.imgFail(this,'img/app-generic.svg')"><span>${L.esc(x.title)}</span><button class="x" type="button" aria-label="${L.esc(tr('tv.close_window', 'Close window'))}">${I('x')}</button></div>
       <div class="th">${x.minimized ? `<img alt="" class="big" src="${icon}">` : `<img alt="" class="shot" src="${L.tokenUrl('/api/winthumb?xid=' + x.xid + '&w=520&g=' + encodeURIComponent(x.geom || '') + '&t=' + tvToken)}" onerror="this.className='big';this.src='${L.esc(icon)}'">`}</div>`;
-    d.onclick = (e) => { if (e.target.closest('.x')) return; close(); L.post('/api/window', { xid: x.xid, action: 'activate' }); };
+    d.onclick = (e) => { if (e.target.closest('.x')) return; close(); L.post('/api/window', { xid: x.xid, action: 'activate' }).catch(() => { }); };
     d.onkeydown = (e) => { if (e.target === d && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); d.click(); } };
-    d.querySelector('.x').onclick = (e) => { e.stopPropagation(); L.post('/api/window', { xid: x.xid, action: 'close' }); d.classList.add('out'); setTimeout(() => d.remove(), 220); };
+    d.querySelector('.x').onclick = (e) => { e.stopPropagation(); L.post('/api/window', { xid: x.xid, action: 'close' }).catch(() => { }); d.classList.add('out'); setTimeout(() => d.remove(), 220); };
     box.appendChild(d);
   });
   if (mode === 'taskview' && !box.contains(document.activeElement)) { const f = box.querySelector('.tw'); if (f) f.focus(); }
@@ -846,7 +852,7 @@ async function renderTaskview() {
     const d = document.createElement('div'); d.className = 'tvd' + (i === w.active ? ' on' : ''); d.style.animationDelay = i * 40 + 'ms';
     d.setAttribute('aria-label', tr('cc.desktop_n', 'Desktop {n}', { n: i + 1 }));
     d.innerHTML = `<div class="p">${c ? `<em>${L.esc(tr('tv.window_count', '{n} windows', { n: c }))}</em>` : ''}</div>${L.esc(tr('cc.desktop_n', 'Desktop {n}', { n: i + 1 }))}`;
-    d.onclick = () => { L.post('/api/workspace', { n: i }); setTimeout(renderTaskview, 250); };
+    d.onclick = () => { L.post('/api/workspace', { n: i }).catch(() => { }); setTimeout(renderTaskview, 250); };
     dk.appendChild(d);
   }
 }
@@ -973,5 +979,5 @@ L.init().then(async () => {
   afterApps();
   L.get('/api/workspaces').then(w => { if (w && typeof w === 'object') ws = w; }).catch(() => {});
   L.get('/api/fs/places').then(p => HOMEDIR = p.home).catch(e => console.warn('overlay: could not load places', e));
-});
+}).catch(() => { });
 </script></body></html>

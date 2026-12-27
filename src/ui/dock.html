@@ -130,7 +130,7 @@ function rememberOrigin(id, el) {
   } catch (e) { }
 }
 function build() {
-  const pinned = (L.settings.pinned || []).filter(id => appsById[id]);
+  const pinned = ((L.settings && L.settings.pinned) || []).filter(id => appsById[id]);
   const running = [...new Set(windows.map(w => w.appId || ('x:' + w.class)))].filter(id => !pinned.includes(id));
   const items = sysItems();
   pinned.forEach(id => items.push({ key: id, app: appsById[id] }));
@@ -225,12 +225,12 @@ async function clickApp(it) {
   const ws = list.filter(pick);
   if (!ws.length) return launch(it.key);
   const act = ws.find(w => w.active && !w.minimized);
-  if (act && ws.length === 1) return L.post('/api/window', { xid: act.xid, action: 'minimize' });
-  if (act) { const i = ws.indexOf(act); return L.post('/api/window', { xid: ws[(i + 1) % ws.length].xid, action: 'activate' }); }
+  if (act && ws.length === 1) return L.post('/api/window', { xid: act.xid, action: 'minimize' }).catch(() => { });
+  if (act) { const i = ws.indexOf(act); return L.post('/api/window', { xid: ws[(i + 1) % ws.length].xid, action: 'activate' }).catch(() => { }); }
   // Nothing is focused: restore the most recently raised window (stacked
   // order is bottom -> top).
   const top = ws[ws.length - 1];
-  L.post('/api/window', { xid: top.xid, action: 'activate' });
+  L.post('/api/window', { xid: top.xid, action: 'activate' }).catch(() => { });
 }
 /* Bounce the icon only.  Start / Launchpad launch the app themselves and use
    this for feedback, so bouncing must never launch a second copy. */
@@ -265,19 +265,19 @@ function ctx(e, it) {
     items.push({ label: tr('settings', 'Settings'), icon: 'gear', action: () => L.app('settings', ['personalisation']) });
     items.push({ label: tr('common.task_manager', 'Task Manager'), icon: 'activity', action: () => L.app('taskmgr') });
     items.push({ label: tr('common.file_explorer', 'File Explorer'), icon: 'folder', action: () => L.app('files') });
-    items.push('-', { label: tr('lock', 'Lock'), icon: 'lock', action: () => L.post('/api/power', { action: 'lock' }).then(r => { if (!r || !r.ok) L.notify(tr('power.lock_failed', 'Could not lock the screen'), (r && r.error) || tr('power.no_locker', 'No trusted session locker is available.'), 'lock', 'LuminaOS'); }) }, { label: tr('common.power_options', 'Power options'), icon: 'power', action: () => L.ui('power') });
+    items.push('-', { label: tr('lock', 'Lock'), icon: 'lock', action: () => L.post('/api/power', { action: 'lock' }).then(r => { if (!r || !r.ok) L.notify(tr('power.lock_failed', 'Could not lock the screen'), (r && r.error) || tr('power.no_locker', 'No trusted session locker is available.'), 'lock', 'LuminaOS'); }).catch(() => { L.notify(tr('power.lock_failed', 'Could not lock the screen'), tr('power.locker_no_response', 'The session locker did not respond.'), 'lock', 'LuminaOS'); }) }, { label: tr('common.power_options', 'Power options'), icon: 'power', action: () => L.ui('power') });
   } else if (it.key === 'trash') {
     items.push({ label: tr('open', 'Open'), icon: 'external', action: () => L.app('files', ['trash:']) });
-    items.push({ label: tr('common.empty_trash', 'Empty Trash'), icon: 'trash', danger: true, action: () => L.post('/api/fs/emptytrash') });
+    items.push({ label: tr('common.empty_trash', 'Empty Trash'), icon: 'trash', danger: true, action: () => L.post('/api/fs/emptytrash').catch(e => L.notify(tr('files.cant_empty_trash', "Couldn't empty Trash"), (e && e.message) || tr('files.empty_trash_failed', 'The Trash could not be emptied.'), 'trash', tr('files', 'File Explorer'))) });
   } else {
-    ws.forEach(w => items.push({ label: w.title.slice(0, 44), icon: 'window', action: () => L.post('/api/window', { xid: w.xid, action: 'activate' }) }));
+    ws.forEach(w => items.push({ label: w.title.slice(0, 44), icon: 'window', action: () => L.post('/api/window', { xid: w.xid, action: 'activate' }).catch(() => { }) }));
     if (ws.length) items.push('-');
     if (it.app) items.push({ label: ws.length ? tr('common.new_window', 'New window') : tr('open', 'Open'), icon: 'plus', action: () => launch(it.key) });
     if (it.app) items.push(pinned.includes(it.key)
-      ? { label: tr('dock.unpin', 'Unpin from dock'), icon: 'pinned', action: () => L.setSettings({ pinned: pinned.filter(x => x !== it.key) }).then(build) }
-      : { label: tr('dock.pin', 'Pin to dock'), icon: 'pinned', action: () => L.setSettings({ pinned: [...pinned, it.key] }).then(build) });
+      ? { label: tr('dock.unpin', 'Unpin from dock'), icon: 'pinned', action: () => L.setSettings({ pinned: pinned.filter(x => x !== it.key) }).then(build).catch(() => { }) }
+      : { label: tr('dock.pin', 'Pin to dock'), icon: 'pinned', action: () => L.setSettings({ pinned: [...pinned, it.key] }).then(build).catch(() => { }) });
     if (ws.length) items.push({ label: ws.length > 1 ? tr('common.close_all_windows', 'Close all windows') : tr('common.close_window', 'Close window'), icon: 'x', danger: true,
-      action: () => ws.forEach(w => L.post('/api/window', { xid: w.xid, action: 'close' })) });
+      action: () => ws.forEach(w => L.post('/api/window', { xid: w.xid, action: 'close' }).catch(() => { })) });
   }
   const target = e.currentTarget;
   const openMenu = () => {
@@ -302,7 +302,7 @@ function ctx(e, it) {
    icon centres are measured once per hover, scales are quantised, and glass /
    hit-testing is published on a short debounce rather than every frame. */
 let mx = null, magnifyFrame = null, glassTimer = null, centers = [], baseS = 44, lastGeomKey = '';
-function magnifyEnabled() { return L.settings.dockMagnify !== false && (L.motionOn ? L.motionOn() : !L.settings.reduceMotion); }
+function magnifyEnabled() { const s = L.settings || {}; return s.dockMagnify !== false && (L.motionOn ? L.motionOn() : !s.reduceMotion); }
 /* With magnification off the dock window only needs room for the pill and
    its tooltip (~140-190px) instead of the full 340px, so Xorg blends far
    fewer transparent pixels on every hover repaint.  It grows back to 340px
@@ -406,8 +406,9 @@ function setCount(c) {
 }
 const startT = Date.now();
 function applySize() {
-  const sc = Math.max(0.8, Math.min(1.5, (Number(L.settings.uiScale) || 100) / 100));
-  baseS = Math.round((L.settings.dockSize || 44) * sc);
+  const st = L.settings || {};
+  const sc = Math.max(0.8, Math.min(1.5, (Number(st.uiScale) || 100) / 100));
+  baseS = Math.round((st.dockSize || 44) * sc);
   document.documentElement.style.setProperty('--s', baseS + 'px');
   syncDockHeight();
   setTimeout(updateGlass, 50); requestAnimationFrame(() => { fitDock(); measureIcons(); });
@@ -456,5 +457,5 @@ L.init().then(async () => {
   try { windows = await L.get('/api/windows') || []; }
   catch (e) { console.warn('dock: could not load windows', e); windows = []; }
   build(); loadNotifs();
-});
+}).catch(() => { });
 </script></body></html>
