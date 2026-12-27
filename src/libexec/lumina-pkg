@@ -505,11 +505,15 @@ EOF
     online || { echo "No internet connection"; exit 3; }
     apt-get update -o APT::Status-Fd=1 || true
     $APT install bluez bluetooth
+    modprobe btusb 2>/dev/null || true
+    rfkill unblock bluetooth 2>/dev/null || true
     systemctl enable --now bluetooth 2>/dev/null || true
+    bluetoothctl power on >/dev/null 2>&1 || true
     echo "Bluetooth support installed and the service is running." ;;
 
   bt-enable)
     command -v bluetoothctl >/dev/null 2>&1 || { echo "bluez is not installed"; exit 3; }
+    modprobe btusb 2>/dev/null || true
     rfkill unblock bluetooth 2>/dev/null || true
     systemctl start bluetooth 2>/dev/null || true
     bluetoothctl power on 2>/dev/null || bluetoothctl power on >/dev/null 2>&1 || true

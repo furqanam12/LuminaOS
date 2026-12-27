@@ -30,6 +30,14 @@
     } catch (e) { return { opacity: '1', transform: 'none' }; }
   }
   const play = (el, frames, opts) => (L.motion && L.motion.play ? L.motion.play(el, frames, opts) : null);
+  const animateWin = (el, frames, opts) => {
+    if (!el) return null;
+    el.classList.add('animating');
+    const a = play(el, frames, opts);
+    const clear = () => { try { el.classList.remove('animating'); } catch (e) { } };
+    if (a && a.finished) a.finished.then(clear, clear); else clear();
+    return a;
+  };
 
   // The dock publishes the screen-space centre of every icon.  Windows use it
   // to collapse toward the real icon rather than a hard-coded point below the
@@ -160,13 +168,14 @@
           // seam without pretending the window itself was morphed.  The origin
           // sits at the titlebar so maximise reads as growing from the top.
           wb.style.transformOrigin = W.maximized ? '50% 0%' : '50% 50%';
-          play(wb, [{ opacity: .9, transform: 'scale(.992)' }, { opacity: 1, transform: 'none' }],
-            { duration: 220, easing: 'cubic-bezier(.16,1,.3,1)' });
+          animateWin(wb, [{ opacity: .9, transform: 'scale(.992)' }, { opacity: 1, transform: 'none' }],
+            { duration: 200, easing: 'cubic-bezier(.16,1,.3,1)' });
         }
         stateReady = true;
         if (!W.minimized) W.state = W.maximized ? 'maximized' : 'open';
       });
       L.on('closing', () => W.close());
+      L.on('ui', m => { if (m && m.cmd === 'win-minimize-req' && (m.id === APP || m.id === 'lumina-' + APP + '.desktop')) W.minimize(); });
       L.on('restored', () => {
         // Only animate/broadcast when undoing our own minimize.  Un-iconify can
         // arrive on its own (a stale titlebar click, xfwm restore), and a dock
@@ -178,10 +187,10 @@
         if (!w || !motionOn()) { if (APP) L.ui('win-restored', { id: APP }); return; }
         const v = W._minVec || minimizeVector();
         w.style.transformOrigin = `${v.ox}% ${v.oy}%`;
-        winAnim = play(w, [
+        winAnim = animateWin(w, [
           { opacity: 0, transform: `translate(${v.x * 0.8}px, ${v.y * 0.8}px) scale(.34,.26)` },
           { opacity: 1, transform: 'none' },
-        ], { duration: 340, easing: 'cubic-bezier(.16,1,.3,1)' });
+        ], { duration: 300, easing: 'cubic-bezier(.16,1,.3,1)' });
         if (winAnim) winAnim.finished.catch(() => { });
         if (APP) L.ui('win-restored', { id: APP });
       });
@@ -207,8 +216,8 @@
       let sent = false;
       const done = () => { if (sent) return; sent = true; L.native('close-now'); };
       w.style.pointerEvents = 'none';
-      winAnim = play(w, [{ opacity: pose.opacity, transform: pose.transform }, { opacity: 0, transform: 'scale(.985)' }],
-        { duration: 160, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' });
+      winAnim = animateWin(w, [{ opacity: pose.opacity, transform: pose.transform }, { opacity: 0, transform: 'scale(.96)' }],
+        { duration: 150, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' });
       if (!winAnim) { done(); return; }
       winAnim.finished.then(done).catch(done);
       setTimeout(done, 260);
@@ -224,9 +233,9 @@
       w.style.transformOrigin = `${v.ox}% ${v.oy}%`;
       const keys = mode === 'keys';
       const frames = keys
-        ? [{ opacity: 1, transform: 'none' }, { opacity: .9, transform: 'scale(.92)' }, { opacity: 0, transform: 'scale(.18)' }]
-        : [{ opacity: 1, transform: 'none' }, { opacity: .35, transform: `translate(${v.x * 0.45}px, ${v.y * 0.45}px) scale(.5,.4)` }, { opacity: 0, transform: `translate(${v.x}px, ${v.y}px) scale(.18,.14)` }];
-      winAnim = play(w, frames, { duration: keys ? 300 : 340, easing: keys ? 'cubic-bezier(.4,0,1,1)' : 'cubic-bezier(.5,0,.75,0)', fill: 'forwards' });
+        ? [{ opacity: 1, transform: 'none' }, { opacity: .9, transform: 'scale(.94)' }, { opacity: 0, transform: 'scale(.2)' }]
+        : [{ opacity: 1, transform: 'none' }, { opacity: .5, transform: `translate(${v.x * 0.45}px, ${v.y * 0.45}px) scale(.55,.45)` }, { opacity: 0, transform: `translate(${v.x}px, ${v.y}px) scale(.2,.16)` }];
+      winAnim = animateWin(w, frames, { duration: keys ? 260 : 300, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards' });
       if (!winAnim) { L.native('minimize'); setTimeout(() => { W.minimizing = false; }, 3000); return; }
       let sent = false;
       const done = () => { if (sent || W._closing || !W.minimizing) return; sent = true; L.native('minimize'); };

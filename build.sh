@@ -285,6 +285,10 @@ systemctl enable systemd-timesyncd >/dev/null 2>&1 || true
 systemctl enable lumina-swap-setup.service >/dev/null 2>&1 || true
 # Daily-driver services: printing (CUPS) and Bluetooth (BlueZ)
 systemctl enable cups bluetooth >/dev/null 2>&1 || true
+# Load the USB Bluetooth transport at boot so adapters appear without a manual
+# modprobe (some laptops do not auto-load btusb before bluetoothd starts).
+mkdir -p /etc/modules-load.d
+printf 'btusb\nbluetooth\n' > /etc/modules-load.d/lumina-bluetooth.conf
 # Faster boot: LuminaOS uses none of these units, and snapd.seeded and
 # blueman-mechanism sat on the critical path to graphical.target (seconds).
 # accounts-daemon and udisks2 are D-Bus activated when something asks for them.

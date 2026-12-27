@@ -3,16 +3,42 @@
 <link rel="stylesheet" href="/ui/css/lumina.css"><link rel="stylesheet" href="/ui/css/window.css">
 <style>
 .side { width: 290px; padding: 4px 14px 14px; }
-.me { display: flex; align-items: center; gap: 12px; padding: 10px 6px 16px; }
+.me { display: flex; align-items: center; gap: 12px; padding: 14px 6px 18px; border-bottom: 1px solid var(--line); margin-bottom: 8px; }
 .av { width: 54px; height: 54px; border-radius: 50%; background: linear-gradient(135deg, var(--accent-2), var(--accent)); display: grid; place-items: center;
   font-size: 22px; font-weight: 600; color: #fff; flex: none; }
 .me b { display: block; font-weight: 600; } .me small { color: var(--fg-3); font-size: 11.5px; }
-.side .search { margin-bottom: 10px; height: 32px; border-radius: 6px; flex: none; }
-.main { padding: 10px 34px 34px 22px; }
+.content { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.mainhead { flex: none; display: flex; justify-content: flex-end; padding-block: 16px 0; padding-inline: 22px 34px; }
+.mainhead .search { width: min(360px, 100%); height: 36px; border-radius: 10px; background: var(--card);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.06); }
+.mainhead .search svg { width: 16px; height: 16px; }
+.mainhead .search input { font-size: 13px; }
+.main { flex: 1; min-height: 0; overflow-y: auto; padding-block: 12px 34px; padding-inline: 22px 34px; }
 .crumbs { display: flex; align-items: center; gap: 8px; font-size: 26px; font-weight: 600; margin: 4px 0 22px; letter-spacing: -.01em; }
 .crumbs a { color: var(--fg-3); transition: color var(--t-fast); } .crumbs a:hover { color: var(--fg); }
 .crumbs svg { width: 18px; height: 18px; color: var(--fg-3); }
-.hero { display: flex; gap: 18px; align-items: center; margin-bottom: 18px; }
+.h2 { font-size: 13px; font-weight: 600; color: var(--fg-2); margin: 24px 0 10px; letter-spacing: .01em; }
+.hero { display: flex; gap: 18px; align-items: center; margin-bottom: 18px; padding: 18px 20px; border-radius: 14px;
+  background: linear-gradient(135deg, var(--card-h), var(--card)); border: 1px solid var(--line);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 8px 24px rgba(0,0,0,.08); position: relative; overflow: hidden; }
+.hero::before { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(420px 180px at 0% 0%, rgba(var(--accent-rgb), .14), transparent 70%); }
+.hero > * { position: relative; }
+.acct-hero { display: flex; gap: 18px; align-items: center; margin-bottom: 18px; padding: 22px 24px; border-radius: 16px;
+  background: linear-gradient(135deg, rgba(var(--accent-rgb), .16), var(--card-h) 46%, var(--card)); border: 1px solid var(--line);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 10px 28px rgba(0,0,0,.1); position: relative; overflow: hidden; }
+.acct-hero::before { content: ""; position: absolute; right: -60px; top: -80px; width: 240px; height: 240px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(var(--accent-rgb), .22), transparent 68%); pointer-events: none; }
+.acct-hero > * { position: relative; }
+.acct-av { width: 78px; height: 78px; border-radius: 50%; flex: none; display: grid; place-items: center; font-size: 32px; font-weight: 600; color: #fff;
+  background: linear-gradient(135deg, var(--accent-2), var(--accent-solid, var(--accent)));
+  box-shadow: 0 0 0 4px var(--card), 0 0 0 6px var(--accent), 0 10px 22px rgba(0,0,0,.22); }
+.acct-meta { flex: 1; min-width: 0; }
+.acct-meta h2 { margin: 0 0 4px; font-size: 22px; font-weight: 600; letter-spacing: -.01em; }
+.acct-sub { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12.5px; color: var(--fg-2); }
+.acct-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.upd-note { padding: 12px 14px; font-size: 12.5px; line-height: 1.55; color: var(--fg-2); margin-bottom: 4px; }
+.upd-note b { color: var(--fg); font-weight: 600; }
 .prev { width: 190px; height: 112px; border-radius: 8px; background-size: cover; background-position: center; position: relative; overflow: hidden; flex: none;
   box-shadow: 0 4px 14px rgba(0,0,0,.35); border: 2px solid var(--line-2); }
 .prev i { position: absolute; left: 50%; bottom: 7px; width: 70px; height: 9px; margin-left: -35px; border-radius: 4px; background: rgba(20,20,26,.7); }
@@ -22,11 +48,15 @@
 .hero .lnk { color: var(--accent-text, var(--accent)); font-size: 12.5px; margin-top: 8px; display: inline-block; }
 .lnk { color: var(--accent-text, var(--accent)); cursor: pointer; } .lnk:hover { text-decoration: underline; }
 .quick { display: flex; gap: 10px; margin-bottom: 18px; flex-wrap: wrap; }
-.quick .q { display: flex; gap: 10px; align-items: center; padding: 10px 14px 10px 10px; border-radius: 8px; min-width: 210px;
-  transition: background var(--m-feedback) var(--ease-standard), transform var(--m-feedback) var(--spring-control); }
-.quick .q:hover { background: var(--hover); }
+.quick .q { display: flex; gap: 10px; align-items: center; padding: 12px 16px 12px 12px; border-radius: 12px; min-width: 230px;
+  background: linear-gradient(180deg, var(--card-h), var(--card)); border: 1px solid var(--line);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.06);
+  transition: background var(--m-feedback) var(--ease-standard), transform var(--m-feedback) var(--spring-control), border-color var(--m-feedback) var(--ease-standard); }
+.quick .q:hover { background: var(--hover); border-color: var(--line-2); transform: translateY(-1px); }
 .quick .q:active { transform: scale(.98); }
-.quick .ri { width: 36px; height: 36px; border-radius: 10px; }
+.quick .ri { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; color: #fff;
+  background: linear-gradient(145deg, var(--accent-2), var(--accent-solid, var(--accent)));
+  box-shadow: 0 4px 10px rgba(var(--accent-rgb), .22), inset 0 1px 0 rgba(255,255,255,.28); }
 .group { margin-bottom: 4px; }
 .row .ctl { display: flex; align-items: center; gap: 10px; flex: none; }
 .row.sub { margin-top: -4px; border-top-left-radius: 0; border-top-right-radius: 0; padding-left: 58px; }
@@ -53,8 +83,6 @@
 .wall:active { transform: scale(.98); }
 .wall.on { border-color: var(--accent); }
 .wall.on::after { content: ""; position: absolute; right: 6px; top: 6px; width: 18px; height: 18px; border-radius: 50%; background: var(--accent-solid, var(--accent)) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/12px no-repeat; }
-.credit { font-size: 11px; color: var(--fg-3); margin-top: 8px; line-height: 1.6; }
-.credit a { color: var(--fg-2); }
 .kv { display: grid; grid-template-columns: 180px 1fr; gap: 10px 16px; font-size: 13px; padding: 16px; }
 .kv dt { color: var(--fg-3); } .kv dd { margin: 0; user-select: text; -webkit-user-select: text; }
 .bar { height: 8px; border-radius: 6px; background: var(--fg-4); overflow: hidden; display: flex; }
@@ -97,10 +125,12 @@ html[lang="ur"] .lang-card-head small, html[lang="ur"] .lang-info-item .li-tx sp
 <body>
 <div class="side">
   <div class="me"><div class="av" id="av">U</div><div><b id="uname" dir="auto" data-i18n="settings.user">User</b><small id="usub" data-i18n="settings.local_account_administrator">Local account · Administrator</small></div></div>
-  <div class="search"><input id="find" placeholder="Find a setting" data-i18n-placeholder="settings.find_a_setting_ph"><span id="fic"></span></div>
   <div id="nav"></div>
 </div>
-<div class="main" id="main"></div>
+<div class="content">
+  <div class="mainhead"><div class="search"><input id="find" placeholder="Find a setting" data-i18n-placeholder="settings.find_a_setting_ph" aria-label="Find a setting"><span id="fic"></span></div></div>
+  <div class="main" id="main"></div>
+</div>
 <script src="/ui/js/lumina.js"></script><script src="/ui/js/window.js"></script>
 <script>
 const L = Lumina, $ = s => document.querySelector(s), I = n => L.icon(n);
@@ -145,7 +175,7 @@ const S = () => L.settings;
 const tr = (k, en, vars) => L.tr(k, en, vars);
 const SECTION_KEYS = { system: 'system', bluetooth: 'bluetooth', network: 'network', accessibility: 'accessibility', accounts: 'accounts', time: 'time_language',
   security: 'security', privacy: 'privacy', spaces: 'spaces', lens: 'lens', dataSaver: 'data_saver', maintenance: 'maintenance',
-  display: 'display', sound: 'sound', notifications: 'notifications', power: 'power', performance: 'performance', storage: 'storage',
+  display: 'display', sound: 'sound', notifications: 'notifications', power: 'settings.power_battery', performance: 'performance', storage: 'storage',
   about: 'about', backup: 'backup', updates: 'updates',
   personalisation: 'settings.personalisation', apps: 'settings.apps', compat: 'settings.compat', update: 'settings.update',
   dock: 'settings.dock', startup: 'settings.startup', walls: 'settings.walls', help: 'settings.help' };
@@ -171,6 +201,30 @@ const motionLevel = s => (s && (s.motionLevel === 'full' || s.motionLevel === 's
 const motionSelect = id => `<select class="input" id="${id}" aria-label="${L.esc(tr('settings.motion', 'Motion'))}">${['full', 'subtle', 'off'].map(v => `<option value="${v}" ${motionLevel(S()) === v ? 'selected' : ''}>${L.esc(v === 'full' ? tr('settings.motion_full', 'Full') : v === 'subtle' ? tr('settings.motion_subtle', 'Subtle') : tr('settings.motion_off', 'Off'))}</option>`).join('')}</select>`;
 const row = (ic, t, sub, ctl, attrs) => `<div class="row ${attrs && attrs.click ? 'click' : ''}" ${attrs && attrs.go ? `data-go="${attrs.go}"` : ''} ${attrs && attrs.id ? `id="${attrs.id}"` : ''}>
   ${ic ? `<div class="ri">${I(ic)}</div>` : ''}<div class="rt"><b>${t}</b>${sub ? `<small>${sub}</small>` : ''}</div>${ctl ? `<div class="ctl">${ctl}</div>` : ''}</div>`;
+const NOTIFY_APP_NAMES = {
+  'xfce4-power-manager': 'Power & battery', 'xfce4-settings-helper': 'Settings', 'notify-send': 'System',
+  'xfce4-notifyd': 'System', 'xfce4-panel': 'System', 'xfwm4': 'System', 'xfdesktop': 'System',
+  'lumina-shell': 'System', 'lumina-session': 'System', 'org.freedesktop.Notifications': 'System',
+  'lumina-settings': 'Settings', 'lumina-store': 'Lumina Store', 'lumina-android': 'Android',
+  'lumina-windows': 'Windows programs', 'lumina-about': 'LuminaOS', 'lumina-files': 'Files',
+  'lumina-terminal': 'Terminal', 'lumina-photos': 'Photos', 'lumina-notepad': 'Notepad',
+  'lumina-calculator': 'Calculator', 'lumina-updates': 'Update Centre', 'lumina-snip': 'Screenshot',
+  'xfce4-screenshooter': 'Screenshot', 'thunar': 'Files', 'blueman': 'Bluetooth', 'nm-applet': 'Network',
+  'xfce4-pulseaudio-plugin': 'Sound', 'xfce4-battery-plugin': 'Power & battery', 'xfce4-clipman': 'Clipboard',
+  'xfce4-clipman-plugin': 'Clipboard', 'light-locker': 'Lock screen', 'access': 'Accessibility',
+  'power': 'Power & battery', 'printer': 'Printers', 'backup': 'Backup', 'lock': 'Lock screen',
+  'layout': 'Spaces', 'apps': 'Apps', 'Update & drivers': 'Update Centre',
+};
+const NOTIFY_APP_ICONS = {
+  'LuminaOS': 'sparkle', 'Lumina Store': 'bag', 'Settings': 'gear', 'Power & battery': 'power',
+  'Accessibility': 'access', 'Update Centre': 'update', 'Android': 'android', 'Windows programs': 'windows',
+  'AppImage': 'rocket', 'macOS': 'desktop', 'System': 'info', 'Printers': 'printer', 'Backup': 'backup',
+  'Lock screen': 'lock', 'Spaces': 'layout', 'Apps': 'apps', 'Files': 'folder', 'Terminal': 'terminal',
+  'Photos': 'image', 'Notepad': 'filetext', 'Calculator': 'grid', 'Screenshot': 'scissors', 'Snip': 'scissors',
+  'Bluetooth': 'bluetooth', 'Network': 'wifi', 'Sound': 'volume', 'Clipboard': 'copy', 'Lumina Lens': 'search',
+};
+const friendlyApp = a => NOTIFY_APP_NAMES[a] || a || 'System';
+const notifyIcon = a => NOTIFY_APP_ICONS[friendlyApp(a)] || 'bell';
 const link = (ic, t, sub, go) => row(ic, t, sub, I('chevr').replace('class="ic"', 'class="chev"'), { click: 1, go });
 const slider = (id, v, min = 0, max = 100) => `<input type="range" class="slider" id="${id}" min="${min}" max="${max}" value="${v}" style="--v:${(v - min) / (max - min) * 100}%">`;
 
@@ -182,9 +236,10 @@ function renderNav() {
 function go(p) { page = p; timers.forEach(clearInterval); timers = []; renderNav(); render(); }
 function head(title) {
   const s = SUB[page];
-  if (!s) return `<div class="crumbs">${title}</div>`;
+  if (!s) return `<div class="crumbs">${L.esc(title || sectionLabel(page, page))}</div>`;
+  if (s[0] === page) return `<div class="crumbs">${L.esc(sectionLabel(page, s[1]))}</div>`;
   const parent = SECTIONS.find(x => x[0] === s[0]);
-  return `<div class="crumbs"><a data-go="${s[0]}">${L.esc(sectionLabel(parent[0], parent[1]))}</a>${I('chevr')}<span>${L.esc(sectionLabel(s[0], s[1]))}</span></div>`;
+  return `<div class="crumbs"><a data-go="${s[0]}">${L.esc(sectionLabel(parent[0], parent[1]))}</a>${I('chevr')}<span>${L.esc(sectionLabel(page, s[1]))}</span></div>`;
 }
 function wire(m) {
   m.querySelectorAll('[data-go]').forEach(e => { if (e.dataset.go) e.onclick = () => go(e.dataset.go); });
@@ -218,8 +273,8 @@ const PAGES = {
     const d = await L.get('/api/stats');
     pg.innerHTML = head(tr('system', 'System')) + `<div class="hero"><div class="prev" style="background-image:var(--wall)"><u></u><s></s><i></i></div>
       <div><h2>${L.bdi(SYS.hostname)}</h2><div class="muted">${L.bdi([SYS.vendor, SYS.product].filter(Boolean).join(' ') || SYS.os)}</div><a class="lnk" id="ren">${L.esc(tr('settings.rename', 'Rename'))}</a></div></div>
-      <div class="quick"><div class="q" data-go="update"><div class="ri" style="background:var(--accent-solid, var(--accent));color:#fff;display:grid;place-items:center">${I('update')}</div><div><b style="font-weight:500">${L.esc(tr('settings.update', 'Update & drivers'))}</b><div class="muted" style="font-size:11.5px">${localStorage.lastCheck ? L.esc(tr('settings.last_checked', 'Last checked {date}', { date: new Date(+localStorage.lastCheck).toLocaleDateString(L.locale()) })) : L.esc(tr('settings.not_checked', 'Not checked yet'))}</div></div></div>
-      <div class="q" data-go="personalisation"><div class="ri" style="background:var(--accent-solid, var(--accent));color:#fff;display:grid;place-items:center">${I('palette')}</div><div><b style="font-weight:500">${L.esc(tr('settings.personalisation', 'Personalisation'))}</b><div class="muted" style="font-size:11.5px">${L.esc(S().theme === 'light' ? tr('settings.light_theme', 'Light theme') : tr('settings.dark_theme', 'Dark theme'))}</div></div></div></div>
+      <div class="quick"><div class="q" data-go="update"><div class="ri">${I('update')}</div><div><b style="font-weight:500">${L.esc(tr('settings.update', 'Update & drivers'))}</b><div class="muted" style="font-size:11.5px">${localStorage.lastCheck ? L.esc(tr('settings.last_checked', 'Last checked {date}', { date: new Date(+localStorage.lastCheck).toLocaleDateString(L.locale()) })) : L.esc(tr('settings.not_checked', 'Not checked yet'))}</div></div></div>
+      <div class="q" data-go="personalisation"><div class="ri">${I('palette')}</div><div><b style="font-weight:500">${L.esc(tr('settings.personalisation', 'Personalisation'))}</b><div class="muted" style="font-size:11.5px">${L.esc(S().theme === 'light' ? tr('settings.light_theme', 'Light theme') : tr('settings.dark_theme', 'Dark theme'))}</div></div></div></div>
       ${link('monitor', tr('display', 'Display'), tr('settings.display_sub', 'Brightness, resolution, night light'), 'display')}${link('volume', tr('sound', 'Sound'), tr('settings.sound_sub', 'Volume, output devices'), 'sound')}
       ${link('bell', tr('notifications', 'Notifications'), tr('settings.notifications_sub', 'Alerts from apps, do not disturb'), 'notifications')}${link('power', tr('settings.power_battery', 'Power & battery'), tr('settings.power_sub', 'Power mode, screen and sleep, lock screen'), 'power')}
       ${link('leaf', tr('performance', 'Performance'), tr('settings.performance_sub', 'VM/low-power preset, animations, transparency and shadows'), 'performance')}
@@ -355,15 +410,15 @@ const PAGES = {
   },
   async notifications(pg) {
     const n = await L.get('/api/notifications'), s = S();
-    const apps = [...new Set(n.map(x => x.app).filter(Boolean))].slice(0, 12);
+    const apps = [...new Set(n.map(x => friendlyApp(x.app)).filter(Boolean))].slice(0, 12);
     const rules = s.notificationRules || {};
     pg.innerHTML = head() + row('bell', tr('notifications', 'Notifications'), tr('settings.notifications_desc', 'Get notifications from apps and other senders'), sw('nt', s.notifications !== false))
       + row('focus', tr('settings.dnd', 'Do not disturb'), tr('settings.dnd_desc', 'Notifications go straight to the notification centre'), sw('dnd', s.focus))
       + `<div class="h2">${L.esc(tr('settings.quiet_hours', 'Quiet hours'))}</div>`
       + row('clock', tr('settings.start_time', 'Start time'), tr('settings.start_time_desc', 'Leave blank to disable the schedule'), `<input class="input" type="time" id="qs" value="${L.esc(s.quietStart || '')}" style="width:120px">`)
       + row('clock', tr('settings.end_time', 'End time'), tr('settings.end_time_desc', 'Notifications resume after this time'), `<input class="input" type="time" id="qe" value="${L.esc(s.quietEnd || '')}" style="width:120px">`)
-      + `<div class="h2">${L.esc(tr('settings.app_rules', 'App rules'))}</div>` + (apps.length ? apps.map(a => row('bell', L.esc(a), tr('settings.app_rules_desc', 'Choose how notifications behave'), `<select class="input" data-rule="${L.esc(a)}"><option value="normal">${L.esc(tr('settings.rule_normal', 'Normal'))}</option><option value="silent" ${rules[a] === 'silent' ? 'selected' : ''}>${L.esc(tr('settings.rule_silent', 'Silent'))}</option><option value="off" ${rules[a] === 'off' ? 'selected' : ''}>${L.esc(tr('settings.rule_off', 'Off'))}</option></select>`)).join('') : `<div class="card empty">${L.esc(tr('settings.rules_empty', 'Rules appear after apps send notifications.'))}</div>`)
-      + `<div class="h2">${L.esc(tr('settings.recent_notifications', 'Recent notifications'))}</div>` + (n.length ? n.slice(0, 8).map(x => row('', L.esc(x.title), L.esc(x.app + (x.body ? ' · ' + x.body : '')))).join('') + `<button class="btn" id="clr" style="margin-top:8px">${L.esc(tr('settings.clear_all', 'Clear all'))}</button>` : `<div class="card empty">${L.esc(tr('settings.no_notifications', 'No notifications'))}</div>`);
+      + `<div class="h2">${L.esc(tr('settings.app_rules', 'App rules'))}</div>` + (apps.length ? apps.map(a => row(notifyIcon(a), L.esc(a), tr('settings.app_rules_desc', 'Choose how notifications behave'), `<select class="input" data-rule="${L.esc(a)}"><option value="normal">${L.esc(tr('settings.rule_normal', 'Normal'))}</option><option value="silent" ${rules[a] === 'silent' ? 'selected' : ''}>${L.esc(tr('settings.rule_silent', 'Silent'))}</option><option value="off" ${rules[a] === 'off' ? 'selected' : ''}>${L.esc(tr('settings.rule_off', 'Off'))}</option></select>`)).join('') : `<div class="card empty">${L.esc(tr('settings.rules_empty', 'Rules appear after apps send notifications.'))}</div>`)
+      + `<div class="h2">${L.esc(tr('settings.recent_notifications', 'Recent notifications'))}</div>` + (n.length ? n.slice(0, 8).map(x => row(notifyIcon(x.app), L.esc(x.title), L.esc(friendlyApp(x.app) + (x.body ? ' · ' + x.body : '') + (x.time ? ' · ' + L.rel(x.time) : '')))).join('') + `<button class="btn small" id="clr" style="margin-top:8px">${L.esc(tr('settings.clear_all', 'Clear all'))}</button>` : `<div class="card empty">${L.esc(tr('settings.no_notifications', 'No notifications'))}</div>`);
     on('nt', 'change', e => L.setSettings({ notifications: e.target.checked }).catch(() => { }));
     on('dnd', 'change', e => L.setSettings({ focus: e.target.checked, focusUntil: 0 }).catch(() => { }));
     on('qs', 'change', e => L.setSettings({ quietStart: e.target.value }).catch(() => { }));
@@ -565,7 +620,7 @@ const PAGES = {
     const devList = b.available ? `<div class="h2">${L.esc(tr('settings.paired_devices', 'Paired devices'))}</div><div id="bt-devices">${devRows || `<div class="card empty">${L.esc(tr('settings.no_paired', 'No devices paired yet. Put your device in pairing mode and choose Scan.'))}</div>`}</div>`
       + `<div style="margin-bottom:12px"><button class="btn small" id="btscan">${L.esc(tr('settings.scan_devices', 'Scan for devices'))}</button></div><div id="btfound"></div>` : '';
     pg.innerHTML = head(tr('settings.bluetooth_devices', 'Bluetooth & devices')) + (b.available ? row('bluetooth', tr('settings.bluetooth', 'Bluetooth'), L.esc(tr('settings.discoverable_as', 'Discoverable as "{name}"', { name: SYS.hostname })), sw('bt', b.enabled !== false))
-      : row('bluetooth', tr('settings.bluetooth', 'Bluetooth'), tr('settings.no_bt_adapter', 'No Bluetooth adapter was found on this device. VirtualBox can pass a USB Bluetooth adapter through to the VM.'), `<span class="pill">${L.esc(tr('settings.unavailable', 'Unavailable'))}</span>`))
+      : row('bluetooth', tr('settings.bluetooth', 'Bluetooth'), tr('settings.no_bt_adapter', 'No Bluetooth adapter was found on this device. VirtualBox can pass a USB Bluetooth adapter through to the VM.'), `<button class="btn small" id="btsetup">${L.esc(tr('compat.setup.bt_setup', 'Bluetooth setup'))}</button>`))
       + devList
       + `<div class="h2">${L.esc(tr('settings.input_devices', 'Input devices'))}</div>` + row('mouse', tr('settings.mouse_touchpad', 'Mouse & touchpad'), tr('settings.pointer_speed', 'Pointer speed, scrolling'), `<input type="range" class="slider" id="ptr" min="-10" max="10" value="${S().pointer || 0}" style="--v:${((S().pointer || 0) + 10) * 5}%">`)
       + row('mouse', tr('settings.tap_to_click', 'Tap to click'), tr('settings.tap_to_click_desc', 'Tap the touchpad to click'), sw('tp-tap', tpv.tapToClick))
@@ -575,6 +630,12 @@ const PAGES = {
       + `<div class="muted" style="padding:0 20px 10px;font-size:12px">${L.esc(tpv.touchpad ? tr('settings.touchpad_detected', 'Touchpad detected') : tr('settings.no_touchpad', 'No touchpad detected — these options apply when a touchpad is connected'))}</div>`
       + row('keyboard', tr('settings.keyboard', 'Keyboard'), tr('settings.keyboard_desc', 'Layout and shortcuts: Super opens Start, Super+A Control Centre, Super+E File Explorer'), `<button class="btn small" id="kb">${L.esc(tr('settings.shortcuts', 'Shortcuts'))}</button>`)
       + row('printer', tr('settings.printers', 'Printers'), tr('settings.printers_desc', 'Manage CUPS printers'), `<button class="btn small" id="pr">${L.esc(tr('settings.open', 'Open'))}</button>`);
+    on('btsetup', 'click', async () => {
+      try {
+        const r = await L.post('/api/compat/setup', { what: 'bt-setup' });
+        L.notify(tr('compat.setup.bt_setup', 'Bluetooth setup'), (r && r.ok) ? tr('settings.takes_minute', 'This takes a minute.') : ((r && r.error) || tr('settings.try_again', 'Try again.')), 'lumina-about', tr('settings', 'Settings'));
+      } catch (e) { L.notify(tr('compat.setup.bt_setup', 'Bluetooth setup'), (e && e.message) || tr('settings.try_again', 'Try again.'), 'lumina-about', tr('settings', 'Settings')); }
+    });
     on('bt', 'change', async e => {
       try {
         const r = await L.post('/api/bt', { enabled: e.target.checked });
@@ -676,8 +737,7 @@ const PAGES = {
   async walls(pg) {
     const w = await L.get('/api/wallpapers');
     pg.innerHTML = head() + `<div class="walls">${w.items.map((x, i) => `<div class="wall ${S().wallpaper === x.name ? 'on' : ''}" data-n="${L.esc(x.name)}" style="animation-delay:${Math.min(i, 8) * 14}ms"><img alt="" src="${x.url}" loading="lazy"></div>`).join('')}</div>
-      <div style="margin-top:14px;display:flex;gap:8px"><button class="btn" id="browse">${I('folder')} ${L.esc(tr('settings.browse_photos', 'Browse photos'))}</button></div>
-      <div class="h2">${L.esc(tr('settings.photo_credits', 'Photo credits'))}</div><div class="credit">${(w.credits || []).map(c => `<div><b>${L.esc((c.title || c.file).replace(/^File:/, "").replace(/\.jpe?g$/i, ""))}</b> ${L.esc(tr('settings.by_author', 'by {artist} · {license} ·', { artist: c.artist || c.author, license: c.license }))} <a href="${L.esc(c.source || c.url)}" target="_blank">${L.esc(tr('settings.wikimedia', 'Wikimedia Commons'))}</a></div>`).join('')}</div>`;
+      <div style="margin-top:14px;display:flex;gap:8px"><button class="btn" id="browse">${I('folder')} ${L.esc(tr('settings.browse_photos', 'Browse photos'))}</button></div>`;
     pg.querySelectorAll('.wall').forEach(t => t.onclick = async () => {
       try {
         await L.wallpaper(t.dataset.n);
@@ -748,7 +808,7 @@ const PAGES = {
         ${a.magnifier.available ? row('zoomin', tr('settings.magnifier', 'Screen magnifier (xmag)'), a.magnifier.note, `<button class="btn small" id="acc-mag">${L.esc(a.magnifier.running ? tr('close', 'Close') : tr('settings.start', 'Start'))}</button>`) : `<div class="muted">${L.esc(tr('settings.magnifier_missing', 'Screen magnifier: xmag is not installed.'))}</div>`}
         ${row('keyboard', tr('settings.keyboard_layout', 'Keyboard layout'), tr('settings.keyboard_layout_desc', 'Switch between English and Urdu (Alt+Shift)'), kbSelect('acc-kbd', a))}
         ${kbApplied(a)}
-        ${row('mouse', tr('settings.pointer_size', 'Pointer size'), tr('settings.pointer_size_desc', 'Cursor size in pixels'), `<select class="input" id="acc-cur" style="width:100px" aria-label="${L.esc(tr('settings.pointer_size', 'Pointer size'))}">${[24,32,48,64].map(n => `<option value="${n}" ${String(a.cursorSize).includes(' ' + n) ? 'selected' : ''}>${n}px</option>`).join('')}</select>`)}
+        ${row('mouse', tr('settings.pointer_size', 'Pointer size'), tr('settings.pointer_size_desc', 'Cursor size in pixels'), `<select class="input" id="acc-cur" style="width:100px" aria-label="${L.esc(tr('settings.pointer_size', 'Pointer size'))}">${[24,32,48,64].map(n => `<option value="${n}" ${(parseInt(String(a.cursorSize).replace(/[^0-9]/g, ''), 10) || 24) === n ? 'selected' : ''}>${n}px</option>`).join('')}</select>`)}
       </div><div class="muted" style="margin-top:8px">${L.esc(bridgeText)}</div><div class="muted" style="margin-top:8px">${L.esc(a.note)}</div>`;
       const postA11y = async (path, body) => {
         try { return await L.post(path, body); }
@@ -845,17 +905,22 @@ const PAGES = {
     }));
   },
   async accounts(pg) {
-    pg.innerHTML = head(tr('accounts', 'Accounts')) + `<div class="hero"><div class="av" style="width:80px;height:80px;font-size:32px">${L.esc((SYS.fullname || 'U')[0].toUpperCase())}</div><div><h2>${L.esc(SYS.fullname)}</h2><div class="muted">${L.esc(SYS.user)} · ${L.esc(tr('settings.local_account_admin', 'Local account · Administrator'))}</div></div></div>
-      <div class="h2">${L.esc(tr('settings.account_settings', 'Account settings'))}</div>${row('user', tr('settings.your_info', 'Your info'), tr('settings.name_picture', 'Name and picture'), `<button class="btn small" id="uinfo">${L.esc(tr('settings.view', 'View'))}</button>`)}
-      ${row('lock', tr('settings.password', 'Password'), SYS.live ? tr('settings.password_desc_live', 'The live session password is "live"') : tr('settings.password_desc', 'Change the password you use to sign in'), `<button class="btn small" id="pwb">${L.esc(tr('settings.change', 'Change'))}</button>`)}
+    const initial = ((SYS.fullname || SYS.user || 'U').trim().charAt(0) || 'U').toUpperCase();
+    pg.innerHTML = head(tr('accounts', 'Accounts')) + `<div class="acct-hero"><div class="acct-av">${L.esc(initial)}</div>
+      <div class="acct-meta"><h2>${L.esc(SYS.fullname || SYS.user || '')}</h2><div class="acct-sub"><span>${L.esc(SYS.user || '')}</span><span class="pill">${L.esc(tr('settings.local_account_admin', 'Local account · Administrator'))}</span></div>${SYS.hostname ? `<div class="muted" style="font-size:12px;margin-top:5px">${L.bdi(SYS.hostname)}</div>` : ''}</div>
+      <div class="acct-actions"><button class="btn small" id="uinfo">${I('user')} ${L.esc(tr('settings.your_info', 'Your info'))}</button><button class="btn small primary" id="pwb">${I('lock')} ${L.esc(tr('settings.change_password', 'Change password'))}</button></div></div>
+      <div class="h2">${L.esc(tr('settings.account_settings', 'Account settings'))}</div>${row('user', tr('settings.your_info', 'Your info'), tr('settings.name_picture', 'Name and picture'), `<button class="btn small" id="uinfo2">${L.esc(tr('settings.view', 'View'))}</button>`)}
+      ${row('lock', tr('settings.password', 'Password'), SYS.live ? tr('settings.password_desc_live', 'The live session password is "live"') : tr('settings.password_desc', 'Change the password you use to sign in'), `<button class="btn small" id="pwb2">${L.esc(tr('settings.change', 'Change'))}</button>`)}
       ${row('lock', tr('settings.lock_after_signin', 'Lock after sign-in'), SYS.live ? tr('settings.lock_after_signin_live', 'The live session opens directly to the desktop') : tr('settings.lock_after_signin_desc', 'Ask the trusted session locker (light-locker) to lock again after sign-in'), sw('los', S().lockOnStartup === true))}
       ${row('lock', tr('settings.lock_auto', 'Lock automatically'), tr('settings.lock_auto_desc', 'Show the lock screen when waking from sleep'), sw('al', S().autolock !== false))}
-      ${row('sparkle', tr('settings.first_run', 'First-run setup'), tr('settings.first_run_desc', 'Review your password, device name, time zone and appearance'), `<button class="btn small" id="setup">${L.esc(tr('settings.open', 'Open'))}</button>`)}`;
+      ${row('sparkle', tr('settings.first_run', 'First-run setup'), tr('settings.first_run_desc', 'Review your password, device name, time zone and appearance'), `<button class="btn small" id="setup">${L.esc(tr('settings.open', 'Open'))}</button>`)}
+      <div class="h2">${L.esc(tr('settings.user_accounts', 'User accounts'))}</div>${link('users', tr('settings.user_accounts', 'User accounts'), tr('settings.users_intro', 'Create additional user accounts and manage who can sign into this computer. Accounts created here are administrators (sudo).'), 'users')}`;
     on('los', 'change', e => L.setSettings({ lockOnStartup: e.target.checked }).catch(() => { }));
     on('al', 'change', e => L.setSettings({ autolock: e.target.checked }).catch(() => { }));
     on('setup', 'click', () => L.app('setup'));
-    on('uinfo', 'click', () => L.dialog({ title: tr('settings.your_info', 'Your info'), text: tr('settings.your_info_text', 'Name: {name} · Username: {user} · Account type: Administrator (sudo) · Device: {device}', { name: SYS.fullname || '', user: SYS.user || '', device: SYS.hostname || '' }), buttons: [tr('ok', 'OK')] }));
-    on('pwb', 'click', async () => {
+    const showInfo = () => L.dialog({ title: tr('settings.your_info', 'Your info'), text: tr('settings.your_info_text', 'Name: {name} · Username: {user} · Account type: Administrator (sudo) · Device: {device}', { name: SYS.fullname || '', user: SYS.user || '', device: SYS.hostname || '' }), buttons: [tr('ok', 'OK')] });
+    on('uinfo', 'click', showInfo); on('uinfo2', 'click', showInfo);
+    const changePw = async () => {
       const old = await L.dialog({ title: tr('settings.change_password', 'Change password'), text: tr('settings.current_password', 'Current password'), input: 'password', buttons: [tr('settings.next', 'Next'), tr('cancel', 'Cancel')] }); if (old == null) return;
       const nw = await L.dialog({ title: tr('settings.change_password', 'Change password'), text: tr('settings.new_password', 'New password'), input: 'password', buttons: [tr('settings.next', 'Next'), tr('cancel', 'Cancel')] }); if (!nw) return;
       const nw2 = await L.dialog({ title: tr('settings.change_password', 'Change password'), text: tr('settings.confirm_new_password', 'Confirm the new password'), input: 'password', buttons: [tr('settings.change', 'Change'), tr('cancel', 'Cancel')] }); if (nw2 == null) return;
@@ -863,7 +928,8 @@ const PAGES = {
       try {
         const r = await L.post('/api/password', { old, new: nw }); L.dialog({ title: r.ok ? tr('settings.password_changed', 'Password changed') : tr('settings.password_change_failed2', "Couldn't change password"), text: r.ok ? '' : r.error });
       } catch (e) { L.log('settings: password change failed', e); L.dialog({ title: tr('settings.password_change_failed2', "Couldn't change password"), text: (e && e.message) || tr('settings.try_again', 'Try again.') }); }
-    });
+    };
+    on('pwb', 'click', changePw); on('pwb2', 'click', changePw);
   },
   async clipboard(pg) {
     pg.innerHTML = head(tr('settings.clipboard', 'Clipboard')) + `<div class="h2">${L.esc(tr('settings.history', 'History'))}</div>`;
@@ -958,18 +1024,41 @@ const PAGES = {
     });
   },
   async update(pg) {
-    pg.innerHTML = head(tr('settings.update', 'Update & drivers')) + `<div class="hero"><div class="ri" style="width:64px;height:64px;border-radius:18px;background:var(--accent-solid, var(--accent));color:#fff;display:grid;place-items:center" id="uic">${I('update').replace('class="ic"', 'class="ic" style="width:30px;height:30px"')}</div>
-      <div style="flex:1"><h2 id="ut">${localStorage.upCount ? L.esc(tr('settings.updates_available', '{n} updates available', { n: localStorage.upCount })) : L.esc(tr('settings.up_to_date', "You're up to date"))}</h2><div class="muted" id="us">${localStorage.lastCheck ? L.esc(tr('settings.last_checked_colon', 'Last checked: {date}', { date: new Date(+localStorage.lastCheck).toLocaleString(L.locale()) })) : L.esc(tr('settings.not_checked', 'Not checked yet'))}</div>
-      <div class="progress" id="up" style="margin-top:10px;display:none;width:280px"><i style="display:block;height:100%;width:100%;background:var(--accent);transform-origin:left center;transform:scaleX(var(--p,0));transition:transform .4s var(--ease-out)"></i></div></div>
-      <button class="btn primary" id="chk">${L.esc(tr('settings.check_updates', 'Check for updates'))}</button><button class="btn" id="ins" style="display:${localStorage.upCount ? '' : 'none'}">${L.esc(tr('settings.install_all', 'Install all'))}</button></div>
-      <div class="h2">${L.esc(tr('settings.drivers', 'Drivers'))}</div>${row('monitor', tr('settings.graphics', 'Graphics'), L.esc(SYS.gpu || tr('settings.unknown', 'Unknown')), `<span class="pill ok">${L.esc(tr('settings.in_use', 'In use'))}</span>`)}
-      ${row('puzzle', tr('settings.guest_additions', 'VirtualBox Guest Additions'), tr('settings.guest_additions_desc', 'Shared clipboard, display resizing, shared folders'), `<span class="pill ${/virtualbox|innotek/i.test(SYS.vendor + SYS.product) ? 'ok' : ''}">${L.esc(/virtualbox|innotek/i.test(SYS.vendor + SYS.product) ? tr('settings.active', 'Active') : tr('settings.not_vbox', 'Not a VirtualBox VM'))}</span>`)}
-      ${row('cpu', tr('settings.firmware', 'Firmware & microcode'), L.esc(tr('settings.firmware_desc', 'Provided by the Linux kernel {kernel}', { kernel: SYS.kernel })), `<span class="pill ok">${L.esc(tr('settings.built_in', 'Built in'))}</span>`)}`
-      + `<div style="margin:10px 0"><button class="btn small" id="open-uc">${I('external')} ${L.esc(tr('settings.open_update_centre', 'Open Update Centre'))}</button></div>`
+    const [info, histRes] = await Promise.all([
+      L.get('/api/updates/info').catch(e => { console.warn('settings: could not load update channel', e); return null; }),
+      L.get('/api/update/history').catch(e => { console.warn('settings: could not load update history', e); return null; }),
+    ]);
+    const curCh = info && Array.isArray(info.channels) ? info.channels.find(c => c.id === info.current) : null;
+    const chNote = info && info.ok ? tr('updates.channel_note', '<b>Channel: {label}</b> — {desc} Security updates are always visible, including in Data Saver mode.', { label: L.esc(curCh ? curCh.label : (info.current || tr('updates.stable', 'Stable'))), desc: L.esc(curCh ? curCh.description : '') }) : '';
+    const hist = (histRes && histRes.history) || [];
+    const isVbox = /virtualbox|innotek/i.test((SYS.vendor || '') + (SYS.product || ''));
+    const gpuSub = [SYS.gpu || tr('settings.unknown', 'Unknown'), SYS.gpuRenderer || ''].filter(Boolean).join(' · ') + (SYS.softwareGL ? tr('compat.software_rendering', ' — software rendering') : '');
+    const histIcon = x => x.kind === 'update' ? 'update' : x.kind === 'recover' ? 'backup' : 'refresh';
+    pg.innerHTML = head(tr('settings.update', 'Update & drivers'))
+      + `<div class="hero upd-hero"><div class="ri" style="width:64px;height:64px;border-radius:18px;background:linear-gradient(145deg, var(--accent-2), var(--accent-solid, var(--accent)));color:#fff;display:grid;place-items:center;box-shadow:0 8px 20px rgba(var(--accent-rgb),.28), inset 0 1px 0 rgba(255,255,255,.3)" id="uic">${I('update').replace('class="ic"', 'class="ic" style="width:30px;height:30px"')}</div>
+        <div style="flex:1;min-width:0"><h2 id="ut">${localStorage.upCount ? L.esc(tr('settings.updates_available', '{n} updates available', { n: localStorage.upCount })) : L.esc(tr('settings.up_to_date', "You're up to date"))}</h2><div class="muted" id="us">${localStorage.lastCheck ? L.esc(tr('settings.last_checked_colon', 'Last checked: {date}', { date: new Date(+localStorage.lastCheck).toLocaleString(L.locale()) })) : L.esc(tr('settings.not_checked', 'Not checked yet'))}</div>
+        <div class="progress" id="up" style="margin-top:10px;display:none;width:280px"><i style="display:block;height:100%;width:100%;background:var(--accent);transform-origin:left center;transform:scaleX(var(--p,0));transition:transform .4s var(--ease-out)"></i></div></div>
+        <div class="ctl" style="display:flex;gap:8px;flex:none;flex-wrap:wrap;justify-content:flex-end"><button class="btn primary" id="chk">${L.esc(tr('settings.check_updates', 'Check for updates'))}</button><button class="btn" id="ins" style="display:${localStorage.upCount ? '' : 'none'}">${L.esc(tr('settings.install_all', 'Install all'))}</button></div></div>`
+      + (chNote ? `<div class="card upd-note">${chNote}${info.note ? `<div class="muted" style="margin-top:6px;font-size:11.5px">${L.esc(info.note)}</div>` : ''}</div>` : '')
+      + `<div class="h2">${L.esc(tr('settings.drivers', 'Drivers'))}</div>`
+      + row('monitor', tr('settings.graphics', 'Graphics'), L.esc(gpuSub), `<button class="btn small" data-go="display">${L.esc(tr('display', 'Display'))}</button>`)
+      + (isVbox ? row('puzzle', tr('settings.guest_additions', 'VirtualBox Guest Additions'), tr('settings.guest_additions_desc', 'Shared clipboard, display resizing, shared folders'), `<span class="pill ok">${L.esc(tr('settings.active', 'Active'))}</span>`) : '')
+      + row('cpu', tr('settings.firmware', 'Firmware & microcode'), L.esc(tr('settings.firmware_desc', 'Provided by the Linux kernel {kernel}', { kernel: SYS.kernel || tr('settings.unknown', 'Unknown') })), SYS.arch ? `<span class="pill" title="${L.esc(tr('settings.system_type', 'System type'))}">${L.esc(SYS.arch)}</span>` : '')
+      + `<div class="h2">${L.esc(tr('settings.device_specs', 'Device specifications'))}</div><div class="card"><dl class="kv">
+          <dt>${L.esc(tr('about.device', 'Device'))}</dt><dd>${L.bdi([SYS.vendor, SYS.product].filter(Boolean).join(' ') || SYS.hostname || tr('settings.unknown', 'Unknown'))}</dd>
+          <dt>${L.esc(tr('settings.edition', 'Edition'))}</dt><dd>${L.bdi(SYS.os || 'LuminaOS')}</dd>
+          <dt>${L.esc(tr('settings.version', 'Version'))}</dt><dd>${L.bdi(SYS.version || tr('settings.unknown', 'Unknown'))}${SYS.codename ? ' ' + L.bdi(SYS.codename) : ''}</dd>
+          <dt>${L.esc(tr('about.kernel', 'Kernel'))}</dt><dd>Linux ${L.bdi(SYS.kernel || tr('settings.unknown', 'Unknown'))}</dd>
+          <dt>${L.esc(tr('about.processor', 'Processor'))}</dt><dd>${L.bdi(SYS.cpu || tr('settings.unknown', 'Unknown'))}${SYS.cores ? ' (' + L.esc(tr('settings.cores', '{n} cores', { n: SYS.cores })) + ')' : ''}</dd>
+          <dt>${L.esc(tr('desktop.memory', 'Memory'))}</dt><dd>${SYS.mem ? L.bytes(SYS.mem) : L.esc(tr('settings.unknown', 'Unknown'))}</dd>
+          <dt>${L.esc(tr('about.graphics', 'Graphics'))}</dt><dd>${L.bdi(SYS.gpu || tr('settings.unknown', 'Unknown'))}${SYS.gpuRenderer ? ' · ' + L.bdi(SYS.gpuRenderer) : ''}</dd>
+          <dt>${L.esc(tr('settings.system_type', 'System type'))}</dt><dd>${L.esc(tr('settings.system_type_val', '64-bit operating system, {arch}', { arch: SYS.arch || tr('settings.unknown', 'Unknown') }))}</dd>
+        </dl></div>`
+      + `<div class="h2">${L.esc(tr('updates.update_history', 'Update history'))}</div>`
+      + (hist.length ? hist.slice(0, 4).map(x => row(histIcon(x), L.esc(x.detail || x.kind || tr('updates.kind_update', 'update')), new Date((x.time || 0) * 1000).toLocaleString(L.locale()) + (x.kind ? ' · ' + L.esc(x.kind) : ''))).join('') : `<div class="card empty">${L.esc(tr('updates.no_history', 'No update history yet.'))}</div>`)
+      + `<div style="margin:12px 0 0"><button class="btn small" id="open-uc">${I('external')} ${L.esc(tr('settings.open_update_centre', 'Open Update Centre'))}</button></div>`
       + `<div class="card" id="upd-rec" style="display:none;margin-top:14px;padding:14px 16px;border-color:var(--warn)"><b>${L.esc(tr('settings.interrupted_update', 'Interrupted update detected'))}</b><div class="muted" style="margin:4px 0 10px;font-size:12px">${L.esc(tr('settings.interrupted_update_desc', 'A previous update did not finish. Package consistency can be checked and repaired without touching your personal files.'))}</div><button class="btn primary small" id="upd-repair">${L.esc(tr('settings.repair_updates', 'Repair package updates'))}</button><div class="muted" id="upd-rec-msg" style="margin-top:8px;font-size:12px"></div></div>`;
-    L.get('/api/update/history').then(h => {
-      if (h && h.recoveryNeeded && $('#upd-rec')) $('#upd-rec').style.display = '';
-    }).catch(e => console.warn('settings: could not load update history', e));
+    if (histRes && histRes.recoveryNeeded && $('#upd-rec')) $('#upd-rec').style.display = '';
     on('open-uc', 'click', () => L.app('updates'));
     on('upd-repair', 'click', async () => {
       const m = $('#upd-rec-msg'); if (m) m.textContent = tr('settings.checking_repairing', 'Checking and repairing packages…');
@@ -988,7 +1077,12 @@ const PAGES = {
         return;
       }
       const bar = $('#up'); if (!bar) return; bar.style.display = j.state === 'running' ? '' : 'none'; bar.firstElementChild.style.setProperty('--p', ((j.progress || 5) / 100).toFixed(3));
-      if (j.state === 'done' && j.updates) { localStorage.lastCheck = Date.now(); localStorage.upCount = j.updates.length || ''; $('#ut').textContent = j.updates.length ? tr('settings.updates_available', '{n} updates available', { n: j.updates.length }) : tr('settings.up_to_date', "You're up to date"); $('#us').textContent = (j.warning ? j.warning + ' ' : '') + j.updates.slice(0, 6).join(', ') + (j.updates.length > 6 ? '…' : ''); $('#ins').style.display = j.updates.length ? '' : 'none'; }
+      if (j.state === 'done' && j.updates) {
+        localStorage.lastCheck = Date.now(); localStorage.upCount = j.updates.length || '';
+        $('#ut').textContent = j.updates.length ? tr('settings.updates_available', '{n} updates available', { n: j.updates.length }) : tr('settings.up_to_date', "You're up to date");
+        $('#us').textContent = (j.warning ? j.warning + ' ' : '') + (j.updates.length ? j.updates.slice(0, 6).join(', ') + (j.updates.length > 6 ? '…' : '') : tr('settings.last_checked_colon', 'Last checked: {date}', { date: new Date(+localStorage.lastCheck).toLocaleString(L.locale()) }));
+        $('#ins').style.display = j.updates.length ? '' : 'none';
+      }
       else if (j.state === 'done') { updMode = null; localStorage.upCount = ''; $('#ut').textContent = tr('settings.updates_installed', 'Updates installed'); $('#ins').style.display = 'none'; }
       else if (j.state === 'failed') { updMode = null; $('#ut').textContent = tr('settings.update_check_failed', "Couldn't check for updates"); $('#us').textContent = tr('settings.check_internet', 'Check your internet connection and try again.'); }
       else $('#ut').textContent = (updMode === 'install' || (j.updates === undefined && j.progress > 0)) ? tr('settings.installing_updates', 'Installing updates…') : tr('settings.checking_updates', 'Checking for updates…');

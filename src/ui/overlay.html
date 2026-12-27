@@ -44,7 +44,7 @@
     <div class="tile" id="t-task" role="button" tabindex="0" aria-label="Task view" data-i18n-aria="taskview"></div><div class="tile" id="b-snip" role="button" tabindex="0" aria-label="Snip" data-i18n-aria="cc.snip"></div><div class="tile" id="b-set" role="button" tabindex="0" aria-label="Settings" data-i18n-aria="settings"></div><div class="tile" id="b-lock" role="button" tabindex="0" aria-label="Lock" data-i18n-aria="lock"></div><div class="tile" id="b-pow" role="button" tabindex="0" aria-label="Power" data-i18n-aria="power"></div>
   </div>
   <div class="ccard desks"><b data-i18n="desktops">Desktops</b><div class="d" id="desks"></div></div>
-  <div class="ccard desks"><b data-i18n="spaces">Spaces</b><div class="d" id="spaces-quick"></div></div>
+  <div class="ccard desks spaces-card"><div class="hd"><b data-i18n="spaces">Spaces</b><button class="btn small ghost" id="spaces-manage" data-i18n="settings">Settings</button></div><div class="d spaces" id="spaces-quick"></div></div>
 </div>
 
 <!-- Notification center -->
@@ -57,7 +57,7 @@
 </div>
 
 <!-- Spotlight search -->
-<div id="search" class="pop glass" role="dialog" aria-label="Search" aria-modal="true" data-i18n-aria="search"><div class="sbox"><span id="s2-ic"></span><input id="sq2" placeholder="Search LuminaOS" aria-label="Search LuminaOS" autocomplete="off" data-i18n-placeholder="overlay.search_luminaos_ph" data-i18n-aria="overlay.search_luminaos_ph"></div><div class="sres" id="sres2"></div></div>
+<div id="search" class="pop glass" role="dialog" aria-label="Search" aria-modal="true" data-i18n-aria="search"><div class="sbox"><span id="s2-ic"></span><input id="sq2" placeholder="Search LuminaOS" aria-label="Search LuminaOS" autocomplete="off" data-i18n-placeholder="overlay.search_luminaos_ph" data-i18n-aria="overlay.search_luminaos_ph"><kbd>Esc</kbd></div><div class="sres" id="sres2"></div></div>
 
 <!-- Command palette -->
 <div id="command" class="pop glass" role="dialog" aria-label="Command palette" aria-modal="true" data-i18n-aria="overlay.command_palette_aria"><div class="sbox"><span id="c-ic"></span><input id="cq" placeholder="Type a command or setting…" aria-label="Type a command or setting" autocomplete="off" data-i18n-placeholder="overlay.type_a_command_or_setting_ph" data-i18n-aria="overlay.type_a_command_or_setting_aria"><kbd>Ctrl K</kbd></div><div class="sres" id="cres"></div></div>
@@ -78,6 +78,7 @@
 const L = Lumina, $ = (s) => document.getElementById(s), I = L.icon;
 const tr = (k, en, vars) => L.tr(k, en, vars);
 let closingEl = null, HOMEDIR = '', apps = [], byId = {}, mode = null, hideT = null, closeSeq = 0, dockRects = [], windows = [], ws = { count: 4, active: 0 }, sys = {}, net = null, audio = null, tvToken = 0, tvSig = '', allListDirty = true, lastGeomKey = '';
+let searchInline = false, searchRect = null, searchFieldH = 0, lpSig = '';
 const POPUPS = ['start', 'cc', 'notifications', 'search', 'command', 'menu'];
 const SETTINGS_PAGES = [
   ['system', 'system', 'monitor', 'System'], ['display', 'display', 'monitor', 'Display'], ['sound', 'sound', 'volume', 'Sound'], ['notifications', 'notifications', 'bell', 'Notifications'],
@@ -130,17 +131,27 @@ function windowRect(m) {
   if (m === 'notifications' || m === 'cc') return L.isRTL() ? [0, 30, 400, s.h - 30] : [s.w - 400, 30, 400, s.h - 30];
   // The power screen hides the top bar and dock, so it covers everything.
   if (m === 'power') return [0, 0, s.w, s.h];
+  if (m === 'search' && searchRect) return searchRect;
   return [0, 30, s.w, s.h - 30];
 }
 function applyStrip(rect) {
   const s = screenBox(), b = document.body;
-  const bw = (L.isRTL() && rect[2] < s.w) ? rect[2] : s.w;
+  const bw = (L.isRTL() && rect[2] < s.w && !searchInline) ? rect[2] : s.w;
   b.style.width = bw + 'px'; b.style.height = s.h + 'px';
   b.style.transform = 'translate(' + (-rect[0]) + 'px,' + (-rect[1]) + 'px)';
   document.documentElement.style.overflow = 'hidden';
 }
 function inputRegion() {
   if (!POPUPS.includes(mode)) return L.native('input', { rects: null });
+  if (mode === 'search' && searchInline) {
+    // Inline search: only the taskbar field and the results dropdown take
+    // clicks; the transparent area below the dropdown passes through.
+    const rects = [];
+    const add = (el) => { if (!el) return; const q = el.getBoundingClientRect(); if (q.width > 0 && q.height > 0) rects.push([Math.round(q.left), Math.round(q.top), Math.round(q.width), Math.round(q.height)]); };
+    add($('search').querySelector('.sbox'));
+    const res = $('sres2'); if (res && res.classList.contains('has')) add(res);
+    return L.native('input', { rects: rects.length ? rects : null });
+  }
   const [ox, oy, W, H] = windowRect(mode);
   // Dock rects arrive in screen coordinates; the overlay window starts at (ox, oy).
   const ex = dockRects.map(d => [Math.round(d[0] - ox), Math.round(d[1] - oy), Math.round(d[2]), Math.round(d[3])])
@@ -160,6 +171,12 @@ function open(m, arg) {
   const prev = mode;
   if (prev) { const p = el(prev); if (p) { p.classList.remove('show'); if (p.classList.contains('layer')) p.classList.remove('vis'); } if (prev === 'menu') L.closeMenu(); }
   mode = m;
+  // Inline search (clicked in the taskbar): the overlay window is only the
+  // search field + dropdown strip, positioned exactly over the taskbar field.
+  const inline = m === 'search' && !!(arg && arg.inline);
+  searchInline = inline;
+  searchRect = inline ? [arg.x, arg.y, arg.w, Math.min(screenBox().h - arg.y, arg.h + 6 + 420)] : null;
+  searchFieldH = inline ? arg.h : 0;
   // Right-hand panels only need a strip of the screen: a full-screen transparent
   // overlay window made the compositor blend the whole screen every frame, which
   // made the desktop widgets slide at ~25 fps.  The page keeps its full-screen
@@ -169,7 +186,7 @@ function open(m, arg) {
   L.native('overlay', { show: true, full: m === 'power', rect });
   const e = el(m);
   prepare(m, arg);
-  if (e) { if (e.classList.contains('layer')) e.classList.add('vis'); glassPos(e); requestAnimationFrame(() => requestAnimationFrame(() => e.classList.add('show'))); }
+  if (e) { if (e.classList.contains('layer')) e.classList.add('vis'); glassPos(e); requestAnimationFrame(() => requestAnimationFrame(() => { e.classList.add('show'); if (m === 'launchpad') { const g = $('lpgrid'); g.classList.remove('anim'); void g.offsetWidth; g.classList.add('anim'); setTimeout(() => g.classList.remove('anim'), 600); } })); }
   inputRegion();
   syncActPoll();
   L.ui('overlay-state', { mode: m });
@@ -178,6 +195,7 @@ function open(m, arg) {
 function close(cb) {
   if (!mode) return;
   const m = mode, e = el(m); mode = null; closingEl = e && e.classList.contains('layer') ? e : null;
+  searchInline = false; searchRect = null; searchFieldH = 0;
   if (e) e.classList.remove('show');
   if (m === 'menu') L.closeMenu();
   syncActPoll();
@@ -214,18 +232,33 @@ function focusFor(m) {
   }
 }
 function prepare(m, arg) {
-  if (m === 'start') renderStart();
+  if (m === 'start') {
+    const s = $('start'), anchored = !!(arg && arg.anchor === 'logo');
+    s.classList.toggle('anchored', anchored);
+    if (anchored) { s.style.left = arg.x + 'px'; s.style.top = arg.y + 'px'; s.style.bottom = 'auto'; }
+    else { s.style.left = ''; s.style.top = ''; s.style.bottom = ''; }
+    renderStart();
+  }
   if (m === 'cc') renderCC();
   if (m === 'notifications') { renderCal(); if (activityOpen) renderActivity(); else renderNotifs(); }
   if (m === 'command') renderCommands('');
-  if (m === 'launchpad') renderLaunchpad('');
+  if (m === 'launchpad') { $('lpgrid').classList.remove('anim'); renderLaunchpad(''); }
   if (m === 'taskview') { tvToken = Date.now(); renderTaskview(); }
   if (m === 'search') {
     const q = arg && typeof arg.q === 'string' ? arg.q : '', s = $('search');
-    // Opened from the top-bar search field: drop the panel right under it.
-    if (arg && typeof arg.x === 'number') { s.style.left = Math.max(8, Math.min(arg.x, screenBox().w - 668)) + 'px'; s.style.top = '40px'; }
-    else { s.style.left = ''; s.style.top = ''; }
-    $('sq2').value = q; $('sres2').classList.remove('has'); if (q) ds2();
+    s.classList.toggle('inline', searchInline);
+    $('sres2').classList.toggle('glass', searchInline);
+    if (searchInline) {
+      s.style.left = arg.x + 'px'; s.style.top = arg.y + 'px'; s.style.width = arg.w + 'px';
+      s.style.setProperty('--field-h', arg.h + 'px');
+    } else {
+      // Opened from the top-bar search field: drop the panel right under it.
+      if (arg && typeof arg.x === 'number') { s.style.left = Math.max(8, Math.min(arg.x, screenBox().w - 688)) + 'px'; s.style.top = '40px'; }
+      else { s.style.left = ''; s.style.top = ''; }
+      s.style.width = ''; s.style.removeProperty('--field-h');
+    }
+    $('sq2').value = q; $('sres2').classList.remove('has');
+    if (q) ds2(); else if (searchInline) showSearchHint();
   }
   if (m === 'menu') showMenu(arg);
 }
@@ -384,7 +417,7 @@ async function lensAction(x) {
       close(); if (p.id === 'terminal') L.post('/api/terminal', {}).catch(() => { }); else L.app(p.id);
     } else if (x.action === 'space') {
       const r = await L.post('/api/spaces/activate', { id: p.id });
-      if (r.ok) { await L.setSettings(r.settingsPatch || {}); L.notify(tr('start.space_activated', 'Space activated'), p.id, 'layout', 'LuminaOS'); }
+      if (r.ok) { await L.setSettings(r.settingsPatch || {}); }
     } else if (x.action === 'settings') {
       close(); L.app('settings', [p.page]);
       if (p.patch) setTimeout(() => L.setSettings(p.patch).catch(() => { }), 400);
@@ -396,9 +429,15 @@ async function lensAction(x) {
   }
 }
 let searchSeq = 0, searchAbort = null;
+function showSearchHint() {
+  const box = $('sres2');
+  box.innerHTML = `<div class="shint"><span class="gl">${I('search')}</span><span>${L.esc(tr('overlay.search_apps_files_and_the_web_ph', 'Search apps, files and the web'))}</span></div>`;
+  box.classList.add('has');
+  inputRegion();
+}
 async function doSearch(q, box) {
   q = q.trim(); results = []; sel = 0;
-  if (!q) { box.innerHTML = ''; box.classList.remove('has'); return; }
+  if (!q) { if (mode === 'search' && searchInline) { showSearchHint(); return; } box.innerHTML = ''; box.classList.remove('has'); return; }
   const seq = ++searchSeq;
   if (searchAbort) { try { searchAbort.abort(); } catch (e) { } }
   const ac = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -451,6 +490,7 @@ function render(box, q) {
     d.onclick = () => r.act(d);
     box.appendChild(d);
   });
+  if (mode === 'search' && searchInline) inputRegion();
 }
 function keyNav(e, box) {
   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sel = (sel + (e.key === 'ArrowDown' ? 1 : -1) + results.length) % Math.max(1, results.length);
@@ -543,7 +583,10 @@ function paintNet(netv) {
   $('t-net-s').textContent = !net.available ? tr('overlay.not_available', 'Not available') : !net.enabled ? tr('overlay.off', 'Off') : p ? (p.type === 'wifi' ? p.connection : tr('cc.ethernet', 'Ethernet')) : tr('cc.disconnected', 'Disconnected');
 }
 function paintBt(br) {
-  $('t-bt').classList.toggle('na', !br.available); $('t-bt-s').textContent = br.available ? tr('overlay.on', 'On') : tr('overlay.not_available', 'Not available');
+  const el = $('t-bt');
+  el.classList.toggle('na', !br.available);
+  el.classList.toggle('on', !!br.available && !!br.enabled);
+  $('t-bt-s').textContent = !br.available ? tr('overlay.not_available', 'Not available') : br.enabled ? tr('overlay.on', 'On') : tr('overlay.off', 'Off');
 }
 function fmtLeft(sec) {
   const s = Math.max(0, Math.round(Number(sec) || 0)), h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60);
@@ -605,7 +648,17 @@ $('nl').onclick = () => { const s = L.settings || {}; L.setSettings({ nightLight
 $('t-dark').onclick = () => { L.setSettings({ theme: (L.settings && L.settings.theme) === 'light' ? 'dark' : 'light' }).then(ccSettings).catch(() => { }); };
 $('t-focus').onclick = () => { L.setSettings({ focus: !(L.settings && L.settings.focus) }).catch(() => { }); ccSettings(); };
 $('t-net').onclick = (e) => { if (e.target.closest('.tc') && net && net.available) L.post('/api/net', { enabled: !net.enabled }).then(renderCC).catch(() => { ccCache.t = 0; }); else { close(); L.app('settings', ['network']); } };
-$('t-bt').onclick = () => { close(); L.app('settings', ['bluetooth']); };
+$('t-bt').onclick = (e) => {
+  if (e.target.closest('.tc') && ccCache.bt && ccCache.bt.available) {
+    const want = !ccCache.bt.enabled;
+    L.post('/api/bt', { enabled: want }).then(r => {
+      if (r && r.available !== undefined) { ccCache.bt = r; paintBt(r); }
+      else { ccCache.t = 0; renderCC(); }
+    }).catch(() => { ccCache.t = 0; });
+    return;
+  }
+  close(); L.app('settings', ['bluetooth']);
+};
 $('b-snip').onclick = () => { close(); L.post('/api/snip', { mode: 'region', delay: .4 }).catch(() => { }); };
 $('b-set').onclick = () => { close(); L.app('settings'); };
 $('b-lock').onclick = () => realLock();
@@ -616,14 +669,18 @@ $('cc-bat').onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.pre
 $('desks').onclick = (e) => { const n = e.target.dataset.n; if (n != null) { L.post('/api/workspace', { n: +n }).catch(() => { }); ws.active = +n; ccSettings(); } };
 function paintSpaces(st) {
   const box = $('spaces-quick'); if (!box) return;
-  box.innerHTML = (st.spaces || []).slice(0, 7).map(s => `<i data-space="${L.esc(s.id)}" class="dchip${st.active === s.id ? ' on' : ''}" title="${L.esc(s.name)}" tabindex="0" role="button" aria-label="${L.esc(s.name || s.id)}">${L.bdi((s.name || s.id).slice(0, 2))}</i>`).join('');
+  box.innerHTML = (st.spaces || []).slice(0, 7).map(s => `<i data-space="${L.esc(s.id)}" class="dchip${st.active === s.id ? ' on' : ''}" title="${L.esc(s.description || s.name || s.id)}" tabindex="0" role="button" aria-label="${L.esc(s.name || s.id)}">${I(s.icon || 'layout')}<span>${L.bdi(s.name || s.id)}</span></i>`).join('');
   box.querySelectorAll('[data-space]').forEach(el => el.onclick = async () => {
     try {
       const r = await L.post('/api/spaces/activate', { id: el.dataset.space });
-      if (r.ok) { await L.setSettings(r.settingsPatch || {}); L.notify(tr('overlay.space', 'Space'), el.dataset.space, 'layout', 'LuminaOS'); renderSpacesQuick(); }
+      if (r.ok) {
+        await L.setSettings(r.settingsPatch || {});
+        renderSpacesQuick();
+      }
     } catch (e) { L.notify(tr('settings.unavailable_title', 'Unavailable'), (e && e.message) || tr('settings.try_again_short', 'Try again.'), 'lumina-settings', 'LuminaOS'); }
   });
 }
+$('spaces-manage').onclick = () => { close(); L.app('settings', ['spaces']); };
 async function renderSpacesQuick() {
   const st = await L.get('/api/spaces').catch(() => null);
   if (!st) return;
@@ -794,16 +851,23 @@ $('cprev').onclick = () => { calOff--; renderCal(-1); }; $('cnext').onclick = ()
 
 // ---------- Launchpad
 function renderLaunchpad(q) {
-  const g = $('lpgrid'); g.innerHTML = '';
+  const g = $('lpgrid');
   g.classList.toggle('filtering', !!q);
+  if (q) g.classList.remove('anim');
   const sw = (L.geom && L.geom.w) || screen.width; const cols = Math.max(4, Math.min(8, Math.floor((sw - 160) / 140)));
   g.style.setProperty('--cols', cols);
   const ql = q.toLowerCase();
   const list = apps.filter(a => !ql || a.name.toLowerCase().includes(ql));
+  // Reuse the built grid when nothing visible changed: reopening Launchpad
+  // used to rebuild every icon and restart the entrance on every open.
+  const sig = [L.lang(), cols, ql, list.map(a => a.id + '|' + L.appName(a)).join(',')].join('~');
+  if (sig === lpSig && g.children.length) return;
+  lpSig = sig;
+  g.innerHTML = '';
   if (!list.length) { g.innerHTML = `<div class="empty" style="grid-column:1/-1">${L.esc(tr('start.no_apps', 'No apps found'))}</div>`; return; }
   list.forEach((a, i) => {
     const d = document.createElement('div'); d.className = 'lpi';
-    d.style.animationDelay = (q ? 0 : Math.min(i, 24) * 16) + 'ms';
+    d.style.animationDelay = (q ? 0 : Math.min(i, 10) * 8) + 'ms';
     d.innerHTML = `<img alt="" src="${L.appIcon(a)}" onerror="Lumina.imgFail(this,'img/app-generic.svg')"><span>${L.bdi(L.appName(a))}</span>`;
     d.onclick = () => { if (d.classList.contains('launch')) return; d.classList.add('launch'); setTimeout(() => launch(a.id, d), 160); };
     d.oncontextmenu = (e) => { e.preventDefault(); appCtx(e, a); };

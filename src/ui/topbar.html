@@ -8,7 +8,7 @@
     border-bottom: 1px solid rgba(255,255,255,.07); animation: barIn 220ms var(--ease-enter) backwards; }
   .light #bar { color: #1c1c22; border-bottom-color: rgba(0,0,0,.06); }
   #bar.glass::after { background: rgba(14,14,20,.55); }
-  .light #bar.glass::after { background: rgba(250,250,252,.6); }
+  .light #bar.glass::after { background: rgba(250,250,252,.54); }
   @keyframes barIn { from { transform: translateY(-100%); } to { transform: none; } }
   .tb { height: 24px; display: flex; align-items: center; gap: 7px; padding: 0 9px; border-radius: 7px;
     transition: background var(--t-fast), transform var(--t-fast) var(--spring); white-space: nowrap; }
@@ -41,15 +41,19 @@
   #bat.chg svg { color: #30d158; }
   .light #bat.chg svg { color: #1a8f3c; }
   /* Search bar in the top bar (replaces the File / Window / Help menus).
-     The top bar is a dock-type window and cannot take keyboard focus, so the
-     bar opens the Spotlight search panel right below it, which can. */
-  #tsearch { width: calc(300px * min(var(--ui-scale, 1), 1.2)); padding: 0 8px 0 9px; gap: 6px; background: rgba(255,255,255,.10); cursor: text; }
-  .light #tsearch { background: rgba(0,0,0,.06); }
-  #tsearch:hover { background: rgba(255,255,255,.16); }
-  .light #tsearch:hover { background: rgba(0,0,0,.09); }
-  #tsearch svg { width: 14px; height: 14px; opacity: .75; flex: none; }
-  #tsearch .ph { flex: 1; min-width: 0; color: rgba(255,255,255,.55); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .light #tsearch .ph { color: rgba(0,0,0,.62); }
+     Clicking it opens the inline search overlay exactly over this field, so
+     the taskbar search itself takes the query and the results drop below it. */
+  #tsearch { width: calc(300px * min(var(--ui-scale, 1), 1.2)); padding: 0 8px 0 9px; gap: 7px; border-radius: 8px;
+    background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.10); cursor: text;
+    transition: background var(--t-fast), border-color var(--t-fast), box-shadow var(--t-fast); }
+  .light #tsearch { background: rgba(255,255,255,.55); border-color: rgba(0,0,0,.08); }
+  #tsearch:hover { background: rgba(255,255,255,.14); border-color: rgba(255,255,255,.16); }
+  .light #tsearch:hover { background: rgba(255,255,255,.78); border-color: rgba(0,0,0,.12); }
+  #tsearch.open { background: rgba(255,255,255,.16); border-color: rgba(var(--accent-rgb), .55); box-shadow: 0 0 0 2px rgba(var(--accent-rgb), .18); }
+  .light #tsearch.open { background: rgba(255,255,255,.85); }
+  #tsearch svg { width: 14px; height: 14px; opacity: .72; flex: none; }
+  #tsearch .ph { flex: 1; min-width: 0; color: rgba(255,255,255,.58); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .light #tsearch .ph { color: rgba(0,0,0,.58); }
   .sp { flex: 1; }
   #clock { font-variant-numeric: tabular-nums; gap: 10px; font-weight: 500; }
   #focusdot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); display: none; }
@@ -156,6 +160,13 @@ function fmtLeft(sec) {
   const s = Math.max(0, Math.round(Number(sec) || 0)), h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60);
   return h ? tr('battery.h_m', '{h} h {m} min', { h, m }) : tr('battery.m', '{m} min', { m });
 }
+function batteryIcon(pct, plugged) {
+  const w = Math.max(1.5, 10 * pct / 100);
+  const fill = plugged
+    ? '<path d="M12.5 8.5L9 12.5h3l-1 3 3.5-4h-3z" fill="currentColor" stroke="none"/>'
+    : `<rect x="5" y="9.5" width="${w.toFixed(2)}" height="5" rx="1" fill="currentColor"/>`;
+  return `<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="2.5" y="7" width="17" height="10" rx="2.5"/><path d="M21.5 10.5v3"/>${fill}</svg>`;
+}
 function paintBattery(b) {
   const el = $('bat'); if (!el) return;
   if (!b || typeof b.percent !== 'number') { el.style.display = 'none'; batSig = ''; return; }
@@ -170,7 +181,7 @@ function paintBattery(b) {
   el.title = label; el.setAttribute('aria-label', label);
   if (sig !== batSig) {
     batSig = sig;
-    $('bat-ic').innerHTML = L.icon(b.plugged ? 'battery-charging' : pct <= 15 ? 'battery-low' : 'battery');
+    $('bat-ic').innerHTML = batteryIcon(pct, !!b.plugged);
     $('bat-txt').textContent = pct + '%';
   }
 }
@@ -197,7 +208,10 @@ function refreshTimers() {
   if (timersReady && !document.hidden) { refresh(); refreshBattery(); }
 }
 $('disp').innerHTML = L.icon('monitor');
-$('logo').onclick = () => L.ui('start');
+$('logo').onclick = () => {
+  const r = $('logo').getBoundingClientRect(), g = L.geom || {};
+  L.ui('start', { anchor: 'logo', x: Math.round((g.x || 0) + r.left), y: Math.round((g.y || 0) + r.bottom) });
+};
 $('tray').onclick = () => L.ui('cc');
 $('bat').onclick = () => L.app('settings', ['power']);
 $('qs-btn').onclick = () => L.ui('cc');
@@ -217,11 +231,11 @@ function appMenu(e) {
   L.ui('menu', { x: Math.round(r.left), y: 32, items: items.map((it, i) => it === '-' ? '-' : { label: it.label, icon: it.icon, kbd: it.kbd, disabled: it.disabled, danger: it.danger, i }) , src: 'topbar' });
   pending = items;
 }
-// Search bar: opens the Spotlight search panel (apps, settings, Lens, files
-// and the web) right below the bar; the panel takes the keyboard.
+// Search bar: the inline overlay sits exactly over this field, so the taskbar
+// search itself takes the query and the results drop below it.
 $('tsearch').onclick = (e) => {
-  const r = e.currentTarget.getBoundingClientRect();
-  L.ui('search', { x: Math.round(r.left) });
+  const r = e.currentTarget.getBoundingClientRect(), g = L.geom || {};
+  L.ui('search', { inline: true, x: Math.round((g.x || 0) + r.left), y: Math.round((g.y || 0) + r.top), w: Math.round(r.width), h: Math.round(r.height) });
 };
 $('tsearch').onkeydown = (e) => {
   if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); $('tsearch').click(); }
