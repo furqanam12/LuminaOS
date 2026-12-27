@@ -68,6 +68,31 @@
 .pill.ok { background: rgba(48,209,88,.16); color: #30d158; } .pill.no { background: rgba(255,159,10,.16); color: #ff9f0a; }
 .switch input[id^="perf-"] { display: block; position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; }
 .switch:focus-within span { outline: 2px solid var(--accent); outline-offset: 3px; }
+.lang-card { padding: 0; margin-top: 6px; overflow: hidden; }
+.lang-card-head { display: flex; align-items: center; gap: 12px; padding: 11px 16px; border-bottom: 1px solid var(--line); }
+.lang-card-head .ri { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; flex: none; }
+.lang-card-head .ri svg { width: 17px; height: 17px; }
+.lang-card-head b { display: block; font-size: 13.5px; font-weight: 600; }
+.lang-card-head small { display: block; color: var(--fg-3); font-size: 11.5px; margin-top: 1px; line-height: 1.45; }
+.lang-info { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.lang-info-item { display: flex; align-items: flex-start; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); }
+.lang-info-item:nth-child(odd) { border-inline-end: 1px solid var(--line); }
+.lang-info-item:nth-child(n+3) { border-bottom: 0; }
+@media (max-width: 900px) {
+  .lang-info { grid-template-columns: 1fr; }
+  .lang-info-item:nth-child(odd) { border-inline-end: 0; }
+  .lang-info-item:nth-child(n+3) { border-bottom: 1px solid var(--line); }
+  .lang-info-item:last-child { border-bottom: 0; }
+}
+.lang-info-item .li-ic { width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; background: var(--card-a); color: var(--fg-2); flex: none; margin-top: 1px; }
+.lang-info-item .li-ic svg { width: 15px; height: 15px; }
+.lang-info-item .li-tx { flex: 1; min-width: 0; }
+.lang-info-item .li-tx b { display: block; font-size: 12.5px; font-weight: 600; }
+.lang-info-item .li-tx span { display: block; color: var(--fg-2); font-size: 12px; line-height: 1.5; margin-top: 1px; }
+.kb-applied { display: flex; align-items: center; gap: 7px; padding: 2px 18px 8px; font-size: 11.5px; color: var(--fg-3); }
+.kb-applied i { width: 6px; height: 6px; border-radius: 50%; background: #30d158; flex: none; }
+.light .kb-applied i { background: #1a9e45; }
+html[lang="ur"] .lang-card-head small, html[lang="ur"] .lang-info-item .li-tx span { line-height: 1.85; }
 </style></head>
 <body>
 <div class="side">
@@ -136,7 +161,11 @@ const kbSelect = (id, a) => {
 };
 const kbApplied = a => {
   const cur = (a && a.keyboard && a.keyboard.layout) || '';
-  return cur ? `<div class="muted" style="font-size:12px;margin-top:6px" id="kb-applied">${L.esc(tr('settings.active_layout', 'Active layout: {layout}', { layout: cur }))}</div>` : '';
+  return cur ? `<div class="kb-applied" id="kb-applied"><i aria-hidden="true"></i><span>${L.esc(tr('settings.active_layout', 'Active layout: {layout}', { layout: kbLabel(cur) }))}</span></div>` : '';
+};
+const setKbApplied = layout => {
+  const ap = $('#kb-applied span') || $('#kb-applied');
+  if (ap) ap.textContent = tr('settings.active_layout', 'Active layout: {layout}', { layout: kbLabel(layout) });
 };
 const motionLevel = s => (s && (s.motionLevel === 'full' || s.motionLevel === 'subtle' || s.motionLevel === 'off')) ? s.motionLevel : ((s && s.reduceMotion) ? 'off' : 'full');
 const motionSelect = id => `<select class="input" id="${id}" aria-label="${L.esc(tr('settings.motion', 'Motion'))}">${['full', 'subtle', 'off'].map(v => `<option value="${v}" ${motionLevel(S()) === v ? 'selected' : ''}>${L.esc(v === 'full' ? tr('settings.motion_full', 'Full') : v === 'subtle' ? tr('settings.motion_subtle', 'Subtle') : tr('settings.motion_off', 'Off'))}</option>`).join('')}</select>`;
@@ -735,7 +764,7 @@ const PAGES = {
         };
       });
       const mg = $('#acc-mag'); if (mg) mg.onclick = async () => { const r = await postA11y('/api/accessibility/magnifier', { enable: !a.magnifier.running }); if (r.ok) PAGES.accessibility(pg); else L.dialog({ title: tr('settings.unavailable_title', 'Unavailable'), text: r.error }); };
-      const kb = $('#acc-kbd'); if (kb) kb.onchange = async e => { const r = await postA11y('/api/accessibility/keyboard', { layout: e.target.value }); if (!r.ok) L.dialog({ title: tr('settings.keyboard_layout', 'Keyboard layout'), text: r.error }); else { const ap = $('#kb-applied'); if (ap) ap.textContent = tr('settings.active_layout', 'Active layout: {layout}', { layout: r.layout || e.target.value }); } };
+      const kb = $('#acc-kbd'); if (kb) kb.onchange = async e => { const r = await postA11y('/api/accessibility/keyboard', { layout: e.target.value }); if (!r.ok) L.dialog({ title: tr('settings.keyboard_layout', 'Keyboard layout'), text: r.error }); else setKbApplied(r.layout || e.target.value); };
       const cu = $('#acc-cur'); if (cu) cu.onchange = async e => { const r = await postA11y('/api/accessibility/cursor-size', { size: +e.target.value }); if (!r.ok) L.dialog({ title: tr('settings.pointer_size', 'Pointer size'), text: r.error }); };
     }).catch(e => { console.warn('settings: could not read accessibility status', e); if ($('#acc-backends')) $('#acc-backends').textContent = tr('settings.status_failed', 'Could not read accessibility status.'); });
   },
@@ -874,12 +903,17 @@ const PAGES = {
       ${row('language', tr('settings.language', 'Language'), s.language === 'ur' ? tr('settings.urdu', 'اردو (Urdu)') : tr('settings.english_uk', 'English (United Kingdom)'), `<select class="input" id="lang" style="width:240px" aria-label="${L.esc(tr('settings.language', 'Language'))}"><option value="en" ${s.language === 'ur' ? '' : 'selected'}>${L.esc(tr('settings.english', 'English'))}</option><option value="ur" ${s.language === 'ur' ? 'selected' : ''}>${L.esc(tr('settings.urdu', 'اردو (Urdu)'))}</option></select>`)}
       ${row('keyboard', tr('settings.keyboard_layout', 'Keyboard layout'), tr('settings.kbd_desc_time', 'Switch between English and Urdu with Alt+Shift'), kbSelect('kbl', acc))}
       ${kbApplied(acc)}
-      <div class="muted" style="padding:0 20px 10px;font-size:12px">${L.esc(tr('settings.urdu_keyboard_note', 'Urdu uses the Pakistan (pk) xkb layout with the urd-phonetic keymap; Alt+Shift switches between English and Urdu.'))}</div>
-      <div class="muted" style="padding:0 20px 10px;font-size:12px">${L.esc(tr('settings.rtl_note', 'Urdu uses right-to-left (RTL) layout, Noto Nastaliq Urdu font and isolated LTR technical paths. Some apps may need to be reopened for changes to apply.'))}</div>
-      <div class="muted" style="padding:0 20px 14px;font-size:12px" id="native-apps-note">${L.esc(tr('settings.native_apps_note', 'Native apps (Terminal, text editors and other GTK programs) keep their own English interface; LuminaOS apps, the shell and desktop entries switch to Urdu.'))}</div>
-      <div class="muted" style="padding:0 20px 14px;font-size:12px" id="backend-i18n-note">${L.esc(tr('settings.backend_i18n_note', 'Localized in Urdu: LuminaOS apps, the shell, Store descriptions and compatibility labels, Security Centre checks, notifications, Privacy Centre and settings search. Not localized: native apps, package names, command output and file names.'))}</div>`;
+      <div class="card lang-card" id="lang-info" role="note" aria-labelledby="lang-info-title">
+        <div class="lang-card-head"><div class="ri" style="background:var(--accent-solid, var(--accent));color:#fff">${I('language')}</div><div class="rt"><b id="lang-info-title">${L.esc(tr('settings.lang_kb_title', 'Language & keyboard'))}</b><small>${L.esc(tr('settings.lang_kb_sub', 'How Urdu and keyboard layouts work in LuminaOS'))}</small></div></div>
+        <div class="lang-info">
+          <div class="lang-info-item"><div class="li-ic">${I('layout')}</div><div class="li-tx"><b>${L.esc(tr('settings.lang_rtl_title', 'Urdu script'))}</b><span>${L.esc(tr('settings.rtl_note', 'Urdu is written right to left in the Noto Nastaliq Urdu font.'))}</span></div></div>
+          <div class="lang-info-item"><div class="li-ic">${I('keyboard')}</div><div class="li-tx"><b>${L.esc(tr('settings.lang_switch_title', 'Switch layouts'))}</b><span>${L.esc(tr('settings.urdu_keyboard_note', 'Press Alt+Shift to switch between English and Urdu keyboard layouts.'))}</span></div></div>
+          <div class="lang-info-item" id="backend-i18n-note"><div class="li-ic">${I('apps')}</div><div class="li-tx"><b>${L.esc(tr('settings.lang_apps_title', 'Apps in Urdu'))}</b><span id="native-apps-note">${L.esc(tr('settings.backend_i18n_note', 'LuminaOS apps, the shell and desktop entries switch to Urdu. Native apps such as Terminal and text editors stay in English.'))}</span></div></div>
+          <div class="lang-info-item"><div class="li-ic">${I('refresh')}</div><div class="li-tx"><b>${L.esc(tr('settings.lang_reopen_title', 'Reopen apps'))}</b><span>${L.esc(tr('settings.lang_reopen_note', 'Some apps may need to be reopened after you change the language.'))}</span></div></div>
+        </div>
+      </div>`;
     on('kbl', 'change', async e => {
-      try { const r = await L.post('/api/accessibility/keyboard', { layout: e.target.value }); if (!r || !r.ok) L.dialog({ title: tr('settings.keyboard_layout', 'Keyboard layout'), text: (r && r.error) || tr('settings.try_again', 'Try again.') }); else { const ap = $('#kb-applied'); if (ap) ap.textContent = tr('settings.active_layout', 'Active layout: {layout}', { layout: r.layout || e.target.value }); } }
+      try { const r = await L.post('/api/accessibility/keyboard', { layout: e.target.value }); if (!r || !r.ok) L.dialog({ title: tr('settings.keyboard_layout', 'Keyboard layout'), text: (r && r.error) || tr('settings.try_again', 'Try again.') }); else setKbApplied(r.layout || e.target.value); }
       catch (err) { L.log('settings: keyboard layout change failed', err); L.dialog({ title: tr('settings.keyboard_layout', 'Keyboard layout'), text: (err && err.message) || tr('settings.try_again', 'Try again.') }); }
     });
     timers.push(setInterval(() => { const c = $('#clk'); if (c) c.textContent = L.time(new Date(), true); }, 1000));
