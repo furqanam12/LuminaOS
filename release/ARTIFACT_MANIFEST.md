@@ -28,7 +28,7 @@ Built on Debian 13 with `build.sh`; artifacts are in `E:\LuminaOS\Artifacts\`:
 | Balanced benchmark | `release/evidence/perf/luminabench-balanced.{json,md}` | Present — measured on the installed system from ISO `795b7ae8` |
 | Low-power benchmark | `release/evidence/perf/luminabench-lowpower.{json,md}` | Present — measured on the installed system from ISO `795b7ae8` |
 | Performance and reliability evidence | `release/evidence/perf/`, `release/evidence/reliability/` | Present — C-01, C-02, C-03, C-05, C-06, C-07, C-08, C-10, D-07, D-08, D-09, D-12 |
-| Completed sign-off | `release/SIGNOFF.md` | Pending — release gate is `NOT READY FOR STABLE` (69 evidenced, 2 pending, 0 failed; pending: A-08, C-11) |
+| Completed sign-off | `release/SIGNOFF.md` | Pending — release gate is `NOT READY FOR STABLE` (40 closed, 29 implemented but untested, 2 pending hardware; 69 of 71 have some recorded evidence, 97.18%; compatibility fields: 69 evidenced, 2 pending, 0 failed; pending hardware: A-08, C-11) |
 
 `release/build-manifest.json` is written by the `tools/build-release.sh` wrapper; the final ISO was built with `build.sh`, which writes the manifest alongside the ISO.
 

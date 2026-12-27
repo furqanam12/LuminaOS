@@ -101,11 +101,12 @@ hosts.
   to confirm the claim. The gate verdict is only as strong as the honesty of
   the entry author.
 
-## The 30 pending checks and who records them
+## The 30 runtime/installation/hardware checks and who records them
 
-`gate-evidence.json` is for the 30 checks whose source condition is `None`.
-Record each with the artifact that proves it. Thread roles are the validation
-areas; the ISO build thread (LUMI-52) records the build checks.
+`gate-evidence.json` is for the 30 checks whose source condition is `None`
+(28 are now evidenced; A-08 and C-11 remain pending hardware). Record each with
+the artifact that proves it. Thread roles are the validation areas; the ISO
+build thread (LUMI-52) records the build checks.
 
 | ID | Exact requirement string (JSON key) | Record with | Recorded by |
 |---|---|---|---|

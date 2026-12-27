@@ -15,7 +15,7 @@ are resolved only from evidence records that validate against the schema in
 ## Where records live
 
 - `release/evidence/gate-evidence.json` — the simple keyed file for the 30
-  pending runtime checks: a dict keyed by exact requirement name with
+  runtime/installation/hardware checks: a dict keyed by exact requirement name with
   `status`, `evidence`, `artifact`, `recorded` and `iso_sha256`. An entry
   counts only when the artifact exists and `iso_sha256` matches a found ISO.
   See `release/evidence/README.md` for the schema, the 30 check keys and which
@@ -235,6 +235,15 @@ results for that check ID:
 `fail` wins over `pass` across records. `inconclusive` never counts as a pass.
 The gate is `READY FOR STABLE` only when all 71 checks are `evidenced` and none
 are `failed`; otherwise it prints `NOT READY FOR STABLE`.
+
+Each check also carries a `readiness` bucket — `closed` (a recorded passing
+result exists), `implemented_untested` (code/spec exists and the source
+condition holds, but the runtime test is still pending) or `pending_hardware`
+(requires physical hardware: A-08, C-11). The gate reports the three-number
+headline (`closed`, `implementedUntested`, `pendingHardware`) at top level, per
+group and in a `readiness` object. The compatibility fields (`evidenced`,
+`pending`, `failed`) are kept: `evidenced` means some recorded evidence exists
+(source-level or runtime), not that every check has a passing runtime result.
 
 ## Recording evidence
 

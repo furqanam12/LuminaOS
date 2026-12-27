@@ -6,7 +6,7 @@
 
 **Evidenced (compatibility count):** 69 of 71 checks have some recorded evidence (97.18%) — source-level or runtime; this is not a runtime-pass count.
 
-**Generated:** 2026-12-27T13:46:41+0500  
+**Generated:** 2026-12-27T15:01:03+0500  
 **Gate evidence:** `release/evidence/gate-evidence.json` — 28 valid entries, 0 problem(s)  
 **Evidence records:** 0 valid, 1 problem(s)  
 **Runtime verification pending:** 31 check(s)  
@@ -163,4 +163,4 @@ No evidence records found in `release/evidence`.
 
 ### Rejected evidence records
 
-- `release/evidence/records/iso-build-2026-12-25.json`: stale: built from 226bf531f3c5 (current-history 591c48279986), current HEAD is 7c1df17c0d98
+- `release/evidence/records/iso-build-2026-12-25.json`: stale: built from 226bf531f3c5 (current-history 591c48279986), current HEAD is 00a881192657

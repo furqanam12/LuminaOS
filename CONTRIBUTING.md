@@ -120,7 +120,7 @@ Run the complete local matrix with one command (Windows or Linux):
 bash tools/run-tests.sh
 ```
 
-It runs 648 checks across 23 suites: Python/shell/JS syntax checks, the security regression suite, security policy suite, module import smoke test, feature tests, platform module tests, systemd/swap tests, stage 2–6 tests, QA pyramid tools (journeys, endurance, release gate, evidence reader), AI Assistant tests, installer tests, release tests, motion contract tests, Python performance tests, JavaScript performance tests, built-in app page tests, hardware/i18n tests, accessibility audit, stability tests and backend i18n tests.
+It runs 653 checks across 23 suites at the 1.1 release state (`226bf53`; branch `1.1.1` adds more suites and tests): Python/shell/JS syntax checks, the security regression suite, security policy suite, module import smoke test, feature tests, platform module tests, systemd/swap tests, stage 2–6 tests, QA pyramid tools (journeys, endurance, release gate, evidence reader), AI Assistant tests, installer tests, release tests, motion contract tests, Python performance tests, JavaScript performance tests, built-in app page tests, hardware/i18n tests, accessibility audit, stability tests and backend i18n tests.
 
 Useful individual commands:
 
@@ -150,7 +150,7 @@ These are the genuine open items from `KNOWN-ISSUES.md` and `ROADMAP.md`:
 
 - **ISO build and guest validation** — build a fresh ISO on Debian/Ubuntu, boot it (BIOS + UEFI), run `tools/validate-guest.py`, install and run `tools/verify-installed-system.py --root /`.
 - **Physical hardware validation** — Wi-Fi, Bluetooth, suspend/resume, battery, printers and audio on real laptops; populate the hardware certification database (`tools/hw-cert.py`).
-- **Native-app and external text** — native GTK apps, package names, command output, file names and external D-Bus notifications stay English; the LuminaOS UI and backend-generated strings are localized (2374-key catalogue).
+- **Native-app and external text** — native GTK apps, package names, command output, file names and external D-Bus notifications stay English; the LuminaOS UI and backend-generated strings are localized (2436-key catalogue).
 - **Native Wayland / GTK4 / WebKitGTK 6.0 session** — the shell currently targets X11 + GTK3 + WebKitGTK 4.1.
 - **Documentation** — keep the user guides, troubleshooting and release docs in step with the code.
 

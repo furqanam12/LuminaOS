@@ -5,7 +5,9 @@ never hidden behind a "stable" label (Master Plan section 53, Assessment section
 
 ## Release status
 LuminaOS 1.1 is **not a stable release**. The canonical source tree passes
-`tools/run-tests.sh` (653 local checks across 23 suites at `226bf53`), and the
+`tools/run-tests.sh` (653 local checks across 23 suites at `226bf53`, the 1.1
+release state; branch `1.1.1` adds more suites and tests — see
+`FINAL_SYSTEM_REPORT.md`), and the
 final ISO `795b7ae8` (gitRevision `226bf53`, 2,653,388,800 bytes, 2069
 packages, built 2026-12-25T21:33:18+0500) was built and validated in
 VirtualBox: BIOS and UEFI live desktop (`tools/validate-guest.py` 38/38,
@@ -35,7 +37,14 @@ first-run sudo journal noise; misplaced greeter
 `lightdm_greeter_set_resettable()` call that logged a CRITICAL on every
 greeter start), `de889e3` (separate desktop widget cards: tighter card
 shadow, wider gap), `9da96df` (redesigned This PC and Trash desktop icons),
-and `1327c82` (match widget glass to the taskbar: translucent blurred glass).
+`1327c82` (match widget glass to the taskbar: translucent blurred glass),
+`acf8c6d` (document the offline build pool, log its status, record its
+checksum in the manifest), `90fdf8b` (release gate reports closed /
+implemented-untested / pending-hardware), `ccdbbef` (harden Operation Manager:
+save retry, bounded pool, watchdog, archive rotation, word-boundary scrubber,
+schema version), and `400186e` (rewrite security docs with real threat model
+and enforcement status). `1.1.1` also includes master's release-state docs and
+evidence (merge `20d447e`).
 
 The 12 runtime performance/reliability/endurance checks (C-01, C-02, C-03,
 C-05, C-06, C-07, C-08, C-10, D-07, D-08, D-09, D-12) are closed with passing
@@ -123,7 +132,7 @@ and the Android apps process not staying alive) are investigated in
 
 ## P0 / release-blocking work still pending
 - **Physical hardware validation** — A-08 (physical installation) and C-11
-  (battery behavior) are the only pending gate checks; they require real
+  (battery behavior) are the 2 pending-hardware gate checks; they require real
   hardware and remain pending. Wi-Fi, Bluetooth, suspend/resume, battery/AC
   events, backlight keys and printers have not been exercised on real laptops;
   the hardware certification DB has no verified records yet. No physical

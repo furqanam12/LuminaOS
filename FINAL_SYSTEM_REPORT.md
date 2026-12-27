@@ -242,8 +242,8 @@ runtime test, and 2 (A-08, C-11) need physical hardware.
 ## Still open (must not be described as done)
 
 - Physical hardware validation — A-08 (physical installation) and C-11
-  (battery behavior) are the only two pending gate checks; they require real
-  hardware and remain pending. Wi-Fi, Bluetooth, suspend/resume, battery/AC
+  (battery behavior) are the two pending-hardware gate checks; they require
+  real hardware and remain pending. Wi-Fi, Bluetooth, suspend/resume, battery/AC
   events, backlight keys and printers have not been exercised on real laptops,
   and the hardware certification database has no verified records yet. No
   physical hardware or battery testing has been performed.

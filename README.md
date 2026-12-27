@@ -195,8 +195,10 @@ asking them to install basics first:
 
 ```
 Implementation:               In progress (all 7 implementation stages complete in source)
-Automated source tests:       Passed — 653 checks across 23 suites on Windows (at 226bf53;
-                              last Debian 13 guest run: 389, pre-fix-round; re-run pending)
+Automated source tests:       Passed — 653 checks across 23 suites on Windows at 226bf53
+                              (the 1.1 release state); branch 1.1.1 adds more suites and
+                              tests (30 suites at 00a8811; see FINAL_SYSTEM_REPORT.md);
+                              last Debian 13 guest run: 389, pre-fix-round; re-run pending
 Linux runtime verification:   Partial — 6 .deb packages built, systemd units verified,
                               /proc benchmarks + installed-system check run; final ISO
                               795b7ae8 built and validated in VirtualBox
@@ -237,9 +239,15 @@ page blank fix), `1ab5885` (Kali Terminal first-run sudo journal noise;
 misplaced greeter `lightdm_greeter_set_resettable()` call that logged a
 CRITICAL on every greeter start), `de889e3` (separate desktop widget cards:
 tighter card shadow, wider gap), `9da96df` (redesigned This PC and Trash
-desktop icons), and `1327c82` (match widget glass to the taskbar: translucent
-blurred glass); `master` is the release state (`226bf53` plus evidence, docs
-and tests only).
+desktop icons), `1327c82` (match widget glass to the taskbar: translucent
+blurred glass), `acf8c6d` (document the offline build pool, log its status,
+record its checksum in the manifest), `90fdf8b` (release gate reports closed /
+implemented-untested / pending-hardware), `ccdbbef` (harden Operation Manager:
+save retry, bounded pool, watchdog, archive rotation, word-boundary scrubber,
+schema version), and `400186e` (rewrite security docs with real threat model
+and enforcement status). `1.1.1` also includes master's release-state docs and
+evidence (merge `20d447e`); `master` is the release state (`226bf53` plus
+evidence, docs and tests only).
 
 **Memory and endurance (honest numbers):** the 2 h endurance run on the
 installed system is `observed`, not a pass. The quiet window (18:00–19:14Z,
