@@ -92,12 +92,14 @@ EOF
 # ------------------------------------------------------------------ lumina-core
 CORE="$STAGE/lumina-core"
 mkdir -p "$CORE/usr/share/lumina/lib/lumina" "$CORE/usr/share/lumina/data/i18n" \
+         "$CORE/usr/share/lumina/data/sounds" \
          "$CORE/usr/libexec/lumina" "$CORE/usr/lib/systemd/system" \
          "$CORE/usr/lib/systemd/user" "$CORE/usr/share/lumina/tools" \
          "$CORE/usr/share/polkit-1/actions" "$CORE/usr/share/polkit-1/rules.d"
 install -m 644 "$ROOT"/src/lib/lumina/*.py "$CORE/usr/share/lumina/lib/lumina/"
 install -m 644 "$ROOT/src/data/store.json" "$CORE/usr/share/lumina/data/"
 install -m 644 "$ROOT"/src/data/i18n/*.json "$CORE/usr/share/lumina/data/i18n/"
+install -m 644 "$ROOT"/src/data/sounds/*.wav "$CORE/usr/share/lumina/data/sounds/"
 install -m 755 "$ROOT/tools/build-manifest.py" "$ROOT/tools/calamares-add-cleanup.py" "$CORE/usr/share/lumina/tools/"
 for b in lumina-pkg lumina-live-cleanup lumina-rescue lumina-ai-service; do
   install -m 755 "$ROOT/src/libexec/$b" "$CORE/usr/libexec/lumina/$b"

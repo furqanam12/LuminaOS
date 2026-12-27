@@ -288,7 +288,7 @@ const PAGES = {
     pg.innerHTML = head() + `<div class="muted" style="margin-bottom:16px">${L.esc(tr('settings.perf_intro', 'Use fewer visual effects on virtual machines and older PCs. Changes apply immediately.'))}</div>`
       + row('leaf', tr('settings.perf_preset', 'Performance preset'), tr('settings.perf_preset_desc', 'Custom preserves your choices. Balanced restores visual effects.'), `<select class="input" id="perf-preset" aria-label="${L.esc(tr('settings.perf_preset', 'Performance preset'))}"><option value="custom">${L.esc(tr('settings.preset_custom', 'Custom'))}</option><option value="balanced">${L.esc(tr('settings.preset_balanced', 'Balanced'))}</option><option value="low-power">${L.esc(tr('settings.preset_low', 'VM / low-power'))}</option></select>`)
       + row('sparkle', tr('settings.motion', 'Motion'), tr('settings.motion_desc', 'Full: springs and spatial movement. Subtle: short fades only. Off: no motion.'), motionSelect('perf-motion'))
-      + row('layout', tr('settings.transparency_blur', 'Transparency & blur'), tr('settings.transparency_blur_desc', 'Use solid panels instead of blurred wallpaper'), sw('perf-glass', s.transparency !== false))
+      + row('layout', tr('settings.transparency_blur', 'Transparency & blur'), tr('settings.transparency_blur_desc', 'Frosted glass on panels, menus and the dock'), sw('perf-glass', s.transparency !== false))
       + row('zoomin', tr('settings.dock_magnify', 'Dock magnification'), tr('settings.dock_magnify_desc', 'Grow icons under the pointer; requires Full motion'), sw('perf-dock', s.dockMagnify !== false))
       + row('window', tr('settings.window_shadows', 'Window shadows'), tr('settings.window_shadows_desc', 'Native and built-in app shadows; compositing stays enabled'), sw('perf-shadow', s.perfShadows !== false))
       + `<div class="muted" style="margin-top:10px;font-size:12px;line-height:1.55">${L.esc(tr('settings.power_saver_note', 'Power Saver limits animation workload without changing your accessibility Motion preference. Effective motion:'))} <b id="perf-eff">${L.esc(s.effectiveMotionLevel || s.motionLevel || 'full')}</b></div>`
@@ -324,15 +324,15 @@ const PAGES = {
     const outs = d.outputs || [];
     pg.innerHTML = head(tr('display', 'Display'))
       + `<div class="h2">${L.esc(tr('settings.brightness_colour', 'Brightness & colour'))}</div>`
-      + row('sun', tr('settings.brightness', 'Brightness'), tr('settings.brightness_desc', 'Adjust the brightness of the built-in display'), slider('br', s.brightness ?? 100, 5, 100))
+      + row('sun', tr('settings.brightness', 'Brightness'), tr('settings.brightness_desc', 'Adjust the brightness of the display'), slider('br', s.brightness ?? 100, 5, 100))
       + row('moon', tr('settings.night_light', 'Night light'), tr('settings.night_light_desc', 'Use warmer colours to help block blue light'), sw('nl', s.nightLight))
       + row('contrast', tr('settings.theme', 'Theme'), tr('settings.theme_desc', 'Choose between light and dark'), `<select class="input" id="thm" aria-label="${L.esc(tr('settings.theme', 'Theme'))}"><option value="dark">${L.esc(tr('settings.dark', 'Dark'))}</option><option value="light" ${s.theme === 'light' ? 'selected' : ''}>${L.esc(tr('settings.light', 'Light'))}</option></select>`)
       + `<div class="h2">${L.esc(tr('settings.displays', 'Displays'))}</div>`
       + (outs.length ? outs.map(o => `<div class="card" style="padding:16px;margin-bottom:12px">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><b style="font-weight:600">${L.bdi(o.name)}${o.primary ? ` <span class="pill ok">${L.esc(tr('settings.primary', 'primary'))}</span>` : ''}</b><span class="muted">${L.bdi(o.current)}</span></div>
           <div class="h2" style="margin-top:6px">${L.esc(tr('settings.resolution', 'Resolution'))}</div>
-          <select class="input" data-res="${L.esc(o.name)}" style="width:220px">${(o.modes || []).map(m => `<option ${m === o.current ? 'selected' : ''}>${L.esc(m)}</option>`).join('') || `<option>${L.esc(tr('settings.none', 'None'))}</option>`}</select>
-          <div style="margin-top:8px"><button class="btn small primary" data-apply="${L.esc(o.name)}">${L.esc(tr('settings.apply', 'Apply'))}</button></div></div>`).join('')
+          <select class="input" data-res="${L.esc(o.name)}" aria-label="${L.esc(tr('settings.resolution', 'Resolution'))} ${L.esc(o.name)}" style="width:220px">${(o.modes || []).map(m => `<option ${m === o.current ? 'selected' : ''}>${L.esc(m)}</option>`).join('') || `<option>${L.esc(tr('settings.none', 'None'))}</option>`}</select>
+          <div style="margin-top:8px"><button class="btn small primary" data-apply="${L.esc(o.name)}" ${(o.modes || []).length ? '' : 'disabled'}>${L.esc(tr('settings.apply', 'Apply'))}</button></div></div>`).join('')
         : `<div class="card empty">${L.esc(tr('settings.no_displays', 'No displays detected'))}</div>`)
       + `<div class="h2">${L.esc(tr('settings.motion', 'Motion'))}</div>`
       + row('access', tr('settings.motion', 'Motion'), tr('settings.motion_desc2', 'Full, Subtle or Off for window, menu and dock animation'), motionSelect('anim'));
@@ -353,9 +353,28 @@ const PAGES = {
         L.dialog({ title: tr('settings.brightness_not_changed', 'Brightness not changed'), text: (err && err.message) || tr('settings.brightness_unsupported', 'This display does not support brightness control.') });
       }
     });
-    on('nl', 'change', e => L.setSettings({ nightLight: e.target.checked }).catch(() => { }));
+    on('nl', 'change', async e => {
+      const want = e.target.checked;
+      const level = S().brightness ?? 100;
+      let r;
+      try { r = await L.post('/api/display/brightness', { level, nightLight: want }); }
+      catch (err) { r = { ok: false, error: (err && err.message) || '' }; }
+      if (!r || !r.ok || r.gammaApplied === false) {
+        e.target.checked = !want;
+        L.dialog({ title: tr('settings.night_light_not_changed', 'Night light not changed'), text: (r && r.error) || tr('settings.night_light_unsupported', 'This display does not support colour temperature control.') });
+        return;
+      }
+      try { await L.setSettings({ nightLight: want }); }
+      catch (err) { L.log('settings: night light save failed', err); e.target.checked = !want; }
+    });
     on('thm', 'change', e => L.setSettings({ theme: e.target.value }).catch(() => { }));
     on('anim', 'change', e => L.setSettings({ motionLevel: e.target.value }).catch(() => { }));
+    pg.querySelectorAll('[data-res]').forEach(sel => {
+      const btn = [...pg.querySelectorAll('[data-apply]')].find(b => b.dataset.apply === sel.dataset.res);
+      const o = outs.find(x => x.name === sel.dataset.res) || {};
+      if (btn) btn.disabled = !sel.value || sel.value === o.current;
+      sel.onchange = () => { if (btn) btn.disabled = !sel.value || sel.value === o.current; };
+    });
     pg.querySelectorAll('[data-apply]').forEach(btn => {
       btn.onclick = async () => {
         const name = btn.dataset.apply;
@@ -377,7 +396,8 @@ const PAGES = {
           const modal = document.querySelector('.modal-bg');
           if (modal && modal.close) modal.close(null); else if (modal) modal.remove();
         }
-        if (keep !== true) { try { await L.post('/api/display', { output: name, mode: o.current }); } catch (e) { L.log('settings: display revert failed', name, e); } render(); }
+        if (keep !== true) { try { await L.post('/api/display', { output: name, mode: o.current }); } catch (e) { L.log('settings: display revert failed', name, e); } }
+        render();
       };
     });
   },
@@ -387,9 +407,19 @@ const PAGES = {
       : row('volumex', tr('settings.no_output', 'No output devices found'), tr('settings.no_output_desc', 'In VirtualBox, enable Audio in the VM settings (Intel HD Audio).'))}
       ${a.available ? row('volume', tr('settings.output_device', 'Output device'), tr('settings.output_device_desc', 'Speakers, headphones or monitor audio'), `<select class="input" id="out-dev" style="width:220px" aria-label="${L.esc(tr('settings.output_device', 'Output device'))}"></select>`) : ''}
       <div class="h2">${L.esc(tr('settings.advanced', 'Advanced'))}</div>${row('sliders', tr('settings.system_sounds', 'System sounds'), tr('settings.system_sounds_desc', 'Play a sound for notifications'), sw('snd', S().sounds !== false))}`;
-    on('vol', 'input', L.debounce(e => L.post('/api/audio', { volume: +e.target.value }).catch(() => { }), 60));
+    const volFail = L.debounce(msg => L.notify(tr('settings.sound_output', 'Sound output'), msg || tr('settings.volume_failed', 'Could not change the volume'), 'lumina-settings', tr('settings', 'Settings')), 400);
+    on('vol', 'input', L.debounce(async e => {
+      try {
+        const r = await L.post('/api/audio', { volume: +e.target.value });
+        if (!r || r.ok === false) volFail((r && r.error) || tr('settings.volume_failed', 'Could not change the volume'));
+      } catch (err) { L.log('settings: volume change failed', err); volFail((err && err.message) || tr('settings.volume_failed', 'Could not change the volume')); }
+    }, 60));
     on('mute', 'click', async () => {
-      try { await L.post('/api/audio', { muted: !a.muted }); render(); }
+      try {
+        const r = await L.post('/api/audio', { muted: !a.muted });
+        if (!r || r.ok === false) L.notify(tr('settings.sound_output', 'Sound output'), (r && r.error) || tr('settings.try_again', 'Try again.'), 'lumina-settings', tr('settings', 'Settings'));
+        render();
+      }
       catch (e) { L.log('settings: mute toggle failed', e); L.notify(tr('settings.sound_output', 'Sound output'), (e && e.message) || tr('settings.try_again', 'Try again.'), 'lumina-settings', tr('settings', 'Settings')); }
     });
     on('snd', 'change', e => L.setSettings({ sounds: e.target.checked }).catch(() => { }));
@@ -434,14 +464,15 @@ const PAGES = {
   async printers(pg) {
     const pr = await L.get('/api/printers/list');
     const list = pr.printers || [];
+    const stLabel = st => st === 'Idle' ? tr('settings.printer_idle', 'Idle') : st === 'Printing' ? tr('settings.printer_printing', 'Printing') : st === 'Disabled' ? tr('settings.printer_disabled', 'Disabled') : st;
     pg.innerHTML = head(tr('settings.printers', 'Printers')) + `<div class="muted" style="margin-bottom:10px">${L.esc(tr('settings.printers_intro', 'Connect, manage and set the default printer. Document Viewer and LibreOffice open the print dialog with Ctrl+P.'))}</div>`
-      + (list.length ? list.map(p => `<div class="card" style="padding:12px;margin-bottom:8px"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-weight:600">${L.esc(p.name)}</b><span class="pill ${p.default ? 'ok' : ''}">${p.default ? L.esc(tr('settings.default', 'Default')) : (p.status ? L.esc(p.status) : L.esc(tr('settings.ready', 'Ready')))}</span></div>`
+      + (list.length ? list.map(p => `<div class="card" style="padding:12px;margin-bottom:8px"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-weight:600">${L.esc(p.name)}</b><span class="pill ${p.default ? 'ok' : ''}">${p.default ? L.esc(tr('settings.default', 'Default')) : (p.status ? L.esc(stLabel(p.status)) : L.esc(tr('settings.ready', 'Ready')))}</span></div>`
           + `<div style="margin-top:6px;display:flex;gap:6px"><button class="btn small" data-prdef="${L.esc(p.name)}" ${p.default ? 'disabled' : ''}>${L.esc(tr('settings.set_default', 'Set as default'))}</button><button class="btn small danger" data-prdel="${L.esc(p.name)}">${L.esc(tr('settings.remove', 'Remove'))}</button></div></div>`).join('')
-        : `<div class="card empty">${pr.available ? L.esc(tr('settings.no_printers', 'No printers configured. Add one below.')) : L.esc(tr('settings.cups_missing', 'Printing (CUPS) is not installed. Install it from the Store or Compatibility Wizard.'))}</div>`)
-      + `<div class="h2">${L.esc(tr('settings.add_printer', 'Add printer'))}</div>`
-      + `<div class="row"><div class="rt"><b>${L.esc(tr('settings.printer_name', 'Printer name'))}</b><small>${L.esc(tr('settings.printer_name_hint', 'Letters, digits and hyphens'))}</small></div><input class="input" id="pnm" style="width:220px" placeholder="Office-Printer"></div>`
-      + `<div class="row"><div class="rt"><b>${L.esc(tr('settings.printer_addr', 'Device or network address'))}</b><small>${L.esc(tr('settings.printer_addr_hint', 'socket://, ipp://, lpd:// or a USB /dev/usb/lp0 path'))}</small></div><input class="input" id="puri" style="width:260px" placeholder="ipp://printer.local/ipp/print"></div>`
-      + `<div style="margin-top:6px;display:flex;gap:8px"><button class="btn primary" id="padd">${L.esc(tr('settings.add_printer', 'Add printer'))}</button><button class="btn" id="pfind">${L.esc(tr('settings.find_printers', 'Find network printers'))}</button></div><div id="pfound"></div>`;
+        : `<div class="card empty">${pr.available ? L.esc(tr('settings.no_printers', 'No printers configured. Add one below.')) : L.esc(tr('settings.cups_missing', 'Printing (CUPS) is not installed on this system.'))}</div>`)
+      + (pr.available ? `<div class="h2">${L.esc(tr('settings.add_printer', 'Add printer'))}</div>`
+        + `<div class="row"><div class="rt"><b>${L.esc(tr('settings.printer_name', 'Printer name'))}</b><small>${L.esc(tr('settings.printer_name_hint', 'Letters, digits, dots, underscores and hyphens'))}</small></div><input class="input" id="pnm" style="width:220px" placeholder="Office-Printer"></div>`
+        + `<div class="row"><div class="rt"><b>${L.esc(tr('settings.printer_addr', 'Device or network address'))}</b><small>${L.esc(tr('settings.printer_addr_hint', 'socket://, ipp://, lpd:// or a USB /dev/usb/lp0 path'))}</small></div><input class="input" id="puri" style="width:260px" placeholder="ipp://printer.local/ipp/print"></div>`
+        + `<div style="margin-top:6px;display:flex;gap:8px"><button class="btn primary" id="padd">${L.esc(tr('settings.add_printer', 'Add printer'))}</button><button class="btn" id="pfind">${L.esc(tr('settings.find_printers', 'Find network printers'))}</button></div><div id="pfound"></div>` : '');
     on('padd', 'click', async () => {
       const name = $('#pnm').value.trim(), uri = $('#puri').value.trim();
       if (!name || !uri) return L.dialog({ title: tr('settings.missing_fields', 'Missing fields'), text: tr('settings.missing_fields_text', 'Enter a printer name and a device or network address.') });
@@ -491,9 +522,8 @@ const PAGES = {
       + row('hibernate', tr('settings.hibernate', 'Hibernate'), cap.hibernate ? tr('settings.hibernate_desc', 'Save your session to disk and power off') : L.esc(cap.reason || tr('settings.hibernate_unavailable', 'Hibernation is not available on this system.')), `<button class="btn" id="phib" ${cap.hibernate ? '' : 'disabled'}>${L.esc(tr('settings.hibernate', 'Hibernate'))}</button>`)
       + row('restart', tr('settings.restart', 'Restart'), tr('settings.restart_desc', 'Close all apps and restart'), `<button class="btn" id="preb">${L.esc(tr('settings.restart', 'Restart'))}</button>`)
       + row('power', tr('settings.shut_down', 'Shut down'), tr('settings.shut_down_desc', 'Close all apps and turn off'), `<button class="btn primary" id="poff">${L.esc(tr('settings.shut_down', 'Shut down'))}</button>`)
-      + `<div class="h2">${L.esc(tr('settings.screen', 'Screen'))}</div>` + row('timer', tr('settings.turn_off_after', 'Turn off screen after'), tr('settings.when_on_ac', 'When on AC'), `<select class="input" id="blank" aria-label="${L.esc(tr('settings.turn_off_after', 'Turn off screen after'))}">${[['0', tr('settings.never', 'Never')],['300', tr('settings.min5', '5 minutes')],['600', tr('settings.min10', '10 minutes')],['1800', tr('settings.min30', '30 minutes')]].map(([v,t])=>`<option value="${v}" ${String(s.blank||0)===v?'selected':''}>${L.esc(t)}</option>`).join('')}</select>`)
+      + `<div class="h2">${L.esc(tr('settings.screen', 'Screen'))}</div>` + row('timer', tr('settings.turn_off_after', 'Turn off screen after'), tr('settings.when_on_ac', 'When idle'), `<select class="input" id="blank" aria-label="${L.esc(tr('settings.turn_off_after', 'Turn off screen after'))}">${[['0', tr('settings.never', 'Never')],['300', tr('settings.min5', '5 minutes')],['600', tr('settings.min10', '10 minutes')],['1800', tr('settings.min30', '30 minutes')]].map(([v,t])=>`<option value="${v}" ${String(s.blank||0)===v?'selected':''}>${L.esc(t)}</option>`).join('')}</select>`)
       + `<div class="h2">${L.esc(tr('settings.profiles', 'Profiles'))}</div>${row('power', tr('settings.current_profile', 'Current profile'), tr('settings.profile_desc', 'Balanced, Power Saver or Custom'), `<select class="input" id="prof" style="width:200px" aria-label="${L.esc(tr('settings.current_profile', 'Current profile'))}">${opt('balanced', tr('settings.preset_balanced', 'Balanced'))}${opt('low-power', tr('settings.power_saver', 'Power Saver'))}${opt('custom', tr('settings.preset_custom', 'Custom'))}</select>`)}`
-      + `<div style="margin-top:6px"><button class="btn small primary" id="prof-apply">${L.esc(tr('settings.apply', 'Apply'))}</button></div>`
       + `<div class="h2">${L.esc(tr('settings.display_h', 'Display'))}</div>` + row('monitor', tr('settings.brightness', 'Brightness'), tr('settings.screen_brightness', 'Screen brightness'), slider('brt', s.brightness||100, 5, 100))
       + `<div class="h2">${L.esc(tr('sound', 'Sound'))}</div>` + row('volume', tr('settings.input_mic', 'Input mic'), tr('settings.default_input', 'Default input device'), `<select class="input" id="in-dev" dir="auto" style="width:200px" aria-label="${L.esc(tr('settings.input_mic', 'Input mic'))}"></select>`);
     if (batPct != null) {
@@ -501,13 +531,19 @@ const PAGES = {
         : bat.remainingSeconds != null ? tr('battery.left', '{t} left', { t: fmtLeft(bat.remainingSeconds) })
         : tr('battery.on_battery', 'On battery');
     }
-    on('prof', 'change', e => L.setSettings({ performancePreset: e.target.value }).catch(() => { }));
-    on('prof-apply', 'click', async () => {
+    on('prof', 'change', async () => {
+      const profile = $('#prof').value;
       let r;
-      try { r = await L.post('/api/power/profile', { profile: $('#prof').value }); }
+      try { r = await L.post('/api/power/profile', { profile }); }
       catch (e) { r = { ok: false, error: (e && e.message) || '' }; }
-      if (r.ok) L.notify(tr('settings.profile_applied', 'Profile applied'), r.profile + ' profile', 'lumina-power', tr('settings', 'Settings'));
-      else L.notify(tr('settings.profile_not_applied', 'Profile not applied'), r.error || tr('settings.unknown_error', 'Unknown error'), 'lumina-power', tr('settings', 'Settings'));
+      if (r && r.ok) {
+        const body = r.governorApplied ? tr('settings.profile_gov', 'CPU governor: {gov}', { gov: r.governor })
+          : (profile === 'custom' ? tr('settings.profile_custom', 'Visual effects kept as they are') : tr('settings.profile_effects', 'Visual effects updated; CPU frequency scaling is not available on this system'));
+        L.notify(tr('settings.profile_applied', 'Profile applied'), body, 'lumina-power', tr('settings', 'Settings'));
+      } else {
+        L.notify(tr('settings.profile_not_applied', 'Profile not applied'), (r && r.error) || tr('settings.unknown_error', 'Unknown error'), 'lumina-power', tr('settings', 'Settings'));
+        render();
+      }
     });
     /* These four buttons used to render with no handler at all. */
     const power = async (action, label) => {
@@ -544,11 +580,22 @@ const PAGES = {
       try {
         const d = await L.get('/api/audio/input');
         const devices = d.devices || [];
-        sel.innerHTML = devices.length ? devices.map(x => `<option value="${L.esc(x.name)}">${L.esc(x.description || x.name)}</option>`).join('') : `<option value="">${L.esc(tr('settings.no_input_devices', 'No input devices'))}</option>`;
-      } catch (e) { console.warn('settings: could not load input devices', e); sel.innerHTML = `<option value="">${L.esc(tr('settings.no_input_devices', 'No input devices'))}</option>`; }
+        sel.innerHTML = devices.length ? devices.map(x => `<option value="${L.esc(x.name)}" ${x.default ? 'selected' : ''}>${L.esc(x.description || x.name)}${x.default ? ' · ' + L.esc(tr('settings.default_device', 'Default')) : ''}</option>`).join('') : `<option value="">${L.esc(tr('settings.no_input_devices', 'No input devices'))}</option>`;
+        sel.disabled = !devices.length;
+      } catch (e) { L.log('settings: could not load input devices', e); sel.innerHTML = `<option value="">${L.esc(tr('settings.no_input_devices', 'No input devices'))}</option>`; sel.disabled = true; }
+      sel.dataset.prev = sel.value;
     };
     inp();
-    on('in-dev', 'change', e => L.post('/api/audio/input/set', { device: e.target.value }).catch(err => L.notify(tr('settings.input_mic', 'Input mic'), (err && err.message) || tr('settings.unknown_error', 'Unknown error'), 'lumina-settings', tr('settings', 'Settings'))));
+    on('in-dev', 'change', async e => {
+      const sel = e.target, prev = sel.dataset.prev || '';
+      let r;
+      try { r = await L.post('/api/audio/input/set', { device: sel.value }); }
+      catch (err) { r = { ok: false, error: (err && err.message) || '' }; }
+      if (!r || !r.ok) {
+        sel.value = prev;
+        L.notify(tr('settings.input_mic', 'Input mic'), (r && r.error) || tr('settings.unknown_error', 'Unknown error'), 'lumina-settings', tr('settings', 'Settings'));
+      } else sel.dataset.prev = sel.value;
+    });
   },
   async storage(pg) {
     const [d, pl, sn] = await Promise.all([L.get('/api/stats'), L.get('/api/fs/places'),
@@ -563,7 +610,7 @@ const PAGES = {
         : `<div class="card empty">${L.esc(tr('settings.snapshots_need_btrfs', 'Snapshots need a btrfs root filesystem (currently {fs}). Reinstall and choose btrfs in the installer to enable them.', { fs: sn.filesystem || tr('settings.unknown', 'unknown') }))}</div>`}
       <div class="h2">${L.esc(tr('settings.clean_up', 'Clean up'))}</div>${row('trash', tr('settings.empty_trash', 'Empty Trash'), tr('settings.empty_trash_desc', 'Permanently delete the files in Trash'), `<button class="btn" id="et">${L.esc(tr('settings.empty', 'Empty'))}</button>`)}`;
     pg.querySelectorAll('[data-open]').forEach(b => b.onclick = () => L.app('files', [b.dataset.open]));
-    const reload = () => PAGES.storage(pg);
+    const reload = async () => { await PAGES.storage(pg); if (pg.isConnected) wire(pg); };
     on('snapcreate', 'click', async () => {
       let r;
       try { r = await L.post('/api/snapshots', { action: 'create' }); }
@@ -580,13 +627,20 @@ const PAGES = {
       if (r.ok) { L.notify(tr('settings.snapshot_deleted', 'Snapshot deleted'), name, 'hdd', tr('settings.storage', 'Storage')); await reload(); }
       else L.dialog({ title: tr('settings.delete_failed', 'Delete failed'), text: r.error || r.msg || tr('settings.snapshot_delete_failed', 'Could not delete the snapshot.') });
     });
-    on('et', 'click', async () => { if (await L.dialog({ title: tr('settings.empty_trash_q', 'Empty Trash?'), text: tr('settings.cant_undo', "This can't be undone."), buttons: [tr('settings.empty', 'Empty'), tr('cancel', 'Cancel')] })) { try { await L.post('/api/fs/emptytrash'); L.notify(tr('settings.trash_emptied', 'Trash emptied'), '', 'lumina-trash', tr('settings.storage', 'Storage')); } catch (e) { L.notify(tr('settings.empty_trash', 'Empty Trash'), (e && e.message) || tr('files.empty_trash_failed', 'The Trash could not be emptied.'), 'lumina-trash', tr('settings.storage', 'Storage')); } } });
+    on('et', 'click', async () => {
+      if (!(await L.dialog({ title: tr('settings.empty_trash_q', 'Empty Trash?'), text: tr('settings.cant_undo', "This can't be undone."), buttons: [tr('settings.empty', 'Empty'), tr('cancel', 'Cancel')] }))) return;
+      try {
+        const r = await L.post('/api/fs/emptytrash');
+        if (r && r.ok) L.notify(tr('settings.trash_emptied', 'Trash emptied'), '', 'lumina-trash', tr('settings.storage', 'Storage'));
+        else L.notify(tr('settings.empty_trash', 'Empty Trash'), (r && r.error) || tr('files.empty_trash_failed', 'The Trash could not be emptied.'), 'lumina-trash', tr('settings.storage', 'Storage'));
+      } catch (e) { L.notify(tr('settings.empty_trash', 'Empty Trash'), (e && e.message) || tr('files.empty_trash_failed', 'The Trash could not be emptied.'), 'lumina-trash', tr('settings.storage', 'Storage')); }
+    });
   },
   async about(pg) {
     const s = SYS;
-    pg.innerHTML = head() + `<div class="hero"><img alt="" src="/ui/img/apps/logo.svg" style="width:64px;height:64px"><div><h2>${L.bdi(s.hostname)}</h2><div class="muted">${L.esc(s.product || tr('settings.virtual_machine', 'Virtual machine'))}</div><a class="lnk" id="ren">${L.esc(tr('settings.rename_pc', 'Rename this PC'))}</a></div></div>
+    pg.innerHTML = head() + `<div class="hero"><img alt="" src="/ui/img/apps/logo.svg" style="width:64px;height:64px"><div><h2>${L.bdi(s.hostname)}</h2><div class="muted">${L.esc(s.product || s.os || tr('settings.unknown', 'Unknown'))}</div><a class="lnk" id="ren">${L.esc(tr('settings.rename_pc', 'Rename this PC'))}</a></div></div>
       <div class="h2">${L.esc(tr('settings.device_specs', 'Device specifications'))}</div><div class="card"><dl class="kv"><dt>${L.esc(tr('settings.device_name', 'Device name'))}</dt><dd>${L.bdi(s.hostname)}</dd><dt>${L.esc(tr('settings.processor', 'Processor'))}</dt><dd>${L.bdi(s.cpu)} (${L.esc(tr('settings.cores', '{n} cores', { n: s.cores }))})</dd>
-      <dt>${L.esc(tr('settings.installed_ram', 'Installed RAM'))}</dt><dd>${L.bytes(s.mem)}</dd><dt>${L.esc(tr('settings.graphics', 'Graphics'))}</dt><dd>${L.bdi(s.gpu || tr('settings.unknown', 'Unknown'))}</dd><dt>${L.esc(tr('settings.storage', 'Storage'))}</dt><dd>${L.bytes(s.disk)}</dd><dt>${L.esc(tr('settings.system_type', 'System type'))}</dt><dd>${L.esc(tr('settings.system_type_val', '64-bit operating system, {arch}', { arch: s.arch }))}</dd>
+      <dt>${L.esc(tr('settings.installed_ram', 'Installed RAM'))}</dt><dd>${L.bytes(s.mem)}</dd><dt>${L.esc(tr('settings.graphics', 'Graphics'))}</dt><dd>${L.bdi(s.gpu || tr('settings.unknown', 'Unknown'))}</dd><dt>${L.esc(tr('settings.storage', 'Storage'))}</dt><dd>${L.bytes(s.disk)}${s.diskFree != null ? ' · ' + L.esc(tr('settings.free_size', 'Free {size}', { size: L.bytes(s.diskFree) })) : ''}</dd><dt>${L.esc(tr('settings.system_type', 'System type'))}</dt><dd>${L.esc(tr('settings.system_type_val', '64-bit operating system, {arch}', { arch: s.arch }))}</dd>
       <dt>${L.esc(tr('settings.manufacturer', 'Manufacturer'))}</dt><dd>${L.bdi(s.vendor || '-')}</dd></dl></div>
       <div class="h2">${L.esc(tr('settings.lumina_specs', 'LuminaOS specifications'))}</div><div class="card"><dl class="kv"><dt>${L.esc(tr('settings.edition', 'Edition'))}</dt><dd>${L.bdi(s.os)}</dd><dt>${L.esc(tr('settings.version', 'Version'))}</dt><dd>${L.bdi(s.version)} ${L.bdi(s.codename || '')}</dd>
       <dt>${L.esc(tr('settings.kernel', 'Kernel'))}</dt><dd>Linux ${L.bdi(s.kernel)}</dd><dt>${L.esc(tr('settings.desktop', 'Desktop'))}</dt><dd>Lumina Shell (WebKitGTK) on xfwm4</dd><dt>${L.esc(tr('settings.mode', 'Mode'))}</dt><dd>${L.esc(s.live ? tr('settings.live_session', 'Live session (not installed)') : tr('settings.installed', 'Installed'))}</dd></dl></div>
@@ -598,7 +652,7 @@ const PAGES = {
         `${tr('settings.processor', 'Processor')}: ${s.cpu} (${tr('settings.cores', '{n} cores', { n: s.cores })})`,
         `${tr('settings.installed_ram', 'Installed RAM')}: ${L.bytes(s.mem)}`,
         `${tr('settings.graphics', 'Graphics')}: ${s.gpu || tr('settings.unknown', 'Unknown')}`,
-        `${tr('settings.storage', 'Storage')}: ${L.bytes(s.disk)}`,
+        `${tr('settings.storage', 'Storage')}: ${L.bytes(s.disk)}${s.diskFree != null ? ' (' + tr('settings.free_size', 'Free {size}', { size: L.bytes(s.diskFree) }) + ')' : ''}`,
         `${tr('settings.system_type', 'System type')}: ${tr('settings.system_type_val', '64-bit operating system, {arch}', { arch: s.arch })}`,
         `${tr('settings.manufacturer', 'Manufacturer')}: ${s.vendor || '-'}`,
         `${tr('settings.edition', 'Edition')}: ${s.os}`,
@@ -621,14 +675,14 @@ const PAGES = {
     const devRows = devs.map(d => `<div class="row"><div class="ri">${I(d.connected ? 'bluetooth' : 'mouse')}</div><div class="rt"><b>${L.esc(d.name)}</b><small>${L.esc(d.address)}${d.connected ? ' · ' + L.esc(tr('settings.connected', 'Connected')) : ''}</small></div><div class="ctl"><button class="btn small" data-btact="${d.connected ? 'disconnect' : 'connect'}" data-addr="${L.esc(d.address)}">${L.esc(d.connected ? tr('settings.disconnect', 'Disconnect') : tr('settings.connect', 'Connect'))}</button><button class="btn small danger" data-btact="remove" data-addr="${L.esc(d.address)}">${L.esc(tr('settings.remove', 'Remove'))}</button></div></div>`).join('');
     const devList = b.available ? `<div class="h2">${L.esc(tr('settings.paired_devices', 'Paired devices'))}</div><div id="bt-devices">${devRows || `<div class="card empty">${L.esc(tr('settings.no_paired', 'No devices paired yet. Put your device in pairing mode and choose Scan.'))}</div>`}</div>`
       + `<div style="margin-bottom:12px"><button class="btn small" id="btscan">${L.esc(tr('settings.scan_devices', 'Scan for devices'))}</button></div><div id="btfound"></div>` : '';
-    pg.innerHTML = head(tr('settings.bluetooth_devices', 'Bluetooth & devices')) + (b.available ? row('bluetooth', tr('settings.bluetooth', 'Bluetooth'), L.esc(tr('settings.discoverable_as', 'Discoverable as "{name}"', { name: SYS.hostname })), sw('bt', b.enabled !== false))
-      : row('bluetooth', tr('settings.bluetooth', 'Bluetooth'), tr('settings.no_bt_adapter', 'No Bluetooth adapter was found on this device. VirtualBox can pass a USB Bluetooth adapter through to the VM.'), `<button class="btn small" id="btsetup">${L.esc(tr('compat.setup.bt_setup', 'Bluetooth setup'))}</button>`))
+    pg.innerHTML = head(tr('settings.bluetooth_devices', 'Bluetooth & devices')) + (b.available ? row('bluetooth', tr('settings.bluetooth', 'Bluetooth'), L.esc(tr('settings.discoverable_as', 'Turn the Bluetooth radio on or off')), sw('bt', b.enabled !== false))
+      : row('bluetooth', tr('settings.bluetooth', 'Bluetooth'), tr('settings.no_bt_adapter', 'No Bluetooth adapter was found on this device. VirtualBox can pass a USB Bluetooth adapter through to the VM.'), `<span class="pill">${L.esc(tr('settings.unavailable', 'Unavailable'))}</span>`))
       + devList
       + `<div class="h2">${L.esc(tr('settings.input_devices', 'Input devices'))}</div>` + row('mouse', tr('settings.mouse_touchpad', 'Mouse & touchpad'), tr('settings.pointer_speed', 'Pointer speed, scrolling'), `<input type="range" class="slider" id="ptr" min="-10" max="10" value="${S().pointer || 0}" style="--v:${((S().pointer || 0) + 10) * 5}%">`)
       + row('mouse', tr('settings.tap_to_click', 'Tap to click'), tr('settings.tap_to_click_desc', 'Tap the touchpad to click'), sw('tp-tap', tpv.tapToClick))
       + row('mouse', tr('settings.natural_scroll', 'Natural scrolling'), tr('settings.natural_scroll_desc', 'Scroll content in the direction your fingers move'), sw('tp-natural', tpv.naturalScroll))
       + row('mouse', tr('settings.disable_while_typing', 'Disable while typing'), tr('settings.disable_while_typing_desc', 'Ignore touchpad taps while you type'), sw('tp-dwt', tpv.disableWhileTyping))
-      + row('mouse', tr('settings.touchpad_scroll', 'Touchpad scrolling'), tr('settings.touchpad_scroll_desc', 'Two-finger scrolling or edge scrolling'), `<select class="input" id="tp-scroll" style="width:150px" aria-label="${L.esc(tr('settings.touchpad_scroll', 'Touchpad scrolling'))}">${[['twofinger', tr('settings.scroll_twofinger', 'Two-finger')], ['edge', tr('settings.scroll_edge', 'Edge')], ['both', tr('settings.scroll_both', 'Both')]].map(([v, l]) => `<option value="${v}" ${tpv.scrollMethod === v ? 'selected' : ''}>${L.esc(l)}</option>`).join('')}</select>`)
+      + row('mouse', tr('settings.touchpad_scroll', 'Touchpad scrolling'), tr('settings.touchpad_scroll_desc', 'Two-finger scrolling or edge scrolling'), `<select class="input" id="tp-scroll" data-prev="${L.esc(tpv.scrollMethod)}" style="width:150px" aria-label="${L.esc(tr('settings.touchpad_scroll', 'Touchpad scrolling'))}">${[['twofinger', tr('settings.scroll_twofinger', 'Two-finger')], ['edge', tr('settings.scroll_edge', 'Edge')], ['both', tr('settings.scroll_both', 'Both')]].map(([v, l]) => `<option value="${v}" ${tpv.scrollMethod === v ? 'selected' : ''}>${L.esc(l)}</option>`).join('')}</select>`)
       + `<div class="muted" style="padding:0 20px 10px;font-size:12px">${L.esc(tpv.touchpad ? tr('settings.touchpad_detected', 'Touchpad detected') : tr('settings.no_touchpad', 'No touchpad detected — these options apply when a touchpad is connected'))}</div>`
       + row('keyboard', tr('settings.keyboard', 'Keyboard'), tr('settings.keyboard_desc', 'Layout and shortcuts: Super opens Start, Super+A Control Centre, Super+E File Explorer'), `<button class="btn small" id="kb">${L.esc(tr('settings.shortcuts', 'Shortcuts'))}</button>`)
       + row('printer', tr('settings.printers', 'Printers'), tr('settings.printers_desc', 'Manage CUPS printers'), `<button class="btn small" id="pr">${L.esc(tr('settings.open', 'Open'))}</button>`);
@@ -670,17 +724,29 @@ const PAGES = {
         } catch (e) { L.log('settings: bluetooth pairing failed', e); btn.disabled = false; btn.textContent = tr('settings.pair', 'Pair'); L.notify(tr('settings.bluetooth', 'Bluetooth'), (e && e.message) || tr('settings.pairing_failed', 'Pairing failed'), 'lumina-settings', tr('settings', 'Settings')); }
       });
     });
-    on('ptr', 'change', e => { L.setSettings({ pointer: +e.target.value }).catch(() => { }); L.post('/api/input/accel', { value: +e.target.value }).catch(err => console.warn('settings: pointer acceleration failed', err)); });
-    const tpPost = async patch => {
+    on('ptr', 'change', async e => {
+      const want = +e.target.value;
+      let r;
+      try { r = await L.post('/api/input/accel', { value: want }); }
+      catch (err) { r = { ok: false, error: (err && err.message) || '' }; }
+      if (!r || !r.ok) {
+        e.target.value = S().pointer || 0;
+        e.target.style.setProperty('--v', ((+e.target.value + 10) * 5) + '%');
+        L.notify(tr('settings.mouse_touchpad', 'Mouse & touchpad'), (r && r.error) || tr('settings.pointer_failed', 'Could not change the pointer speed'), 'lumina-settings', tr('settings', 'Settings'));
+        return;
+      }
+      try { await L.setSettings({ pointer: want }); } catch (err) { L.log('settings: pointer speed save failed', err); }
+    });
+    const tpPost = async (patch, revert) => {
       try {
         const r = await L.post('/api/input/touchpad', patch);
-        if (!r || !r.ok) L.notify(tr('settings.mouse_touchpad', 'Mouse & touchpad'), (r && r.error) || tr('settings.touchpad_failed', 'Could not change the touchpad setting'), 'lumina-settings', tr('settings', 'Settings'));
-      } catch (e) { L.log('settings: touchpad change failed', e); L.notify(tr('settings.mouse_touchpad', 'Mouse & touchpad'), (e && e.message) || tr('settings.touchpad_failed', 'Could not change the touchpad setting'), 'lumina-settings', tr('settings', 'Settings')); }
+        if (!r || !r.ok) { if (revert) revert(); L.notify(tr('settings.mouse_touchpad', 'Mouse & touchpad'), (r && r.error) || tr('settings.touchpad_failed', 'Could not change the touchpad setting'), 'lumina-settings', tr('settings', 'Settings')); }
+      } catch (e) { if (revert) revert(); L.log('settings: touchpad change failed', e); L.notify(tr('settings.mouse_touchpad', 'Mouse & touchpad'), (e && e.message) || tr('settings.touchpad_failed', 'Could not change the touchpad setting'), 'lumina-settings', tr('settings', 'Settings')); }
     };
-    on('tp-tap', 'change', e => tpPost({ tapToClick: e.target.checked }));
-    on('tp-natural', 'change', e => tpPost({ naturalScroll: e.target.checked }));
-    on('tp-dwt', 'change', e => tpPost({ disableWhileTyping: e.target.checked }));
-    on('tp-scroll', 'change', e => tpPost({ scrollMethod: e.target.value }));
+    on('tp-tap', 'change', e => tpPost({ tapToClick: e.target.checked }, () => { e.target.checked = !e.target.checked; }));
+    on('tp-natural', 'change', e => tpPost({ naturalScroll: e.target.checked }, () => { e.target.checked = !e.target.checked; }));
+    on('tp-dwt', 'change', e => tpPost({ disableWhileTyping: e.target.checked }, () => { e.target.checked = !e.target.checked; }));
+    on('tp-scroll', 'change', e => { const prev = e.target.dataset.prev || 'twofinger'; tpPost({ scrollMethod: e.target.value }, () => { e.target.value = prev; }); e.target.dataset.prev = e.target.value; });
     on('kb', 'click', () => L.app('welcome', ['shortcuts']));
     on('pr', 'click', () => go('printers'));
   },
@@ -688,18 +754,27 @@ const PAGES = {
     pg.innerHTML = head(tr('settings.network_internet', 'Network & internet')) + '<div class="card empty"><div class="spinner" style="margin:0 auto"></div></div>';
     const n = await L.get('/api/net');
     const p = n.primary;
+    const wifiActive = p && p.type === 'wifi' ? (n.wifi || []).find(w => w.active) : null;
+    const connText = p ? ((p.type === 'wifi' ? tr('settings.wifi', 'Wi-Fi') : tr('settings.ethernet', 'Ethernet')) + ' · '
+      + (p.type === 'wifi' ? (wifiActive && wifiActive.secure === false ? tr('settings.connected_open', 'Connected, open') : tr('settings.connected_secured', 'Connected, secured')) : tr('settings.connected', 'Connected'))
+      + (n.ip ? ' · ' + n.ip : '')) : '';
     pg.innerHTML = head(tr('settings.network_internet', 'Network & internet')) + `<div class="hero"><div class="ri" style="width:64px;height:64px;border-radius:18px;background:var(--accent-solid, var(--accent));color:#fff;display:grid;place-items:center">${I(p && p.type === 'wifi' ? 'wifi' : 'ethernet').replace('class="ic"', 'class="ic" style="width:30px;height:30px"')}</div>
-      <div><h2>${p ? L.esc(p.connection || p.device) : L.esc(tr('settings.not_connected', 'Not connected'))}</h2><div class="muted">${p ? L.esc((p.type === 'wifi' ? tr('settings.wifi', 'Wi-Fi') : tr('settings.ethernet', 'Ethernet')) + ' · ' + tr('settings.connected_secured', 'Connected, secured') + (n.ip ? ' · ' + n.ip : '')) : L.esc(n.available ? tr('settings.no_net_conn', 'No network connection') : tr('settings.nm_not_running', 'NetworkManager is not running'))}</div></div></div>
-      ${row('globe', tr('settings.networking', 'Networking'), tr('settings.networking_desc', 'Turn all network connections on or off'), sw('neten', n.enabled))}
-      ${row('send', tr('settings.airplane', 'Airplane mode'), tr('settings.airplane_desc', 'Stop all wireless communication'), sw('air', !n.enabled))}
+      <div><h2>${p ? L.esc(p.connection || p.device) : L.esc(tr('settings.not_connected', 'Not connected'))}</h2><div class="muted">${p ? L.esc(connText) : L.esc(n.available ? tr('settings.no_net_conn', 'No network connection') : tr('settings.nm_not_running', 'NetworkManager is not running'))}</div></div></div>
+      ${n.available ? row('globe', tr('settings.networking', 'Networking'), tr('settings.networking_desc', 'Turn all network connections on or off'), sw('neten', n.enabled)) : ''}
+      ${n.available ? row('send', tr('settings.airplane', 'Airplane mode'), tr('settings.airplane_desc', 'Stop all network and wireless communication'), sw('air', !n.enabled)) : ''}
       <div class="h2">${L.esc(tr('settings.adapters', 'Adapters'))}</div>${n.devices.map(d => row(d.type === 'wifi' ? 'wifi' : 'ethernet', L.esc(d.device), `${d.type} · ${d.state}${d.connection ? ' · ' + L.esc(d.connection) : ''}`, `<span class="pill ${d.state === 'connected' ? 'ok' : ''}">${d.state}</span>`)).join('') || `<div class="card empty">${L.esc(tr('settings.no_adapters', 'No adapters'))}</div>`}
       ${n.wifi.length ? `<div class="h2">${L.esc(tr('settings.wifi_networks', 'Wi-Fi networks'))}</div>` + n.wifi.map(w => row('wifi', L.esc(w.ssid), `${w.signal}% · ${L.esc(w.secure ? tr('settings.secured', 'Secured') : tr('settings.open_net', 'Open'))}`, w.active ? `<span class="pill ok">${L.esc(tr('settings.connected', 'Connected'))}</span>` : `<button class="btn small" data-ssid="${L.esc(w.ssid)}" data-sec="${w.secure ? 1 : 0}">${L.esc(tr('settings.connect', 'Connect'))}</button>`)).join('') : ''}
-      <div class="h2">${L.esc(tr('settings.more', 'More'))}</div>${row('sliders', tr('settings.adv_network', 'Advanced network settings'), tr('settings.adv_network_desc', 'IP, DNS and proxy'), `<button class="btn small" id="adv">${L.esc(tr('settings.open', 'Open'))}</button>`)}`;
-    const toggle = async en => {
-      try { await L.post('/api/net', { enabled: en }); setTimeout(render, 1200); }
-      catch (e) { L.log('settings: network toggle failed', e); L.notify(tr('settings.network_internet', 'Network & internet'), (e && e.message) || tr('settings.try_again', 'Try again.'), 'lumina-settings', tr('settings', 'Settings')); render(); }
+      <div class="h2">${L.esc(tr('settings.more', 'More'))}</div>${row('sliders', tr('settings.adv_network', 'Advanced network settings'), tr('settings.adv_network_desc', 'Edit IP and DNS settings for your connections'), `<button class="btn small" id="adv">${L.esc(tr('settings.open', 'Open'))}</button>`)}`;
+    const toggle = async (en, airplane) => {
+      let r;
+      try { r = await L.post('/api/net', airplane ? { airplane: !en } : { enabled: en }); }
+      catch (e) { r = { ok: false, error: (e && e.message) || '' }; L.log('settings: network toggle failed', e); }
+      if (!r || r.ok === false || r.enabled !== en) {
+        L.notify(tr('settings.network_internet', 'Network & internet'), (r && r.error) || tr('settings.network_toggle_failed', 'Could not change the network state'), 'lumina-settings', tr('settings', 'Settings'));
+      }
+      render();
     };
-    on('neten', 'change', e => toggle(e.target.checked)); on('air', 'change', e => toggle(!e.target.checked));
+    on('neten', 'change', e => toggle(e.target.checked, false)); on('air', 'change', e => toggle(e.target.checked, true));
     on('adv', 'click', async () => {
       try {
         const r = await L.post('/api/network/editor', {});
