@@ -406,6 +406,17 @@ $('dock').addEventListener('mouseleave', () => {
   $('dock').classList.remove('hot');
   queueMagnify(); setTimeout(updateGlass, 160);
 });
+/* The magnified icon overflows above the pill, so a pointer that slides up
+   off the icon stays over a child of #dock and never fires its mouseleave:
+   the icon then stayed magnified after the pointer left.  Reset whenever the
+   pointer leaves the page or moves outside the pill's box. */
+function outsidePill(e) {
+  const r = $('dock').getBoundingClientRect();
+  return e.clientX < r.left - 2 || e.clientX > r.right + 2 || e.clientY < r.top - 2 || e.clientY > r.bottom + 2;
+}
+document.addEventListener('mousemove', (e) => { if (mx != null && outsidePill(e)) resetMagnify(); });
+document.addEventListener('mouseleave', () => { if (mx != null) resetMagnify(); });
+window.addEventListener('blur', () => { if (mx != null) resetMagnify(); });
 
 function updateGlass() {
   // While the pointer is magnifying the dock the pill is still moving: skip
