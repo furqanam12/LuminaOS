@@ -113,7 +113,7 @@ const INDEX = [ // searchable settings: [title key, English title, English keywo
   ['settings.idx.lens.title', 'Lumina Lens', 'search calculator convert units actions local privacy', 'lens'],
   ['settings.idx.data_saver.title', 'Data Saver', 'bandwidth metered low bandwidth offline downloads', 'dataSaver'],
   ['settings.idx.maintenance.title', 'Maintenance', 'backup restore recovery system', 'maintenance'],
-  ['settings.idx.help.title', 'Help & user guide', 'help manual guide documentation user guide shortcuts about', 'help'],
+  ['settings.idx.help.title', 'Help & user guide', 'help manual guide documentation user guide shortcuts', 'help'],
 ];
 let page = 'system', SYS = {}, timers = [], updMode = null;
 const S = () => L.settings;
@@ -1213,20 +1213,16 @@ const PAGES = {
       ai_quick: ['sparkle', tr('settings.help_ai_quick', 'AI quick start'), tr('settings.help_ai_quick_sub', 'Get started with the AI Assistant')],
       ai_readme: ['sparkle', tr('settings.help_ai_readme', 'AI Assistant manual'), tr('settings.help_ai_readme_sub', 'Full AI Assistant documentation')],
     };
-    const openBtn = `<button class="btn small" data-guide="">${L.esc(tr('settings.open_guide', 'Open'))}</button>`;
     const items = guides.map(x => {
-      const m = META[x.id] || ['filetext', x.title || x.id, x.path];
-      return row(m[0], L.esc(m[1]), L.esc(m[2]), `<button class="btn small" data-guide="${L.esc(x.path)}">${L.esc(tr('settings.open_guide', 'Open'))}</button>`);
+      const m = META[x.id] || ['filetext', x.title || x.id, ''];
+      return row(m[0], L.esc(m[1]), m[2] ? L.esc(m[2]) : '', `<button class="btn small" data-guide="${L.esc(x.path)}">${L.esc(tr('settings.open_guide', 'Open'))}</button>`);
     }).join('');
     pg.innerHTML = head(tr('settings.help', 'Help & user guide'))
-      + `<div class="muted" style="margin-bottom:12px">${L.esc(tr('settings.help_intro', 'Guides installed with LuminaOS. They open in Notepad.'))}</div>`
+      + (guides.length ? `<div class="muted" style="margin-bottom:12px">${L.esc(tr('settings.help_intro', 'Guides installed with LuminaOS. They open in Notepad.'))}</div>` : '')
       + (items || `<div class="card empty">${L.esc(tr('settings.help_unavailable_text', 'The user guide could not be found on this system.'))}</div>`)
-      + `<div class="h2">${L.esc(tr('settings.help', 'Help & user guide'))}</div>`
-      + row('keyboard', L.esc(tr('settings.help_shortcuts', 'Keyboard shortcuts')), L.esc(tr('settings.help_shortcuts_sub', 'See every shortcut in LuminaOS')), `<button class="btn small" id="hshort">${L.esc(tr('settings.open_guide', 'Open'))}</button>`)
-      + row('info', L.esc(tr('settings.help_about', 'About LuminaOS')), L.esc(tr('settings.help_about_sub', 'Version, device and edition information')), `<button class="btn small" id="habout">${L.esc(tr('settings.open_guide', 'Open'))}</button>`);
+      + row('keyboard', L.esc(tr('settings.help_shortcuts', 'Keyboard shortcuts')), L.esc(tr('settings.help_shortcuts_sub', 'See every shortcut in LuminaOS')), `<button class="btn small" id="hshort">${L.esc(tr('settings.open_guide', 'Open'))}</button>`);
     pg.querySelectorAll('[data-guide]').forEach(b => b.onclick = () => openGuidePath(b.dataset.guide));
     on('hshort', 'click', () => L.shortcuts());
-    on('habout', 'click', () => L.app('about'));
   },
   async maintenance(pg) {
     pg.innerHTML = head(tr('maintenance', 'Maintenance & Recovery')) + `<div class="muted" style="margin-bottom:16px">${L.esc(tr('settings.maint_intro', 'Personal backups, system snapshots and recovery tools.'))}</div>`
@@ -1334,8 +1330,8 @@ function fmtLeft(sec) {
 }
 async function openGuidePath(path) {
   if (!path) return openGuide();
-  try { await L.app('notepad', [path]); }
-  catch (e) { L.dialog({ title: tr('settings.help_open_failed', 'Could not open the guide'), text: tr('settings.help_open_failed_text', 'The guide could not be opened in Notepad.') }); }
+  const r = await L.app('notepad', [path]);
+  if (!r || !r.ok) L.dialog({ title: tr('settings.help_open_failed', 'Could not open the guide'), text: (r && r.error) || tr('settings.help_open_failed_text', 'The guide could not be opened in Notepad.') });
 }
 async function openGuide() {
   const g = await L.get('/api/help/guide').catch(e => { console.warn('settings: could not load user guide', e); return null; });
@@ -1343,7 +1339,7 @@ async function openGuide() {
     L.dialog({ title: tr('settings.help_unavailable', 'User guide unavailable'), text: (g && g.error) || tr('settings.help_unavailable_text', 'The user guide could not be found on this system.') });
     return;
   }
-  openGuidePath(g.path);
+  return openGuidePath(g.path);
 }
 function idxTitle(e) { return tr(e[0], e[1]); }
 function idxKeywords(e) { return tr(e[0].replace(/\.title$/, '.kw'), e[2]); }
