@@ -49,6 +49,7 @@ bash -n tools/gen-brand.sh
 bash -n tools/sign-iso.sh
 bash -n tools/verify-release.sh
 bash -n tools/run-tests.sh
+bash -n src/bin/lumina-terminal
 sh -n src/bin/lumina-ctl
 sh -n src/bin/lumina-session
 sh -n src/bin/lumina-install
@@ -138,6 +139,9 @@ run_suite "$PY" tools/test-stability.py
 
 echo "==> Backend i18n tests (server-side catalogue, Store/Security/Privacy/notifications, settings search)"
 run_suite "$PY" tools/test-i18n.py
+
+echo "==> CLI tool error-handling tests (lumina-ctl, lumina-app, lumina-session, lumina-install, lumina-terminal, lumina-android)"
+run_suite "$PY" tools/test-cli-tools.py
 
 echo "==> All local tests passed"
 echo "==> Total: $TOTAL checks passed across $SUITES suites"

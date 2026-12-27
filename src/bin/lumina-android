@@ -6,12 +6,37 @@
 # uses the active compositor directly.
 set -eu
 
+usage() {
+  echo "usage: lumina-android [ui | install <file.apk> | list]"
+}
+
 say() {
   if command -v notify-send >/dev/null 2>&1; then
     notify-send -i lumina-android "$1" "${2:-}" 2>/dev/null || true
   fi
   echo "$1${2:+: $2}" >&2
 }
+
+cmd="${1:-ui}"
+apk="${2:-}"
+case "$cmd" in
+  -h|--help|help)
+    usage; exit 0 ;;
+  ui|show-full-ui|list)
+    ;;
+  install)
+    if [ -z "$apk" ]; then
+      usage >&2
+      exit 2
+    fi
+    if [ ! -f "$apk" ]; then
+      echo "lumina-android: APK not found: $apk" >&2
+      exit 2
+    fi ;;
+  *)
+    usage >&2
+    exit 2 ;;
+esac
 
 if ! command -v waydroid >/dev/null 2>&1; then
   say "Android support is not installed" "Open Compatibility Wizard to set up Waydroid."
@@ -36,58 +61,67 @@ fi
 RUNTIME="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 NESTED_PID=""
 cleanup() {
-  [ -n "$NESTED_PID" ] && kill "$NESTED_PID" 2>/dev/null || true
+  if [ -n "$NESTED_PID" ]; then
+    kill "$NESTED_PID" 2>/dev/null || true
+  fi
 }
-trap cleanup EXIT INT TERM
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 if [ -z "${WAYLAND_DISPLAY:-}" ]; then
   if ! command -v weston >/dev/null 2>&1; then
     say "A Wayland compositor is required" "Install weston or sign in to a Wayland session."
     exit 1
   fi
-  SOCK="wayland-lumina-android"
+  if [ ! -d "$RUNTIME" ]; then
+    say "No Wayland runtime directory" "$RUNTIME does not exist; check XDG_RUNTIME_DIR."
+    exit 1
+  fi
+  SOCK="wayland-lumina-android-$$"
+  WESTON_LOG="$RUNTIME/lumina-android-weston.log"
   rm -f "$RUNTIME/$SOCK"
-  weston --backend=x11-backend.so --socket="$SOCK" --width=1280 --height=800 >/dev/null 2>&1 &
+  weston --backend=x11-backend.so --socket="$SOCK" --width=1280 --height=800 >"$WESTON_LOG" 2>&1 &
   NESTED_PID=$!
   i=0
   while [ "$i" -lt 50 ] && [ ! -S "$RUNTIME/$SOCK" ]; do
+    kill -0 "$NESTED_PID" 2>/dev/null || break
     sleep 0.2
     i=$((i + 1))
   done
-  if [ ! -S "$RUNTIME/$SOCK" ]; then
-    say "Could not start the nested Wayland display" "Ensure weston is installed."
-    exit 1
-  fi
-  if ! kill -0 "$NESTED_PID" 2>/dev/null; then
-    say "Could not start the nested Wayland display" "Ensure weston is installed."
+  if [ ! -S "$RUNTIME/$SOCK" ] || ! kill -0 "$NESTED_PID" 2>/dev/null; then
+    say "Could not start the nested Wayland display" "See $WESTON_LOG"
+    if [ -s "$WESTON_LOG" ]; then
+      tail -n 5 "$WESTON_LOG" >&2 || true
+    fi
     exit 1
   fi
   export WAYLAND_DISPLAY="$SOCK"
 fi
 
 # A Waydroid session is per user; start one if it is not already running.
+SESSION_LOG="$RUNTIME/lumina-android-session.log"
 if ! pgrep -u "$(id -u)" -f 'waydroid session' >/dev/null 2>&1; then
-  waydroid session start >/dev/null 2>&1 &
+  waydroid session start >"$SESSION_LOG" 2>&1 &
   sleep 2
 fi
 
-case "${1:-ui}" in
+case "$cmd" in
   ui|show-full-ui)
-    waydroid show-full-ui || { say "Android did not start" "Run Android setup in the Compatibility Wizard."; exit 1; }
+    waydroid show-full-ui || { say "Android did not start" "Run Android setup in the Compatibility Wizard (log: $SESSION_LOG)."; exit 1; }
     ;;
   install)
-    apk="${2:-}"
-    [ -f "$apk" ] || { echo "usage: lumina-android install <file.apk>" >&2; exit 2; }
     waydroid app install "$apk" || { say "Could not install APK" "$(basename "$apk")"; exit 1; }
     # Keep the compositor and Waydroid session alive until the UI window closes.
-    waydroid show-full-ui || true
-    [ -n "$NESTED_PID" ] && wait "$NESTED_PID" 2>/dev/null || true
+    if ! waydroid show-full-ui; then
+      say "APK installed, but Android did not start" "Run Android setup in the Compatibility Wizard (log: $SESSION_LOG)."
+      exit 1
+    fi
+    if [ -n "$NESTED_PID" ]; then
+      wait "$NESTED_PID" 2>/dev/null || true
+    fi
     ;;
   list)
-    waydroid app list
-    ;;
-  *)
-    echo "usage: lumina-android [ui | install <file.apk> | list]" >&2
-    exit 2
+    waydroid app list || { say "Could not list Android apps" "Check that the Waydroid session is running (log: $SESSION_LOG)."; exit 1; }
     ;;
 esac

@@ -7,25 +7,73 @@
 
 MODE="standard"
 TITLE="Terminal"
-KALI_RC="/etc/lumina/kali-profile.sh"
+TITLE_SET=0
 USER_KALI_RC="$HOME/.lumina-kali-profile"
+RUN_CMD=()
 
-for arg in "$@"; do
-    case "$arg" in
+usage() {
+    echo "usage: lumina-terminal [--kali] [--title=TITLE] [-e COMMAND [ARGS...]]"
+}
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
         --kali)
             MODE="kali"
-            TITLE="Kali Linux Terminal (Security Suite)"
+            if [ "$TITLE_SET" = 0 ]; then
+                TITLE="Kali Linux Terminal (Security Suite)"
+            fi
             ;;
         --title=*)
-            TITLE="${arg#*=}"
+            TITLE="${1#*=}"
+            TITLE_SET=1
+            ;;
+        --title|-T)
+            if [ "$#" -lt 2 ]; then
+                echo "lumina-terminal: $1 requires a title" >&2
+                exit 2
+            fi
+            TITLE="$2"
+            TITLE_SET=1
+            shift
+            ;;
+        -e|--command|-x|--execute)
+            opt="$1"
+            shift
+            if [ "$#" -lt 1 ]; then
+                echo "lumina-terminal: $opt requires a command" >&2
+                exit 2
+            fi
+            RUN_CMD=("$@")
+            break
+            ;;
+        -h|--help|help)
+            usage
+            exit 0
+            ;;
+        --)
+            shift
+            RUN_CMD=("$@")
+            break
+            ;;
+        -*)
+            echo "lumina-terminal: unknown option: $1" >&2
+            usage >&2
+            exit 2
             ;;
         *)
+            RUN_CMD=("$@")
+            break
             ;;
     esac
+    shift
 done
 
 # If Kali mode requested, prepare the Kali environment
 if [ "$MODE" = "kali" ]; then
+    if [ -z "${HOME:-}" ]; then
+        echo "lumina-terminal: HOME is not set; cannot prepare the Kali environment." >&2
+        exit 1
+    fi
     export KALI_TERMINAL=1
     export PATH="$HOME/.local/bin:/usr/local/sbin:/usr/sbin:/sbin:/usr/share/kali-menu:$PATH"
 
@@ -33,8 +81,7 @@ if [ "$MODE" = "kali" ]; then
     # launcher may start without a TTY, so never call sudo here: a password
     # prompt cannot be answered and PAM logs an authentication failure.
     if ! command -v kali-tools >/dev/null 2>&1; then
-        mkdir -p "$HOME/.local/bin" 2>/dev/null || true
-        cat > "$HOME/.local/bin/kali-tools" << 'TOOL_EOF'
+        if mkdir -p "$HOME/.local/bin" 2>/dev/null && cat > "$HOME/.local/bin/kali-tools" << 'TOOL_EOF'
 #!/bin/bash
 echo "=== LuminaOS Kali Linux Tools Manager ==="
 echo "1) Check Kali Repositories"
@@ -45,12 +92,17 @@ echo "5) Install Password Auditing Pack (hashcat, hydra, medusa)"
 echo "----------------------------------------"
 echo "For GUI management, open Lumina Compatibility Wizard or Lumina Store."
 TOOL_EOF
-        chmod +x "$HOME/.local/bin/kali-tools" 2>/dev/null || true
+        then
+            chmod +x "$HOME/.local/bin/kali-tools" 2>/dev/null || true
+        else
+            rm -f "$HOME/.local/bin/kali-tools" 2>/dev/null || true
+            echo "lumina-terminal: could not create $HOME/.local/bin/kali-tools" >&2
+        fi
     fi
 
     # Setup Kali environment profile if not exists
     if [ ! -f "$USER_KALI_RC" ]; then
-        cat > "$USER_KALI_RC" << 'KALI_EOF'
+        if ! cat > "$USER_KALI_RC" << 'KALI_EOF'
 # Kali Linux environment for LuminaOS
 export KALI_ENV=1
 export PATH="$HOME/.local/bin:/usr/local/sbin:/usr/sbin:/sbin:/opt/metasploit-framework/bin:$PATH"
@@ -82,55 +134,130 @@ if [ -t 1 ] && [ -z "$KALI_BANNER_SHOWN" ]; then
     echo -e "\033[00;33m[*] Type 'kali-tools' to view and install available security toolsets.\033[00m\n"
 fi
 KALI_EOF
+        then
+            rm -f "$USER_KALI_RC" 2>/dev/null || true
+            echo "lumina-terminal: could not write $USER_KALI_RC; starting a plain shell." >&2
+        fi
+    fi
+    if [ ! -r "$USER_KALI_RC" ]; then
+        echo "lumina-terminal: $USER_KALI_RC is not readable; starting a plain shell." >&2
     fi
 fi
+
+# Command to run inside the terminal: explicit -e command, else the Kali shell, else the default shell.
+TERM_ARGS=()
+if [ "${#RUN_CMD[@]}" -gt 0 ]; then
+    TERM_ARGS=("${RUN_CMD[@]}")
+elif [ "$MODE" = "kali" ] && [ -r "$USER_KALI_RC" ]; then
+    TERM_ARGS=(bash --rcfile "$USER_KALI_RC" -i)
+fi
+
+resolve_path() {
+    local p="$1"
+    case "$p" in
+        */*) ;;
+        *) p="$(command -v "$p" 2>/dev/null || printf '%s' "$p")" ;;
+    esac
+    readlink -f "$p" 2>/dev/null || printf '%s' "$p"
+}
+SELF_PATH="$(resolve_path "$0")"
+
+launch_candidate() {
+    local bin="$1"
+    local has_cmd=0
+    if [ "${#TERM_ARGS[@]}" -gt 0 ]; then
+        has_cmd=1
+    fi
+    case "$bin" in
+        xfce4-terminal)
+            if [ "$has_cmd" = 1 ]; then
+                exec xfce4-terminal --title="$TITLE" --execute "${TERM_ARGS[@]}"
+            fi
+            exec xfce4-terminal --title="$TITLE" ;;
+        gnome-terminal)
+            if [ "$has_cmd" = 1 ]; then
+                exec gnome-terminal --title="$TITLE" -- "${TERM_ARGS[@]}"
+            fi
+            exec gnome-terminal --title="$TITLE" ;;
+        mate-terminal)
+            if [ "$has_cmd" = 1 ]; then
+                exec mate-terminal --title="$TITLE" -x "${TERM_ARGS[@]}"
+            fi
+            exec mate-terminal --title="$TITLE" ;;
+        lxterminal)
+            if [ "$has_cmd" = 1 ]; then
+                exec lxterminal --title="$TITLE" -e "$(printf '%q ' "${TERM_ARGS[@]}")"
+            fi
+            exec lxterminal --title="$TITLE" ;;
+        konsole)
+            if [ "$has_cmd" = 1 ]; then
+                exec konsole -e "${TERM_ARGS[@]}"
+            fi
+            exec konsole ;;
+        alacritty)
+            if [ "$has_cmd" = 1 ]; then
+                exec alacritty -t "$TITLE" -e "${TERM_ARGS[@]}"
+            fi
+            exec alacritty -t "$TITLE" ;;
+        kitty)
+            if [ "$has_cmd" = 1 ]; then
+                exec kitty --title "$TITLE" -e "${TERM_ARGS[@]}"
+            fi
+            exec kitty --title "$TITLE" ;;
+        xterm)
+            if [ "$has_cmd" = 1 ]; then
+                exec xterm -title "$TITLE" -bg black -fg white -e "${TERM_ARGS[@]}"
+            fi
+            exec xterm -title "$TITLE" -bg black -fg white ;;
+        uxterm)
+            if [ "$has_cmd" = 1 ]; then
+                exec uxterm -title "$TITLE" -e "${TERM_ARGS[@]}"
+            fi
+            exec uxterm -title "$TITLE" ;;
+        x-terminal-emulator)
+            if [ "$has_cmd" = 1 ]; then
+                exec x-terminal-emulator -e "${TERM_ARGS[@]}"
+            fi
+            exec x-terminal-emulator ;;
+        *)
+            if [ "$has_cmd" = 1 ]; then
+                exec "$bin" -e "${TERM_ARGS[@]}"
+            fi
+            exec "$bin" ;;
+    esac
+}
 
 # List of terminal emulators in preferred order
 CANDIDATES=(
-    "xfce4-terminal --title=\"$TITLE\""
-    "x-terminal-emulator"
-    "gnome-terminal --title=\"$TITLE\""
-    "mate-terminal --title=\"$TITLE\""
-    "lxterminal --title=\"$TITLE\""
-    "konsole"
-    "alacritty -t \"$TITLE\""
-    "kitty --title \"$TITLE\""
-    "xterm -title \"$TITLE\" -bg black -fg white"
-    "uxterm -title \"$TITLE\""
+    xfce4-terminal
+    x-terminal-emulator
+    gnome-terminal
+    mate-terminal
+    lxterminal
+    konsole
+    alacritty
+    kitty
+    xterm
+    uxterm
 )
 
-# If in Kali mode, pass the bash rcfile
-if [ "$MODE" = "kali" ]; then
-    CMD="bash --rcfile $USER_KALI_RC -i"
-else
-    CMD="bash"
-fi
+# If a candidate fails to exec, try the next one instead of exiting.
+shopt -s execfail
 
-# Try launching available terminal
-for term_spec in "${CANDIDATES[@]}"; do
-    term_bin=$(echo "$term_spec" | awk '{print $1}')
-    if command -v "$term_bin" >/dev/null 2>&1; then
-        if [ "$MODE" = "kali" ]; then
-            if [ "$term_bin" = "xfce4-terminal" ]; then
-                exec xfce4-terminal --title="$TITLE" --execute bash --rcfile "$USER_KALI_RC" -i
-            elif [ "$term_bin" = "gnome-terminal" ]; then
-                exec gnome-terminal --title="$TITLE" -- bash --rcfile "$USER_KALI_RC" -i
-            elif [ "$term_bin" = "xterm" ]; then
-                exec xterm -title "$TITLE" -bg black -fg white -e bash --rcfile "$USER_KALI_RC" -i
-            else
-                exec $term_spec -e bash --rcfile "$USER_KALI_RC" -i
-            fi
-        else
-            exec $term_spec
-        fi
-        exit 0
+found=0
+for term_bin in "${CANDIDATES[@]}"; do
+    command -v "$term_bin" >/dev/null 2>&1 || continue
+    if [ "$term_bin" = "x-terminal-emulator" ] && \
+       [ "$(resolve_path "$(command -v x-terminal-emulator)")" = "$SELF_PATH" ]; then
+        continue
     fi
+    found=1
+    launch_candidate "$term_bin"
 done
 
-# Absolute last resort fallback
-if command -v xterm >/dev/null 2>&1; then
-    exec xterm
+if [ "$found" = 0 ]; then
+    echo "ERROR: No graphical terminal emulator found." >&2
+else
+    echo "ERROR: Could not start any terminal emulator." >&2
 fi
-
-echo "ERROR: No graphical terminal emulator found." >&2
 exit 1
