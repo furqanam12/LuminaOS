@@ -82,7 +82,7 @@ const R = {
     const cmp = (a, b) => sortD * (sortK === 'name' ? nameOf(a).localeCompare(nameOf(b)) : (a[sortK] - b[sortK]));
     const apps = list.filter(p => p.app).sort(cmp), bg = list.filter(p => !p.app).sort(cmp);
     const maxMem = Math.max(...procs.map(p => p.mem), 1);
-    const row = p => `<tr data-pid="${p.pid}" class="${sel === p.pid ? 'sel' : ''}"><td><img alt="" src="${iconOf(p)}" onerror="Lumina.imgFail(this,'/ui/img/app-generic.svg')">${L.esc(nameOf(p))}</td>
+    const row = p => `<tr data-pid="${p.pid}" class="${sel === p.pid ? 'sel' : ''}"><td><img alt="" src="${iconOf(p)}" onerror="Lumina.imgFail(this,'/ui/img/app-generic.svg')">${L.bdi(nameOf(p))}</td>
       <td class="muted">${p.nice >= 19 ? L.esc(tr('tm.efficiency', 'Efficiency mode')) : p.status === 'stopped' ? L.esc(tr('tm.suspended', 'Suspended')) : ''}</td><td class="num heat" style="${heat(p.cpu, 25)}">${p.cpu.toFixed(1)}%</td>
       <td class="num heat" style="${heat(p.mem, maxMem)}">${L.bytes(p.mem)}</td><td class="num">${L.bytes(p.io).replace(/ B$/, ' B')}</td></tr>`;
     const th = (k, t, sub) => `<th class="${['cpu', 'mem', 'io'].includes(k) ? 'num' : ''} ${sortK === k ? 'sorted' : ''}" data-k="${k}">${sub != null ? `<b>${sub}</b>` : ''}${t}${sortK === k ? (sortD > 0 ? ' ↑' : ' ↓') : ''}</th>`;
@@ -151,7 +151,7 @@ const R = {
     const lum = l.filter(a => /^Lumina|WebKit|Web content|firefox/i.test(a.n));
     const oth = l.filter(a => !lum.includes(a));
     const table = arr => `<table class="list"><thead><tr><th>${L.esc(tr('tm.name', 'Name'))}</th><th class="num">${L.esc(tr('tm.processes', 'Processes'))}</th><th class="num">${L.esc(tr('tm.cpu_now', 'CPU now'))}</th><th class="num">${L.esc(tr('desktop.memory', 'Memory'))}</th><th class="num">${L.esc(tr('tm.disk_io', 'Disk I/O'))}</th></tr></thead>
-      <tbody>${arr.map(a => `<tr><td>${L.esc(a.n)}</td><td class="num">${a.c}</td><td class="num">${a.cpu.toFixed(1)}%</td><td class="num">${L.bytes(a.mem)}</td><td class="num">${L.bytes(a.io)}</td></tr>`).join('') || `<tr><td colspan="5" class="empty">${L.esc(tr('tm.no_apps', 'No apps to show.'))}</td></tr>`}</tbody></table>`;
+      <tbody>${arr.map(a => `<tr><td>${L.bdi(a.n)}</td><td class="num">${a.c}</td><td class="num">${a.cpu.toFixed(1)}%</td><td class="num">${L.bytes(a.mem)}</td><td class="num">${L.bytes(a.io)}</td></tr>`).join('') || `<tr><td colspan="5" class="empty">${L.esc(tr('tm.no_apps', 'No apps to show.'))}</td></tr>`}</tbody></table>`;
     $('#main').innerHTML = header(L.esc(tr('tm.page_hist', 'App history')), `<button class="btn ghost" id="expdiag">${I('download')} ${L.esc(tr('maint.export_diag', 'Export diagnostics'))}</button>`)
       + `<div class="scroll page-in"><div class="muted" style="padding:0 20px 10px;line-height:1.55">${L.esc(tr('tm.hist_note', 'App resource usage in this session. Shared WebKit rendering processes are grouped with Lumina Desktop — their memory is shared, so per-app attribution is approximate, not exact.'))}</div>
       <div class="h2">${L.esc(tr('tm.hist_lumina', 'Lumina Desktop & web content'))}</div>${table(lum)}
@@ -168,7 +168,7 @@ const R = {
     try { l = await L.get('/api/startup'); }
     catch (e) { L.log('taskmgr: could not load startup apps', e); renderError(tr('tm.page_start', 'Startup apps'), e); return; }
     $('#main').innerHTML = header(L.esc(tr('tm.page_start', 'Startup apps'))) + `<div class="scroll page-in"><table class="list"><thead><tr><th>${L.esc(tr('tm.name', 'Name'))}</th><th>${L.esc(tr('tm.description', 'Description'))}</th><th>${L.esc(tr('tm.status', 'Status'))}</th><th style="width:110px"></th></tr></thead><tbody>${l.map((x, i) =>
-      `<tr><td><img alt="" src="/api/icon?name=${encodeURIComponent(x.icon || 'application-x-executable')}">${L.esc(x.name)}</td><td class="muted">${L.esc(x.comment || '')}</td><td>${L.esc(x.enabled ? tr('updates.enabled', 'Enabled') : tr('updates.disabled', 'Disabled'))}</td><td><button class="btn small" data-i="${i}">${L.esc(x.enabled ? tr('tm.disable', 'Disable') : tr('tm.enable', 'Enable'))}</button></td></tr>`).join('') || `<tr><td colspan="4" class="empty">${L.esc(tr('tm.no_startup', 'No startup apps.'))}</td></tr>`}</tbody></table></div>`;
+      `<tr><td><img alt="" src="/api/icon?name=${encodeURIComponent(x.icon || 'application-x-executable')}">${L.bdi(x.name)}</td><td class="muted">${L.bdi(x.comment || '')}</td><td>${L.esc(x.enabled ? tr('updates.enabled', 'Enabled') : tr('updates.disabled', 'Disabled'))}</td><td><button class="btn small" data-i="${i}">${L.esc(x.enabled ? tr('tm.disable', 'Disable') : tr('tm.enable', 'Enable'))}</button></td></tr>`).join('') || `<tr><td colspan="4" class="empty">${L.esc(tr('tm.no_startup', 'No startup apps.'))}</td></tr>`}</tbody></table></div>`;
     document.querySelectorAll('[data-i]').forEach(b => b.onclick = async () => {
       const x = l[+b.dataset.i];
       try {
@@ -183,7 +183,7 @@ const R = {
     try { u = await L.get('/api/users'); }
     catch (e) { L.log('taskmgr: could not load users', e); renderError(tr('tm.page_users', 'Users'), e); return; }
     $('#main').innerHTML = header(L.esc(tr('tm.page_users', 'Users'))) + `<div class="scroll page-in"><table class="list"><thead><tr><th>${L.esc(tr('tm.user', 'User'))}</th><th>${L.esc(tr('tm.session', 'Session'))}</th><th class="num">${L.esc(tr('tm.processes', 'Processes'))}</th><th class="num">${L.esc(tr('desktop.memory', 'Memory'))}</th></tr></thead><tbody>${u.map(x =>
-      `<tr><td>${I('user')} ${L.esc(x.name)}</td><td class="muted">${L.esc(x.terminal || '')}</td><td class="num">${x.procs}</td><td class="num">${L.bytes(x.mem)}</td></tr>`).join('') || `<tr><td colspan="4" class="empty">${L.esc(tr('tm.no_users', 'No user sessions found.'))}</td></tr>`}</tbody></table></div>`;
+      `<tr><td>${I('user')} ${L.bdi(x.name)}</td><td class="muted">${L.bdi(x.terminal || '')}</td><td class="num">${x.procs}</td><td class="num">${L.bytes(x.mem)}</td></tr>`).join('') || `<tr><td colspan="4" class="empty">${L.esc(tr('tm.no_users', 'No user sessions found.'))}</td></tr>`}</tbody></table></div>`;
   },
   async det(fresh) {
     if (fresh || !procs.length) {
@@ -193,7 +193,7 @@ const R = {
     const list = procs.filter(p => !q || p.name.toLowerCase().includes(q) || String(p.pid).includes(q)).sort((a, b) => sortD * (sortK === 'name' ? a.name.localeCompare(b.name) : (a[sortK] || 0) - (b[sortK] || 0)));
     const st = $('.scroll') ? $('.scroll').scrollTop : 0;
     $('#main').innerHTML = header(L.esc(tr('tm.page_det', 'Details')), `<button class="btn ghost" id="end" ${sel ? '' : 'disabled'}>${I('x')}${L.esc(tr('tm.end_task', 'End task'))}</button>`) + `<div class="scroll"><table class="list"><thead><tr><th data-k="name">${L.esc(tr('tm.name', 'Name'))}</th><th data-k="pid" class="num">PID</th><th>${L.esc(tr('tm.status', 'Status'))}</th><th>${L.esc(tr('tm.username', 'User name'))}</th><th data-k="cpu" class="num">CPU</th><th data-k="mem" class="num">${L.esc(tr('desktop.memory', 'Memory'))}</th><th>${L.esc(tr('tm.cmdline', 'Command line'))}</th></tr></thead><tbody>${list.map(p =>
-      `<tr data-pid="${p.pid}" class="${sel === p.pid ? 'sel' : ''}"><td>${L.esc(p.name)}</td><td class="num">${p.pid}</td><td>${p.status}</td><td>${L.esc(p.user || '')}</td><td class="num">${p.cpu.toFixed(1)}</td><td class="num">${L.bytes(p.mem)}</td><td class="muted" style="max-width:300px">${L.esc(p.cmd)}</td></tr>`).join('') || `<tr><td colspan="7" class="empty">${L.esc(q ? tr('tm.no_match', 'No processes match your search.') : tr('tm.no_procs', 'No processes found.'))}</td></tr>`}</tbody></table></div>`;
+      `<tr data-pid="${p.pid}" class="${sel === p.pid ? 'sel' : ''}"><td>${L.bdi(p.name)}</td><td class="num">${p.pid}</td><td>${L.bdi(p.status)}</td><td>${L.bdi(p.user || '')}</td><td class="num">${p.cpu.toFixed(1)}</td><td class="num">${L.bytes(p.mem)}</td><td class="muted" style="max-width:300px">${L.bdi(p.cmd)}</td></tr>`).join('') || `<tr><td colspan="7" class="empty">${L.esc(q ? tr('tm.no_match', 'No processes match your search.') : tr('tm.no_procs', 'No processes found.'))}</td></tr>`}</tbody></table></div>`;
     $('.scroll').scrollTop = st; $('#end').onclick = () => endTask(sel);
     document.querySelectorAll('th[data-k]').forEach(h => h.onclick = () => { if (sortK === h.dataset.k) sortD = -sortD; else { sortK = h.dataset.k; sortD = 1; } R.det(); });
     document.querySelectorAll('tr[data-pid]').forEach(r => r.onclick = () => { sel = +r.dataset.pid; document.querySelectorAll('tr.sel').forEach(x => x.classList.remove('sel')); r.classList.add('sel'); $('#end').disabled = false; });
@@ -205,7 +205,7 @@ const R = {
     catch (e) { L.log('taskmgr: could not load services', e); renderError(tr('tm.page_svc', 'Services'), e); return; }
     $('#main').innerHTML = header(L.esc(tr('tm.page_svc', 'Services')), `<button class="btn ghost" id="sstart" disabled>${I('play')}${L.esc(tr('tm.start', 'Start'))}</button><button class="btn ghost" id="sstop" disabled>${I('pause')}${L.esc(tr('tm.stop', 'Stop'))}</button><button class="btn ghost" id="sre" disabled>${I('restart')}${L.esc(tr('restart', 'Restart'))}</button>`)
       + `<div class="scroll page-in"><table class="list"><thead><tr><th>${L.esc(tr('tm.name', 'Name'))}</th><th>${L.esc(tr('tm.description', 'Description'))}</th><th>${L.esc(tr('tm.status', 'Status'))}</th></tr></thead><tbody>${l.map(s =>
-      `<tr data-n="${L.esc(s.name)}"><td>${L.esc(s.name.replace(/\.service$/, ''))}</td><td class="muted">${L.esc(s.desc)}</td><td><span class="stat" style="--c:${s.sub === 'running' ? '#30d158' : s.active === 'failed' ? '#ff453a' : 'var(--fg-4)'}">${s.sub}</span></td></tr>`).join('') || `<tr><td colspan="3" class="empty">${L.esc(tr('tm.svc_unavailable', 'Services are not available'))}</td></tr>`}</tbody></table></div>`;
+      `<tr data-n="${L.esc(s.name)}"><td>${L.bdi(s.name.replace(/\.service$/, ''))}</td><td class="muted">${L.bdi(s.desc)}</td><td><span class="stat" style="--c:${s.sub === 'running' ? '#30d158' : s.active === 'failed' ? '#ff453a' : 'var(--fg-4)'}">${L.bdi(s.sub)}</span></td></tr>`).join('') || `<tr><td colspan="3" class="empty">${L.esc(tr('tm.svc_unavailable', 'Services are not available'))}</td></tr>`}</tbody></table></div>`;
     let ss = null;
     document.querySelectorAll('tr[data-n]').forEach(r => r.onclick = () => { ss = r.dataset.n; document.querySelectorAll('tr.sel').forEach(x => x.classList.remove('sel')); r.classList.add('sel'); ['sstart', 'sstop', 'sre'].forEach(i => $('#' + i).disabled = false); });
     const act = async a => {

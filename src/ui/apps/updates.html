@@ -54,7 +54,7 @@
 
     <div class="h2" data-i18n="maintenance.automatic_security_updates_aria">Automatic security updates</div>
     <div class="card" style="padding:12px 14px"><div class="item" style="padding:0;border:0">
-      <span><b data-i18n="updates.daily_security_updates">Daily security updates</b><div class="d" id="au-mech" data-i18n="overlay.checking">Checking…</div></span>
+      <span><b data-i18n="updates.daily_security_updates">Daily security updates</b><div class="d" id="au-mech" dir="auto" data-i18n="overlay.checking">Checking…</div></span>
       <input type="checkbox" id="au" aria-label="Automatic daily security updates" data-i18n-aria="maintenance.automatic_daily_security_updates">
     </div></div>
 
@@ -95,7 +95,7 @@ function renderUpdates(r) {
   $('#ins').style.display = n ? '' : 'none';
   const size = r && r.downloadSize ? `<div class="d">${esc(tr('updates.download_size', 'Download size: {size}', { size: r.downloadSize }))}${(r.dataSaver || dataSaver) ? esc(tr('updates.datasaver_note', ' · Data Saver reduces optional downloads; security updates remain visible')) : ''}</div>` : '';
   $('#pending').innerHTML = n ? `<div class="item"><span><b>${esc(tr('updates.packages_n', '{n} package(s)', { n }))}</b>${size}</span></div>` + pending.map(u =>
-    `<div class="item"><span><b>${esc(u.name)}</b><div class="d">${esc(u.from || '?')} → ${esc(u.to)}${u.security ? esc(tr('updates.sec_tag', ' · security')) : ''}</div></span>
+    `<div class="item"><span><b>${L.bdi(u.name)}</b><div class="d">${L.bdi(u.from || '?')} → ${L.bdi(u.to)}${u.security ? esc(tr('updates.sec_tag', ' · security')) : ''}</div></span>
       ${u.security ? `<span class="pill sec">${esc(tr('updates.pill_security', 'Security'))}</span>` : `<span class="pill">${esc(tr('updates.pill_update', 'Update'))}</span>`}</div>`).join('')
     : `<div class="item"><span class="d">${r && r.ok ? esc(tr('updates.none_pending', 'No pending updates.')) : esc((r && r.error) || tr('updates.offline', 'Could not check for updates while offline.'))}</span></div>`;
 }
@@ -158,7 +158,7 @@ async function loadHistory() {
   }
   const items = (h && h.history) || [];
   $('#history').innerHTML = items.length ? items.slice(0, 12).map(x =>
-    `<div class="item"><span><b>${esc(x.kind || tr('updates.kind_update', 'update'))} — ${esc(x.state || '')}</b><div class="d">${new Date((x.time || 0) * 1000).toLocaleString(L.locale())}${x.detail ? ' · ' + esc(x.detail) : ''}</div></span></div>`).join('')
+    `<div class="item"><span><b>${L.bdi(x.kind || tr('updates.kind_update', 'update'))} — ${L.bdi(x.state || '')}</b><div class="d">${new Date((x.time || 0) * 1000).toLocaleString(L.locale())}${x.detail ? ' · ' + L.bdi(x.detail) : ''}</div></span></div>`).join('')
     : `<div class="item"><span class="d">${esc(tr('updates.no_history', 'No update history yet.'))}</span></div>`;
   if (h && h.recoveryNeeded) { $('#rec').style.display = ''; $('#rec-h').style.display = ''; }
 }

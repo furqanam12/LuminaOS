@@ -9,6 +9,8 @@ import importlib.util
 import json
 import os
 import re
+import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -416,6 +418,203 @@ class LanguageCacheTests(unittest.TestCase):
             "_i18n": i18n, "SETTINGS_FILE": settings_file,
             "get_settings": lambda: json.load(open(settings_file, encoding="utf-8"))})
         self.assertEqual(ns["current_language"](), "en")
+
+
+class FrontendFallbackTests(unittest.TestCase):
+    """tr()/t() fallback chain, plural selection and bdi() in src/ui/js/lumina.js."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.node = shutil.which("node")
+        if not cls.node:
+            raise unittest.SkipTest("node is required for the frontend i18n checks")
+        cls.js = (ROOT / "src/ui/js/lumina.js").read_text(encoding="utf-8")
+        cls.out = cls.run_harness()
+
+    @classmethod
+    def run_harness(cls):
+        script = r"""
+const fs = require('fs'), vm = require('vm');
+const src = fs.readFileSync('src/ui/js/lumina.js', 'utf8');
+const EN = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+const UR = JSON.parse(fs.readFileSync(process.argv[3], 'utf8'));
+const EN2 = Object.assign({}, EN);
+const UR2 = Object.assign({}, UR);
+delete UR2['welcome'];
+UR2['settings'] = '   ';
+delete UR2['settings.items_n.one'];
+delete UR2['settings.items_n.other'];
+delete UR2['files.n_items.one'];
+delete EN2['files.n_items.one'];
+function makeEl(tag) {
+  const e = {
+    tagName: (tag || 'div').toUpperCase(), children: [], attrs: {}, parentNode: null,
+    style: { setProperty(k, v) { this[k] = String(v); }, getPropertyValue(k) { return this[k] || ''; } },
+    classList: { _s: new Set(), add(...n) { n.forEach(x => this._s.add(x)); }, remove(...n) { n.forEach(x => this._s.delete(x)); },
+      toggle(n, on) { on = on === undefined ? !this._s.has(n) : !!on; on ? this._s.add(n) : this._s.delete(n); return on; },
+      contains(n) { return this._s.has(n); } },
+    setAttribute(k, v) { this.attrs[k] = String(v); }, getAttribute(k) { return this.attrs[k]; },
+    hasAttribute(k) { return k in this.attrs; }, appendChild(c) { c.parentNode = this; this.children.push(c); return c; },
+    remove() { if (this.parentNode) this.parentNode.children = this.parentNode.children.filter(x => x !== this); this.parentNode = null; },
+    addEventListener() {}, removeEventListener() {}, focus() {},
+    querySelector() { return null; }, querySelectorAll() { return []; },
+  };
+  let html = '';
+  Object.defineProperty(e, 'innerHTML', { get() { return html; }, set(v) { html = String(v); } });
+  Object.defineProperty(e, 'className', { get() { return [...e.classList._s].join(' '); }, set(v) { e.classList._s = new Set(String(v).split(/\s+/).filter(Boolean)); } });
+  return e;
+}
+const root = makeEl('html'), body = makeEl('body');
+const document = {
+  documentElement: root, body, createElement: tag => makeEl(tag),
+  querySelector() { return null; }, querySelectorAll() { return []; },
+  addEventListener() {}, removeEventListener() {},
+};
+const context = vm.createContext({
+  document, console, URL, URLSearchParams, location: { search: '', origin: 'http://127.0.0.1' },
+  screen: { width: 1280, height: 800 }, innerWidth: 1280, innerHeight: 800,
+  setTimeout, clearTimeout, setInterval() { return 1; }, clearInterval() {},
+  requestAnimationFrame: () => 1, cancelAnimationFrame() {}, addEventListener() {}, removeEventListener() {},
+  matchMedia: () => ({ matches: false, addEventListener() {} }),
+});
+context.window = context;
+vm.runInContext(src, context, { filename: 'lumina.js' });
+const L = context.Lumina;
+L.connect = () => {};
+L.native = () => {};
+L.get = async (path) => {
+  if (path === '/api/settings') return { theme: 'dark', language: 'ur' };
+  if (path === '/api/i18n') return { languages: { en: EN2, ur: UR2 } };
+  return {};
+};
+(async () => {
+  await L.init();
+  await new Promise(r => setImmediate(r));
+  const out = {
+    urPresent: L.t('files'),
+    enFallbackMissing: L.t('welcome'),
+    enFallbackBlank: L.t('settings'),
+    trMissingFallback: L.tr('no.such.key', 'Fallback text'),
+    trMissingVars: L.tr('no.such.key', 'Hello {name}', { name: 'Ali' }),
+    trMissingKey: L.tr('no.such.key'),
+    tMissingKey: L.t('no.such.key'),
+    pluralEnOne: L.t('settings.items_n', { n: 1 }),
+    pluralEnOther: L.t('settings.items_n', { n: 4 }),
+    pluralUrOne: L.t('files.n_drives', { n: 1 }),
+    pluralUrOther: L.t('files.n_drives', { n: 3 }),
+    pluralBaseFallback: L.t('files.n_items', { n: 1 }),
+    trPluralFallback: L.tr('no.such_n', 'One thing', { n: 1 }),
+    bdi: L.bdi('<b>&"x"'),
+    bdiUrdu: L.bdi('اردو'),
+  };
+  L.settings = { theme: 'dark', language: 'en' };
+  out.enMode = L.t('welcome');
+  out.enPlural = L.t('files.n_drives', { n: 1 });
+  console.log(JSON.stringify(out));
+})();
+"""
+        fd, path = tempfile.mkstemp(prefix="lumina-i18n-harness-", suffix=".js")
+        os.close(fd)
+        try:
+            Path(path).write_text(script, encoding="utf-8")
+            proc = subprocess.run(
+                [cls.node, path, str(ROOT / "src/data/i18n/en.json"), str(ROOT / "src/data/i18n/ur.json")],
+                capture_output=True, text=True, encoding="utf-8", cwd=str(ROOT), check=True)
+            return json.loads(proc.stdout)
+        finally:
+            os.unlink(path)
+
+    def test_fallback_chain_language_then_english_then_fallback_then_key(self):
+        self.assertEqual(self.out["urPresent"], UR["files"])
+        # Missing or blank Urdu entry falls back to the English catalogue.
+        self.assertEqual(self.out["enFallbackMissing"], EN["welcome"])
+        self.assertEqual(self.out["enFallbackBlank"], EN["settings"])
+        # Missing in both catalogues: supplied fallback (with vars filled), then the key.
+        self.assertEqual(self.out["trMissingFallback"], "Fallback text")
+        self.assertEqual(self.out["trMissingVars"], "Hello Ali")
+        self.assertEqual(self.out["trMissingKey"], "no.such.key")
+        self.assertEqual(self.out["tMissingKey"], "no.such.key")
+        self.assertEqual(self.out["enMode"], "Welcome")
+
+    def test_plural_selection_one_other_and_base_fallback(self):
+        self.assertEqual(self.out["pluralEnOne"], "1 item")
+        self.assertEqual(self.out["pluralEnOther"], "4 items")
+        self.assertEqual(self.out["pluralUrOne"], UR["files.n_drives.one"].replace("{n}", "1"))
+        self.assertEqual(self.out["pluralUrOther"], UR["files.n_drives.other"].replace("{n}", "3"))
+        # No .one variant in either catalogue: falls back to the base key.
+        self.assertEqual(self.out["pluralBaseFallback"], UR["files.n_items"].replace("{n}", "1"))
+        self.assertEqual(self.out["trPluralFallback"], "One thing")
+        self.assertEqual(self.out["enPlural"], "1 drive")
+
+    def test_bdi_helper_escapes_and_isolates(self):
+        self.assertEqual(self.out["bdi"], '<bdi dir="auto">&lt;b&gt;&amp;&quot;x&quot;</bdi>')
+        self.assertEqual(self.out["bdiUrdu"], '<bdi dir="auto">اردو</bdi>')
+        self.assertIn("bdi(s) { return '<bdi dir=\"auto\">' + this.esc(s) + '</bdi>'; }", self.js)
+
+    def test_plural_variants_are_paired_in_both_catalogues(self):
+        for cat, name in ((EN, "en"), (UR, "ur")):
+            ones = [k for k in cat if k.endswith(".one")]
+            self.assertGreaterEqual(len(ones), 20, name)
+            for k in ones:
+                base = k[:-4]
+                self.assertIn(base, cat, "%s: %s has no base key" % (name, k))
+                self.assertIn(base + ".other", cat, "%s: %s has no .other" % (name, k))
+            for k in (k for k in cat if k.endswith(".other")):
+                self.assertIn(k[:-6] + ".one", cat, "%s: %s has no .one" % (name, k))
+        self.assertEqual(EN["settings.items_n.one"], "{n} item")
+        self.assertEqual(EN["settings.items_n.other"], "{n} items")
+        self.assertNotEqual(UR["settings.items_n.one"], EN["settings.items_n.one"])
+
+
+class BidiAndHardcodedStringTests(unittest.TestCase):
+    """RTL bidi isolation and hardcoded-string regressions in src/ui."""
+
+    def read(self, rel):
+        return (ROOT / rel).read_text(encoding="utf-8")
+
+    def test_css_isolates_bdi_without_forcing_ltr(self):
+        css = self.read("src/ui/css/lumina.css")
+        self.assertIn('bdi, [dir="auto"] { unicode-bidi: isolate; }', css)
+        self.assertNotIn("bdi, code, .ltr", css)
+        self.assertIn("code, .ltr, input[type=\"text\"][dir=\"ltr\"], [data-ltr] { direction: ltr; unicode-bidi: isolate; }", css)
+
+    def test_dynamic_values_use_bdi_or_dir_auto(self):
+        for rel in ("src/ui/apps/files.html", "src/ui/apps/store.html", "src/ui/apps/taskmgr.html",
+                    "src/ui/apps/settings.html", "src/ui/apps/notepad.html", "src/ui/apps/security.html",
+                    "src/ui/apps/check.html", "src/ui/apps/compat.html", "src/ui/apps/rescue.html",
+                    "src/ui/apps/setup.html", "src/ui/apps/about.html", "src/ui/apps/updates.html",
+                    "src/ui/apps/maintenance.html", "src/ui/overlay.html", "src/ui/toasts.html",
+                    "src/ui/desktop.html", "src/ui/taskview.html"):
+            self.assertIn("L.bdi(", self.read(rel), rel + " has no bdi-isolated dynamic values")
+        self.assertIn('<div class="bubble" dir="auto">', self.read("src/ui/apps/ai-assistant.html"))
+        for rel in ("src/ui/apps/files.html", "src/ui/apps/notepad.html", "src/ui/desktop.html",
+                    "src/ui/apps/settings.html", "src/ui/overlay.html", "src/ui/js/window.js",
+                    "src/ui/js/lumina.js"):
+            self.assertIn('dir="auto"', self.read(rel), rel + " has no dir=auto element")
+        self.assertIn("L.bdi(L.appName(a))", self.read("src/ui/overlay.html"))
+        self.assertIn("L.bdi(it.name)", self.read("src/ui/apps/files.html"))
+        self.assertIn("L.bdi(nameOf(p))", self.read("src/ui/apps/taskmgr.html"))
+
+    def test_photos_fit_state_is_not_compared_against_localized_text(self):
+        photos = self.read("src/ui/apps/photos.html")
+        self.assertNotIn("textContent === 'Fit'", photos)
+        self.assertIn("fitMode = !!isFit", photos)
+        self.assertIn("if (fitMode) fit();", photos)
+
+    def test_hardcoded_strings_fixed(self):
+        perf = self.read("src/ui/apps/performance.html")
+        self.assertIn('<h1 data-i18n="performance">Performance</h1>', perf)
+        self.assertIn('<title data-i18n="performance">Performance</title>', perf)
+        settings = self.read("src/ui/apps/settings.html")
+        self.assertIn("tr('settings.device_name', 'Device name')}: ${s.hostname}", settings)
+        self.assertIn("tr('performance.' + lv, lv)", settings)
+        self.assertIn("settings.hibernate_needs_swap", settings)
+        self.assertIn("settings.hibernate_needs_swap", EN)
+        self.assertIn("settings.hibernate_needs_swap", UR)
+        self.assertNotEqual(EN["settings.hibernate_needs_swap"], UR["settings.hibernate_needs_swap"])
+        # window.js delegates to L.tr so it shares the fallback chain and vars.
+        self.assertIn("const tr = (k, en, vars) => (L.tr ? L.tr(k, en, vars) : (en != null ? en : k));",
+                      self.read("src/ui/js/window.js"))
 
 
 if __name__ == "__main__":

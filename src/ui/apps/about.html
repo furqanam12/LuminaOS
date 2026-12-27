@@ -32,7 +32,7 @@ function renderInfo() {
   const rows = [[tr('about.device', 'Device'), s.hostname], [tr('about.processor', 'Processor'), s.cpu], [tr('desktop.memory', 'Memory'), L.bytes(s.mem)],
     [tr('about.graphics', 'Graphics'), s.gpu || tr('about.unknown', 'Unknown')], [tr('storage', 'Storage'), L.bytes(s.disk)],
     [tr('about.kernel', 'Kernel'), 'Linux ' + s.kernel], [tr('about.base', 'Base'), s.os]];
-  $('#dl').innerHTML = rows.map(([k, v]) => `<dt>${L.esc(k)}</dt><dd title="${L.esc(v)}">${L.esc(v)}</dd>`).join('');
+  $('#dl').innerHTML = rows.map(([k, v]) => `<dt>${L.esc(k)}</dt><dd title="${L.esc(v)}">${L.bdi(v)}</dd>`).join('');
 }
 function localize() { if (document.getElementById('tt')) LWin.setTitle(tr('about', 'About LuminaOS')); renderInfo(); }
 L.on('i18n', localize);

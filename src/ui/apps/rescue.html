@@ -94,7 +94,7 @@ async function load() {
     const note = $('#snapnote'); if (note) note.textContent = tr('rescue.load_failed_note', 'Rescue status could not be loaded. The recovery actions below are still available.');
     return;
   }
-  $('#snapnote').innerHTML = tr('rescue.important', '<b>Important:</b> ') + esc(ov.snapshotVsBackup);
+  $('#snapnote').innerHTML = tr('rescue.important', '<b>Important:</b> ') + L.bdi(ov.snapshotVsBackup);
   for (let i = 1; i <= 5; i++) {
     const lv = (ov.levels || []).find(x => x.id === i);
     if (lv && $('#l' + i + 'warn')) $('#l' + i + 'warn').textContent = lv.warning;
@@ -114,11 +114,11 @@ async function load() {
   $('#l3s').textContent = os.grubRecoveryEntry ? tr('rescue.grub_installed', 'GRUB recovery installed') : tr('rescue.grub_missing', 'GRUB entry missing');
   $('#l3s').className = 'pill ' + (os.grubRecoveryEntry ? 'ok' : 'warn');
   $('#l4s').textContent = tr('rescue.backups_n', '{n} backup(s)', { n: (data.backups || []).length }); $('#l4s').className = 'pill ok';
-  $('#l5desc').innerHTML = tr('rescue.can_preserve', '<b>Can preserve:</b> ') + esc(reinstall.canPreserve || '') + tr('rescue.will_erase', '<br><b>Will erase:</b> ') + esc(reinstall.willErase || '') + tr('rescue.protection', '<br><b>Protection:</b> ') + esc(reinstall.protect || '');
+  $('#l5desc').innerHTML = tr('rescue.can_preserve', '<b>Can preserve:</b> ') + L.bdi(reinstall.canPreserve || '') + tr('rescue.will_erase', '<br><b>Will erase:</b> ') + L.bdi(reinstall.willErase || '') + tr('rescue.protection', '<br><b>Protection:</b> ') + L.bdi(reinstall.protect || '');
 
   const backups = data.backups || [];
   $('#l4list').innerHTML = backups.length ? backups.map(b =>
-    `<div class="item"><span><b>${esc(b.name)}</b><div class="muted" style="font-size:11.5px">${L.bytes ? L.bytes(b.size) : b.size + ' B'} · ${new Date(b.mtime * 1000).toLocaleString(L.locale())}</div></span><button class="btn small" data-rb="${esc(b.path)}">${esc(tr('rescue.restore_ellipsis', 'Restore…'))}</button></div>`
+    `<div class="item"><span><b>${L.bdi(b.name)}</b><div class="muted" style="font-size:11.5px">${L.bytes ? L.bytes(b.size) : b.size + ' B'} · ${new Date(b.mtime * 1000).toLocaleString(L.locale())}</div></span><button class="btn small" data-rb="${esc(b.path)}">${esc(tr('rescue.restore_ellipsis', 'Restore…'))}</button></div>`
   ).join('') : `<div class="item"><span class="muted">${esc(tr('rescue.no_backups', 'No personal backups yet. Create one in Maintenance &amp; Recovery before repairing or reinstalling.'))}</span></div>`;
   document.querySelectorAll('[data-rb]').forEach(b => b.onclick = () => restoreBackup(b.dataset.rb));
   setStatus('#l4out', tr('rescue.data_status', 'Notepad drafts: {d} · Diagnostics exports: {e}', { d: data.draftCount || 0, e: (data.diagnostics || {}).count || 0 }));

@@ -26,7 +26,7 @@
 .strip img.on { opacity: 1; outline: 2px solid var(--accent); transform: scale(1.06); }
 </style></head>
 <body><div class="col" id="col">
-  <div class="bar"><button class="icon-btn" id="back" style="display:none" aria-label="Back to gallery" title="Back to gallery" data-i18n-aria="photos.back_to_gallery" data-i18n-title="photos.back_to_gallery"></button><div class="ttl" id="ttl" data-i18n="photos.gallery">Gallery</div>
+  <div class="bar"><button class="icon-btn" id="back" style="display:none" aria-label="Back to gallery" title="Back to gallery" data-i18n-aria="photos.back_to_gallery" data-i18n-title="photos.back_to_gallery"></button><div class="ttl" id="ttl" dir="auto" data-i18n="photos.gallery">Gallery</div>
     <span id="vtools" style="display:none;gap:2px"><button class="icon-btn" id="zo" title="Zoom out" aria-label="Zoom out" data-i18n-title="photos.zoom_out_title" data-i18n-aria="photos.zoom_out_title"></button><span id="zl" class="muted" style="font-size:12px;width:44px;text-align:center;display:inline-block" data-i18n="photos.fit">Fit</span><button class="icon-btn" id="zi" title="Zoom in" aria-label="Zoom in" data-i18n-title="photos.zoom_in_title" data-i18n-aria="photos.zoom_in_title"></button>
     <button class="icon-btn" id="rot" title="Rotate (Ctrl+R)" aria-label="Rotate (Ctrl+R)" data-i18n-title="photos.rotate_ctrl_r_title" data-i18n-aria="photos.rotate_ctrl_r_title"></button><button class="icon-btn" id="wall" title="Set as wallpaper" aria-label="Set as wallpaper" data-i18n-title="photos.set_as_wallpaper_title" data-i18n-aria="photos.set_as_wallpaper_title"></button><button class="icon-btn" id="del" title="Delete" aria-label="Delete" data-i18n-title="photos.delete_title" data-i18n-aria="photos.delete_title"></button><button class="icon-btn" id="info" title="Open folder" aria-label="Open folder" data-i18n-title="photos.open_folder_title" data-i18n-aria="photos.open_folder_title"></button><button class="icon-btn" id="play" title="Slideshow" aria-label="Slideshow" aria-pressed="false" data-i18n-title="photos.slideshow_title" data-i18n-aria="photos.slideshow_title"></button></span></div>
   <div class="gal" id="gal"></div>
@@ -36,7 +36,7 @@
 <script src="/ui/js/lumina.js"></script><script src="/ui/js/window.js"></script>
 <script>
 const L = Lumina, $ = s => document.querySelector(s);
-let list = [], idx = 0, zoom = 0, rot = 0, pan = [0, 0], show = null;
+let list = [], idx = 0, zoom = 0, rot = 0, pan = [0, 0], show = null, fitMode = true;
 const isImg = n => /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(n);
 const src = p => p.startsWith('/ui/') ? p : L.tokenUrl('/api/fs/raw?path=' + encodeURIComponent(p));
 async function gallery() {
@@ -78,7 +78,7 @@ function load() {
   $('#del').style.display = p.startsWith('/ui/') ? 'none' : '';
 }
 function fit() { const im = $('#img'), v = $('#view'); const sw = v.clientWidth / (rot % 180 ? im.naturalHeight : im.naturalWidth), sh = v.clientHeight / (rot % 180 ? im.naturalWidth : im.naturalHeight); apply(Math.min(1, sw, sh), true); }
-function apply(z, isFit) { const im = $('#img'); zoom = z; im.style.transform = `translate(calc(-50% + ${pan[0]}px), calc(-50% + ${pan[1]}px)) scale(${z}) rotate(${rot}deg)`; $('#zl').textContent = isFit ? tr('photos.fit', 'Fit') : Math.round(z * 100) + '%'; }
+function apply(z, isFit) { const im = $('#img'); zoom = z; fitMode = !!isFit; im.style.transform = `translate(calc(-50% + ${pan[0]}px), calc(-50% + ${pan[1]}px)) scale(${z}) rotate(${rot}deg)`; $('#zl').textContent = isFit ? tr('photos.fit', 'Fit') : Math.round(z * 100) + '%'; }
 function step(d) { if (list.length < 2) return; idx = (idx + d + list.length) % list.length; load(); }
 const tr = (k, en, vars) => L.tr(k, en, vars);
 function localize() {
@@ -122,10 +122,10 @@ LWin.init({ icon: '/ui/img/apps/photos.svg', onArgs: a => a[0] && openPath(a[0])
   const v = $('#view');
   v.addEventListener('wheel', e => { e.preventDefault(); if (e.ctrlKey || true) apply(Math.max(.05, Math.min(8, zoom * (e.deltaY < 0 ? 1.12 : 1 / 1.12)))); }, { passive: false });
   v.addEventListener('mousedown', e => { if (e.target.closest('.nav-a')) return; const s = [e.clientX - pan[0], e.clientY - pan[1]]; $('#img').style.transition = 'none';
-    const mv = ev => { pan = [ev.clientX - s[0], ev.clientY - s[1]]; apply(zoom, $('#zl').textContent === 'Fit'); };
+    const mv = ev => { pan = [ev.clientX - s[0], ev.clientY - s[1]]; apply(zoom, fitMode); };
     const up = () => { $('#img').style.transition = ''; removeEventListener('mousemove', mv); removeEventListener('mouseup', up); }; addEventListener('mousemove', mv); addEventListener('mouseup', up); });
-  v.addEventListener('dblclick', () => { pan = [0, 0]; $('#zl').textContent === 'Fit' ? apply(1) : fit(); });
-  addEventListener('resize', () => { if ($('#zl').textContent === 'Fit') fit(); });
+  v.addEventListener('dblclick', () => { pan = [0, 0]; fitMode ? apply(1) : fit(); });
+  addEventListener('resize', () => { if (fitMode) fit(); });
   document.addEventListener('keydown', e => { if (!$('#col').classList.contains('viewing')) return;
     if (e.key === 'ArrowRight') step(1); if (e.key === 'ArrowLeft') step(-1); if (e.key === 'Escape') $('#back').onclick(); if (e.key === 'Delete') $('#del').onclick();
     if (e.ctrlKey && e.key === 'r') { e.preventDefault(); $('#rot').onclick(); } if (e.key === '+' || e.key === '=') $('#zi').onclick(); if (e.key === '-') $('#zo').onclick(); if (e.key === '0') fit(); });

@@ -161,7 +161,7 @@ async function refresh() {
       + row(tr('compat.row_wine_prefix', 'Wine User Prefix'), c.winePrefix, c.winePrefix ? tr('compat.wine_ready', 'Ready (~/.wine)') : tr('compat.needs_setup', 'Needs setup'))
       + row(tr('compat.row_bottles', 'Bottles / Proton Manager'), c.bottles || c.proton, c.bottles ? tr('compat.bottles_installed', 'Bottles installed') : c.proton ? tr('compat.proton_ready', 'Steam Proton ready') : tr('compat.available_store', 'Available in Store'));
       
-    const toolsStr = c.kaliTools && c.kaliTools.length ? c.kaliTools.map(t => `<span class="badge-tag">${L.esc(t)}</span>`).join('') : tr('compat.none_yet', 'None yet');
+    const toolsStr = c.kaliTools && c.kaliTools.length ? c.kaliTools.map(t => `<span class="badge-tag">${L.bdi(t)}</span>`).join('') : tr('compat.none_yet', 'None yet');
     $('#kali').innerHTML = row(tr('compat.row_kali', 'Kali Linux Repositories'), c.kali, c.kali ? tr('compat.kali_configured', 'Configured (Safe Pinning)') : tr('compat.not_enabled', 'Not enabled'))
       + row(tr('compat.row_kali_tools', 'Security Tools Installed'), c.kaliTools && c.kaliTools.length > 0, toolsStr)
       + row(tr('compat.row_kali_launcher', 'Kali Terminal Launcher'), true, tr('compat.kali_launcher_detail', 'Iconic prompt & tools PATH'));
@@ -191,15 +191,15 @@ async function loadCentre() {
     const c = await L.get('/api/compat/centre');
     const esc = L.esc;
     const pill = s => `<span class="pill ${s === 'Verified' ? 'ok' : (s === 'Unsupported' || s === 'Unknown' ? 'no' : '')}">${esc(tr('compat.st.' + s, s))}</span>`;
-    const statuses = Object.entries(c.statuses || {}).map(([k, v]) => `<div class="status"><span>${esc(k)}</span>${pill(v)}</div>`).join('');
-    const legend = (c.statusLegend || []).map(x => `<div style="font-size:11.5px;margin:4px 0"><b>${esc(x.label)}</b> — ${esc(x.meaning)}</div>`).join('');
+    const statuses = Object.entries(c.statuses || {}).map(([k, v]) => `<div class="status"><span>${L.bdi(k)}</span>${pill(v)}</div>`).join('');
+    const legend = (c.statusLegend || []).map(x => `<div style="font-size:11.5px;margin:4px 0"><b>${L.bdi(x.label)}</b> — ${L.bdi(x.meaning)}</div>`).join('');
     const gate = c.androidGate || {};
     const gateHtml = gate.supported
       ? `<div class="status"><span>${esc(tr('compat.android_waydroid', 'Android (Waydroid)'))}</span>${pill(gate.label || 'Experimental')}</div>`
-      : `<div class="status"><span>${esc(tr('compat.android_waydroid', 'Android (Waydroid)'))}</span>${pill('Unsupported')}</div><div class="muted" style="font-size:12px;margin:6px 0">${(gate.reasons || []).map(esc).join('<br>')}</div>`;
-    const profiles = (c.profiles || []).map(p => `<div class="status"><span>${esc(p.name)} <small class="muted">${esc(p.wineVersion || p.platform || '')} · ${esc(p.testedDate || '')}</small></span>${pill(p.status)}</div>`).join('')
+      : `<div class="status"><span>${esc(tr('compat.android_waydroid', 'Android (Waydroid)'))}</span>${pill('Unsupported')}</div><div class="muted" style="font-size:12px;margin:6px 0">${(gate.reasons || []).map(x => L.bdi(x)).join('<br>')}</div>`;
+    const profiles = (c.profiles || []).map(p => `<div class="status"><span>${L.bdi(p.name)} <small class="muted">${L.bdi(p.wineVersion || p.platform || '')} · ${L.bdi(p.testedDate || '')}</small></span>${pill(p.status)}</div>`).join('')
       || `<div class="muted" style="font-size:12px">${esc(tr('compat.no_profiles', 'No tested compatibility profiles recorded yet. Add one after testing an application.'))}</div>`;
-    const assoc = (c.fileAssociations || []).slice(0, 25).map(a => `<div class="status"><span>${esc(a.mime)}</span><small class="muted">${esc((a.applications || []).join(', '))}</small></div>`).join('')
+    const assoc = (c.fileAssociations || []).slice(0, 25).map(a => `<div class="status"><span>${L.bdi(a.mime)}</span><small class="muted">${L.bdi((a.applications || []).join(', '))}</small></div>`).join('')
       || `<div class="muted" style="font-size:12px">${esc(tr('compat.no_assoc', 'No file associations recorded.'))}</div>`;
     $('#centre').innerHTML = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
       <div><b>${esc(tr('compat.env_status', 'Environment status'))}</b>${statuses}${gateHtml}</div>
@@ -212,7 +212,7 @@ async function loadCentre() {
           <button class="btn small" id="cp-add">${esc(tr('compat.add_profile', 'Add profile'))}</button>
         </div></div>
       <div style="margin-top:14px"><b>${esc(tr('compat.file_assoc', 'File associations'))}</b>${assoc}</div>
-      <div class="muted" style="margin-top:10px;font-size:12px">${esc(c.note || '')}</div>`;
+      <div class="muted" style="margin-top:10px;font-size:12px">${L.bdi(c.note || '')}</div>`;
     const btn = $('#androidset');
     if (btn) { btn.disabled = !gate.supported; btn.title = gate.supported ? '' : (gate.reasons || []).join(' '); }
     $('#cp-add').onclick = async () => {
@@ -226,7 +226,7 @@ async function loadCentre() {
 }
 
 function row(name, ok, detail) {
-  return `<div class="status"><span>${L.esc(name)}</span><span>${pill(ok, L.esc(tr('rescue.ready', 'Ready')), L.esc(tr('compat.not_ready', 'Not ready')))} <small class="muted" style="margin-left:6px">${detail || ''}</small></span></div>`;
+  return `<div class="status"><span>${L.bdi(name)}</span><span>${pill(ok, L.esc(tr('rescue.ready', 'Ready')), L.esc(tr('compat.not_ready', 'Not ready')))} <small class="muted" style="margin-left:6px">${detail || ''}</small></span></div>`;
 }
 
 async function setup(what, label) {
@@ -309,7 +309,7 @@ function inspectMac(file) {
   note.className = 'card';
   note.id = 'mac-file-note';
   note.style.marginTop = '12px';
-  note.innerHTML = `<h2>${L.esc(name)}</h2><p>${L.esc(tr('compat.mac_note', 'macOS apps use Apple Cocoa and Mach-O formats. LuminaOS has no macOS runtime, so this {kind} cannot be installed or run here. You can still inspect its contents with 7-Zip in Files, or look for a native Linux equivalent in the Store.', { kind: /\.pkg$/i.test(name) ? tr('compat.kind_pkg', 'package') : tr('compat.kind_dmg', 'disk image') }))}</p><div class="acts"><button class="btn small" id="mac-alt">${L.esc(tr('compat.find_native_app_equivalent', 'Find Native App Equivalent'))}</button><button class="btn small" id="mac-open">${L.esc(tr('compat.show_in_files', 'Show in Files'))}</button></div>`;
+  note.innerHTML = `<h2>${L.bdi(name)}</h2><p>${L.esc(tr('compat.mac_note', 'macOS apps use Apple Cocoa and Mach-O formats. LuminaOS has no macOS runtime, so this {kind} cannot be installed or run here. You can still inspect its contents with 7-Zip in Files, or look for a native Linux equivalent in the Store.', { kind: /\.pkg$/i.test(name) ? tr('compat.kind_pkg', 'package') : tr('compat.kind_dmg', 'disk image') }))}</p><div class="acts"><button class="btn small" id="mac-alt">${L.esc(tr('compat.find_native_app_equivalent', 'Find Native App Equivalent'))}</button><button class="btn small" id="mac-open">${L.esc(tr('compat.show_in_files', 'Show in Files'))}</button></div>`;
   box.appendChild(note);
   note.querySelector('#mac-alt').onclick = () => L.app('store');
   note.querySelector('#mac-open').onclick = () => { if (file) L.app('files', [file.replace(/\/[^/]+$/, '')]); };

@@ -18,7 +18,7 @@
   // so a cached copy captured at load time would stay stale.
   const motionOn = () => !!(L.settings && (L.motionOn ? L.motionOn() : !L.settings.reduceMotion));
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  const tr = (k, en) => { const v = L.t ? L.t(k) : k; return v && v !== k ? v : en; };
+  const tr = (k, en, vars) => (L.tr ? L.tr(k, en, vars) : (en != null ? en : k));
   let winAnim = null;
   const stopWinAnim = () => { try { if (winAnim) winAnim.cancel(); } catch (e) { } winAnim = null; };
   // The current visual pose of the window, so a close that interrupts a
@@ -82,7 +82,7 @@
       const body = document.body;
       const content = Array.from(body.childNodes);
       body.innerHTML = `<div id="win"><div class="titlebar" id="tb">
-          ${opts.icon ? `<img class="ti" src="${opts.icon}" alt="">` : ''}<span class="tt" id="tt">${L.esc(opts.title || document.title)}</span>
+          ${opts.icon ? `<img class="ti" src="${opts.icon}" alt="">` : ''}<span class="tt" id="tt" dir="auto">${L.esc(opts.title || document.title)}</span>
           <div id="tbslot" style="display:contents"></div><div class="drag"></div>
           <div class="caps" role="group" aria-label="${tr('win.controls', 'Window controls')}"><button type="button" class="mn" title="${tr('win.minimise', 'Minimise')}" aria-label="${tr('win.minimise', 'Minimise')}">${L.icon('minus')}</button><button type="button" class="mx" title="${tr('win.maximise', 'Maximise')}" aria-label="${tr('win.maximise', 'Maximise')}">${L.icon('max')}</button><button type="button" class="cl" title="${tr('win.close', 'Close')}" aria-label="${tr('win.close', 'Close')}">${L.icon('x')}</button></div>
           <div class="snapfly" id="snapfly"></div>
