@@ -50,6 +50,10 @@ else
 fi
 
 echo "==> Signature"
+if [ "${LUMINA_REQUIRE_SIGNATURE:-0}" = "1" ]; then
+    [ -f "$ISO.asc" ] || fail "no detached signature ($ISO.asc); LUMINA_REQUIRE_SIGNATURE=1 requires a signed release"
+    command -v gpg >/dev/null 2>&1 || fail "gpg is required to verify $ISO.asc (LUMINA_REQUIRE_SIGNATURE=1)"
+fi
 if [ -f "$ISO.asc" ]; then
     if command -v gpg >/dev/null 2>&1; then
         gpg --batch --verify "$ISO.asc" "$ISO" || fail "GPG signature invalid"
@@ -58,6 +62,9 @@ if [ -f "$ISO.asc" ]; then
         echo "WARN: gpg is not installed; cannot verify $ISO.asc"
     fi
 else
+    if [ "${LUMINA_REQUIRE_SIGNATURE:-0}" = "1" ]; then
+        fail "no detached signature ($ISO.asc)"
+    fi
     echo "WARN: no detached signature ($ISO.asc). A checksum alone does not establish who built this artifact."
 fi
 
