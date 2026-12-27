@@ -6,7 +6,7 @@ Status legend: **Source-pass** = automated source validation passed. **Guest-pas
 |---|---|---|---|---|
 | BUILD-01 | Build | Build source on Debian/Ubuntu x86-64 | `LuminaOS-1.1-amd64.iso` created | Guest-pass — ISO `795b7ae8` built with `build.sh` (2069 packages) |
 | BUILD-02 | Build | Verify ISO checksum | `sha256sum -c` passes | Guest-pass — `795b7ae8…0993` matches `.sha256` |
-| TEST-00 | Automation | `tools/run-tests.sh` | 653 checks pass across 23 suites | Source-pass |
+| TEST-00 | Automation | `tools/run-tests.sh` | 653 checks pass across 23 suites at `226bf53` (the 1.1 release state); branch `1.1.1` adds more suites and tests | Source-pass |
 | TEST-01 | Automation | `tools/test-features.py` | 48/48 pass | Source-pass |
 | TEST-02 | Automation | `tools/test-installer.py` | 9/9 pass | Source-pass |
 | TEST-03 | Automation | `tools/test-performance.py` | 138/138 pass | Source-pass |
@@ -46,7 +46,7 @@ Status legend: **Source-pass** = automated source validation passed. **Guest-pas
 | COMPAT-02 | Compatibility | Wine setup | Wine initializes and settings open | Guest-pending |
 | COMPAT-03 | Compatibility | Flatpak / Store | Store opens from wizard | Guest-pending |
 | COMPAT-04 | Compatibility | Waydroid guard | Live session reports unsupported | Guest-pending |
-| REL-01 | Release | Sign-off | All blocking items resolved or accepted | Pending — gate `NOT READY FOR STABLE` (69 evidenced, 2 pending, 0 failed; pending: A-08, C-11) |
+| REL-01 | Release | Sign-off | All blocking items resolved or accepted | Pending — gate `NOT READY FOR STABLE` (40 closed, 29 implemented but untested, 2 pending hardware; 69 of 71 have some recorded evidence, 97.18%; compatibility fields: 69 evidenced, 2 pending, 0 failed; pending hardware: A-08, C-11) |
 
 ## Verified on the final ISO (`795b7ae8`)
 

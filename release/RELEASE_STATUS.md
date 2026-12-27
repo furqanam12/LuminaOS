@@ -28,7 +28,14 @@ first-run sudo journal noise; misplaced greeter
 `lightdm_greeter_set_resettable()` call that logged a CRITICAL on every
 greeter start), `de889e3` (separate desktop widget cards: tighter card
 shadow, wider gap), `9da96df` (redesigned This PC and Trash desktop icons),
-and `1327c82` (match widget glass to the taskbar: translucent blurred glass).
+`1327c82` (match widget glass to the taskbar: translucent blurred glass),
+`acf8c6d` (document the offline build pool, log its status, record its
+checksum in the manifest), `90fdf8b` (release gate reports closed /
+implemented-untested / pending-hardware), `ccdbbef` (harden Operation Manager:
+save retry, bounded pool, watchdog, archive rotation, word-boundary scrubber,
+schema version), and `400186e` (rewrite security docs with real threat model
+and enforcement status). `1.1.1` also includes master's release-state docs and
+evidence (merge `20d447e`).
 
 Fixes in this ISO compared with the earlier `42ed9f86` build:
 
@@ -97,7 +104,7 @@ branch `1.1.1`); none of these fixes are in the 1.1 ISO.
   (`packaging/build-packages.sh`), repository prototype built (unsigned in the
   recorded run; signing supported via `LUMINA_REPO_GPG_KEY`), Update Centre with
   interrupted-update repair, SBOM/manifest tooling.
-- Desktop and apps: Prism design system, Spaces, Lens, 2374-key English/Urdu
+- Desktop and apps: Prism design system, Spaces, Lens, 2436-key English/Urdu
   catalogue wired across all 26 pages with RTL/Nastaliq and `Name[ur]` desktop
   entries, backend-generated strings localized (Store, Security Centre,
   notifications, Privacy Centre, settings search), Data Saver, Store
@@ -109,7 +116,9 @@ branch `1.1.1`); none of these fixes are in the 1.1 ISO.
   matrix, English and Urdu user guides, technical deliverables traceability,
   and the release evidence schema (`release/EVIDENCE_SCHEMA.md`).
 - Automated source validation: `bash tools/run-tests.sh` passes **653 checks**
-  across 23 suites on Windows (at `226bf53`). The last full Debian 13 guest run
+  across 23 suites on Windows at `226bf53` (the 1.1 release state); branch
+  `1.1.1` adds more suites and tests (see `FINAL_SYSTEM_REPORT.md`). The last
+  full Debian 13 guest run
   (`Linux luminaos-pc 6.12.117+deb13-amd64`) passed 389 checks and predates the
   final fix rounds; a re-run on the installed 1.1 system is still pending.
 - Release gate (`tools/release-gate.py`): 71 checks — **40 closed**, **29

@@ -56,8 +56,10 @@
   installation media removal; `tools/verify-installed-system.py` reports
   `ok: true`; UX checks F-02, F-08, F-09, F-10, F-11 and E-02, F-05 pass on
   the installed system.
-- **Tests and gate at `226bf53`:** `bash tools/run-tests.sh` passes 653 checks
-  across 23 suites. `tools/release-gate.py` reports 71 checks with an honest
+- **Tests and gate (1.1 release state `226bf53` and branch `1.1.1`):**
+  `bash tools/run-tests.sh` passes 653 checks across 23 suites at `226bf53`;
+  branch `1.1.1` adds more suites and tests (30 suites at `00a8811`; see
+  `FINAL_SYSTEM_REPORT.md`). `tools/release-gate.py` reports 71 checks with an honest
   three-number headline: **40 closed** (a recorded passing result exists),
   **29 implemented but untested** (code/spec exists, runtime test pending) and
   **2 pending hardware** (A-08 physical installation, C-11 battery behavior).
@@ -80,9 +82,15 @@
   misplaced greeter `lightdm_greeter_set_resettable()` call that logged a
   CRITICAL on every greeter start), `de889e3` (separate desktop widget cards:
   tighter card shadow, wider gap), `9da96df` (redesigned This PC and Trash
-  desktop icons), and `1327c82` (match widget glass to the taskbar:
-  translucent blurred glass); `master` is the release state (`226bf53` plus
-  evidence, docs and tests only).
+  desktop icons), `1327c82` (match widget glass to the taskbar: translucent
+  blurred glass), `acf8c6d` (document the offline build pool, log its status,
+  record its checksum in the manifest), `90fdf8b` (release gate reports closed
+  / implemented-untested / pending-hardware), `ccdbbef` (harden Operation
+  Manager: save retry, bounded pool, watchdog, archive rotation, word-boundary
+  scrubber, schema version), and `400186e` (rewrite security docs with real
+  threat model and enforcement status). `1.1.1` also includes master's
+  release-state docs and evidence (merge `20d447e`); `master` is the release
+  state (`226bf53` plus evidence, docs and tests only).
 - **Boot chain review fixes (1.1.1).** Installed GRUB recovery entries
   (`/etc/grub.d/45_lumina_recovery`) now point at `/boot/vmlinuz-*` /
   `/boot/initrd.img-*` when `/boot` is on the root filesystem (and at

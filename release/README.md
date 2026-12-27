@@ -33,7 +33,9 @@ greeter at 1024x768 and the desktop; installation media removal;
 F-09, F-10, F-11 and E-02, F-05 pass on the installed system.
 
 Source implementation and automated validation are complete (653 checks across
-23 suites at `226bf53`; 6 versioned `.deb` packages built on Debian 13). The
+23 suites at `226bf53`, the 1.1 release state; branch `1.1.1` adds more suites
+and tests — see `FINAL_SYSTEM_REPORT.md`; 6 versioned `.deb` packages built on
+Debian 13). The
 release gate's honest headline is three numbers: **40 closed** (a recorded
 passing result exists), **29 implemented but untested** (code/spec exists,
 runtime test pending) and **2 pending hardware** (A-08 physical installation,
@@ -55,8 +57,15 @@ errors), `3109216`
 sudo journal noise; misplaced greeter `lightdm_greeter_set_resettable()` call
 that logged a CRITICAL on every greeter start), `de889e3` (separate desktop
 widget cards: tighter card shadow, wider gap), `9da96df` (redesigned This PC
-and Trash desktop icons), and `1327c82` (match widget glass to the taskbar:
-translucent blurred glass); `master` is the release state. See
+and Trash desktop icons), `1327c82` (match widget glass to the taskbar:
+translucent blurred glass), `acf8c6d` (document the offline build pool, log
+its status, record its checksum in the manifest), `90fdf8b` (release gate
+reports closed / implemented-untested / pending-hardware), `ccdbbef` (harden
+Operation Manager: save retry, bounded pool, watchdog, archive rotation,
+word-boundary scrubber, schema version), and `400186e` (rewrite security docs
+with real threat model and enforcement status). `1.1.1` also includes master's
+release-state docs and evidence (merge `20d447e`); `master` is the release
+state. See
 `RELEASE_STATUS.md`
 for the current status and required next steps.
 

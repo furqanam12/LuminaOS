@@ -338,7 +338,7 @@ Owner legend: `L` = `src/ui/css/lumina.css`, `lm` = `src/ui/js/lumina.js`
 | Stack insert / leave | existing toasts translate to make room via FLIP (translateY delta→0) | 200 ms `--ease-enter` | N `shiftUp` |
 | Life bar | scaleX 1→0, paused on hover | 6000 ms linear | N `.toast .bar` |
 | Hover | x button reveals; border brightens; timer pauses | 110 ms | N `.toast .x` |
-| Swipe | resistance (0.75× left), opacity floor .45; dismiss at dx>100 px or |v|>0.5 px/ms; otherwise spring back carrying release velocity | rAF `snap` spring; dismiss 190 ms `--ease-exit` | N pointer handlers + lm spring |
+| Swipe | resistance (0.75× left), opacity floor .45; dismiss at dx>100 px or \|v\|>0.5 px/ms; otherwise spring back carrying release velocity | rAF `snap` spring; dismiss 190 ms `--ease-exit` | N pointer handlers + lm spring |
 | Dismiss | translateX(±110%) scale(.98) + opacity 0; remaining stack FLIPs up 180 ms; window unmaps when count = 0 | 190 ms `--ease-exit` | N `close` |
 
 ### 6.8 Menus, dialogs, keyboard overlays
