@@ -139,7 +139,9 @@ async function toggleSplit() {
 async function loadSplit() {
   if (!splitOn) return;
   $('#saddr').textContent = splitPath || HOME;
-  const r = await L.get('/api/fs/list', { path: splitPath });
+  let r;
+  try { r = await L.get('/api/fs/list', { path: splitPath }); }
+  catch (e) { console.error('files: could not load split folder', splitPath, e); splitItems = []; $('#ct2').innerHTML = L.ui.error(tr('files.load_failed', 'Could not load this folder.') + ' ' + ((e && e.message) || '')); return; }
   if (r.error) { splitItems = []; $('#ct2').innerHTML = `<div class="empty">${L.esc(r.error)}</div>`; return; }
   splitPath = r.path; splitItems = r.items; renderSplit();
 }
@@ -210,7 +212,11 @@ function renderSide() {
     <div class="nav ${p === TRASH ? 'on' : ''}" data-p="${L.esc(TRASH)}">${L.icon('trash')}<span>${L.esc(tr('files.trash', 'Trash'))}</span></div>`;
   const s = $('#side'); s.innerHTML = h;
   s.querySelectorAll('.nav').forEach(n => n.onclick = async () => {
-    if (!n.dataset.p && n.dataset.dev) { const r = await L.post('/api/fs/mount', { dev: n.dataset.dev }); await loadPlaces(); if (r.mount) go(r.mount); return; }
+    if (!n.dataset.p && n.dataset.dev) {
+      try { const r = await L.post('/api/fs/mount', { dev: n.dataset.dev }); await loadPlaces(); if (r.mount) go(r.mount); }
+      catch (e) { console.error('files: could not mount drive', n.dataset.dev, e); L.dialog({ title: tr('files.cant_open_drive', "Couldn't open drive"), text: (e && e.message) || tr('settings.try_again', 'Try again.') }); }
+      return;
+    }
     go(n.dataset.p);
   });
 }
@@ -288,16 +294,22 @@ async function load() {
   selected.clear(); lastIdx = -1;
   const p = T().path, ct = $('#ct');
   renderSide(); renderAddr();
-  if (p === 'home:') { await renderHome(); }
-  else if (p === 'computer:') { renderComputer(); }
-  else if (p === 'recent:') { const r = await L.get('/api/fs/recent', { limit: 60 }); items = r.map(x => ({ ...x, dir: false, size: 0, mtime: Date.parse(x.modified) / 1000 })); renderItems(); }
-  else if (p.startsWith('search:')) {
-    ct.innerHTML = `<div class="empty"><div class="spinner" style="margin:0 auto 10px"></div>${L.esc(tr('files.searching', 'Searching…'))}</div>`;
-    const r = await L.get('/api/fs/search', { q: p.slice(7) }); items = r.map(x => ({ ...x, size: 0, mtime: 0 })); renderItems();
-  } else {
-    const r = await L.get('/api/fs/list', { path: p, hidden: hidden ? 1 : 0 });
-    if (r.error) { items = []; ct.innerHTML = `<div class="empty">${L.icon('info')}<br>${L.esc(r.error)}</div>`; status(); renderToolbar(); return; }
-    T().path = r.path; items = r.items; T().usage = r.usage; renderItems();
+  try {
+    if (p === 'home:') { await renderHome(); }
+    else if (p === 'computer:') { renderComputer(); }
+    else if (p === 'recent:') { const r = await L.get('/api/fs/recent', { limit: 60 }); items = r.map(x => ({ ...x, dir: false, size: 0, mtime: Date.parse(x.modified) / 1000 })); renderItems(); }
+    else if (p.startsWith('search:')) {
+      ct.innerHTML = `<div class="empty"><div class="spinner" style="margin:0 auto 10px"></div>${L.esc(tr('files.searching', 'Searching…'))}</div>`;
+      const r = await L.get('/api/fs/search', { q: p.slice(7) }); items = r.map(x => ({ ...x, size: 0, mtime: 0 })); renderItems();
+    } else {
+      const r = await L.get('/api/fs/list', { path: p, hidden: hidden ? 1 : 0 });
+      if (r.error) { items = []; ct.innerHTML = `<div class="empty">${L.icon('info')}<br>${L.esc(r.error)}</div>`; status(); renderToolbar(); return; }
+      T().path = r.path; items = r.items; T().usage = r.usage; renderItems();
+    }
+  } catch (e) {
+    console.error('files: could not load folder', p, e);
+    items = []; ct._list = [];
+    ct.innerHTML = L.ui.error(tr('files.load_failed', 'Could not load this folder.') + ' ' + ((e && e.message) || tr('settings.try_again', 'Try again.')));
   }
   renderToolbar(); renderDet(); status();
 }
@@ -314,7 +326,9 @@ async function renderHome() {
     <div class="h2" style="display:flex;align-items:center;gap:8px">${L.icon('clock')} ${L.esc(tr('files.recent', 'Recent'))}</div><div class="card recent" id="rec"><div class="empty">${L.icon('clock')} ${L.esc(tr('files.recent_empty', 'Files you open will show up here.'))}</div></div></div>`;
   ct.querySelectorAll('.tile').forEach(t => t.onclick = () => go(t.dataset.p));
   items = [];
-  const rec = await L.get('/api/fs/recent', { limit: 8 });
+  let rec = [];
+  try { rec = await L.get('/api/fs/recent', { limit: 8 }); }
+  catch (e) { console.warn('files: could not load recent files', e); $('#rec').innerHTML = L.ui.error(tr('files.recent_failed', 'Could not load recent files.')); }
   if (rec.length) {
     $('#rec').innerHTML = rec.map(r => `<div class="r" data-p="${L.esc(r.path)}"><img alt="" src="${fileIcon(r)}"><span>${L.esc(r.name)}</span><span class="muted">${L.esc(r.path.replace(HOME, '~').replace(/\/[^/]+$/, ''))}</span><span class="muted" style="width:110px;text-align:right">${new Date(r.modified).toLocaleDateString(L.locale(), { day: 'numeric', month: 'short' })}</span></div>`).join('');
     $('#rec').querySelectorAll('.r').forEach(r => r.ondblclick = () => L.post('/api/fs/open', { path: r.dataset.p }));
@@ -330,7 +344,10 @@ function renderComputer() {
   }).join('') || `<div class="empty">${L.esc(tr('files.no_drives', 'No drives found'))}</div>`}</div></div>`;
   ct.querySelectorAll('.tile').forEach(t => t.onclick = async () => {
     const d = DRIVES[+t.dataset.i];
-    if (d.mount) go(d.mount); else { const r = await L.post('/api/fs/mount', { dev: d.dev }); await loadPlaces(); if (r.mount) go(r.mount); else L.dialog({ title: tr('files.cant_open_drive', "Couldn't open drive"), text: r.error || '' }); }
+    if (d.mount) go(d.mount); else {
+      try { const r = await L.post('/api/fs/mount', { dev: d.dev }); await loadPlaces(); if (r.mount) go(r.mount); else L.dialog({ title: tr('files.cant_open_drive', "Couldn't open drive"), text: (r && r.error) || '' }); }
+      catch (e) { console.error('files: could not mount drive', d.dev, e); L.dialog({ title: tr('files.cant_open_drive', "Couldn't open drive"), text: (e && e.message) || tr('settings.try_again', 'Try again.') }); }
+    }
   });
   items = []; $('#sb').textContent = tr('files.n_drives', '{n} drives', { n: DRIVES.length });
 }
@@ -399,7 +416,7 @@ function renderDet() {
 }
 function openItem(it) {
   if (it.dir) return go(it.path);
-  L.post('/api/fs/open', { path: it.path });
+  L.post('/api/fs/open', { path: it.path }).catch(e => { console.error('files: could not open file', it.path, e); L.dialog({ title: tr('files.open_failed', "Couldn't open"), text: (e && e.message) || tr('settings.try_again', 'Try again.') }); });
 }
 function setClip(move) { const s = [...selected]; if (!s.length) return; clip = { paths: s, move }; renderToolbar();
   document.querySelectorAll('#ct .sel').forEach(e => e.style.opacity = move ? .5 : 1); }
@@ -526,7 +543,8 @@ LWin.init({
 }).then(async () => {
   $('#bk').innerHTML = L.icon('left'); $('#fw').innerHTML = L.icon('right'); $('#upb').innerHTML = L.icon('up'); $('#rf').innerHTML = L.icon('refresh'); $('#sic').innerHTML = L.icon('search');
   $('#bk').onclick = back; $('#fw').onclick = fwd; $('#upb').onclick = up; $('#rf').onclick = load;
-  await loadPlaces();
+  try { await loadPlaces(); }
+  catch (e) { console.error('files: could not load places', e); }
   tabs = [{ path: argPath(LWin.args), hist: [], fwd: [] }]; renderTabs(); load();
   const ct = $('#ct');
   ct.addEventListener('mousedown', rubber);

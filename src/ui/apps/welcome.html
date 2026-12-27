@@ -102,9 +102,6 @@ LWin.init({ icon: false, onArgs: a => goStep(a[0] === 'shortcuts' ? 4 : 0) }).th
   renderThemes();
   $('#acc').innerHTML = ACC.map(a => `<div data-a="${a}" class="${s.accent === a ? 'on' : ''}" style="background:${a}"></div>`).join('');
   $('#acc').querySelectorAll('div').forEach(d => d.onclick = () => { L.setSettings({ accent: d.dataset.a }); $('#acc').querySelectorAll('div').forEach(x => x.classList.toggle('on', x === d)); });
-  const w = await L.get('/api/wallpapers');
-  $('#walls').innerHTML = w.items.filter(x => !x.name.startsWith('user:')).slice(0, 8).map(x => `<img src="${x.url}" data-n="${x.name}" alt="" class="${s.wallpaper === x.name ? 'on' : ''}">`).join('');
-  $('#walls').querySelectorAll('img').forEach(im => im.onclick = () => { L.setSettings({ wallpaper: im.dataset.n }); $('#walls').querySelectorAll('img').forEach(x => x.classList.toggle('on', x === im)); });
   $('#next').onclick = () => goStep(i + 1); $('#prev').onclick = () => goStep(i - 1); $('#skip').onclick = finish; $('#fin').onclick = finish;
   $('#ess').onclick = () => L.app('store', ['--essentials']);
   $('#guide').onclick = async () => {
@@ -112,13 +109,26 @@ LWin.init({ icon: false, onArgs: a => goStep(a[0] === 'shortcuts' ? 4 : 0) }).th
     if (g && g.ok) L.app('notepad', [g.path]);
     else L.dialog({ title: tr('settings.help_unavailable', 'User guide unavailable'), text: (g && g.error) || tr('settings.help_unavailable_text', 'The user guide could not be found on this system.') });
   };
-  SYS = await L.get('/api/sys');
-  if (SYS.live) { $('#inst').style.display = ''; $('#donep').textContent = tr('welcome.live_note', "You're running LuminaOS live from the ISO. Install it to keep your files and settings."); }
   $('#inst').onclick = async () => {
-    const r = await L.post('/api/install/launch', {});
-    if (!r || !r.ok) { L.dialog({ title: tr('welcome.installer_unavailable', 'Installer unavailable'), text: (r && r.error) || tr('welcome.installer_failed', 'The installer could not be started in this session.'), buttons: [tr('ok', 'OK')] }); return; }
-    finish();
+    try {
+      const r = await L.post('/api/install/launch', {});
+      if (!r || !r.ok) { L.dialog({ title: tr('welcome.installer_unavailable', 'Installer unavailable'), text: (r && r.error) || tr('welcome.installer_failed', 'The installer could not be started in this session.'), buttons: [tr('ok', 'OK')] }); return; }
+      finish();
+    } catch (e) {
+      console.error('welcome: installer launch failed', e);
+      L.dialog({ title: tr('welcome.installer_unavailable', 'Installer unavailable'), text: (e && e.message) || tr('welcome.installer_failed', 'The installer could not be started in this session.'), buttons: [tr('ok', 'OK')] });
+    }
   };
+  try {
+    const w = await L.get('/api/wallpapers');
+    $('#walls').innerHTML = w.items.filter(x => !x.name.startsWith('user:')).slice(0, 8).map(x => `<img src="${x.url}" data-n="${x.name}" alt="" class="${s.wallpaper === x.name ? 'on' : ''}">`).join('');
+    $('#walls').querySelectorAll('img').forEach(im => im.onclick = () => { L.setSettings({ wallpaper: im.dataset.n }); $('#walls').querySelectorAll('img').forEach(x => x.classList.toggle('on', x === im)); });
+  } catch (e) {
+    console.error('welcome: could not load wallpapers', e);
+    $('#walls').innerHTML = L.ui.error(tr('welcome.wallpapers_failed', 'Could not load wallpapers.'));
+  }
+  try { SYS = await L.get('/api/sys'); } catch (e) { console.error('welcome: could not load system info', e); SYS = {}; }
+  if (SYS.live) { $('#inst').style.display = ''; $('#donep').textContent = tr('welcome.live_note', "You're running LuminaOS live from the ISO. Install it to keep your files and settings."); }
   document.addEventListener('keydown', e => {
     const t = e.target;
     if (t && t.closest && t.closest('button, input, select, textarea, a, [contenteditable]')) return;

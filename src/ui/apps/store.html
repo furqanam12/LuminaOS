@@ -154,7 +154,7 @@ async function installAll() {
     try {
       const c = await L.get('/api/compat');
       if (c.binder && c.waydroid && !c.waydroidLive) ids.push(...android.map(a => a.id));
-    } catch (e) {}
+    } catch (e) { console.warn('store: compatibility check failed', e); }
   }
   if (!ids.length) return;
   await install(ids);
@@ -179,7 +179,9 @@ async function install(ids, remove) {
       if (!(await L.dialog({ title, text: note + extra + tr('store.continue_anyway', '\n\nContinue anyway?'), buttons: [tr('maint.continue', 'Continue'), tr('cancel', 'Cancel')] }))) return;
     }
   }
-  const j = await L.post('/api/store/install', { ids, remove: !!remove });
+  let j;
+  try { j = await L.post('/api/store/install', { ids, remove: !!remove }); }
+  catch (e) { console.error('store: could not start install', e); L.dialog({ title: tr('store.install_start_failed', 'Could not start installation'), text: (e && e.message) || tr('store.install_no_job', 'The Store service did not return an install job. Try again.'), buttons: [tr('ok', 'OK')] }); return; }
   if (!j || !j.id) { L.dialog({ title: tr('store.install_start_failed', 'Could not start installation'), text: (j && (j.error || j.msg)) || tr('store.install_no_job', 'The Store service did not return an install job. Try again.'), buttons: [tr('ok', 'OK')] }); return; }
   JOBS[j.id] = j; refreshButtons();
 }
@@ -187,10 +189,10 @@ function openApp(a) {
   if (!a) return;
   L.get('/api/apps').then(list => {
     const k = a.name.toLowerCase().split(' ')[0], m = list.find(x => x.name.toLowerCase().includes(k) || (x.id || '').toLowerCase().includes(a.pkg.toLowerCase()));
-    if (m) { L.post('/api/launch', { id: m.id }); return; }
+    if (m) { L.post('/api/launch', { id: m.id }).catch(e => console.warn('store: launch failed', e)); return; }
     L.dialog({ title: tr('store.cli_title', '{name} is a command-line app', { name: a.name }), text: tr('store.cli_text', '{name} has no desktop window. Run "{pkg}" in a terminal.', { name: a.name, pkg: a.pkg }), buttons: [tr('cmd.open_terminal', 'Open Terminal'), tr('close', 'Close')] }).then(ok => {
       if (ok !== true) return;
-      L.post('/api/terminal', { mode: 'standard' }).then(r => { if (!r || !r.ok) L.notify(tr('store.terminal_unavailable', 'Terminal unavailable'), (r && r.error) || tr('tm.no_terminal', 'No terminal emulator was found.'), 'lumina-store', tr('store', 'Lumina Store')); });
+      L.post('/api/terminal', { mode: 'standard' }).then(r => { if (!r || !r.ok) L.notify(tr('store.terminal_unavailable', 'Terminal unavailable'), (r && r.error) || tr('tm.no_terminal', 'No terminal emulator was found.'), 'lumina-store', tr('store', 'Lumina Store')); }).catch(e => console.warn('store: terminal launch failed', e));
     });
   }).catch(() => L.notify(tr('store.installed_title', '{name} is installed', { name: a.name }), tr('store.run_in_terminal', 'Run "{pkg}" in a terminal.', { pkg: a.pkg }), 'lumina-store', tr('store', 'Lumina Store')));
 }
@@ -207,8 +209,9 @@ let heroT = null, heroI = 0;
 function drawHome() {
   const pane = $('#pane');
   const hero = HERO.map(h => ({ ...h, a: byId(h.id) })).filter(h => h.a);
-  pane.innerHTML = `<div class="page"><div class="hero" id="hero">${hero.map((h, k) => `<div class="slide ${k === heroI % hero.length ? 'on' : ''}" style="background:${h.g}" data-id="${h.id}"><img src="${ico(h.a)}" alt=""><div class="tx"><small>${L.esc(tr(h.k[0], h.k[1]))}</small><h1>${L.esc(tr(h.t[0], h.t[1]))}</h1><p>${L.esc(tr(h.d[0], h.d[1]))}</p><button class="btn">${h.a.installed ? L.esc(tr('open', 'Open')) : L.esc(tr('store.get_name', 'Get {name}', { name: h.a.name }))}</button></div></div>`).join('')}
-    <div class="hdots">${hero.map((_, k) => `<i data-k="${k}" class="${k === heroI % hero.length ? 'on' : ''}"></i>`).join('')}</div></div>
+  const heroN = Math.max(1, hero.length);
+  pane.innerHTML = `<div class="page"><div class="hero" id="hero">${hero.map((h, k) => `<div class="slide ${k === heroI % heroN ? 'on' : ''}" style="background:${h.g}" data-id="${h.id}"><img src="${ico(h.a)}" alt=""><div class="tx"><small>${L.esc(tr(h.k[0], h.k[1]))}</small><h1>${L.esc(tr(h.t[0], h.t[1]))}</h1><p>${L.esc(tr(h.d[0], h.d[1]))}</p><button class="btn">${h.a.installed ? L.esc(tr('open', 'Open')) : L.esc(tr('store.get_name', 'Get {name}', { name: h.a.name }))}</button></div></div>`).join('')}
+    <div class="hdots">${hero.map((_, k) => `<i data-k="${k}" class="${k === heroI % heroN ? 'on' : ''}"></i>`).join('')}</div></div>
     <div class="cats">${CAT.categories.map(c => `<div class="chip" data-c="${c.id}">${L.icon(c.icon)}${L.esc(tr('store.cat_' + c.id, c.name))}</div>`).join('')}</div>
     <h3>${L.esc(tr('store.essentials_h', 'Essentials for your new PC'))} <a id="seeEss">${L.esc(tr('store.pick_several', 'Pick several ›'))}</a></h3><div class="grid" id="g1">${CAT.apps.filter(a => a.essential).map(card).join('')}</div>
     <h3>${L.esc(tr('store.top_free', 'Top free apps'))} <a id="seeAll">${L.esc(tr('store.see_all', 'See all ›'))}</a></h3><div class="grid" id="g2">${CAT.apps.filter(a => !a.essential && a.category !== 'games').slice(0, 9).map(card).join('')}</div>
@@ -217,7 +220,7 @@ function drawHome() {
   pane.querySelectorAll('.chip').forEach(c => c.onclick = () => go('apps', c.dataset.c));
   $('#seeEss').onclick = () => go('essentials'); $('#seeAll').onclick = () => go('apps'); $('#seeG').onclick = () => go('games');
   pane.querySelectorAll('.slide').forEach(s => s.onclick = e => { const a = byId(s.dataset.id); if (e.target.closest('.btn')) { a.installed ? openApp(a) : install([a.id]); } else detail(a.id); });
-  const show = k => { heroI = k; pane.querySelectorAll('.slide').forEach((s, i) => s.classList.toggle('on', i === k % hero.length)); pane.querySelectorAll('.hdots i').forEach((s, i) => s.classList.toggle('on', i === k % hero.length)); };
+  const show = k => { heroI = k; pane.querySelectorAll('.slide').forEach((s, i) => s.classList.toggle('on', i === k % heroN)); pane.querySelectorAll('.hdots i').forEach((s, i) => s.classList.toggle('on', i === k % heroN)); };
   pane.querySelectorAll('.hdots i').forEach(d => d.onclick = e => { e.stopPropagation(); show(+d.dataset.k); });
   clearInterval(heroT); heroT = setInterval(() => page === 'home' && show(heroI + 1), 6000);
 }
@@ -294,20 +297,28 @@ async function filePage(f) {
     <button class="btn primary" id="fgo">${L.icon('download')} ${L.esc(tr('install', 'Install'))}</button> <button class="btn" id="fno">${L.esc(tr('cancel', 'Cancel'))}</button><div id="fst" style="margin-top:14px;color:var(--fg-3)"></div></div>`;
   $('#fno').onclick = () => go('home');
   $('#fgo').onclick = async () => {
-    const j = await L.post('/api/store/install', { ids: [], file: f });
-    if (!j || !j.id) { $('#fst').textContent = (j && (j.error || j.msg)) || tr('store.install_start_failed_short', 'Could not start the installation.'); return; }
-    j.names = [n]; JOBS[j.id] = j; go('library');
+    try {
+      const j = await L.post('/api/store/install', { ids: [], file: f });
+      if (!j || !j.id) { $('#fst').textContent = (j && (j.error || j.msg)) || tr('store.install_start_failed_short', 'Could not start the installation.'); return; }
+      j.names = [n]; JOBS[j.id] = j; go('library');
+    } catch (e) { console.error('store: could not start file install', e); $('#fst').textContent = (e && e.message) || tr('store.install_start_failed_short', 'Could not start the installation.'); }
   };
 }
 async function uninstallPage(desk) {
-  const o = await L.get('/api/store/owner', { desktop: desk });
-  if (!o.pkg) { await L.dialog({ title: tr('store.cant_uninstall', "Can't uninstall {name}", { name: o.name }), text: tr('store.cant_uninstall_text', 'This app is part of LuminaOS or was not installed from a package.'), buttons: [tr('ok', 'OK')] }); return go('library'); }
-  if (await L.dialog({ title: tr('store.uninstall_title', 'Uninstall {name}?', { name: o.name }), text: tr('store.uninstall_pkg_text', 'Package “{pkg}” will be removed. Your files are kept.', { pkg: o.pkg }), buttons: [tr('uninstall', 'Uninstall'), tr('cancel', 'Cancel')] })) {
-    const j = await L.post('/api/store/install', { ids: [], pkgs: [o.pkg], remove: true });
-    if (!j || !j.id) { await L.dialog({ title: tr('store.uninstall_failed_title', 'Could not uninstall {name}', { name: o.name }), text: (j && (j.error || j.msg)) || tr('store.uninstall_failed_text', 'The Store service did not start the removal.'), buttons: [tr('ok', 'OK')] }); return go('library'); }
-    j.names = [o.name]; JOBS[j.id] = j;
+  try {
+    const o = await L.get('/api/store/owner', { desktop: desk });
+    if (!o.pkg) { await L.dialog({ title: tr('store.cant_uninstall', "Can't uninstall {name}", { name: o.name }), text: tr('store.cant_uninstall_text', 'This app is part of LuminaOS or was not installed from a package.'), buttons: [tr('ok', 'OK')] }); return go('library'); }
+    if (await L.dialog({ title: tr('store.uninstall_title', 'Uninstall {name}?', { name: o.name }), text: tr('store.uninstall_pkg_text', 'Package “{pkg}” will be removed. Your files are kept.', { pkg: o.pkg }), buttons: [tr('uninstall', 'Uninstall'), tr('cancel', 'Cancel')] })) {
+      const j = await L.post('/api/store/install', { ids: [], pkgs: [o.pkg], remove: true });
+      if (!j || !j.id) { await L.dialog({ title: tr('store.uninstall_failed_title', 'Could not uninstall {name}', { name: o.name }), text: (j && (j.error || j.msg)) || tr('store.uninstall_failed_text', 'The Store service did not start the removal.'), buttons: [tr('ok', 'OK')] }); return go('library'); }
+      j.names = [o.name]; JOBS[j.id] = j;
+    }
+    go('library');
+  } catch (e) {
+    console.error('store: could not uninstall', desk, e);
+    L.dialog({ title: tr('store.uninstall_failed_title', 'Could not uninstall {name}', { name: desk }), text: (e && e.message) || tr('store.uninstall_failed_text', 'The Store service did not start the removal.'), buttons: [tr('ok', 'OK')] });
+    go('library');
   }
-  go('library');
 }
 function handleArgs(a) {
   a = (a || []).map(x => x.startsWith('file://') ? decodeURIComponent(x.slice(7)) : x);
@@ -344,7 +355,7 @@ LWin.init({ icon: '/ui/img/apps/store.svg', titlebar: `<div id="tbslot"><div cla
   updateInstallAll();
   let qt; $('#q').oninput = () => { clearTimeout(qt); qt = setTimeout(() => { page = 'apps'; drawRail(); drawList(); }, 180); };
   L.on('job', j => { if (!j || !j.id) return; const was = JOBS[j.id]; JOBS[j.id] = Object.assign(was || {}, j);
-    if (j.state !== 'running') L.get('/api/store').then(c => { CAT = c; if (page === 'detail' && cur) cur = byId(cur.id); refreshButtons(); }); else refreshButtons(); });
+    if (j.state !== 'running') L.get('/api/store').then(c => { CAT = c; if (page === 'detail' && cur) cur = byId(cur.id); refreshButtons(); }).catch(e => console.warn('store: could not refresh catalogue', e)); else refreshButtons(); });
   document.addEventListener('keydown', e => { if (e.ctrlKey && e.key === 'f') { e.preventDefault(); $('#q').focus(); } });
   handleArgs(LWin.args);
 });

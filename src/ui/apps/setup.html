@@ -129,8 +129,9 @@ async function renderChecks() {
   const box = $('#checks');
   try {
     const r = await get('/api/system/check');
-    box.innerHTML = r.checks.map(c =>
-      `<div class="check"><span>${L.esc(c.name)} <b class="${c.ok ? 'ok' : 'bad'}">${L.esc(c.ok ? tr('ok', 'OK') : tr('setup.check_bad', 'Check'))}</b></span><small>${L.esc(c.detail || '')}</small></div>`).join('');
+    const checks = Array.isArray(r.checks) ? r.checks : [];
+    box.innerHTML = checks.length ? checks.map(c =>
+      `<div class="check"><span>${L.esc(c.name)} <b class="${c.ok ? 'ok' : 'bad'}">${L.esc(c.ok ? tr('ok', 'OK') : tr('setup.check_bad', 'Check'))}</b></span><small>${L.esc(c.detail || '')}</small></div>`).join('') : `<div class="check"><span>${L.esc(tr('setup.no_checks', 'No checks were reported.'))}</span></div>`;
   } catch (e) { box.innerHTML = `<div class="check"><span>${L.esc(tr('setup.check_unavailable', 'System check unavailable'))}</span><small>${L.esc(e.message)}</small></div>`; }
 }
 async function finish() {
@@ -165,7 +166,12 @@ $('#prev').onclick = () => go(step - 1);
 $('#skip').onclick = () => status.live ? LWin.close() : finish();
 $('#finish').onclick = finish;
 $('#essentials').onclick = () => L.app('store', ['--essentials']);
-$('#installLive').onclick = () => L.post('/api/install/launch', {});
+$('#installLive').onclick = async () => {
+  try {
+    const r = await L.post('/api/install/launch', {});
+    if (!r || !r.ok) error((r && r.error) || tr('welcome.installer_failed', 'The installer could not be started in this session.'));
+  } catch (e) { console.error('setup: installer launch failed', e); error((e && e.message) || tr('welcome.installer_failed', 'The installer could not be started in this session.')); }
+};
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') LWin.close();
   if (e.key === 'Enter' && !e.target.matches('button')) { e.preventDefault(); if (step < steps.length - 1) applyStep(); }

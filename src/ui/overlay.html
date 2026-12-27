@@ -727,9 +727,11 @@ function showActivity(on) {
 $('act-tab').onclick = () => showActivity(true);
 $('act-back').onclick = () => showActivity(false);
 async function renderActivity() {
-  const r = await L.get('/api/ops', { limit: 40 });
-  const ops = (r && r.operations) || [];
   const box = $('actlist');
+  let r;
+  try { r = await L.get('/api/ops', { limit: 40 }); }
+  catch (e) { console.error('overlay: could not load operations', e); box.innerHTML = `<div class="empty" style="margin:auto">${L.esc(tr('act.load_failed', 'Could not load operations.'))}</div>`; return; }
+  const ops = (r && r.operations) || [];
   if (!ops.length) { box.innerHTML = `<div class="empty" style="margin:auto">${L.esc(tr('act.empty', 'No active or recent operations'))}</div>`; return; }
   box.innerHTML = ops.map(op => {
     const pct = (op.indeterminate || op.progress == null) ? null : Math.round(op.progress);
@@ -743,8 +745,8 @@ async function renderActivity() {
       <div class="muted" style="font-size:11px">${pct == null ? L.esc(tr('act.preparing', 'Preparing…')) : pct + '%'}${op.etaSeconds != null ? L.esc(tr('act.eta', ' · about {n} s left', { n: op.etaSeconds })) : ''}</div>
       ${err}${cancel || retry ? `<div class="acts">${cancel}${retry}</div>` : ''}</div>`;
   }).join('');
-  box.querySelectorAll('[data-cancel]').forEach(b => b.onclick = () => L.post('/api/ops/cancel', { id: b.dataset.cancel }));
-  box.querySelectorAll('[data-retry]').forEach(b => b.onclick = () => L.post('/api/ops/retry', { id: b.dataset.retry }));
+  box.querySelectorAll('[data-cancel]').forEach(b => b.onclick = () => L.post('/api/ops/cancel', { id: b.dataset.cancel }).catch(e => console.warn('overlay: could not cancel operation', e)));
+  box.querySelectorAll('[data-retry]').forEach(b => b.onclick = () => L.post('/api/ops/retry', { id: b.dataset.retry }).catch(e => console.warn('overlay: could not retry operation', e)));
 }
 async function updateActBadge() {
   const r = await L.get('/api/ops/summary').catch(() => ({}));
@@ -807,11 +809,13 @@ $('lpq').onkeydown = (e) => { if (e.key === 'Enter') { const f = $('lpgrid').que
 
 // ---------- Task view
 async function renderTaskview() {
-  const [wl, w] = await Promise.all([L.get('/api/windows'), L.get('/api/workspaces')]);
+  const box = $('tvwins');
+  let wl, w;
+  try { [wl, w] = await Promise.all([L.get('/api/windows'), L.get('/api/workspaces')]); }
+  catch (e) { console.error('overlay: could not load task view', e); box.innerHTML = `<div class="tvempty">${L.esc(tr('tv.load_failed', 'Could not load open windows.'))}</div>`; return; }
   ws = w; windows = wl;
   tvSig = JSON.stringify(wl.map(x => [x.xid, x.title, x.minimized, x.active, x.workspace, x.geom]));
   const cur = wl.filter(x => x.workspace === w.active || x.workspace < 0);
-  const box = $('tvwins');
   const prev = new Map([...box.querySelectorAll('.tw')].map(el => [el.dataset.xid, el.getBoundingClientRect()]));
   box.innerHTML = cur.length ? '' : `<div class="tvempty">${L.esc(tr('tv.empty', 'No open windows on this desktop'))}</div>`;
   cur.forEach((x, i) => {
@@ -941,7 +945,7 @@ function afterApps() {
 }
 /* Open the installed user guide (or the Urdu edition) in Notepad. */
 async function openGuide() {
-  const g = await L.get('/api/help/guide').catch(() => null);
+  const g = await L.get('/api/help/guide').catch(e => { console.warn('overlay: could not load user guide', e); return null; });
   if (!g || !g.ok) {
     L.notify(tr('settings.help_unavailable', 'User guide unavailable'), (g && g.error) || tr('settings.help_unavailable_text', 'The user guide could not be found on this system.'), 'lumina-settings', 'LuminaOS');
     return;
@@ -968,6 +972,6 @@ L.init().then(async () => {
   await loadApps();
   afterApps();
   L.get('/api/workspaces').then(w => { if (w && typeof w === 'object') ws = w; }).catch(() => {});
-  L.get('/api/fs/places').then(p => HOMEDIR = p.home);
+  L.get('/api/fs/places').then(p => HOMEDIR = p.home).catch(e => console.warn('overlay: could not load places', e));
 });
 </script></body></html>

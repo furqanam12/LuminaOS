@@ -81,7 +81,13 @@ function failPills(text) {
 }
 async function load() {
   try { ov = await L.get('/api/rescue/overview'); }
-  catch (e) { setStatus('#l1out', tr('rescue.load_failed', 'Could not load rescue status.'), true); failPills(tr('rescue.status_unavailable', 'Status unavailable')); return; }
+  catch (e) {
+    console.error('rescue: could not load overview', e);
+    setStatus('#l1out', tr('rescue.load_failed', 'Could not load rescue status.'), true);
+    failPills(tr('rescue.status_unavailable', 'Status unavailable'));
+    const note = $('#snapnote'); if (note) note.textContent = tr('rescue.load_failed_note', 'Rescue status could not be loaded. The recovery actions below are still available.');
+    return;
+  }
   if (!ov || !ov.ok) {
     setStatus('#l1out', (ov && ov.error) || tr('rescue.load_failed', 'Could not load rescue status.'), true);
     failPills(tr('rescue.status_unavailable', 'Status unavailable'));
@@ -94,33 +100,37 @@ async function load() {
     if (lv && $('#l' + i + 'warn')) $('#l' + i + 'warn').textContent = lv.warning;
   }
   $('#l1s').textContent = tr('rescue.ready', 'Ready'); $('#l1s').className = 'pill ok';
-  const minimal = !!(ov.session && ov.session.minimalSessionMarker);
+  const session = ov.session || {};
+  const minimal = !!session.minimalSessionMarker;
   $('#l2s').textContent = minimal ? tr('rescue.minimal_active', 'Minimal session active')
-    : (ov.session.settingsValid ? tr('rescue.ready', 'Ready') : tr('rescue.settings_damaged', 'Settings damaged'));
-  $('#l2s').className = 'pill ' + (minimal || !ov.session.settingsValid ? 'warn' : 'ok');
+    : (session.settingsValid ? tr('rescue.ready', 'Ready') : tr('rescue.settings_damaged', 'Settings damaged'));
+  $('#l2s').className = 'pill ' + (minimal || !session.settingsValid ? 'warn' : 'ok');
   const lc = $('#l2clear');
   if (lc) {
     lc.style.display = minimal ? '' : 'none';
     lc.textContent = tr('rescue.leave_minimal_session', 'Leave minimal session');
   }
-  $('#l3s').textContent = ov.os.grubRecoveryEntry ? tr('rescue.grub_installed', 'GRUB recovery installed') : tr('rescue.grub_missing', 'GRUB entry missing');
-  $('#l3s').className = 'pill ' + (ov.os.grubRecoveryEntry ? 'ok' : 'warn');
-  $('#l4s').textContent = tr('rescue.backups_n', '{n} backup(s)', { n: (ov.data.backups || []).length }); $('#l4s').className = 'pill ok';
-  $('#l5desc').innerHTML = tr('rescue.can_preserve', '<b>Can preserve:</b> ') + esc(ov.reinstall.canPreserve) + tr('rescue.will_erase', '<br><b>Will erase:</b> ') + esc(ov.reinstall.willErase) + tr('rescue.protection', '<br><b>Protection:</b> ') + esc(ov.reinstall.protect);
+  const os = ov.os || {}, data = ov.data || {}, reinstall = ov.reinstall || {};
+  $('#l3s').textContent = os.grubRecoveryEntry ? tr('rescue.grub_installed', 'GRUB recovery installed') : tr('rescue.grub_missing', 'GRUB entry missing');
+  $('#l3s').className = 'pill ' + (os.grubRecoveryEntry ? 'ok' : 'warn');
+  $('#l4s').textContent = tr('rescue.backups_n', '{n} backup(s)', { n: (data.backups || []).length }); $('#l4s').className = 'pill ok';
+  $('#l5desc').innerHTML = tr('rescue.can_preserve', '<b>Can preserve:</b> ') + esc(reinstall.canPreserve || '') + tr('rescue.will_erase', '<br><b>Will erase:</b> ') + esc(reinstall.willErase || '') + tr('rescue.protection', '<br><b>Protection:</b> ') + esc(reinstall.protect || '');
 
-  const backups = ov.data.backups || [];
+  const backups = data.backups || [];
   $('#l4list').innerHTML = backups.length ? backups.map(b =>
     `<div class="item"><span><b>${esc(b.name)}</b><div class="muted" style="font-size:11.5px">${L.bytes ? L.bytes(b.size) : b.size + ' B'} · ${new Date(b.mtime * 1000).toLocaleString(L.locale())}</div></span><button class="btn small" data-rb="${esc(b.path)}">${esc(tr('rescue.restore_ellipsis', 'Restore…'))}</button></div>`
   ).join('') : `<div class="item"><span class="muted">${esc(tr('rescue.no_backups', 'No personal backups yet. Create one in Maintenance &amp; Recovery before repairing or reinstalling.'))}</span></div>`;
   document.querySelectorAll('[data-rb]').forEach(b => b.onclick = () => restoreBackup(b.dataset.rb));
-  setStatus('#l4out', tr('rescue.data_status', 'Notepad drafts: {d} · Diagnostics exports: {e}', { d: ov.data.draftCount, e: (ov.data.diagnostics || {}).count || 0 }));
+  setStatus('#l4out', tr('rescue.data_status', 'Notepad drafts: {d} · Diagnostics exports: {e}', { d: data.draftCount || 0, e: (data.diagnostics || {}).count || 0 }));
 }
 async function restoreBackup(path) {
   const ok = await confirm(tr('rescue.restore_title', 'Restore this personal backup?'),
     tr('rescue.restore_text', 'Files in the backed-up folders will be replaced. Files created after the backup are kept, and overwritten files are rolled back if applying fails. This does not restore the operating system.'), tr('restore', 'Restore'));
   if (!ok) return;
   setStatus('#l4out', tr('rescue.restoring', 'Restoring backup…'));
-  const r = await L.runOp('/api/backup/restore', { src: path });
+  let r;
+  try { r = await L.runOp('/api/backup/restore', { src: path }); }
+  catch (e) { console.error('rescue: restore failed', e); setStatus('#l4out', (e && e.message) || tr('rescue.restore_failed', 'Restore failed.'), true); return; }
   setStatus('#l4out', r.ok ? tr('rescue.restored_n', 'Restored {n} files.', { n: r.files || 0 }) : ((r.error || tr('rescue.restore_failed', 'Restore failed.')) + (r.preserved ? ' ' + r.preserved : '')), !r.ok);
   load();
 }
@@ -128,14 +138,18 @@ async function restoreBackup(path) {
 $('#l1go').onclick = async () => {
   if (!await confirm(tr('rescue.reset_title', 'Reset desktop appearance?'), tr('rescue.reset_text', 'Dock, wallpaper, widgets and visual effects will be reset to safe defaults. Your previous settings are saved as a revision.'), tr('rescue.reset_interface', 'Reset interface'))) return;
   setStatus('#l1out', tr('rescue.applying', 'Applying safe interface settings…'));
-  const r = await L.post('/api/rescue/interface', {});
+  let r;
+  try { r = await L.post('/api/rescue/interface', {}); }
+  catch (e) { console.error('rescue: interface reset failed', e); setStatus('#l1out', (e && e.message) || tr('rescue.reset_failed', 'Could not reset interface.'), true); return; }
   setStatus('#l1out', r.ok ? tr('rescue.reset_done', 'Interface reset. Settings revision {rev} can be restored from Settings > Maintenance if needed.', { rev: r.revision || '?' }) : (r.error || tr('rescue.reset_failed', 'Could not reset interface.')), !r.ok);
   load();
 };
 $('#l2go').onclick = async () => {
   if (!await confirm(tr('rescue.session_title', 'Start session recovery?'), tr('rescue.session_text', 'Optional startup applications will be moved to autostart.lumina-disabled, damaged settings repaired, and the next boot started in a minimal session.'), tr('rescue.start_recovery', 'Start recovery'))) return;
   setStatus('#l2out', tr('rescue.recovering', 'Recovering session…'));
-  const r = await L.post('/api/rescue/session', {});
+  let r;
+  try { r = await L.post('/api/rescue/session', {}); }
+  catch (e) { console.error('rescue: session recovery failed', e); setStatus('#l2out', (e && e.message) || tr('rescue.recovery_failed', 'Recovery failed.'), true); return; }
   setStatus('#l2out', r.ok ? ((r.note || r.message || tr('rescue.session_done', 'Session recovery complete.')) + (r.autostartDisabled && r.autostartDisabled.length ? tr('rescue.disabled_list', ' Disabled: {list}', { list: r.autostartDisabled.join(', ') }) : '')) : (r.error || r.note || tr('rescue.recovery_failed', 'Recovery failed.')), !r.ok);
   load();
 };
@@ -144,29 +158,37 @@ $('#l2clear').onclick = async () => {
     tr('rescue.leave_text', 'The normal desktop will start on the next sign-in. Startup apps moved by session recovery are restored and compositing is turned back on. Nothing is deleted.'),
     tr('rescue.leave_minimal_session', 'Leave minimal session'))) return;
   setStatus('#l2out', tr('rescue.leaving_minimal', 'Leaving the minimal session…'));
-  const r = await L.post('/api/rescue/session', { action: 'clear' });
+  let r;
+  try { r = await L.post('/api/rescue/session', { action: 'clear' }); }
+  catch (e) { console.error('rescue: leave minimal session failed', e); setStatus('#l2out', (e && e.message) || tr('rescue.leave_failed', 'Could not leave the minimal session.'), true); return; }
   setStatus('#l2out', r.ok ? (r.note || tr('rescue.left_minimal', 'Minimal session cleared. Sign out and back in to apply it.')) : (r.error || r.note || tr('rescue.leave_failed', 'Could not leave the minimal session.')), !r.ok);
   load();
 };
 $('#l3fix').onclick = async () => {
   if (!await confirm(tr('rescue.repair_title', 'Repair interrupted package updates?'), tr('rescue.repair_text', 'This runs dpkg --configure -a and apt-get -f install with administrator authentication. Your personal files are not touched.'), tr('rescue.repair_btn', 'Repair packages'))) return;
   showOut('#l3out', tr('rescue.checking_pkg', 'Checking package database…'));
-  const r = await L.post('/api/rescue/os', { action: 'repair-packages' });
+  let r;
+  try { r = await L.post('/api/rescue/os', { action: 'repair-packages' }); }
+  catch (e) { console.error('rescue: package repair failed', e); showOut('#l3out', (e && e.message) || tr('rescue.repair_failed', 'Repair failed.')); return; }
   showOut('#l3out', r.ok ? (r.msg || tr('rescue.pkg_repaired', 'Package database repaired.')) : (r.msg || r.error || tr('rescue.repair_failed', 'Repair failed.')));
   load();
 };
 $('#l3kern').onclick = async () => {
-  const r = await L.post('/api/rescue/os', { action: 'kernels' });
+  let r;
+  try { r = await L.post('/api/rescue/os', { action: 'kernels' }); }
+  catch (e) { console.error('rescue: kernel list failed', e); showOut('#l3out', (e && e.message) || tr('rescue.load_failed', 'Could not load rescue status.')); return; }
   const ks = Array.isArray(r.kernels) ? r.kernels : ((r.kernels && r.kernels.kernels) || []);
   showOut('#l3out', ks.length ? ks.map(k => k.version + (k.current ? tr('rescue.running', '  (running)') : '')).join('\n') : (r.error || tr('rescue.no_kernels', 'No kernels found in /boot.')));
 };
 $('#l3snap').onclick = async () => {
-  const r = await L.post('/api/rescue/os', { action: 'snapshot-info' });
-  showOut('#l3out', JSON.stringify(r, null, 1));
+  try { const r = await L.post('/api/rescue/os', { action: 'snapshot-info' }); showOut('#l3out', JSON.stringify(r, null, 1)); }
+  catch (e) { console.error('rescue: snapshot info failed', e); showOut('#l3out', (e && e.message) || tr('rescue.load_failed', 'Could not load rescue status.')); }
 };
 $('#l4diag').onclick = async () => {
-  const r = await L.post('/api/diagnostics/export', {});
-  setStatus('#l4out', r.ok ? (tr('security.diag_saved', 'Diagnostics saved to {path}', { path: r.path || '' }) + (r.logsIncluded === false ? tr('rescue.logs_excluded', ' (logs excluded by Privacy settings)') : '')) : (r.error || tr('rescue.export_failed', 'Could not export.')), !r.ok);
+  try {
+    const r = await L.post('/api/diagnostics/export', {});
+    setStatus('#l4out', r.ok ? (tr('security.diag_saved', 'Diagnostics saved to {path}', { path: r.path || '' }) + (r.logsIncluded === false ? tr('rescue.logs_excluded', ' (logs excluded by Privacy settings)') : '')) : (r.error || tr('rescue.export_failed', 'Could not export.')), !r.ok);
+  } catch (e) { console.error('rescue: diagnostics export failed', e); setStatus('#l4out', (e && e.message) || tr('rescue.export_failed', 'Could not export.'), true); }
 };
 $('#l4notes').onclick = () => L.app('notepad');
 $('#l4maint').onclick = () => L.app('maintenance');
@@ -175,8 +197,10 @@ $('#l5go').onclick = async () => {
   const phrase = await L.dialog({ title: tr('rescue.reinstall_title', 'Confirm reinstallation'), text: tr('rescue.reinstall_text', 'Type {phrase} to launch the installer. Make sure your personal backup is verified first.', { phrase: ov.reinstallConfirm }), input: 'text', buttons: [tr('rescue.launch_installer', 'Launch installer'), tr('cancel', 'Cancel')] });
   if (!phrase) return;
   if (String(phrase).trim() !== ov.reinstallConfirm) { setStatus('#l5out', tr('rescue.phrase_mismatch', 'Confirmation phrase did not match. Nothing was launched.'), true); return; }
-  const r = await L.post('/api/rescue/reinstall', { confirm: String(phrase).trim() });
-  setStatus('#l5out', r.ok ? tr('rescue.installer_launched', 'Installer launched.') : (r.error || tr('rescue.installer_failed', 'Could not launch installer.')), !r.ok);
+  try {
+    const r = await L.post('/api/rescue/reinstall', { confirm: String(phrase).trim() });
+    setStatus('#l5out', r.ok ? tr('rescue.installer_launched', 'Installer launched.') : (r.error || tr('rescue.installer_failed', 'Could not launch installer.')), !r.ok);
+  } catch (e) { console.error('rescue: reinstall launch failed', e); setStatus('#l5out', (e && e.message) || tr('rescue.installer_failed', 'Could not launch installer.'), true); }
 };
 
 function localize() {

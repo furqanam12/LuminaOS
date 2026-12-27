@@ -67,9 +67,15 @@ const appId = p => { const m = /lumina-app (\w+)/.exec(p.cmd || ''); return m ? 
 function nameOf(p) { const a = appId(p); if (a) return L.appName(a); const f = FRIENDLY[p.name]; return f ? (f[0] ? tr(f[0], f[1]) : f[1]) : p.name; }
 function iconOf(p) { const a = appId(p); if (a) return '/ui/img/apps/' + a + '.svg'; return p.app ? '/api/icon?name=' + encodeURIComponent(p.name) : '/ui/img/app-generic.svg'; }
 function render(fresh) { (R[page] || R.proc)(fresh); }
+function renderError(title, e) {
+  $('#main').innerHTML = header(L.esc(title)) + `<div class="scroll page-in">${L.ui.error(tr('tm.load_failed', 'Could not load this page.') + ' ' + ((e && e.message) || tr('settings.try_again', 'Try again.')))}`;
+}
 const R = {
   async proc(fresh) {
-    if (fresh || !procs.length) await refreshProcs();
+    if (fresh || !procs.length) {
+      try { await refreshProcs(); }
+      catch (e) { console.error('taskmgr: could not load processes', e); renderError(tr('tm.page_proc', 'Processes'), e); return; }
+    }
     const cpuKnown = !!(last && last.cpuReady && typeof last.cpu === 'number');
     const tot = { cpu: cpuKnown ? last.cpu : null, mem: last ? last.mem.percent : 0 };
     const list = procs.filter(p => !q || nameOf(p).toLowerCase().includes(q) || p.name.toLowerCase().includes(q) || String(p.pid).includes(q) || (p.user || '').includes(q));
@@ -81,7 +87,7 @@ const R = {
       <td class="num heat" style="${heat(p.mem, maxMem)}">${L.bytes(p.mem)}</td><td class="num">${L.bytes(p.io).replace(/ B$/, ' B')}</td></tr>`;
     const th = (k, t, sub) => `<th class="${['cpu', 'mem', 'io'].includes(k) ? 'num' : ''} ${sortK === k ? 'sorted' : ''}" data-k="${k}">${sub != null ? `<b>${sub}</b>` : ''}${t}${sortK === k ? (sortD > 0 ? ' ↑' : ' ↓') : ''}</th>`;
     const body = `<table class="list"><thead><tr>${th('name', L.esc(tr('tm.name', 'Name')))}<th style="width:130px">${L.esc(tr('tm.status', 'Status'))}</th>${th('cpu', 'CPU', cpuKnown ? tot.cpu.toFixed(1) + '%' : L.esc(tr('measuring', 'Measuring…')))}${th('mem', L.esc(tr('desktop.memory', 'Memory')), Math.round(tot.mem) + '%')}${th('io', L.esc(tr('perf.disk', 'Disk')), '')}</tr></thead><tbody>
-      <tr><td class="grp" colspan="5">${L.esc(tr('tm.apps_n', 'Apps ({n})', { n: apps.length }))}</td></tr>${apps.map(row).join('')}<tr><td class="grp" colspan="5">${L.esc(tr('tm.bg_n', 'Background processes ({n})', { n: bg.length }))}</td></tr>${bg.map(row).join('')}</tbody></table>`;
+      <tr><td class="grp" colspan="5">${L.esc(tr('tm.apps_n', 'Apps ({n})', { n: apps.length }))}</td></tr>${apps.map(row).join('')}<tr><td class="grp" colspan="5">${L.esc(tr('tm.bg_n', 'Background processes ({n})', { n: bg.length }))}</td></tr>${bg.map(row).join('')}${list.length ? '' : `<tr><td colspan="5" class="empty">${L.esc(q ? tr('tm.no_match', 'No processes match your search.') : tr('tm.no_procs', 'No processes found.'))}</td></tr>`}</tbody></table>`;
     let sc = $('.scroll'), st = sc ? sc.scrollTop : 0;
     if (fresh || !$('#ptab')) {
       $('#main').innerHTML = header(L.esc(tr('tm.page_proc', 'Processes')), `<button class="btn ghost" id="run">${I('plus')}${L.esc(tr('tm.run_new', 'Run new task'))}</button><button class="btn ghost" id="end" ${sel ? '' : 'disabled'}>${I('x')}${L.esc(tr('tm.end_task', 'End task'))}</button>
@@ -99,7 +105,7 @@ const R = {
     });
   },
   perf(fresh) {
-    if (!last) { $('#main').innerHTML = header(L.esc(tr('performance', 'Performance'))) + `<div class="empty">${L.esc(tr('tm.waiting_sample', 'Waiting for a performance sample...'))}</div>`; return; }
+    if (!last) { $('#main').innerHTML = header(L.esc(tr('performance', 'Performance'))) + `<div class="empty">${L.esc(pollError ? tr('tm.load_failed', 'Could not load performance data.') : tr('tm.waiting_sample', 'Waiting for a performance sample...'))}</div>`; return; }
     const cpuOk = !!(last.cpuReady && typeof last.cpu === 'number');
     const freqOk = typeof last.freq === 'number' && last.freq > 0;
     const cpuSub = (cpuOk ? last.cpu.toFixed(0) + '%' : tr('measuring', 'Measuring…')) + '  ' + (freqOk ? (last.freq / 1000).toFixed(2) + ' GHz' : tr('tm.speed_unavailable', 'Speed unavailable'));
@@ -138,52 +144,77 @@ const R = {
     }
   },
   async hist() {
-    await refreshProcs();
+    try { await refreshProcs(); }
+    catch (e) { console.error('taskmgr: could not load app history', e); renderError(tr('tm.page_hist', 'App history'), e); return; }
     const apps = {}; procs.forEach(p => { const n = nameOf(p); if (!p.app && !/^Lumina|firefox|Web content/i.test(n)) return; (apps[n] = apps[n] || { n, cpu: 0, mem: 0, io: 0, c: 0 }); apps[n].cpu += p.cpu; apps[n].mem += p.mem; apps[n].io += p.io; apps[n].c++; });
     const l = Object.values(apps).sort((a, b) => b.mem - a.mem);
     const lum = l.filter(a => /^Lumina|WebKit|Web content|firefox/i.test(a.n));
     const oth = l.filter(a => !lum.includes(a));
     const table = arr => `<table class="list"><thead><tr><th>${L.esc(tr('tm.name', 'Name'))}</th><th class="num">${L.esc(tr('tm.processes', 'Processes'))}</th><th class="num">${L.esc(tr('tm.cpu_now', 'CPU now'))}</th><th class="num">${L.esc(tr('desktop.memory', 'Memory'))}</th><th class="num">${L.esc(tr('tm.disk_io', 'Disk I/O'))}</th></tr></thead>
-      <tbody>${arr.map(a => `<tr><td>${L.esc(a.n)}</td><td class="num">${a.c}</td><td class="num">${a.cpu.toFixed(1)}%</td><td class="num">${L.bytes(a.mem)}</td><td class="num">${L.bytes(a.io)}</td></tr>`).join('')}</tbody></table>`;
+      <tbody>${arr.map(a => `<tr><td>${L.esc(a.n)}</td><td class="num">${a.c}</td><td class="num">${a.cpu.toFixed(1)}%</td><td class="num">${L.bytes(a.mem)}</td><td class="num">${L.bytes(a.io)}</td></tr>`).join('') || `<tr><td colspan="5" class="empty">${L.esc(tr('tm.no_apps', 'No apps to show.'))}</td></tr>`}</tbody></table>`;
     $('#main').innerHTML = header(L.esc(tr('tm.page_hist', 'App history')), `<button class="btn ghost" id="expdiag">${I('download')} ${L.esc(tr('maint.export_diag', 'Export diagnostics'))}</button>`)
       + `<div class="scroll page-in"><div class="muted" style="padding:0 20px 10px;line-height:1.55">${L.esc(tr('tm.hist_note', 'App resource usage in this session. Shared WebKit rendering processes are grouped with Lumina Desktop — their memory is shared, so per-app attribution is approximate, not exact.'))}</div>
       <div class="h2">${L.esc(tr('tm.hist_lumina', 'Lumina Desktop & web content'))}</div>${table(lum)}
       <div class="h2">${L.esc(tr('tm.hist_other', 'Other applications'))}</div>${table(oth)}</div>`;
     const ex = $('#expdiag'); if (ex) ex.onclick = async () => {
-      const r = await L.post('/api/diagnostics/export', {});
-      L.dialog({ title: r && r.ok ? tr('tm.diag_exported', 'Diagnostics exported') : tr('tm.export_failed', 'Export failed'), text: r && r.ok ? (r.path || '') + (r.logsIncluded === false ? tr('rescue.logs_excluded', ' (logs excluded by Privacy settings)') : '') : ((r && r.error) || tr('security.diag_failed', 'Could not export diagnostics.')) });
+      try {
+        const r = await L.post('/api/diagnostics/export', {});
+        L.dialog({ title: r && r.ok ? tr('tm.diag_exported', 'Diagnostics exported') : tr('tm.export_failed', 'Export failed'), text: r && r.ok ? (r.path || '') + (r.logsIncluded === false ? tr('rescue.logs_excluded', ' (logs excluded by Privacy settings)') : '') : ((r && r.error) || tr('security.diag_failed', 'Could not export diagnostics.')) });
+      } catch (e) { console.error('taskmgr: diagnostics export failed', e); L.dialog({ title: tr('tm.export_failed', 'Export failed'), text: (e && e.message) || tr('security.diag_failed', 'Could not export diagnostics.') }); }
     };
   },
   async start() {
-    const l = await L.get('/api/startup');
+    let l;
+    try { l = await L.get('/api/startup'); }
+    catch (e) { console.error('taskmgr: could not load startup apps', e); renderError(tr('tm.page_start', 'Startup apps'), e); return; }
     $('#main').innerHTML = header(L.esc(tr('tm.page_start', 'Startup apps'))) + `<div class="scroll page-in"><table class="list"><thead><tr><th>${L.esc(tr('tm.name', 'Name'))}</th><th>${L.esc(tr('tm.description', 'Description'))}</th><th>${L.esc(tr('tm.status', 'Status'))}</th><th style="width:110px"></th></tr></thead><tbody>${l.map((x, i) =>
-      `<tr><td><img alt="" src="/api/icon?name=${encodeURIComponent(x.icon || 'application-x-executable')}">${L.esc(x.name)}</td><td class="muted">${L.esc(x.comment || '')}</td><td>${L.esc(x.enabled ? tr('updates.enabled', 'Enabled') : tr('updates.disabled', 'Disabled'))}</td><td><button class="btn small" data-i="${i}">${L.esc(x.enabled ? tr('tm.disable', 'Disable') : tr('tm.enable', 'Enable'))}</button></td></tr>`).join('')}</tbody></table></div>`;
-    document.querySelectorAll('[data-i]').forEach(b => b.onclick = async () => { const x = l[+b.dataset.i]; await L.post('/api/startup', { id: x.id, enabled: !x.enabled }); R.start(); });
+      `<tr><td><img alt="" src="/api/icon?name=${encodeURIComponent(x.icon || 'application-x-executable')}">${L.esc(x.name)}</td><td class="muted">${L.esc(x.comment || '')}</td><td>${L.esc(x.enabled ? tr('updates.enabled', 'Enabled') : tr('updates.disabled', 'Disabled'))}</td><td><button class="btn small" data-i="${i}">${L.esc(x.enabled ? tr('tm.disable', 'Disable') : tr('tm.enable', 'Enable'))}</button></td></tr>`).join('') || `<tr><td colspan="4" class="empty">${L.esc(tr('tm.no_startup', 'No startup apps.'))}</td></tr>`}</tbody></table></div>`;
+    document.querySelectorAll('[data-i]').forEach(b => b.onclick = async () => {
+      const x = l[+b.dataset.i];
+      try {
+        const r = await L.post('/api/startup', { id: x.id, enabled: !x.enabled });
+        if (!r || !r.ok) L.dialog({ title: tr('tm.startup_failed', 'Could not change startup app'), text: (r && (r.error || r.msg)) || tr('settings.startup_change_failed', 'Could not change this startup app.') });
+      } catch (e) { console.error('taskmgr: could not change startup app', e); L.dialog({ title: tr('tm.startup_failed', 'Could not change startup app'), text: (e && e.message) || tr('settings.startup_change_failed', 'Could not change this startup app.') }); }
+      R.start();
+    });
   },
   async users() {
-    const u = await L.get('/api/users');
+    let u;
+    try { u = await L.get('/api/users'); }
+    catch (e) { console.error('taskmgr: could not load users', e); renderError(tr('tm.page_users', 'Users'), e); return; }
     $('#main').innerHTML = header(L.esc(tr('tm.page_users', 'Users'))) + `<div class="scroll page-in"><table class="list"><thead><tr><th>${L.esc(tr('tm.user', 'User'))}</th><th>${L.esc(tr('tm.session', 'Session'))}</th><th class="num">${L.esc(tr('tm.processes', 'Processes'))}</th><th class="num">${L.esc(tr('desktop.memory', 'Memory'))}</th></tr></thead><tbody>${u.map(x =>
-      `<tr><td>${I('user')} ${L.esc(x.name)}</td><td class="muted">${L.esc(x.terminal || '')}</td><td class="num">${x.procs}</td><td class="num">${L.bytes(x.mem)}</td></tr>`).join('')}</tbody></table></div>`;
+      `<tr><td>${I('user')} ${L.esc(x.name)}</td><td class="muted">${L.esc(x.terminal || '')}</td><td class="num">${x.procs}</td><td class="num">${L.bytes(x.mem)}</td></tr>`).join('') || `<tr><td colspan="4" class="empty">${L.esc(tr('tm.no_users', 'No user sessions found.'))}</td></tr>`}</tbody></table></div>`;
   },
   async det(fresh) {
-    if (fresh || !procs.length) await refreshProcs();
+    if (fresh || !procs.length) {
+      try { await refreshProcs(); }
+      catch (e) { console.error('taskmgr: could not load process details', e); renderError(tr('tm.page_det', 'Details'), e); return; }
+    }
     const list = procs.filter(p => !q || p.name.toLowerCase().includes(q) || String(p.pid).includes(q)).sort((a, b) => sortD * (sortK === 'name' ? a.name.localeCompare(b.name) : (a[sortK] || 0) - (b[sortK] || 0)));
     const st = $('.scroll') ? $('.scroll').scrollTop : 0;
     $('#main').innerHTML = header(L.esc(tr('tm.page_det', 'Details')), `<button class="btn ghost" id="end" ${sel ? '' : 'disabled'}>${I('x')}${L.esc(tr('tm.end_task', 'End task'))}</button>`) + `<div class="scroll"><table class="list"><thead><tr><th data-k="name">${L.esc(tr('tm.name', 'Name'))}</th><th data-k="pid" class="num">PID</th><th>${L.esc(tr('tm.status', 'Status'))}</th><th>${L.esc(tr('tm.username', 'User name'))}</th><th data-k="cpu" class="num">CPU</th><th data-k="mem" class="num">${L.esc(tr('desktop.memory', 'Memory'))}</th><th>${L.esc(tr('tm.cmdline', 'Command line'))}</th></tr></thead><tbody>${list.map(p =>
-      `<tr data-pid="${p.pid}" class="${sel === p.pid ? 'sel' : ''}"><td>${L.esc(p.name)}</td><td class="num">${p.pid}</td><td>${p.status}</td><td>${L.esc(p.user || '')}</td><td class="num">${p.cpu.toFixed(1)}</td><td class="num">${L.bytes(p.mem)}</td><td class="muted" style="max-width:300px">${L.esc(p.cmd)}</td></tr>`).join('')}</tbody></table></div>`;
+      `<tr data-pid="${p.pid}" class="${sel === p.pid ? 'sel' : ''}"><td>${L.esc(p.name)}</td><td class="num">${p.pid}</td><td>${p.status}</td><td>${L.esc(p.user || '')}</td><td class="num">${p.cpu.toFixed(1)}</td><td class="num">${L.bytes(p.mem)}</td><td class="muted" style="max-width:300px">${L.esc(p.cmd)}</td></tr>`).join('') || `<tr><td colspan="7" class="empty">${L.esc(q ? tr('tm.no_match', 'No processes match your search.') : tr('tm.no_procs', 'No processes found.'))}</td></tr>`}</tbody></table></div>`;
     $('.scroll').scrollTop = st; $('#end').onclick = () => endTask(sel);
     document.querySelectorAll('th[data-k]').forEach(h => h.onclick = () => { if (sortK === h.dataset.k) sortD = -sortD; else { sortK = h.dataset.k; sortD = 1; } R.det(); });
     document.querySelectorAll('tr[data-pid]').forEach(r => r.onclick = () => { sel = +r.dataset.pid; document.querySelectorAll('tr.sel').forEach(x => x.classList.remove('sel')); r.classList.add('sel'); $('#end').disabled = false; });
   },
   async svc() {
     $('#main').innerHTML = header(L.esc(tr('tm.page_svc', 'Services'))) + '<div class="empty"><div class="spinner" style="margin:auto"></div></div>';
-    const l = (await L.get('/api/services')).filter(s => !q || (s.name + s.desc).toLowerCase().includes(q));
+    let l;
+    try { l = (await L.get('/api/services')).filter(s => !q || (s.name + s.desc).toLowerCase().includes(q)); }
+    catch (e) { console.error('taskmgr: could not load services', e); renderError(tr('tm.page_svc', 'Services'), e); return; }
     $('#main').innerHTML = header(L.esc(tr('tm.page_svc', 'Services')), `<button class="btn ghost" id="sstart" disabled>${I('play')}${L.esc(tr('tm.start', 'Start'))}</button><button class="btn ghost" id="sstop" disabled>${I('pause')}${L.esc(tr('tm.stop', 'Stop'))}</button><button class="btn ghost" id="sre" disabled>${I('restart')}${L.esc(tr('restart', 'Restart'))}</button>`)
       + `<div class="scroll page-in"><table class="list"><thead><tr><th>${L.esc(tr('tm.name', 'Name'))}</th><th>${L.esc(tr('tm.description', 'Description'))}</th><th>${L.esc(tr('tm.status', 'Status'))}</th></tr></thead><tbody>${l.map(s =>
       `<tr data-n="${L.esc(s.name)}"><td>${L.esc(s.name.replace(/\.service$/, ''))}</td><td class="muted">${L.esc(s.desc)}</td><td><span class="stat" style="--c:${s.sub === 'running' ? '#30d158' : s.active === 'failed' ? '#ff453a' : 'var(--fg-4)'}">${s.sub}</span></td></tr>`).join('') || `<tr><td colspan="3" class="empty">${L.esc(tr('tm.svc_unavailable', 'Services are not available'))}</td></tr>`}</tbody></table></div>`;
     let ss = null;
     document.querySelectorAll('tr[data-n]').forEach(r => r.onclick = () => { ss = r.dataset.n; document.querySelectorAll('tr.sel').forEach(x => x.classList.remove('sel')); r.classList.add('sel'); ['sstart', 'sstop', 'sre'].forEach(i => $('#' + i).disabled = false); });
-    const act = async a => { const r = await L.post('/api/service', { name: ss, action: a }); if (!r.ok) L.dialog({ title: tr('tm.svc_action_failed', "Couldn't {action} {name}", { action: tr('tm.' + a, a), name: ss }), text: r.msg || tr('tm.permission_denied', 'Permission denied') }); R.svc(); };
+    const act = async a => {
+      try {
+        const r = await L.post('/api/service', { name: ss, action: a });
+        if (!r || !r.ok) L.dialog({ title: tr('tm.svc_action_failed', "Couldn't {action} {name}", { action: tr('tm.' + a, a), name: ss }), text: (r && (r.msg || r.error)) || tr('tm.permission_denied', 'Permission denied') });
+      } catch (e) { console.error('taskmgr: service action failed', a, ss, e); L.dialog({ title: tr('tm.svc_action_failed', "Couldn't {action} {name}", { action: tr('tm.' + a, a), name: ss }), text: (e && e.message) || tr('tm.permission_denied', 'Permission denied') }); }
+      R.svc();
+    };
     $('#sstart').onclick = () => act('start'); $('#sstop').onclick = () => act('stop'); $('#sre').onclick = () => act('restart');
   },
 };
@@ -199,19 +230,20 @@ function spark(cv, data, color, max, grid) {
   x.lineTo(w, h); x.lineTo(off, h); x.closePath();
   const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, color + '55'); g.addColorStop(1, color + '08'); x.fillStyle = g; x.fill();
 }
-let pollBusy = false;
+let pollBusy = false, pollError = false;
 async function poll() {
   if (pollBusy || document.hidden || LWin.minimized || !['proc', 'perf', 'det'].includes(page)) return;
   pollBusy = true;
   try {
     last = await L.get('/api/stats');
+    pollError = false;
     const push = (k, v) => { hist[k].push(v); if (hist[k].length > N) hist[k].shift(); };
     push('cpu', last.cpu); push('mem', last.mem.percent); push('disk', last.diskRead + last.diskWrite); push('net', last.netRecv + last.netSent);
     coreHist.push(last.percpu); if (coreHist.length > N) coreHist.shift();
     tick++;
     if (page === 'perf') R.perf();
     else if ((page === 'proc' || page === 'det') && tick % 2 === 0 && !L._menu) { await refreshProcs(); R[page](); }
-  } catch (e) { }
+  } catch (e) { pollError = true; console.warn('taskmgr: poll failed', e); }
   finally { pollBusy = false; }
 }
 L.on('state', s => { if (!s.minimized) poll(); });
@@ -219,17 +251,29 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) poll
 async function endTask(pid, force) {
   if (!pid) return; const p = procs.find(x => x.pid === pid);
   if (p && /lumina-shell|Xorg|systemd|lightdm/.test(p.name + p.cmd) && !(await L.dialog({ title: tr('tm.end_title', 'End {name}?', { name: nameOf(p) }), text: tr('tm.end_system_text', 'This is a system process. Ending it may make LuminaOS unstable or restart the desktop.'), buttons: [tr('tm.end_process', 'End process'), tr('cancel', 'Cancel')] }))) return;
-  const r = await L.post('/api/proc/kill', { pid, force }); if (!r.ok) L.dialog({ title: tr('tm.end_failed', "Couldn't end task"), text: r.error });
+  try {
+    const r = await L.post('/api/proc/kill', { pid, force });
+    if (!r || !r.ok) L.dialog({ title: tr('tm.end_failed', "Couldn't end task"), text: (r && (r.error || r.msg)) || tr('settings.try_again', 'Try again.') });
+  } catch (e) { console.error('taskmgr: could not end task', pid, e); L.dialog({ title: tr('tm.end_failed', "Couldn't end task"), text: (e && e.message) || tr('settings.try_again', 'Try again.') }); }
   sel = null; setTimeout(() => render(true), 400);
 }
-async function effMode(pid) { const p = procs.find(x => x.pid === pid); if (!p) return; await L.post('/api/proc/efficiency', { pid, on: p.nice < 19 }); render(true); }
+async function effMode(pid) {
+  const p = procs.find(x => x.pid === pid); if (!p) return;
+  try {
+    const r = await L.post('/api/proc/efficiency', { pid, on: p.nice < 19 });
+    if (!r || !r.ok) L.dialog({ title: tr('tm.efficiency', 'Efficiency mode'), text: (r && (r.error || r.msg)) || tr('settings.try_again', 'Try again.') });
+  } catch (e) { console.error('taskmgr: could not change efficiency mode', pid, e); L.dialog({ title: tr('tm.efficiency', 'Efficiency mode'), text: (e && e.message) || tr('settings.try_again', 'Try again.') }); }
+  render(true);
+}
 async function runTask() {
   const c = await L.dialog({ title: tr('tm.create_task', 'Create new task'), text: tr('tm.create_task_text', 'Type the name of a program, folder or document and LuminaOS will open it.'), input: 'text', buttons: [tr('ok', 'OK'), tr('cancel', 'Cancel')] });
   if (!c) return;
   const v = String(c).trim(); if (!v) return;
   if (v.startsWith('/') || v.startsWith('~')) {
-    const r = await L.post('/api/fs/open', { path: v });
-    if (!r || !r.ok) L.dialog({ title: tr('tm.open_path_failed', "Couldn't open that path"), text: (r && r.error) || tr('tm.check_path', 'Check the path and try again.') });
+    try {
+      const r = await L.post('/api/fs/open', { path: v });
+      if (!r || !r.ok) L.dialog({ title: tr('tm.open_path_failed', "Couldn't open that path"), text: (r && r.error) || tr('tm.check_path', 'Check the path and try again.') });
+    } catch (e) { console.error('taskmgr: could not open path', v, e); L.dialog({ title: tr('tm.open_path_failed', "Couldn't open that path"), text: (e && e.message) || tr('tm.check_path', 'Check the path and try again.') }); }
     return;
   }
   try {
@@ -241,11 +285,13 @@ async function runTask() {
       if (!r || !r.ok) L.dialog({ title: tr('tm.start_failed', "Couldn't start {name}", { name: L.appName(m) }), text: tr('tm.launch_failed', 'The application could not be launched.') });
       return;
     }
-  } catch (e) {}
+  } catch (e) { console.warn('taskmgr: app lookup failed', e); }
   const term = await L.dialog({ title: tr('tm.run_terminal_title', 'Run in Terminal?'), text: tr('tm.run_terminal_text', '"{v}" is not an installed app. Open a terminal to run it as a command?', { v }), buttons: [tr('cmd.open_terminal', 'Open Terminal'), tr('cancel', 'Cancel')] });
   if (term === true) {
-    const r = await L.post('/api/terminal', { mode: 'standard' });
-    if (!r || !r.ok) L.dialog({ title: tr('tm.terminal_failed', "Couldn't open Terminal"), text: (r && r.error) || tr('tm.no_terminal', 'No terminal emulator was found.') });
+    try {
+      const r = await L.post('/api/terminal', { mode: 'standard' });
+      if (!r || !r.ok) L.dialog({ title: tr('tm.terminal_failed', "Couldn't open Terminal"), text: (r && r.error) || tr('tm.no_terminal', 'No terminal emulator was found.') });
+    } catch (e) { console.error('taskmgr: could not open terminal', e); L.dialog({ title: tr('tm.terminal_failed', "Couldn't open Terminal"), text: (e && e.message) || tr('tm.no_terminal', 'No terminal emulator was found.') }); }
   }
 }
 let SYS = null;
@@ -257,7 +303,7 @@ L.on('i18n', localize);
 LWin.init({ icon: '/ui/img/apps/taskmgr.svg', titlebar: `<div class="search tsearch nodrag"><span>${'<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>'}</span><input id="tq" placeholder="${L.esc(tr('tm.search_ph', 'Type a name, publisher, or PID to search'))}"></div>`,
   onArgs: a => { if (a[0]) { page = a[0]; renderSide(); render(true); } } }).then(async () => {
   localize();
-  SYS = await L.get('/api/sys');
+  try { SYS = await L.get('/api/sys'); } catch (e) { console.warn('taskmgr: could not load system info', e); SYS = null; }
   if (['proc', 'perf', 'hist', 'start', 'users', 'det', 'svc'].includes(LWin.args[0])) page = LWin.args[0];
   renderSide(); render(true); poll(); setInterval(poll, 1000);
   $('#tq').oninput = L.debounce(e => { q = e.target.value.toLowerCase(); if (page === 'perf') { page = 'proc'; renderSide(); } render(); }, 150);

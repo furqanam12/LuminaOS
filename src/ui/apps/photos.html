@@ -68,8 +68,10 @@ function open(l, i) {
 }
 function load() {
   const p = list[idx], im = $('#img'); zoom = 0; rot = 0; pan = [0, 0];
+  const n = decodeURIComponent(p.split('/').pop());
   im.classList.remove('enter'); im.onload = () => { fit(); void im.offsetWidth; im.classList.add('enter'); };
-  im.src = src(p); const n = decodeURIComponent(p.split('/').pop()); im.alt = n;
+  im.onerror = () => { console.error('photos: image failed to load', p); L.notify(tr('photos.open_failed', "Couldn't open that photo"), n, 'lumina-photos', tr('photos', 'Photos')); };
+  im.src = src(p); im.alt = n;
   $('#ttl').textContent = n + '  ·  ' + tr('photos.of_n', '{i} of {n}', { i: idx + 1, n: list.length }); LWin.setTitle(tr('photos.title_n', '{name} - Photos', { name: n }));
   $('#strip').querySelectorAll('img').forEach(x => x.classList.toggle('on', +x.dataset.k === idx));
   const on = $('#strip .on'); on && on.scrollIntoView({ inline: 'center', behavior: (L.motion && L.motion.on()) ? 'smooth' : 'auto' });
@@ -104,7 +106,17 @@ LWin.init({ icon: '/ui/img/apps/photos.svg', onArgs: a => a[0] && openPath(a[0])
     L.notify(tr('photos.wallpaper_failed', 'Could not set the wallpaper'), e.message || '', 'lumina-photos', tr('photos', 'Photos'));
   } finally { b.disabled = false; }
 };
-  $('#del').onclick = async () => { if (!(await L.dialog({ title: tr('photos.trash_title', 'Move this photo to the Trash?'), buttons: [tr('common.move_to_trash', 'Move to Trash'), tr('cancel', 'Cancel')] }))) return; await L.post('/api/fs/trash', { paths: [list[idx]] }); list.splice(idx, 1); if (!list.length) return $('#back').onclick(); idx = Math.min(idx, list.length - 1); open(list, idx); };
+  $('#del').onclick = async () => {
+    if (!(await L.dialog({ title: tr('photos.trash_title', 'Move this photo to the Trash?'), buttons: [tr('common.move_to_trash', 'Move to Trash'), tr('cancel', 'Cancel')] }))) return;
+    try {
+      const r = await L.post('/api/fs/trash', { paths: [list[idx]] });
+      if (!r || !r.ok) throw new Error((r && r.error) || tr('photos.delete_failed', 'Could not move the photo to the Trash.'));
+      list.splice(idx, 1); if (!list.length) return $('#back').onclick(); idx = Math.min(idx, list.length - 1); open(list, idx);
+    } catch (e) {
+      console.error('photos: trash failed', e);
+      L.notify(tr('photos.delete_failed_title', 'Could not move to Trash'), (e && e.message) || '', 'lumina-photos', tr('photos', 'Photos'));
+    }
+  };
   $('#info').onclick = () => { const p = list[idx]; if (!p.startsWith('/ui/')) L.app('files', [p.replace(/\/[^/]+$/, '')]); };
   $('#play').onclick = () => { if (show) { clearInterval(show); show = null; $('#play').innerHTML = I('play'); } else { show = setInterval(() => step(1), 3500); $('#play').innerHTML = I('pause'); } $('#play').setAttribute('aria-pressed', show ? 'true' : 'false'); };
   const v = $('#view');

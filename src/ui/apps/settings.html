@@ -181,7 +181,7 @@ async function render() {
   m.innerHTML = '<div class="page-in" id="pg"><div class="card empty"><div class="spinner" style="margin:0 auto"></div></div></div>';
   const pg = $('#pg');
   try { await fn(pg); }
-  catch (e) { if (pg.isConnected) pg.innerHTML = head(page.charAt(0).toUpperCase() + page.slice(1)) + `<div class="card empty">${L.esc(tr('settings.load_failed', 'Could not load this page.'))} ${L.esc((e && e.message) || tr('settings.try_again', 'Try again.'))}</div>`; }
+  catch (e) { console.error('settings: page failed:', page, e); if (pg.isConnected) pg.innerHTML = head(page.charAt(0).toUpperCase() + page.slice(1)) + `<div class="card empty">${L.esc(tr('settings.load_failed', 'Could not load this page.'))} ${L.esc((e && e.message) || tr('settings.try_again', 'Try again.'))}</div>`; }
   if (pg.isConnected) wire(pg);
 }
 const PAGES = {
@@ -252,12 +252,19 @@ const PAGES = {
       + row('access', tr('settings.motion', 'Motion'), tr('settings.motion_desc2', 'Full, Subtle or Off for window, menu and dock animation'), motionSelect('anim'));
     on('br', 'change', async e => {
       const want = +e.target.value;
-      const r = await L.post('/api/display/brightness', { level: want });
-      if (!r || !r.ok) {
-        // Never fake success: explain and restore the saved value on the slider.
+      try {
+        const r = await L.post('/api/display/brightness', { level: want });
+        if (!r || !r.ok) {
+          // Never fake success: explain and restore the saved value on the slider.
+          e.target.value = S().brightness ?? 100;
+          e.target.style.setProperty('--v', ((+e.target.value - e.target.min) / (e.target.max - e.target.min) * 100) + '%');
+          L.dialog({ title: tr('settings.brightness_not_changed', 'Brightness not changed'), text: (r && r.error) || tr('settings.brightness_unsupported', 'This display does not support brightness control.') });
+        }
+      } catch (err) {
+        console.error('settings: brightness change failed', err);
         e.target.value = S().brightness ?? 100;
         e.target.style.setProperty('--v', ((+e.target.value - e.target.min) / (e.target.max - e.target.min) * 100) + '%');
-        L.dialog({ title: tr('settings.brightness_not_changed', 'Brightness not changed'), text: (r && r.error) || tr('settings.brightness_unsupported', 'This display does not support brightness control.') });
+        L.dialog({ title: tr('settings.brightness_not_changed', 'Brightness not changed'), text: (err && err.message) || tr('settings.brightness_unsupported', 'This display does not support brightness control.') });
       }
     });
     on('nl', 'change', e => L.setSettings({ nightLight: e.target.checked }));
@@ -270,8 +277,10 @@ const PAGES = {
         const sel = [...pg.querySelectorAll('[data-res]')].find(x => x.dataset.res === name);
         const mode = (sel && sel.value) || o.current;
         if (!mode || mode === o.current) return;
-        const r = await L.post('/api/display', { output: name, mode });
-        if (!r.ok) return L.dialog({ title: tr('settings.resolution_failed', "Couldn't change resolution"), text: r.msg || tr('settings.try_different_res', 'Try a different resolution.') });
+        let r;
+        try { r = await L.post('/api/display', { output: name, mode }); }
+        catch (e) { console.error('settings: resolution change failed', name, mode, e); return L.dialog({ title: tr('settings.resolution_failed', "Couldn't change resolution"), text: (e && e.message) || tr('settings.try_different_res', 'Try a different resolution.') }); }
+        if (!r || !r.ok) return L.dialog({ title: tr('settings.resolution_failed', "Couldn't change resolution"), text: (r && (r.msg || r.error)) || tr('settings.try_different_res', 'Try a different resolution.') });
         /* If the new mode is unusable the user has no way to click "Revert",
            so the timer does it for them. */
         const asked = L.dialog({ title: tr('settings.keep_display', 'Keep these display settings?'), text: tr('settings.reverting_in', 'Reverting to {mode} in 12 seconds.', { mode: o.current }), buttons: [tr('settings.keep_changes', 'Keep changes'), tr('settings.revert', 'Revert')] });
@@ -282,7 +291,7 @@ const PAGES = {
           const modal = document.querySelector('.modal-bg');
           if (modal && modal.close) modal.close(null); else if (modal) modal.remove();
         }
-        if (keep !== true) { await L.post('/api/display', { output: name, mode: o.current }); render(); }
+        if (keep !== true) { try { await L.post('/api/display', { output: name, mode: o.current }); } catch (e) { console.error('settings: display revert failed', name, e); } render(); }
       };
     });
   },
@@ -293,19 +302,26 @@ const PAGES = {
       ${a.available ? row('volume', tr('settings.output_device', 'Output device'), tr('settings.output_device_desc', 'Speakers, headphones or monitor audio'), `<select class="input" id="out-dev" style="width:220px" aria-label="${L.esc(tr('settings.output_device', 'Output device'))}"></select>`) : ''}
       <div class="h2">${L.esc(tr('settings.advanced', 'Advanced'))}</div>${row('sliders', tr('settings.system_sounds', 'System sounds'), tr('settings.system_sounds_desc', 'Play a sound for notifications'), sw('snd', S().sounds !== false))}`;
     on('vol', 'input', L.debounce(e => L.post('/api/audio', { volume: +e.target.value }), 60));
-    on('mute', 'click', async () => { await L.post('/api/audio', { muted: !a.muted }); render(); });
+    on('mute', 'click', async () => {
+      try { await L.post('/api/audio', { muted: !a.muted }); render(); }
+      catch (e) { console.error('settings: mute toggle failed', e); L.notify(tr('settings.sound_output', 'Sound output'), (e && e.message) || tr('settings.try_again', 'Try again.'), 'lumina-settings', tr('settings', 'Settings')); }
+    });
     on('snd', 'change', e => L.setSettings({ sounds: e.target.checked }));
     const outd = async () => {
-      const d = await L.get('/api/audio/outputs').catch(() => ({ outputs: [] }));
       const sel = $('#out-dev'); if (!sel) return;
+      let d;
+      try { d = await L.get('/api/audio/outputs'); }
+      catch (e) { console.warn('settings: could not load output devices', e); sel.innerHTML = `<option value="">${L.esc(tr('settings.no_output_devices', 'No output devices'))}</option>`; sel.disabled = true; return; }
       const list = d.outputs || [];
       if (!list.length) { sel.innerHTML = `<option value="">${L.esc(tr('settings.no_output_devices', 'No output devices'))}</option>`; sel.disabled = true; return; }
       sel.innerHTML = list.map(x => `<option value="${L.esc(x.name)}" ${x.default ? 'selected' : ''}>${L.esc(x.description || x.name)}${x.default ? ' · ' + L.esc(tr('settings.default_device', 'Default')) : ''}</option>`).join('');
     };
     outd();
     on('out-dev', 'change', async e => {
-      const r = await L.post('/api/audio/output/set', { device: e.target.value });
-      if (!r.ok) { L.notify(tr('settings.sound_output', 'Sound output'), r.error || tr('settings.switch_output_failed', 'Could not switch output device'), 'lumina-settings', tr('settings', 'Settings')); outd(); }
+      try {
+        const r = await L.post('/api/audio/output/set', { device: e.target.value });
+        if (!r || !r.ok) { L.notify(tr('settings.sound_output', 'Sound output'), (r && r.error) || tr('settings.switch_output_failed', 'Could not switch output device'), 'lumina-settings', tr('settings', 'Settings')); outd(); }
+      } catch (err) { console.error('settings: could not switch output device', err); L.notify(tr('settings.sound_output', 'Sound output'), (err && err.message) || tr('settings.switch_output_failed', 'Could not switch output device'), 'lumina-settings', tr('settings', 'Settings')); outd(); }
     });
   },
   async notifications(pg) {
@@ -324,7 +340,10 @@ const PAGES = {
     on('qs', 'change', e => L.setSettings({ quietStart: e.target.value }));
     on('qe', 'change', e => L.setSettings({ quietEnd: e.target.value }));
     pg.querySelectorAll('[data-rule]').forEach(el => el.onchange = () => { const r = Object.assign({}, S().notificationRules || {}); r[el.dataset.rule] = el.value; L.setSettings({ notificationRules: r }); });
-    on('clr', 'click', async () => { await L.post('/api/notifications/clear', {}); render(); });
+    on('clr', 'click', async () => {
+      try { await L.post('/api/notifications/clear', {}); render(); }
+      catch (e) { console.error('settings: could not clear notifications', e); L.notify(tr('notifications', 'Notifications'), (e && e.message) || tr('settings.try_again', 'Try again.'), 'lumina-settings', tr('settings', 'Settings')); }
+    });
   },
   async printers(pg) {
     const pr = await L.get('/api/printers/list');
@@ -340,27 +359,35 @@ const PAGES = {
     on('padd', 'click', async () => {
       const name = $('#pnm').value.trim(), uri = $('#puri').value.trim();
       if (!name || !uri) return L.dialog({ title: tr('settings.missing_fields', 'Missing fields'), text: tr('settings.missing_fields_text', 'Enter a printer name and a device or network address.') });
-      const r = await L.post('/api/printers/add', { name, uri });
-      if (r.ok) { L.notify(tr('settings.printer_added', 'Printer added'), name, 'printer', tr('settings', 'Settings')); render(); }
-      else L.dialog({ title: tr('settings.printer_add_failed', 'Could not add printer'), text: r.error || r.msg || tr('settings.check_name_addr', 'Check the name and address.') });
+      try {
+        const r = await L.post('/api/printers/add', { name, uri });
+        if (r && r.ok) { L.notify(tr('settings.printer_added', 'Printer added'), name, 'printer', tr('settings', 'Settings')); render(); }
+        else L.dialog({ title: tr('settings.printer_add_failed', 'Could not add printer'), text: (r && (r.error || r.msg)) || tr('settings.check_name_addr', 'Check the name and address.') });
+      } catch (e) { console.error('settings: could not add printer', e); L.dialog({ title: tr('settings.printer_add_failed', 'Could not add printer'), text: (e && e.message) || tr('settings.check_name_addr', 'Check the name and address.') }); }
     });
     on('pfind', 'click', async () => {
       const box = $('#pfound'); box.innerHTML = '<div class="spinner" style="margin:8px auto"></div>';
-      const r = await L.post('/api/printers/discover', {});
+      let r;
+      try { r = await L.post('/api/printers/discover', {}); }
+      catch (e) { console.error('settings: printer discovery failed', e); box.innerHTML = L.ui.error(tr('settings.printer_discover_failed', 'Could not search for printers.') + ' ' + ((e && e.message) || tr('settings.try_again', 'Try again.'))); return; }
       const f = r.found || [];
       box.innerHTML = f.length ? f.map(x => `<div class="row"><div class="rt"><b>${L.esc(x.uri.split('/').pop() || x.uri)}</b><small>${L.esc(x.uri)}</small></div><button class="btn small primary" data-pick="${L.esc(x.uri)}">${L.esc(tr('settings.use', 'Use'))}</button></div>`).join('')
         : `<div class="card empty">${L.esc(tr('settings.no_network_printers', 'No network printers found. Check that the printer is on the same network.'))}</div>`;
       box.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { $('#puri').value = b.dataset.pick; $('#pnm').focus(); });
     });
     pg.querySelectorAll('[data-prdef]').forEach(b => b.onclick = async () => {
-      const r = await L.post('/api/printers/default', { name: b.dataset.prdef });
-      if (r.ok) { L.notify(tr('settings.default_printer', 'Default printer'), b.dataset.prdef, 'printer', tr('settings', 'Settings')); render(); }
-      else L.dialog({ title: tr('settings.set_default_failed', 'Could not set default'), text: r.error || r.msg });
+      try {
+        const r = await L.post('/api/printers/default', { name: b.dataset.prdef });
+        if (r && r.ok) { L.notify(tr('settings.default_printer', 'Default printer'), b.dataset.prdef, 'printer', tr('settings', 'Settings')); render(); }
+        else L.dialog({ title: tr('settings.set_default_failed', 'Could not set default'), text: (r && (r.error || r.msg)) || tr('settings.try_again', 'Try again.') });
+      } catch (e) { console.error('settings: could not set default printer', e); L.dialog({ title: tr('settings.set_default_failed', 'Could not set default'), text: (e && e.message) || tr('settings.try_again', 'Try again.') }); }
     });
     pg.querySelectorAll('[data-prdel]').forEach(b => b.onclick = async () => {
       if (!(await L.dialog({ title: tr('settings.remove_printer', 'Remove printer?'), text: tr('settings.remove_printer_text', 'Remove {name}?', { name: b.dataset.prdel }), buttons: [tr('settings.remove', 'Remove'), tr('cancel', 'Cancel')] }))) return;
-      const r = await L.post('/api/printers/remove', { name: b.dataset.prdel });
-      if (r.ok) render(); else L.dialog({ title: tr('settings.remove_failed', 'Could not remove'), text: r.error || r.msg });
+      try {
+        const r = await L.post('/api/printers/remove', { name: b.dataset.prdel });
+        if (r && r.ok) render(); else L.dialog({ title: tr('settings.remove_failed', 'Could not remove'), text: (r && (r.error || r.msg)) || tr('settings.try_again', 'Try again.') });
+      } catch (e) { console.error('settings: could not remove printer', e); L.dialog({ title: tr('settings.remove_failed', 'Could not remove'), text: (e && e.message) || tr('settings.try_again', 'Try again.') }); }
     });
   },
   async power(pg) {
@@ -395,8 +422,10 @@ const PAGES = {
     });
     /* These four buttons used to render with no handler at all. */
     const power = async (action, label) => {
-      const r = await L.post('/api/power', { action });
-      if (!r || !r.ok) L.dialog({ title: tr('settings.action_unavailable', '{action} unavailable', { action: label }), text: (r && r.error) || tr('settings.action_unavailable_text', 'This action is not available in the current session.') });
+      try {
+        const r = await L.post('/api/power', { action });
+        if (!r || !r.ok) L.dialog({ title: tr('settings.action_unavailable', '{action} unavailable', { action: label }), text: (r && r.error) || tr('settings.action_unavailable_text', 'This action is not available in the current session.') });
+      } catch (e) { console.error('settings: power action failed', action, e); L.dialog({ title: tr('settings.action_unavailable', '{action} unavailable', { action: label }), text: (e && e.message) || tr('settings.action_unavailable_text', 'This action is not available in the current session.') }); }
     };
     on('plock', 'click', () => power('lock', tr('settings.lock', 'Lock')));
     on('psleep', 'click', () => power('suspend', tr('settings.sleep', 'Sleep')));
@@ -420,23 +449,26 @@ const PAGES = {
       }
     });
     const inp = async () => {
-      const d = await L.get('/api/audio/input');
       const sel = $('#in-dev');
-      sel.innerHTML = (d.devices || []).map(x => `<option value="${L.esc(x.name)}">${L.esc(x.description || x.name)}</option>`).join('');
+      try {
+        const d = await L.get('/api/audio/input');
+        const devices = d.devices || [];
+        sel.innerHTML = devices.length ? devices.map(x => `<option value="${L.esc(x.name)}">${L.esc(x.description || x.name)}</option>`).join('') : `<option value="">${L.esc(tr('settings.no_input_devices', 'No input devices'))}</option>`;
+      } catch (e) { console.warn('settings: could not load input devices', e); sel.innerHTML = `<option value="">${L.esc(tr('settings.no_input_devices', 'No input devices'))}</option>`; }
     };
     inp();
     on('in-dev', 'change', e => L.post('/api/audio/input/set', { device: e.target.value }));
   },
   async storage(pg) {
     const [d, pl, sn] = await Promise.all([L.get('/api/stats'), L.get('/api/fs/places'),
-      L.get('/api/snapshots').catch(() => ({ supported: false, items: [] }))]);
+      L.get('/api/snapshots').catch(e => { console.warn('settings: could not load snapshots', e); return { supported: false, items: [], error: true }; })]);
     const pct = Math.round(d.disk.used / d.disk.total * 100);
     const snaps = (sn.items || []).map(x => `<div class="row"><div class="rt"><b>${L.esc(x.name)}</b><small>${new Date(x.created * 1000).toLocaleString(L.locale())}</small></div><button class="btn small danger" data-snapdel="${L.esc(x.name)}">${L.esc(tr('settings.delete', 'Delete'))}</button></div>`).join('');
     pg.innerHTML = head() + `<div class="card" style="padding:18px;margin-bottom:12px"><div style="display:flex;justify-content:space-between;margin-bottom:10px"><b style="font-weight:600">${L.esc(tr('settings.system_root', 'System (/)'))}</b><span class="muted">${L.esc(tr('settings.used_of', '{used} used of {total}', { used: L.bytes(d.disk.used), total: L.bytes(d.disk.total) }))}</span></div>
       <div class="bar"><i style="--p:${(pct / 100).toFixed(3)}"></i></div><div style="display:flex;gap:16px;margin-top:10px"><span class="stat" style="--c:var(--accent)">${L.esc(tr('settings.used_pct', 'Used {pct}%', { pct }))}</span><span class="stat">${L.esc(tr('settings.free_size', 'Free {size}', { size: L.bytes(d.disk.total - d.disk.used) }))}</span></div></div>
       <div class="h2">${L.esc(tr('settings.drives_h', 'Drives'))}</div>${(pl.drives || []).map(x => row(x.removable ? 'usb' : 'hdd', L.esc(x.name), `${L.esc(x.dev)} · ${x.fs} · ${L.bytes(x.size)}${x.mount ? ' · ' + L.esc(tr('settings.mounted_at', 'mounted at {path}', { path: x.mount })) : ''}`, x.mount ? `<button class="btn small" data-open="${L.esc(x.mount)}">${L.esc(tr('settings.open', 'Open'))}</button>` : '')).join('') || `<div class="card empty">${L.esc(tr('settings.no_other_drives', 'No other drives'))}</div>`}
       <div class="h2">${L.esc(tr('settings.snapshots', 'System snapshots'))}</div>
-      ${sn.supported ? `<div class="card" style="padding:14px;margin-bottom:10px"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div><b style="font-weight:600">${L.esc(tr('settings.btrfs_snapshots', 'Btrfs snapshots'))}</b><div class="muted" style="font-size:12px">${L.esc(tr('settings.snapshots_desc', 'Read-only system snapshots stored in {dir}.', { dir: sn.dir || '/.snapshots' }))}</div></div><button class="btn small primary" id="snapcreate">${L.esc(tr('settings.create_snapshot', 'Create snapshot'))}</button></div>${snaps ? '<div style="margin-top:10px">' + snaps + '</div>' : `<div class="muted" style="margin-top:10px">${L.esc(tr('settings.no_snapshots', 'No snapshots yet.'))}</div>`}</div>`
+      ${sn.error ? `<div class="card empty">${L.esc(tr('settings.snapshots_load_failed', 'Could not load snapshots.'))}</div>` : sn.supported ? `<div class="card" style="padding:14px;margin-bottom:10px"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div><b style="font-weight:600">${L.esc(tr('settings.btrfs_snapshots', 'Btrfs snapshots'))}</b><div class="muted" style="font-size:12px">${L.esc(tr('settings.snapshots_desc', 'Read-only system snapshots stored in {dir}.', { dir: sn.dir || '/.snapshots' }))}</div></div><button class="btn small primary" id="snapcreate">${L.esc(tr('settings.create_snapshot', 'Create snapshot'))}</button></div>${snaps ? '<div style="margin-top:10px">' + snaps + '</div>' : `<div class="muted" style="margin-top:10px">${L.esc(tr('settings.no_snapshots', 'No snapshots yet.'))}</div>`}</div>`
         : `<div class="card empty">${L.esc(tr('settings.snapshots_need_btrfs', 'Snapshots need a btrfs root filesystem (currently {fs}). Reinstall and choose btrfs in the installer to enable them.', { fs: sn.filesystem || tr('settings.unknown', 'unknown') }))}</div>`}
       <div class="h2">${L.esc(tr('settings.clean_up', 'Clean up'))}</div>${row('trash', tr('settings.empty_trash', 'Empty Trash'), tr('settings.empty_trash_desc', 'Permanently delete the files in Trash'), `<button class="btn" id="et">${L.esc(tr('settings.empty', 'Empty'))}</button>`)}`;
     pg.querySelectorAll('[data-open]').forEach(b => b.onclick = () => L.app('files', [b.dataset.open]));
@@ -499,33 +531,43 @@ const PAGES = {
       + row('keyboard', tr('settings.keyboard', 'Keyboard'), tr('settings.keyboard_desc', 'Layout and shortcuts: Super opens Start, Super+A Control Centre, Super+E File Explorer'), `<button class="btn small" id="kb">${L.esc(tr('settings.shortcuts', 'Shortcuts'))}</button>`)
       + row('printer', tr('settings.printers', 'Printers'), tr('settings.printers_desc', 'Manage CUPS printers'), `<button class="btn small" id="pr">${L.esc(tr('settings.open', 'Open'))}</button>`);
     on('bt', 'change', async e => {
-      const r = await L.post('/api/bt', { enabled: e.target.checked });
-      if (!r.ok) { e.target.checked = !e.target.checked; L.notify(tr('settings.bluetooth', 'Bluetooth'), r.error || tr('settings.bt_radio_failed', 'Could not change the radio state'), 'lumina-settings', tr('settings', 'Settings')); }
+      try {
+        const r = await L.post('/api/bt', { enabled: e.target.checked });
+        if (!r || !r.ok) { e.target.checked = !e.target.checked; L.notify(tr('settings.bluetooth', 'Bluetooth'), (r && r.error) || tr('settings.bt_radio_failed', 'Could not change the radio state'), 'lumina-settings', tr('settings', 'Settings')); }
+      } catch (err) { console.error('settings: bluetooth radio change failed', err); e.target.checked = !e.target.checked; L.notify(tr('settings.bluetooth', 'Bluetooth'), (err && err.message) || tr('settings.bt_radio_failed', 'Could not change the radio state'), 'lumina-settings', tr('settings', 'Settings')); }
     });
     pg.querySelectorAll('[data-btact]').forEach(btn => btn.onclick = async () => {
       btn.disabled = true;
-      const r = await L.post('/api/bt', { action: btn.dataset.btact, address: btn.dataset.addr });
-      if (!r.ok) L.notify(tr('settings.bluetooth', 'Bluetooth'), r.msg || r.error || tr('settings.bt_action_failed', 'Bluetooth action failed'), 'lumina-settings', tr('settings', 'Settings'));
-      if (r.ok && btn.dataset.btact !== 'remove') L.notify(tr('settings.bluetooth', 'Bluetooth'), btn.dataset.btact === 'connect' ? tr('settings.connected_to', 'Connected to {addr}', { addr: btn.dataset.addr }) : tr('settings.disconnected', 'Disconnected'), 'lumina-settings', tr('settings', 'Settings'));
+      try {
+        const r = await L.post('/api/bt', { action: btn.dataset.btact, address: btn.dataset.addr });
+        if (!r || !r.ok) L.notify(tr('settings.bluetooth', 'Bluetooth'), (r && (r.msg || r.error)) || tr('settings.bt_action_failed', 'Bluetooth action failed'), 'lumina-settings', tr('settings', 'Settings'));
+        if (r && r.ok && btn.dataset.btact !== 'remove') L.notify(tr('settings.bluetooth', 'Bluetooth'), btn.dataset.btact === 'connect' ? tr('settings.connected_to', 'Connected to {addr}', { addr: btn.dataset.addr }) : tr('settings.disconnected', 'Disconnected'), 'lumina-settings', tr('settings', 'Settings'));
+      } catch (e) { console.error('settings: bluetooth action failed', btn.dataset.btact, e); btn.disabled = false; L.notify(tr('settings.bluetooth', 'Bluetooth'), (e && e.message) || tr('settings.bt_action_failed', 'Bluetooth action failed'), 'lumina-settings', tr('settings', 'Settings')); }
       render();
     });
     on('btscan', 'click', async () => {
       const box = $('#btfound'); box.innerHTML = '<div class="spinner" style="margin:8px auto"></div>';
-      const r = await L.post('/api/bt', { action: 'scan' });
+      let r;
+      try { r = await L.post('/api/bt', { action: 'scan' }); }
+      catch (e) { console.error('settings: bluetooth scan failed', e); box.innerHTML = L.ui.error(tr('settings.bt_scan_failed', 'Could not scan for Bluetooth devices.') + ' ' + ((e && e.message) || tr('settings.try_again', 'Try again.'))); return; }
       const f = r.found || [];
       box.innerHTML = f.length ? f.map(x => `<div class="row"><div class="rt"><b>${L.esc(x.name)}</b><small>${L.esc(x.address)}</small></div><button class="btn small primary" data-btact="pair" data-addr="${L.esc(x.address)}">${L.esc(tr('settings.pair', 'Pair'))}</button></div>`).join('')
         : `<div class="card empty">${L.esc(tr('settings.no_new_devices', 'No new devices found. Make sure your device is discoverable.'))}</div>`;
       box.querySelectorAll('[data-btact]').forEach(btn => btn.onclick = async () => {
         btn.disabled = true; btn.textContent = tr('settings.pairing', 'Pairing…');
-        const r2 = await L.post('/api/bt', { action: 'pair', address: btn.dataset.addr });
-        if (r2.ok) { L.notify(tr('settings.bluetooth', 'Bluetooth'), tr('settings.paired_ok', 'Paired successfully'), 'lumina-settings', tr('settings', 'Settings')); render(); }
-        else { btn.disabled = false; btn.textContent = tr('settings.pair', 'Pair'); L.notify(tr('settings.bluetooth', 'Bluetooth'), r2.msg || r2.error || tr('settings.pairing_failed', 'Pairing failed'), 'lumina-settings', tr('settings', 'Settings')); }
+        try {
+          const r2 = await L.post('/api/bt', { action: 'pair', address: btn.dataset.addr });
+          if (r2 && r2.ok) { L.notify(tr('settings.bluetooth', 'Bluetooth'), tr('settings.paired_ok', 'Paired successfully'), 'lumina-settings', tr('settings', 'Settings')); render(); }
+          else { btn.disabled = false; btn.textContent = tr('settings.pair', 'Pair'); L.notify(tr('settings.bluetooth', 'Bluetooth'), (r2 && (r2.msg || r2.error)) || tr('settings.pairing_failed', 'Pairing failed'), 'lumina-settings', tr('settings', 'Settings')); }
+        } catch (e) { console.error('settings: bluetooth pairing failed', e); btn.disabled = false; btn.textContent = tr('settings.pair', 'Pair'); L.notify(tr('settings.bluetooth', 'Bluetooth'), (e && e.message) || tr('settings.pairing_failed', 'Pairing failed'), 'lumina-settings', tr('settings', 'Settings')); }
       });
     });
-    on('ptr', 'change', e => { L.setSettings({ pointer: +e.target.value }); L.post('/api/input/accel', { value: +e.target.value }); });
+    on('ptr', 'change', e => { L.setSettings({ pointer: +e.target.value }); L.post('/api/input/accel', { value: +e.target.value }).catch(err => console.warn('settings: pointer acceleration failed', err)); });
     const tpPost = async patch => {
-      const r = await L.post('/api/input/touchpad', patch);
-      if (!r.ok) L.notify(tr('settings.mouse_touchpad', 'Mouse & touchpad'), r.error || tr('settings.touchpad_failed', 'Could not change the touchpad setting'), 'lumina-settings', tr('settings', 'Settings'));
+      try {
+        const r = await L.post('/api/input/touchpad', patch);
+        if (!r || !r.ok) L.notify(tr('settings.mouse_touchpad', 'Mouse & touchpad'), (r && r.error) || tr('settings.touchpad_failed', 'Could not change the touchpad setting'), 'lumina-settings', tr('settings', 'Settings'));
+      } catch (e) { console.error('settings: touchpad change failed', e); L.notify(tr('settings.mouse_touchpad', 'Mouse & touchpad'), (e && e.message) || tr('settings.touchpad_failed', 'Could not change the touchpad setting'), 'lumina-settings', tr('settings', 'Settings')); }
     };
     on('tp-tap', 'change', e => tpPost({ tapToClick: e.target.checked }));
     on('tp-natural', 'change', e => tpPost({ naturalScroll: e.target.checked }));
@@ -545,18 +587,26 @@ const PAGES = {
       <div class="h2">${L.esc(tr('settings.adapters', 'Adapters'))}</div>${n.devices.map(d => row(d.type === 'wifi' ? 'wifi' : 'ethernet', L.esc(d.device), `${d.type} · ${d.state}${d.connection ? ' · ' + L.esc(d.connection) : ''}`, `<span class="pill ${d.state === 'connected' ? 'ok' : ''}">${d.state}</span>`)).join('') || `<div class="card empty">${L.esc(tr('settings.no_adapters', 'No adapters'))}</div>`}
       ${n.wifi.length ? `<div class="h2">${L.esc(tr('settings.wifi_networks', 'Wi-Fi networks'))}</div>` + n.wifi.map(w => row('wifi', L.esc(w.ssid), `${w.signal}% · ${L.esc(w.secure ? tr('settings.secured', 'Secured') : tr('settings.open_net', 'Open'))}`, w.active ? `<span class="pill ok">${L.esc(tr('settings.connected', 'Connected'))}</span>` : `<button class="btn small" data-ssid="${L.esc(w.ssid)}" data-sec="${w.secure ? 1 : 0}">${L.esc(tr('settings.connect', 'Connect'))}</button>`)).join('') : ''}
       <div class="h2">${L.esc(tr('settings.more', 'More'))}</div>${row('sliders', tr('settings.adv_network', 'Advanced network settings'), tr('settings.adv_network_desc', 'IP, DNS and proxy'), `<button class="btn small" id="adv">${L.esc(tr('settings.open', 'Open'))}</button>`)}`;
-    const toggle = async en => { await L.post('/api/net', { enabled: en }); setTimeout(render, 1200); };
+    const toggle = async en => {
+      try { await L.post('/api/net', { enabled: en }); setTimeout(render, 1200); }
+      catch (e) { console.error('settings: network toggle failed', e); L.notify(tr('settings.network_internet', 'Network & internet'), (e && e.message) || tr('settings.try_again', 'Try again.'), 'lumina-settings', tr('settings', 'Settings')); render(); }
+    };
     on('neten', 'change', e => toggle(e.target.checked)); on('air', 'change', e => toggle(!e.target.checked));
     on('adv', 'click', async () => {
-      const r = await L.post('/api/network/editor', {});
-      if (!r || !r.ok) L.dialog({ title: tr('settings.net_editor_failed', "Couldn't open network settings"), text: (r && r.error) || tr('settings.net_editor_missing', 'The network connection editor is not installed.') });
+      try {
+        const r = await L.post('/api/network/editor', {});
+        if (!r || !r.ok) L.dialog({ title: tr('settings.net_editor_failed', "Couldn't open network settings"), text: (r && r.error) || tr('settings.net_editor_missing', 'The network connection editor is not installed.') });
+      } catch (e) { console.error('settings: network editor failed', e); L.dialog({ title: tr('settings.net_editor_failed', "Couldn't open network settings"), text: (e && e.message) || tr('settings.net_editor_missing', 'The network connection editor is not installed.') }); }
     });
     pg.querySelectorAll('[data-ssid]').forEach(b => b.onclick = async () => {
       let pw = '';
       if (b.dataset.sec === '1') { pw = await L.dialog({ title: tr('settings.connect_to', 'Connect to {ssid}', { ssid: b.dataset.ssid }), text: tr('settings.enter_key', 'Enter the network security key'), input: 'password', buttons: [tr('settings.connect', 'Connect'), tr('cancel', 'Cancel')] }); if (pw == null) return; }
       b.innerHTML = '<div class="spinner" style="width:14px;height:14px"></div>';
-      const r = await L.post('/api/net', { connect: b.dataset.ssid, password: pw });
-      if (!r.ok) L.dialog({ title: tr('settings.couldnt_connect', "Couldn't connect"), text: r.msg }); render();
+      try {
+        const r = await L.post('/api/net', { connect: b.dataset.ssid, password: pw });
+        if (!r || !r.ok) L.dialog({ title: tr('settings.couldnt_connect', "Couldn't connect"), text: (r && (r.msg || r.error)) || tr('settings.try_again', 'Try again.') });
+      } catch (e) { console.error('settings: wifi connect failed', b.dataset.ssid, e); L.dialog({ title: tr('settings.couldnt_connect', "Couldn't connect"), text: (e && e.message) || tr('settings.try_again', 'Try again.') }); }
+      render();
     });
   },
   async personalisation(pg) {
@@ -607,7 +657,7 @@ const PAGES = {
     on('wd', 'change', e => L.setSettings({ widgets: e.target.checked }));
     const apps = await L.get('/api/apps');
     const draw = () => { $('#pins').innerHTML = (S().pinned || []).map(id => { const a = apps.find(x => x.id === id) || { id, name: id };
-      return `<div class="row" style="border:0;margin:0;background:transparent"><img alt="" src="${L.appIcon(a)}"><div class="rt"><b>${L.esc(L.appName(a))}</b></div><button class="icon-btn" data-un="${L.esc(id)}" title="${L.esc(tr('settings.unpin', 'Unpin'))}" aria-label="${L.esc(tr('settings.unpin', 'Unpin'))}">${I('x')}</button></div>`; }).join('');
+      return `<div class="row" style="border:0;margin:0;background:transparent"><img alt="" src="${L.appIcon(a)}"><div class="rt"><b>${L.esc(L.appName(a))}</b></div><button class="icon-btn" data-un="${L.esc(id)}" title="${L.esc(tr('settings.unpin', 'Unpin'))}" aria-label="${L.esc(tr('settings.unpin', 'Unpin'))}">${I('x')}</button></div>`; }).join('') || `<div class="card empty">${L.esc(tr('settings.no_pinned', 'No pinned apps'))}</div>`;
       $('#pins').querySelectorAll('[data-un]').forEach(b => b.onclick = () => { L.setSettings({ pinned: S().pinned.filter(x => x !== b.dataset.un) }); draw(); }); };
     draw();
   },
@@ -655,19 +705,23 @@ const PAGES = {
         ${kbApplied(a)}
         ${row('mouse', tr('settings.pointer_size', 'Pointer size'), tr('settings.pointer_size_desc', 'Cursor size in pixels'), `<select class="input" id="acc-cur" style="width:100px" aria-label="${L.esc(tr('settings.pointer_size', 'Pointer size'))}">${[24,32,48,64].map(n => `<option value="${n}" ${String(a.cursorSize).includes(' ' + n) ? 'selected' : ''}>${n}px</option>`).join('')}</select>`)}
       </div><div class="muted" style="margin-top:8px">${L.esc(bridgeText)}</div><div class="muted" style="margin-top:8px">${L.esc(a.note)}</div>`;
-      const onb = $('#acc-onboard'); if (onb) onb.onclick = async () => { const r = await L.post('/api/accessibility/onboard', { enable: !a.onboard.running }); if (r.ok) PAGES.accessibility(pg); else L.dialog({ title: tr('settings.unavailable_title', 'Unavailable'), text: r.error }); };
+      const postA11y = async (path, body) => {
+        try { return await L.post(path, body); }
+        catch (e) { console.error('settings: accessibility action failed', path, e); return { ok: false, error: (e && e.message) || tr('settings.try_again', 'Try again.') }; }
+      };
+      const onb = $('#acc-onboard'); if (onb) onb.onclick = async () => { const r = await postA11y('/api/accessibility/onboard', { enable: !a.onboard.running }); if (r.ok) PAGES.accessibility(pg); else L.dialog({ title: tr('settings.unavailable_title', 'Unavailable'), text: r.error }); };
       ['sticky', 'slow', 'mouse', 'bounce'].forEach(f => {
         const b = $('#acc-' + f);
         if (b) b.onclick = async () => {
           const cur = a[f + 'Keys'] || {};
-          const r = await L.post('/api/accessibility/keys', { feature: f, enable: !cur.enabled });
+          const r = await postA11y('/api/accessibility/keys', { feature: f, enable: !cur.enabled });
           if (r.ok) PAGES.accessibility(pg); else L.dialog({ title: tr('settings.unavailable_title', 'Unavailable'), text: r.error || r.msg || tr('settings.feature_unavailable', 'This feature is not available.') });
         };
       });
-      const mg = $('#acc-mag'); if (mg) mg.onclick = async () => { const r = await L.post('/api/accessibility/magnifier', { enable: !a.magnifier.running }); if (r.ok) PAGES.accessibility(pg); else L.dialog({ title: tr('settings.unavailable_title', 'Unavailable'), text: r.error }); };
-      const kb = $('#acc-kbd'); if (kb) kb.onchange = async e => { const r = await L.post('/api/accessibility/keyboard', { layout: e.target.value }); if (!r.ok) L.dialog({ title: tr('settings.keyboard_layout', 'Keyboard layout'), text: r.error }); else { const ap = $('#kb-applied'); if (ap) ap.textContent = tr('settings.active_layout', 'Active layout: {layout}', { layout: r.layout || e.target.value }); } };
-      const cu = $('#acc-cur'); if (cu) cu.onchange = async e => { const r = await L.post('/api/accessibility/cursor-size', { size: +e.target.value }); if (!r.ok) L.dialog({ title: tr('settings.pointer_size', 'Pointer size'), text: r.error }); };
-    }).catch(() => { if ($('#acc-backends')) $('#acc-backends').textContent = tr('settings.status_failed', 'Could not read accessibility status.'); });
+      const mg = $('#acc-mag'); if (mg) mg.onclick = async () => { const r = await postA11y('/api/accessibility/magnifier', { enable: !a.magnifier.running }); if (r.ok) PAGES.accessibility(pg); else L.dialog({ title: tr('settings.unavailable_title', 'Unavailable'), text: r.error }); };
+      const kb = $('#acc-kbd'); if (kb) kb.onchange = async e => { const r = await postA11y('/api/accessibility/keyboard', { layout: e.target.value }); if (!r.ok) L.dialog({ title: tr('settings.keyboard_layout', 'Keyboard layout'), text: r.error }); else { const ap = $('#kb-applied'); if (ap) ap.textContent = tr('settings.active_layout', 'Active layout: {layout}', { layout: r.layout || e.target.value }); } };
+      const cu = $('#acc-cur'); if (cu) cu.onchange = async e => { const r = await postA11y('/api/accessibility/cursor-size', { size: +e.target.value }); if (!r.ok) L.dialog({ title: tr('settings.pointer_size', 'Pointer size'), text: r.error }); };
+    }).catch(e => { console.warn('settings: could not read accessibility status', e); if ($('#acc-backends')) $('#acc-backends').textContent = tr('settings.status_failed', 'Could not read accessibility status.'); });
   },
   async users(pg) {
     const u = await L.get('/api/users/list');
@@ -691,24 +745,30 @@ const PAGES = {
       const pass = $('#upass').value, pass2 = $('#upass2').value;
       if (!name || !pass) return L.dialog({ title: tr('settings.invalid_input', 'Invalid input'), text: tr('settings.enter_user_pass', 'Enter a username and a password.') });
       if (pass !== pass2) return L.dialog({ title: tr('settings.passwords_mismatch', 'Passwords do not match'), text: tr('settings.passwords_mismatch_text', 'Type the same password in both boxes.') });
-      const r = await L.post('/api/users/add', { name, fullname: full, password: pass });
-      if (r.ok) { L.notify(tr('settings.account_created', 'Account created'), tr('settings.account_created_text', '{name} can now sign in at the lock screen.', { name }), 'lumina-settings', tr('settings', 'Settings')); render(); }
-      else L.dialog({ title: tr('settings.account_create_failed', 'Could not create account'), text: r.error || r.msg || tr('settings.try_other_username', 'Try another username.') });
+      try {
+        const r = await L.post('/api/users/add', { name, fullname: full, password: pass });
+        if (r && r.ok) { L.notify(tr('settings.account_created', 'Account created'), tr('settings.account_created_text', '{name} can now sign in at the lock screen.', { name }), 'lumina-settings', tr('settings', 'Settings')); render(); }
+        else L.dialog({ title: tr('settings.account_create_failed', 'Could not create account'), text: (r && (r.error || r.msg)) || tr('settings.try_other_username', 'Try another username.') });
+      } catch (e) { console.error('settings: could not create account', e); L.dialog({ title: tr('settings.account_create_failed', 'Could not create account'), text: (e && e.message) || tr('settings.try_other_username', 'Try another username.') }); }
     });
     pg.querySelectorAll('[data-usrpw]').forEach(b => b.onclick = async () => {
       const pw = await L.dialog({ title: tr('settings.new_password_for', 'New password for {name}', { name: b.dataset.usrpw }), text: tr('settings.new_password_text', 'The account will use this password the next time it signs in.'), input: 'password', buttons: [tr('settings.set_password', 'Set password'), tr('cancel', 'Cancel')] });
       if (!pw) return;
-      const r = await L.post('/api/users/password', { name: b.dataset.usrpw, password: pw });
-      if (r.ok) L.notify(tr('settings.password_updated', 'Password updated'), b.dataset.usrpw, 'lumina-settings', tr('settings', 'Settings'));
-      else L.dialog({ title: tr('settings.password_change_failed', 'Could not change password'), text: r.error || r.msg });
+      try {
+        const r = await L.post('/api/users/password', { name: b.dataset.usrpw, password: pw });
+        if (r && r.ok) L.notify(tr('settings.password_updated', 'Password updated'), b.dataset.usrpw, 'lumina-settings', tr('settings', 'Settings'));
+        else L.dialog({ title: tr('settings.password_change_failed', 'Could not change password'), text: (r && (r.error || r.msg)) || tr('settings.try_again', 'Try again.') });
+      } catch (e) { console.error('settings: could not change user password', e); L.dialog({ title: tr('settings.password_change_failed', 'Could not change password'), text: (e && e.message) || tr('settings.try_again', 'Try again.') }); }
     });
     pg.querySelectorAll('[data-usrdel]').forEach(b => b.onclick = async () => {
       const name = b.dataset.usrdel;
       if (name === self || name === 'lumina') return;
       if (await L.dialog({ title: tr('settings.delete_user', 'Delete user?'), text: tr('settings.delete_user_text', 'Delete {name} and their home folder?', { name }), buttons: [tr('settings.delete', 'Delete'), tr('cancel', 'Cancel')] })) {
-        const r = await L.post('/api/users/remove', { name });
-        if (r.ok) { L.notify(tr('settings.deleted', 'Deleted'), tr('settings.user_removed', '{name} removed.', { name }), 'lumina-settings', tr('settings', 'Settings')); render(); }
-        else L.dialog({ title: tr('settings.user_delete_failed', 'Could not delete user'), text: r.error || r.msg });
+        try {
+          const r = await L.post('/api/users/remove', { name });
+          if (r && r.ok) { L.notify(tr('settings.deleted', 'Deleted'), tr('settings.user_removed', '{name} removed.', { name }), 'lumina-settings', tr('settings', 'Settings')); render(); }
+          else L.dialog({ title: tr('settings.user_delete_failed', 'Could not delete user'), text: (r && (r.error || r.msg)) || tr('settings.try_again', 'Try again.') });
+        } catch (e) { console.error('settings: could not delete user', e); L.dialog({ title: tr('settings.user_delete_failed', 'Could not delete user'), text: (e && e.message) || tr('settings.try_again', 'Try again.') }); }
       }
     });
   },
@@ -718,7 +778,7 @@ const PAGES = {
     on('open-store', 'click', () => L.app('store'));
     const apps = await L.get('/api/apps');
     const draw = q => { $('#al').innerHTML = apps.filter(a => !q || a.name.toLowerCase().includes(q)).map(a => row('', `<span style="display:flex;align-items:center;gap:12px"><img alt="" src="${L.appIcon(a)}">${L.esc(L.appName(a))}</span>`,
-      L.esc(a.comment || a.generic || a.id), `<span class="pill">${a.world === 'windows' ? L.esc(tr('settings.windows', 'Windows')) : a.world === 'android' ? L.esc(tr('settings.android', 'Android')) : a.lumina ? 'LuminaOS' : L.esc(tr('settings.linux', 'Linux'))}</span><button class="icon-btn" data-m="${L.esc(a.id)}" aria-label="${L.esc(tr('settings.more_actions_for', 'More actions for {name}', { name: L.appName(a) }))}" title="${L.esc(tr('settings.more_actions', 'More actions'))}">${I('more')}</button>`)).join(''); 
+      L.esc(a.comment || a.generic || a.id), `<span class="pill">${a.world === 'windows' ? L.esc(tr('settings.windows', 'Windows')) : a.world === 'android' ? L.esc(tr('settings.android', 'Android')) : a.lumina ? 'LuminaOS' : L.esc(tr('settings.linux', 'Linux'))}</span><button class="icon-btn" data-m="${L.esc(a.id)}" aria-label="${L.esc(tr('settings.more_actions_for', 'More actions for {name}', { name: L.appName(a) }))}" title="${L.esc(tr('settings.more_actions', 'More actions'))}">${I('more')}</button>`)).join('') || `<div class="card empty">${L.esc(tr('settings.no_apps', 'No apps match your search.'))}</div>`; 
       $('#al').querySelectorAll('[data-m]').forEach(b => b.onclick = e => { const id = b.dataset.m; L.menu(e.clientX, e.clientY, [{ label: tr('open', 'Open'), icon: 'external', action: () => L.launch(id) },
         { label: tr('settings.pin_to_dock', 'Pin to dock'), icon: 'pin', action: () => L.setSettings({ pinned: [...new Set([...(S().pinned || []), id])] }) },
         { label: tr('settings.uninstall', 'Uninstall'), icon: 'trash', danger: true, disabled: id.startsWith('lumina-'), action: () => L.app('store', ['--uninstall', id]) }]); }); };
@@ -731,10 +791,12 @@ const PAGES = {
       + '<div class="muted" id="stmsg" style="margin-top:10px;font-size:12.5px"></div>';
     l.forEach((x, i) => on('st' + i, 'change', async e => {
       const want = e.target.checked;
-      const r = await L.post('/api/startup', { id: x.id, enabled: want });
       const m = $('#stmsg');
-      if (!r || !r.ok) { e.target.checked = !want; if (m) { m.textContent = (r && (r.error || r.msg)) || tr('settings.startup_change_failed', 'Could not change this startup app.'); m.style.color = '#ff6b6b'; } }
-      else if (m) { m.textContent = want ? tr('settings.startup_started', '{name} started and will start when you sign in.', { name: x.name }) : tr('settings.startup_stopped', '{name} stopped and will not start when you sign in.', { name: x.name }); m.style.color = ''; }
+      try {
+        const r = await L.post('/api/startup', { id: x.id, enabled: want });
+        if (!r || !r.ok) { e.target.checked = !want; if (m) { m.textContent = (r && (r.error || r.msg)) || tr('settings.startup_change_failed', 'Could not change this startup app.'); m.style.color = '#ff6b6b'; } }
+        else if (m) { m.textContent = want ? tr('settings.startup_started', '{name} started and will start when you sign in.', { name: x.name }) : tr('settings.startup_stopped', '{name} stopped and will not start when you sign in.', { name: x.name }); m.style.color = ''; }
+      } catch (err) { console.error('settings: startup change failed', x.id, err); e.target.checked = !want; if (m) { m.textContent = (err && err.message) || tr('settings.startup_change_failed', 'Could not change this startup app.'); m.style.color = '#ff6b6b'; } }
     }));
   },
   async accounts(pg) {
@@ -753,7 +815,9 @@ const PAGES = {
       const nw = await L.dialog({ title: tr('settings.change_password', 'Change password'), text: tr('settings.new_password', 'New password'), input: 'password', buttons: [tr('settings.next', 'Next'), tr('cancel', 'Cancel')] }); if (!nw) return;
       const nw2 = await L.dialog({ title: tr('settings.change_password', 'Change password'), text: tr('settings.confirm_new_password', 'Confirm the new password'), input: 'password', buttons: [tr('settings.change', 'Change'), tr('cancel', 'Cancel')] }); if (nw2 == null) return;
       if (nw !== nw2) return L.dialog({ title: tr('settings.passwords_dont_match', "Passwords don't match") });
-      const r = await L.post('/api/password', { old, new: nw }); L.dialog({ title: r.ok ? tr('settings.password_changed', 'Password changed') : tr('settings.password_change_failed2', "Couldn't change password"), text: r.ok ? '' : r.error });
+      try {
+        const r = await L.post('/api/password', { old, new: nw }); L.dialog({ title: r.ok ? tr('settings.password_changed', 'Password changed') : tr('settings.password_change_failed2', "Couldn't change password"), text: r.ok ? '' : r.error });
+      } catch (e) { console.error('settings: password change failed', e); L.dialog({ title: tr('settings.password_change_failed2', "Couldn't change password"), text: (e && e.message) || tr('settings.try_again', 'Try again.') }); }
     });
   },
   async clipboard(pg) {
@@ -767,17 +831,20 @@ const PAGES = {
         ).join('') : `<div class="card empty">${L.esc(tr('settings.clipboard_empty', 'No clipboard history yet. Select text in any app to save it.'))}</div>`);
         pg.querySelectorAll('[id^="del-"]').forEach(b => b.onclick = async () => {
           const i = b.id.split('-')[1];
-          await L.post('/api/clipboard/clear', { index: i });
-          load();
+          try { await L.post('/api/clipboard/clear', { index: i }); load(); }
+          catch (e) { console.error('settings: could not delete clipboard item', e); L.notify(tr('settings.clipboard', 'Clipboard'), (e && e.message) || tr('settings.try_again', 'Try again.'), 'clipboard', tr('settings', 'Settings')); }
         });
       } catch(e) {
+        console.warn('settings: could not load clipboard history', e);
         pg.innerHTML += `<div class="card empty">${L.esc(tr('settings.clipboard_load_failed', 'Could not load clipboard history.'))}</div>`;
       }
     };
     pg.innerHTML += `<div style="margin-bottom:10px"><button class="btn" id="copy-top">${L.esc(tr('settings.copy_top', 'Copy top item'))}</button><button class="btn" id="clear">${L.esc(tr('settings.clear_all', 'Clear all'))}</button></div>`;
     pg.querySelectorAll('#copy-top, #clear').forEach(b => b.onclick = async () => {
-      if (b.id === 'copy-top') { await L.post('/api/clipboard/copy', { index: 0 }); L.notify(tr('settings.copied', 'Copied'), tr('settings.top_copied', 'Top item copied to clipboard'), 'clipboard', tr('settings', 'Settings')); }
-      else if (b.id === 'clear') await L.post('/api/clipboard/clear', { all: true });
+      try {
+        if (b.id === 'copy-top') { await L.post('/api/clipboard/copy', { index: 0 }); L.notify(tr('settings.copied', 'Copied'), tr('settings.top_copied', 'Top item copied to clipboard'), 'clipboard', tr('settings', 'Settings')); }
+        else if (b.id === 'clear') await L.post('/api/clipboard/clear', { all: true });
+      } catch (e) { console.error('settings: clipboard action failed', b.id, e); L.notify(tr('settings.clipboard', 'Clipboard'), (e && e.message) || tr('settings.try_again', 'Try again.'), 'clipboard', tr('settings', 'Settings')); }
       load();
     });
     load();
@@ -795,9 +862,15 @@ const PAGES = {
       <div class="muted" style="padding:0 20px 10px;font-size:12px">${L.esc(tr('settings.rtl_note', 'Urdu uses right-to-left (RTL) layout, Noto Nastaliq Urdu font and isolated LTR technical paths. Some apps may need to be reopened for changes to apply.'))}</div>
       <div class="muted" style="padding:0 20px 14px;font-size:12px" id="native-apps-note">${L.esc(tr('settings.native_apps_note', 'Native apps (Terminal, text editors and other GTK programs) keep their own English interface; LuminaOS apps, the shell and desktop entries switch to Urdu.'))}</div>
       <div class="muted" style="padding:0 20px 14px;font-size:12px" id="backend-i18n-note">${L.esc(tr('settings.backend_i18n_note', 'Localized in Urdu: LuminaOS apps, the shell, Store descriptions and compatibility labels, Security Centre checks, notifications, Privacy Centre and settings search. Not localized: native apps, package names, command output and file names.'))}</div>`;
-    on('kbl', 'change', async e => { const r = await L.post('/api/accessibility/keyboard', { layout: e.target.value }); if (!r.ok) L.dialog({ title: tr('settings.keyboard_layout', 'Keyboard layout'), text: r.error }); else { const ap = $('#kb-applied'); if (ap) ap.textContent = tr('settings.active_layout', 'Active layout: {layout}', { layout: r.layout || e.target.value }); } });
+    on('kbl', 'change', async e => {
+      try { const r = await L.post('/api/accessibility/keyboard', { layout: e.target.value }); if (!r || !r.ok) L.dialog({ title: tr('settings.keyboard_layout', 'Keyboard layout'), text: (r && r.error) || tr('settings.try_again', 'Try again.') }); else { const ap = $('#kb-applied'); if (ap) ap.textContent = tr('settings.active_layout', 'Active layout: {layout}', { layout: r.layout || e.target.value }); } }
+      catch (err) { console.error('settings: keyboard layout change failed', err); L.dialog({ title: tr('settings.keyboard_layout', 'Keyboard layout'), text: (err && err.message) || tr('settings.try_again', 'Try again.') }); }
+    });
     timers.push(setInterval(() => { const c = $('#clk'); if (c) c.textContent = L.time(new Date(), true); }, 1000));
-    on('tz', 'change', async e => { const r = await L.post('/api/timezone', { zone: e.target.value }); if (!r.ok) L.dialog({ title: tr('settings.tz_failed', "Couldn't set time zone"), text: r.msg }); });
+    on('tz', 'change', async e => {
+      try { const r = await L.post('/api/timezone', { zone: e.target.value }); if (!r || !r.ok) L.dialog({ title: tr('settings.tz_failed', "Couldn't set time zone"), text: (r && (r.msg || r.error)) || tr('settings.try_again', 'Try again.') }); }
+      catch (err) { console.error('settings: timezone change failed', err); L.dialog({ title: tr('settings.tz_failed', "Couldn't set time zone"), text: (err && err.message) || tr('settings.try_again', 'Try again.') }); }
+    });
     on('c24', 'change', e => L.setSettings({ clock24: e.target.checked }));
     on('lang', 'change', e => {
       const newLang = e.target.value;
@@ -821,9 +894,18 @@ const PAGES = {
       <div class="h2">${L.esc(tr('settings.security_kali', 'Security & Kali Suite'))}</div>${row('terminal', tr('settings.kali_tools', 'Kali Tools & Terminal'), c.kali ? tr('settings.kali_configured', 'Configured (Kali repos active)') : tr('settings.kali_available', 'Available in Compatibility Wizard'), st(c.kali, tr('settings.ready', 'Ready'), tr('settings.optional', 'Optional')))}`;
     on('compat-wizard', 'click', () => L.app('compat'));
     on('wins', 'click', () => L.app('store', ['wine']));
-    on('wset', 'click', async () => { const r = await L.post('/api/compat/setup', { what: 'wine' }); L.notify(tr('settings.setting_up_windows', 'Setting up Windows programs'), r && r.ok ? tr('settings.takes_minute', 'This takes a minute.') : ((r && r.error) || tr('settings.wine_setup_failed', 'Could not start Wine setup.')), 'lumina-windows', tr('settings', 'Settings')); });
-    on('wcfg', 'click', async () => { const r = await L.post('/api/compat/setup', { what: 'winecfg' }); if (!r || !r.ok) L.notify(tr('settings.wine_settings', 'Wine settings'), (r && r.error) || tr('settings.wine_settings_failed', 'Could not open Wine settings.'), 'lumina-windows', tr('settings', 'Settings')); });
-    on('aset', 'click', async () => { const r = await L.post('/api/compat/setup', { what: 'android' }); if (!r || !r.ok) L.notify(tr('settings.android_setup', 'Android setup'), (r && r.error) || tr('settings.android_setup_failed', 'Could not start Android setup.'), 'lumina-android', tr('settings', 'Settings')); });
+    on('wset', 'click', async () => {
+      try { const r = await L.post('/api/compat/setup', { what: 'wine' }); L.notify(tr('settings.setting_up_windows', 'Setting up Windows programs'), r && r.ok ? tr('settings.takes_minute', 'This takes a minute.') : ((r && r.error) || tr('settings.wine_setup_failed', 'Could not start Wine setup.')), 'lumina-windows', tr('settings', 'Settings')); }
+      catch (e) { console.error('settings: wine setup failed', e); L.notify(tr('settings.setting_up_windows', 'Setting up Windows programs'), (e && e.message) || tr('settings.wine_setup_failed', 'Could not start Wine setup.'), 'lumina-windows', tr('settings', 'Settings')); }
+    });
+    on('wcfg', 'click', async () => {
+      try { const r = await L.post('/api/compat/setup', { what: 'winecfg' }); if (!r || !r.ok) L.notify(tr('settings.wine_settings', 'Wine settings'), (r && r.error) || tr('settings.wine_settings_failed', 'Could not open Wine settings.'), 'lumina-windows', tr('settings', 'Settings')); }
+      catch (e) { console.error('settings: wine settings failed', e); L.notify(tr('settings.wine_settings', 'Wine settings'), (e && e.message) || tr('settings.wine_settings_failed', 'Could not open Wine settings.'), 'lumina-windows', tr('settings', 'Settings')); }
+    });
+    on('aset', 'click', async () => {
+      try { const r = await L.post('/api/compat/setup', { what: 'android' }); if (!r || !r.ok) L.notify(tr('settings.android_setup', 'Android setup'), (r && r.error) || tr('settings.android_setup_failed', 'Could not start Android setup.'), 'lumina-android', tr('settings', 'Settings')); }
+      catch (e) { console.error('settings: android setup failed', e); L.notify(tr('settings.android_setup', 'Android setup'), (e && e.message) || tr('settings.android_setup_failed', 'Could not start Android setup.'), 'lumina-android', tr('settings', 'Settings')); }
+    });
   },
   async update(pg) {
     pg.innerHTML = head(tr('settings.update', 'Update & drivers')) + `<div class="hero"><div class="ri" style="width:64px;height:64px;border-radius:18px;background:var(--accent-solid, var(--accent));color:#fff;display:grid;place-items:center" id="uic">${I('update').replace('class="ic"', 'class="ic" style="width:30px;height:30px"')}</div>
@@ -837,13 +919,15 @@ const PAGES = {
       + `<div class="card" id="upd-rec" style="display:none;margin-top:14px;padding:14px 16px;border-color:var(--warn)"><b>${L.esc(tr('settings.interrupted_update', 'Interrupted update detected'))}</b><div class="muted" style="margin:4px 0 10px;font-size:12px">${L.esc(tr('settings.interrupted_update_desc', 'A previous update did not finish. Package consistency can be checked and repaired without touching your personal files.'))}</div><button class="btn primary small" id="upd-repair">${L.esc(tr('settings.repair_updates', 'Repair package updates'))}</button><div class="muted" id="upd-rec-msg" style="margin-top:8px;font-size:12px"></div></div>`;
     L.get('/api/update/history').then(h => {
       if (h && h.recoveryNeeded && $('#upd-rec')) $('#upd-rec').style.display = '';
-    }).catch(() => {});
+    }).catch(e => console.warn('settings: could not load update history', e));
     on('open-uc', 'click', () => L.app('updates'));
     on('upd-repair', 'click', async () => {
       const m = $('#upd-rec-msg'); if (m) m.textContent = tr('settings.checking_repairing', 'Checking and repairing packages…');
-      const r = await L.post('/api/update/recover', {});
-      if (m) m.textContent = r.ok ? (r.msg || tr('settings.pkg_repaired', 'Package database repaired.')) : (r.msg || r.error || tr('settings.repair_failed', 'Repair failed.'));
-      if (r.ok && $('#upd-rec')) $('#upd-rec').style.display = 'none';
+      try {
+        const r = await L.post('/api/update/recover', {});
+        if (m) m.textContent = r && r.ok ? (r.msg || tr('settings.pkg_repaired', 'Package database repaired.')) : ((r && (r.msg || r.error)) || tr('settings.repair_failed', 'Repair failed.'));
+        if (r && r.ok && $('#upd-rec')) $('#upd-rec').style.display = 'none';
+      } catch (e) { console.error('settings: package repair failed', e); if (m) m.textContent = (e && e.message) || tr('settings.repair_failed', 'Repair failed.'); }
     });
     const upd = j => {
       if (!j) return;
@@ -876,13 +960,16 @@ const PAGES = {
       + `<div class="card" id="revs-box" style="display:none;padding:4px 14px;margin-top:10px"></div>`
       + `<div class="muted" id="bkmsg" style="margin-top:10px;font-size:12.5px"></div>`;
     const msg = (t, err) => { const el = $('#bkmsg'); if (el) { el.textContent = t || ''; el.style.color = err ? '#ff6b6b' : ''; } };
-    const au = await L.get('/api/update/auto/get').catch(() => ({}));
+    let au = {};
+    try { au = (await L.get('/api/update/auto/get')) || {}; } catch (e) { console.warn('settings: could not read automatic update state', e); }
     if ($('#au')) $('#au').checked = !!au.enabled;
     on('creat', 'click', async () => {
       msg(tr('settings.creating_backup', 'Creating backup…'));
-      const r = await L.runOp('/api/backup/create', { dest: '~/lumina-backup-' + new Date().toISOString().slice(0, 10) + '.tar.gz', scopes: ['settings'] });
-      if (r.ok) { msg(r.files != null ? tr('settings.backup_created_files', 'Backup created: {dest} ({n} files)', { dest: r.dest || '', n: r.files }) : tr('settings.backup_created', 'Backup created: {dest}', { dest: r.dest || '' })); L.notify(tr('settings.backup_created_toast', 'Backup created'), tr('settings.saved_to', 'Saved to {dest}', { dest: r.dest }), 'backup', tr('settings', 'Settings')); }
-      else msg((r.error || tr('settings.backup_failed', 'Could not create backup.')) + (r.preserved ? ' ' + r.preserved : ''), true);
+      try {
+        const r = await L.runOp('/api/backup/create', { dest: '~/lumina-backup-' + new Date().toISOString().slice(0, 10) + '.tar.gz', scopes: ['settings'] });
+        if (r.ok) { msg(r.files != null ? tr('settings.backup_created_files', 'Backup created: {dest} ({n} files)', { dest: r.dest || '', n: r.files }) : tr('settings.backup_created', 'Backup created: {dest}', { dest: r.dest || '' })); L.notify(tr('settings.backup_created_toast', 'Backup created'), tr('settings.saved_to', 'Saved to {dest}', { dest: r.dest }), 'backup', tr('settings', 'Settings')); }
+        else msg((r.error || tr('settings.backup_failed', 'Could not create backup.')) + (r.preserved ? ' ' + r.preserved : ''), true);
+      } catch (e) { console.error('settings: backup create failed', e); msg((e && e.message) || tr('settings.backup_failed', 'Could not create backup.'), true); }
     });
     on('rest', 'click', async () => {
       const p = await L.dialog({ title: tr('settings.restore_personal', 'Restore personal backup'), text: tr('settings.restore_path', 'Enter the path of a LuminaOS backup (.tar.gz):'), input: 'text', buttons: [tr('settings.continue', 'Continue'), tr('cancel', 'Cancel')] });
@@ -890,60 +977,80 @@ const PAGES = {
       const ok = await L.dialog({ title: tr('settings.restore_this', 'Restore this backup?'), text: tr('settings.restore_this_text', 'Files in the backed-up folders will be replaced by the backup versions. Files created after the backup are kept. If applying fails, overwritten files are restored from a rollback copy.'), buttons: [tr('settings.restore', 'Restore'), tr('cancel', 'Cancel')] });
       if (ok !== true) return;
       msg(tr('settings.restoring_backup', 'Restoring backup…'));
-      const res = await L.runOp('/api/backup/restore', { src: String(p).trim() });
-      if (res.ok) { msg(tr('settings.restore_finished', 'Restore finished.')); L.notify(tr('settings.restored', 'Restored'), tr('settings.settings_restored', 'Settings restored from backup.'), 'backup', tr('settings', 'Settings')); }
-      else msg((res.error || tr('settings.restore_failed', 'Restore failed.')) + (res.preserved ? ' ' + res.preserved : ''), true);
+      try {
+        const res = await L.runOp('/api/backup/restore', { src: String(p).trim() });
+        if (res.ok) { msg(tr('settings.restore_finished', 'Restore finished.')); L.notify(tr('settings.restored', 'Restored'), tr('settings.settings_restored', 'Settings restored from backup.'), 'backup', tr('settings', 'Settings')); }
+        else msg((res.error || tr('settings.restore_failed', 'Restore failed.')) + (res.preserved ? ' ' + res.preserved : ''), true);
+      } catch (e) { console.error('settings: backup restore failed', e); msg((e && e.message) || tr('settings.restore_failed', 'Restore failed.'), true); }
     });
     on('au', 'change', async e => {
       const want = e.target.checked;
-      const r = await L.post('/api/update/auto', { enable: want });
-      if (!r || !r.ok) { e.target.checked = !want; msg((r && (r.error || r.msg)) || tr('settings.auto_updates_failed', 'Could not change automatic updates.'), true); }
-      else msg(want ? tr('settings.auto_updates_enabled', 'Automatic security updates enabled.') : tr('settings.auto_updates_disabled', 'Automatic security updates disabled.'));
+      try {
+        const r = await L.post('/api/update/auto', { enable: want });
+        if (!r || !r.ok) { e.target.checked = !want; msg((r && (r.error || r.msg)) || tr('settings.auto_updates_failed', 'Could not change automatic updates.'), true); }
+        else msg(want ? tr('settings.auto_updates_enabled', 'Automatic security updates enabled.') : tr('settings.auto_updates_disabled', 'Automatic security updates disabled.'));
+      } catch (err) { console.error('settings: could not change auto-updates', err); e.target.checked = !want; msg((err && err.message) || tr('settings.auto_updates_failed', 'Could not change automatic updates.'), true); }
     });
     on('revs', 'click', async () => {
       const box = $('#revs-box'); if (!box) return;
-      const r = await L.get('/api/settings/revisions').catch(() => ({}));
-      const items = (r && r.items) || [];
       box.style.display = box.style.display === 'none' ? '' : 'none';
+      let r;
+      try { r = await L.get('/api/settings/revisions'); }
+      catch (e) { console.error('settings: could not load revisions', e); box.innerHTML = `<div class="muted" style="padding:10px">${L.esc(tr('settings.revisions_load_failed', 'Could not load settings revisions.'))}</div>`; return; }
+      const items = (r && r.items) || [];
       box.innerHTML = `<div class="h2" style="margin:10px 0 6px">${L.esc(tr('settings.recent_revisions', 'Recent settings revisions'))}</div>` + (
         items.length ? items.slice(0, 10).map(x => `<div class="row"><span><b>${L.esc(tr('settings.revision_n', 'Revision {n}', { n: x.rev }))}</b><small>${new Date((x.time || 0) * 1000).toLocaleString(L.locale())}${x.changed && x.changed.length ? ' · ' + L.esc(x.changed.join(', ')) : ''}</small></span><button class="btn small" data-rev="${x.rev}">${L.esc(tr('settings.restore', 'Restore'))}</button></div>`).join('')
           : `<div class="muted" style="padding:10px">${L.esc(tr('settings.no_revisions', 'No revisions yet.'))}</div>`);
       box.querySelectorAll('[data-rev]').forEach(b => b.onclick = async () => {
         if (await L.dialog({ title: tr('settings.restore_revision', 'Restore revision {n}?', { n: b.dataset.rev }), text: tr('settings.restore_revision_text', 'Your current settings will be saved as a new revision first.'), buttons: [tr('settings.restore', 'Restore'), tr('cancel', 'Cancel')] }) !== true) return;
-        const res = await L.post('/api/settings/restore', { rev: +b.dataset.rev });
-        msg(res.ok ? tr('settings.settings_restored_rev', 'Settings restored from revision {n}.', { n: b.dataset.rev }) : (res.error || tr('settings.could_not_restore', 'Could not restore.')), !res.ok);
+        try {
+          const res = await L.post('/api/settings/restore', { rev: +b.dataset.rev });
+          msg(res.ok ? tr('settings.settings_restored_rev', 'Settings restored from revision {n}.', { n: b.dataset.rev }) : (res.error || tr('settings.could_not_restore', 'Could not restore.')), !res.ok);
+        } catch (e) { console.error('settings: revision restore failed', e); msg((e && e.message) || tr('settings.could_not_restore', 'Could not restore.'), true); }
         PAGES.backup(pg);
       });
     });
     on('imp-s', 'click', async () => {
       const p = await L.dialog({ title: tr('settings.import_settings', 'Import settings'), text: tr('settings.import_path', 'Path to a LuminaOS settings export (.json):'), input: 'text', buttons: [tr('settings.import', 'Import'), tr('cancel', 'Cancel')] });
       if (!p) return;
-      const raw = await L.get('/api/fs/read', { path: String(p).trim() });
-      if (raw.error) { msg(raw.error, true); return; }
-      let data; try { data = JSON.parse(raw.text); } catch (e) { msg(tr('settings.invalid_json', 'That file is not valid JSON.'), true); return; }
-      const r = await L.post('/api/settings/import', { format: data.format, settings: data.settings });
-      msg(r.ok ? tr('settings.settings_imported', 'Settings imported ({n} keys).', { n: (r.applied || []).length }) : (r.error || tr('settings.import_failed', 'Import failed.')), !r.ok);
+      try {
+        const raw = await L.get('/api/fs/read', { path: String(p).trim() });
+        if (raw.error) { msg(raw.error, true); return; }
+        let data; try { data = JSON.parse(raw.text); } catch (e) { msg(tr('settings.invalid_json', 'That file is not valid JSON.'), true); return; }
+        const r = await L.post('/api/settings/import', { format: data.format, settings: data.settings });
+        msg(r.ok ? tr('settings.settings_imported', 'Settings imported ({n} keys).', { n: (r.applied || []).length }) : (r.error || tr('settings.import_failed', 'Import failed.')), !r.ok);
+      } catch (e) { console.error('settings: import failed', e); msg((e && e.message) || tr('settings.import_failed', 'Import failed.'), true); }
     });
     on('reset-s', 'click', async () => {
       if (await L.dialog({ title: tr('settings.restore_defaults_q', 'Restore default settings?'), text: tr('settings.restore_defaults_text', 'All settings return to defaults. Your previous configuration is saved as a revision so you can undo this.'), buttons: [tr('settings.restore_defaults_btn', 'Restore defaults'), tr('cancel', 'Cancel')] }) !== true) return;
-      const r = await L.post('/api/settings/reset', {});
-      const rev = r && r.settings && r.settings.revision;
-      msg(r.ok ? (rev ? tr('settings.defaults_restored_rev', 'Default settings restored (revision {n}).', { n: rev }) : tr('settings.defaults_restored', 'Default settings restored. Your previous configuration was saved as a revision.')) : (r.error || tr('settings.could_not_reset', 'Could not reset.')), !r.ok);
+      try {
+        const r = await L.post('/api/settings/reset', {});
+        const rev = r && r.settings && r.settings.revision;
+        msg(r.ok ? (rev ? tr('settings.defaults_restored_rev', 'Default settings restored (revision {n}).', { n: rev }) : tr('settings.defaults_restored', 'Default settings restored. Your previous configuration was saved as a revision.')) : (r.error || tr('settings.could_not_reset', 'Could not reset.')), !r.ok);
+      } catch (e) { console.error('settings: reset failed', e); msg((e && e.message) || tr('settings.could_not_reset', 'Could not reset.'), true); }
     });
-    on('clb', 'click', async () => { if (await L.dialog({ title: tr('settings.clear_clipboard_q', 'Clear clipboard?'), text: tr('settings.clear_clipboard_text', 'Delete all clipboard history entries?'), buttons: [tr('settings.clear', 'Clear'), tr('cancel', 'Cancel')] }) === true) { await L.post('/api/clipboard/clear', { all: true }); L.notify(tr('settings.cleared', 'Cleared'), tr('settings.clipboard_empty_toast', 'Clipboard history is empty.'), 'clipboard', tr('settings', 'Settings')); } });
+    on('clb', 'click', async () => {
+      if (await L.dialog({ title: tr('settings.clear_clipboard_q', 'Clear clipboard?'), text: tr('settings.clear_clipboard_text', 'Delete all clipboard history entries?'), buttons: [tr('settings.clear', 'Clear'), tr('cancel', 'Cancel')] }) === true) {
+        try { await L.post('/api/clipboard/clear', { all: true }); L.notify(tr('settings.cleared', 'Cleared'), tr('settings.clipboard_empty_toast', 'Clipboard history is empty.'), 'clipboard', tr('settings', 'Settings')); }
+        catch (e) { console.error('settings: could not clear clipboard', e); msg((e && e.message) || tr('settings.try_again', 'Try again.'), true); }
+      }
+    });
   },
   async security(pg) {
-    const sec = await L.get('/api/security/status').catch(() => ({}));
+    const sec = await L.get('/api/security/status').catch(e => { console.warn('settings: could not load security status', e); return { error: true }; });
     const checks = Array.isArray(sec.checks) ? sec.checks : [];
     const passed = checks.filter(c => c.ok).length;
     pg.innerHTML = head(tr('security', 'Security Centre')) + `<div class="muted" style="margin-bottom:16px">${L.esc(tr('settings.security_intro', 'Verified conditions with plain-language explanations — no arbitrary security percentage.'))}</div>`
       + `<div class="card" style="padding:16px;margin-bottom:12px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><span class="muted">${L.esc(tr('settings.conditions_met', 'Conditions met'))}</span><span class="pill ${passed === checks.length && checks.length ? 'ok' : 'no'}">${L.esc(tr('settings.of_n', '{passed} of {total}', { passed, total: checks.length }))}</span></div><div style="display:grid;gap:10px">
-        ${checks.map(c => `<div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--line)"><span><b style="font-weight:500">${L.esc(c.name)}</b><div class="muted" style="font-size:11.5px">${L.esc(c.detail || '')}</div>${c.action ? `<div class="muted" style="font-size:11.5px">${L.esc(tr('settings.next_action', 'Next: {action}', { action: c.action }))}</div>` : ''}</span><span class="pill ${c.ok ? 'ok' : (c.level === 'warn' ? 'warn' : 'no')}">${L.esc(c.status || (c.ok ? tr('settings.ok_status', 'OK') : (c.level === 'warn' ? tr('settings.attention', 'Attention') : tr('settings.issue', 'Issue'))))}</span></div>`).join('') || `<div class="muted">${L.esc(tr('settings.no_security_data', 'No security data available'))}</div>`}
+        ${sec.error ? `<div class="muted">${L.esc(tr('security.load_failed', 'Could not load security status.'))}</div>` : checks.map(c => `<div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--line)"><span><b style="font-weight:500">${L.esc(c.name)}</b><div class="muted" style="font-size:11.5px">${L.esc(c.detail || '')}</div>${c.action ? `<div class="muted" style="font-size:11.5px">${L.esc(tr('settings.next_action', 'Next: {action}', { action: c.action }))}</div>` : ''}</span><span class="pill ${c.ok ? 'ok' : (c.level === 'warn' ? 'warn' : 'no')}">${L.esc(c.status || (c.ok ? tr('settings.ok_status', 'OK') : (c.level === 'warn' ? tr('settings.attention', 'Attention') : tr('settings.issue', 'Issue'))))}</span></div>`).join('') || `<div class="muted">${L.esc(tr('settings.no_security_data', 'No security data available'))}</div>`}
       </div></div>`
       + `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" id="opensc">${I('external')} ${L.esc(tr('settings.open_security_centre', 'Open Security Centre'))}</button><button class="btn" id="openpc">${I('eye')} ${L.esc(tr('settings.privacy_centre', 'Privacy Centre'))}</button><button class="btn" id="sec-exp">${I('info')} ${L.esc(tr('settings.export_diagnostics', 'Export diagnostics'))}</button></div>`;
     on('opensc', 'click', () => L.app('security'));
     on('openpc', 'click', () => go('privacy'));
-    on('sec-exp', 'click', async () => { const r = await L.post('/api/diagnostics/export', {}); if (r.ok) L.notify(tr('settings.diagnostics_saved', 'Diagnostics saved'), r.path || '', 'info', tr('settings', 'Settings')); });
+    on('sec-exp', 'click', async () => {
+      try { const r = await L.post('/api/diagnostics/export', {}); if (r && r.ok) L.notify(tr('settings.diagnostics_saved', 'Diagnostics saved'), r.path || '', 'info', tr('settings', 'Settings')); else L.notify(tr('settings.diagnostics_saved', 'Diagnostics saved'), (r && r.error) || tr('security.diag_failed', 'Could not export diagnostics.'), 'info', tr('settings', 'Settings')); }
+      catch (e) { console.error('settings: diagnostics export failed', e); L.notify(tr('security.diag_failed', 'Could not export diagnostics.'), (e && e.message) || '', 'info', tr('settings', 'Settings')); }
+    });
   },
   async privacy(pg) {
     const rep = await L.get('/api/privacy/report').catch(() => null);
@@ -976,44 +1083,54 @@ const PAGES = {
       const it = (rep.items || []).find(x => x.key === b.dataset.clear);
       const ok = await L.dialog({ title: tr('settings.clear_item', 'Clear {item}?', { item: it ? it.label : 'item' }), text: (it ? it.description : '') + '\n\n' + tr('settings.cannot_undo', 'This cannot be undone.'), buttons: [tr('settings.clear', 'Clear'), tr('cancel', 'Cancel')] });
       if (ok !== true) return;
-      const r = await L.post('/api/privacy/clear', { key: b.dataset.clear });
       const m = document.getElementById('pcmsg');
-      if (m) m.textContent = r.ok ? (r.message || tr('settings.cleared_dot', 'Cleared.')) : (r.error || tr('settings.could_not_clear', 'Could not clear.'));
-      if (r.ok) PAGES.privacy(pg);
+      try {
+        const r = await L.post('/api/privacy/clear', { key: b.dataset.clear });
+        if (m) m.textContent = r && r.ok ? (r.message || tr('settings.cleared_dot', 'Cleared.')) : ((r && r.error) || tr('settings.could_not_clear', 'Could not clear.'));
+        if (r && r.ok) PAGES.privacy(pg);
+      } catch (e) { console.error('settings: privacy clear failed', e); if (m) m.textContent = (e && e.message) || tr('settings.could_not_clear', 'Could not clear.'); }
     });
   },
   async spaces(pg) {
-    const st = await L.get('/api/spaces').catch(() => ({}));
+    const st = await L.get('/api/spaces').catch(e => { console.warn('settings: could not load spaces', e); return { error: true }; });
     const list = st.spaces || [];
-    pg.innerHTML = head(tr('spaces', 'Spaces')) + `<div class="muted" style="margin-bottom:12px;line-height:1.6">${L.esc(st.policy || tr('settings.spaces_policy', 'Organizational workspace profiles.'))}</div>`
-      + `<div class="card" style="padding:0">${list.map(sp => `<div class="row" style="align-items:center">
+    pg.innerHTML = head(tr('spaces', 'Spaces')) + `<div class="muted" style="margin-bottom:12px;line-height:1.6">${L.esc(st.error ? '' : (st.policy || tr('settings.spaces_policy', 'Organizational workspace profiles.')))}</div>`
+      + `<div class="card" style="padding:0">${st.error ? `<div class="muted" style="padding:12px">${L.esc(tr('settings.spaces_load_failed', 'Could not load Spaces.'))}</div>` : list.map(sp => `<div class="row" style="align-items:center">
           <div class="ri">${I(sp.icon || 'layout')}</div><div class="rt"><b>${L.esc(sp.name)}${st.active === sp.id ? ` <span class="pill ok">${L.esc(tr('settings.active_pill', 'Active'))}</span>` : ''}</b><small>${L.esc(sp.description || '')}</small></div>
           <div class="ctl" style="display:flex;gap:6px"><button class="btn small ${st.active === sp.id ? '' : 'primary'}" data-act="${L.esc(sp.id)}">${L.esc(tr('settings.activate', 'Activate'))}</button><button class="btn small" data-save="${L.esc(sp.id)}">${L.esc(tr('settings.save_current', 'Save current'))}</button>${sp.id === 'personal' || sp.id === 'work' || sp.id === 'study' || sp.id === 'development' || sp.id === 'creative' || sp.id === 'gaming' || sp.id === 'presentation' ? '' : `<button class="btn small danger" data-del="${L.esc(sp.id)}">${L.esc(tr('settings.delete', 'Delete'))}</button>`}</div>
-        </div>`).join('')}</div>`
+        </div>`).join('') || `<div class="muted" style="padding:12px">${L.esc(tr('settings.no_spaces', 'No Spaces yet.'))}</div>`}</div>`
       + `<div style="display:flex;gap:8px;margin-top:12px"><input class="input" id="sp-new" placeholder="${L.esc(tr('settings.new_space_name', 'New Space name'))}" style="width:220px"><button class="btn small" id="sp-create">${L.esc(tr('settings.create_space', 'Create Space'))}</button></div>`
       + `<div class="muted" id="sp-msg" style="margin-top:10px;font-size:12.5px"></div>`;
     const msg = (t, err) => { const m = $('#sp-msg'); if (m) { m.textContent = t || ''; m.style.color = err ? '#ff6b6b' : ''; } };
     pg.querySelectorAll('[data-act]').forEach(b => b.onclick = async () => {
-      const r = await L.post('/api/spaces/activate', { id: b.dataset.act });
-      if (r.ok) { await L.setSettings(r.settingsPatch || {}); msg(tr('settings.activated_space', 'Activated {id}.', { id: b.dataset.act })); PAGES.spaces(pg); }
-      else msg(r.error || tr('settings.activate_failed', 'Could not activate Space.'), true);
+      try {
+        const r = await L.post('/api/spaces/activate', { id: b.dataset.act });
+        if (r && r.ok) { await L.setSettings(r.settingsPatch || {}); msg(tr('settings.activated_space', 'Activated {id}.', { id: b.dataset.act })); PAGES.spaces(pg); }
+        else msg((r && r.error) || tr('settings.activate_failed', 'Could not activate Space.'), true);
+      } catch (e) { console.error('settings: space activate failed', e); msg((e && e.message) || tr('settings.activate_failed', 'Could not activate Space.'), true); }
     });
     pg.querySelectorAll('[data-save]').forEach(b => b.onclick = async () => {
       const s = S();
-      const r = await L.post('/api/spaces/save', { id: b.dataset.save, profile: { wallpaper: s.wallpaper, pinned: s.pinned, focus: s.focus, performancePreset: s.performancePreset } });
-      msg(r.ok ? tr('settings.saved_to_space', 'Current desktop saved to this Space.') : (r.error || tr('settings.could_not_save', 'Could not save.')), !r.ok);
+      try {
+        const r = await L.post('/api/spaces/save', { id: b.dataset.save, profile: { wallpaper: s.wallpaper, pinned: s.pinned, focus: s.focus, performancePreset: s.performancePreset } });
+        msg(r && r.ok ? tr('settings.saved_to_space', 'Current desktop saved to this Space.') : ((r && r.error) || tr('settings.could_not_save', 'Could not save.')), !(r && r.ok));
+      } catch (e) { console.error('settings: space save failed', e); msg((e && e.message) || tr('settings.could_not_save', 'Could not save.'), true); }
     });
     pg.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
       if (await L.dialog({ title: tr('settings.delete_space', 'Delete Space?'), text: tr('settings.delete_space_text', 'Remove this custom Space profile?'), buttons: [tr('settings.delete', 'Delete'), tr('cancel', 'Cancel')] }) !== true) return;
-      const r = await L.post('/api/spaces/delete', { id: b.dataset.del });
-      msg(r.ok ? tr('settings.space_deleted', 'Space deleted.') : (r.error || tr('settings.could_not_delete', 'Could not delete.')), !r.ok);
+      try {
+        const r = await L.post('/api/spaces/delete', { id: b.dataset.del });
+        msg(r && r.ok ? tr('settings.space_deleted', 'Space deleted.') : ((r && r.error) || tr('settings.could_not_delete', 'Could not delete.')), !(r && r.ok));
+      } catch (e) { console.error('settings: space delete failed', e); msg((e && e.message) || tr('settings.could_not_delete', 'Could not delete.'), true); }
       PAGES.spaces(pg);
     });
     $('#sp-create').onclick = async () => {
       const name = $('#sp-new').value.trim(); if (!name) return;
-      const r = await L.post('/api/spaces/create', { name });
-      msg(r.ok ? tr('settings.space_created', 'Space created.') : (r.error || tr('settings.could_not_create', 'Could not create.')), !r.ok);
-      if (r.ok) PAGES.spaces(pg);
+      try {
+        const r = await L.post('/api/spaces/create', { name });
+        msg(r && r.ok ? tr('settings.space_created', 'Space created.') : ((r && r.error) || tr('settings.could_not_create', 'Could not create.')), !(r && r.ok));
+        if (r && r.ok) PAGES.spaces(pg);
+      } catch (e) { console.error('settings: space create failed', e); msg((e && e.message) || tr('settings.could_not_create', 'Could not create.'), true); }
     };
   },
   async lens(pg) {
@@ -1031,10 +1148,15 @@ const PAGES = {
     on('lh', 'change', e => L.setSettings({ lensHistory: e.target.checked }));
     on('lci', 'change', e => L.setSettings({ lensContentIndexing: e.target.checked }));
     on('lfs', 'change', e => L.setSettings({ lensFileSearch: e.target.checked }));
-    on('lens-clear', 'click', async () => { const r = await L.post('/api/lens/clear-history', {}); L.notify('Lens', r.message || tr('settings.done', 'Done.')); });
+    on('lens-clear', 'click', async () => {
+      try { const r = await L.post('/api/lens/clear-history', {}); L.notify('Lens', (r && r.message) || tr('settings.done', 'Done.')); }
+      catch (e) { console.error('settings: could not clear Lens history', e); L.notify('Lens', (e && e.message) || tr('settings.try_again', 'Try again.')); }
+    });
     const run = async () => {
       const q = $('#lens-q').value.trim(); if (!q) return;
-      const r = await L.get('/api/lens/search', { q });
+      let r;
+      try { r = await L.get('/api/lens/search', { q }); }
+      catch (e) { console.error('settings: lens search failed', e); $('#lens-res').innerHTML = L.ui.error(tr('settings.lens_search_failed', 'Search failed.') + ' ' + ((e && e.message) || tr('settings.try_again', 'Try again.'))); return; }
       const res = r.results || [];
       $('#lens-res').innerHTML = res.length ? res.map((x, i) =>
         `<div class="row click" data-lens="${i}" style="cursor:pointer"><span><b>${L.esc(x.title)}</b><small>${L.esc(x.subtitle || x.kind)}</small></span><span class="pill">${L.esc(x.kind)}</span></div>`).join('')
@@ -1045,7 +1167,7 @@ const PAGES = {
     on('lens-q', 'keydown', e => { if (e.key === 'Enter') run(); });
   },
   async dataSaver(pg) {
-    const r = await L.get('/api/data-saver').catch(() => ({}));
+    const r = await L.get('/api/data-saver').catch(e => { console.warn('settings: could not load Data Saver state', e); return {}; });
     const s = S();
     pg.innerHTML = head(tr('data_saver', 'Data Saver')) + `<div class="muted" style="margin-bottom:14px;line-height:1.6">${L.esc(r.policy || tr('settings.ds_policy', 'Reduce optional traffic while keeping security updates visible.'))}</div>`
       + `<div class="card" style="padding:12px 16px;margin-bottom:12px"><b>${L.esc(tr('settings.metered_conn', 'Metered connection:'))}</b> ${r.metered === true ? `<span class="pill warn">${L.esc(tr('settings.metered', 'Metered'))}</span>` : r.metered === false ? `<span class="pill">${L.esc(tr('settings.not_metered', 'Not reported as metered'))}</span>` : `<span class="pill">${L.esc(tr('settings.unknown', 'Unknown'))}</span>`}`
@@ -1056,14 +1178,16 @@ const PAGES = {
       + `<div class="muted" style="margin-top:10px;font-size:12px">${L.esc(tr('settings.ds_note', 'Security updates are always shown; Data Saver never turns off update security.'))}</div>`;
     (r.controls || []).forEach(c => on(c.key, 'change', async e => {
       const want = e.target.checked;
-      const res = await L.post('/api/data-saver', { [c.key]: want });
       const m = $('#dsmsg');
-      if (!res || !res.ok) { e.target.checked = !want; if (m) { m.textContent = (res && res.error) || tr('settings.ds_save_failed', 'Could not save that Data Saver setting.'); m.style.color = '#ff6b6b'; } }
-      else if (m) { m.textContent = tr('settings.saved', 'Saved.'); m.style.color = ''; }
+      try {
+        const res = await L.post('/api/data-saver', { [c.key]: want });
+        if (!res || !res.ok) { e.target.checked = !want; if (m) { m.textContent = (res && res.error) || tr('settings.ds_save_failed', 'Could not save that Data Saver setting.'); m.style.color = '#ff6b6b'; } }
+        else if (m) { m.textContent = tr('settings.saved', 'Saved.'); m.style.color = ''; }
+      } catch (err) { console.error('settings: data saver save failed', c.key, err); e.target.checked = !want; if (m) { m.textContent = (err && err.message) || tr('settings.ds_save_failed', 'Could not save that Data Saver setting.'); m.style.color = '#ff6b6b'; } }
     }));
   },
   async help(pg) {
-    const g = await L.get('/api/help/guide').catch(() => null);
+    const g = await L.get('/api/help/guide').catch(e => { console.warn('settings: could not load help guides', e); return null; });
     const guides = (g && g.guides) || [];
     const META = {
       guide: ['info', tr('settings.help_guide', 'User guide'), tr('settings.help_guide_sub', 'The complete LuminaOS user guide')],
@@ -1097,15 +1221,18 @@ const PAGES = {
       + `<div style="display:flex;gap:8px"><button class="btn" id="openm">${I('external')} ${L.esc(tr('settings.open_maint', 'Open Maintenance & Recovery'))}</button></div>`
       + `<div class="muted" id="mtmsg" style="margin-top:10px;font-size:12.5px"></div>`;
     const msg = (t, err) => { const el = $('#mtmsg'); if (el) { el.textContent = t || ''; el.style.color = err ? '#ff6b6b' : ''; } };
-    const au = await L.get('/api/update/auto/get').catch(() => ({}));
+    let au = {};
+    try { au = (await L.get('/api/update/auto/get')) || {}; } catch (e) { console.warn('settings: could not read automatic update state', e); }
     if ($('#mau')) $('#mau').checked = !!au.enabled;
     const rowEl = $('#mau') ? $('#mau').closest('.row') : null;
     if (rowEl) { const d = rowEl.querySelector('.rt small'); if (d) d.textContent = au.enabled ? tr('settings.auto_enabled_timer', 'Enabled (lumina-auto-updates.timer)') : tr('settings.auto_disabled_timer', 'Disabled (lumina-auto-updates.timer)'); }
     on('mkb', 'click', async () => {
       msg(tr('settings.creating_backup', 'Creating backup…'));
-      const r = await L.runOp('/api/backup/create', { dest: '~/lumina-backup-' + new Date().toISOString().slice(0, 10) + '.tar.gz', scopes: ['settings'] });
-      if (r.ok) { msg(tr('settings.backup_created', 'Backup created: {dest}', { dest: r.dest || '' })); L.notify(tr('settings.backup_created_toast', 'Backup created'), tr('settings.saved_to', 'Saved to {dest}', { dest: r.dest }), 'backup', tr('maintenance', 'Maintenance')); }
-      else msg((r.error || tr('settings.backup_failed', 'Could not create backup.')) + (r.preserved ? ' ' + r.preserved : ''), true);
+      try {
+        const r = await L.runOp('/api/backup/create', { dest: '~/lumina-backup-' + new Date().toISOString().slice(0, 10) + '.tar.gz', scopes: ['settings'] });
+        if (r.ok) { msg(tr('settings.backup_created', 'Backup created: {dest}', { dest: r.dest || '' })); L.notify(tr('settings.backup_created_toast', 'Backup created'), tr('settings.saved_to', 'Saved to {dest}', { dest: r.dest }), 'backup', tr('maintenance', 'Maintenance')); }
+        else msg((r.error || tr('settings.backup_failed', 'Could not create backup.')) + (r.preserved ? ' ' + r.preserved : ''), true);
+      } catch (e) { console.error('settings: backup create failed', e); msg((e && e.message) || tr('settings.backup_failed', 'Could not create backup.'), true); }
     });
     on('rst', 'click', async () => {
       const p = await L.dialog({ title: tr('settings.restore_personal', 'Restore personal backup'), text: tr('settings.restore_path_short', 'Enter backup file path:'), input: 'text', buttons: [tr('settings.continue', 'Continue'), tr('cancel', 'Cancel')] });
@@ -1113,15 +1240,19 @@ const PAGES = {
       const ok = await L.dialog({ title: tr('settings.restore_this', 'Restore this backup?'), text: tr('settings.restore_this_text', 'Files in the backed-up folders will be replaced by the backup versions. Files created after the backup are kept. If applying fails, overwritten files are restored from a rollback copy.'), buttons: [tr('settings.restore', 'Restore'), tr('cancel', 'Cancel')] });
       if (ok !== true) return;
       msg(tr('settings.restoring_backup', 'Restoring backup…'));
-      const r = await L.runOp('/api/backup/restore', { src: String(p).trim() });
-      if (r.ok) { msg(tr('settings.backup_restored', 'Backup restored.')); L.notify(tr('settings.restored', 'Restored'), tr('settings.backup_restored_toast', 'Backup restored'), 'backup', tr('maintenance', 'Maintenance')); }
-      else msg((r.error || tr('settings.restore_failed', 'Restore failed.')) + (r.preserved ? ' ' + r.preserved : ''), true);
+      try {
+        const r = await L.runOp('/api/backup/restore', { src: String(p).trim() });
+        if (r.ok) { msg(tr('settings.backup_restored', 'Backup restored.')); L.notify(tr('settings.restored', 'Restored'), tr('settings.backup_restored_toast', 'Backup restored'), 'backup', tr('maintenance', 'Maintenance')); }
+        else msg((r.error || tr('settings.restore_failed', 'Restore failed.')) + (r.preserved ? ' ' + r.preserved : ''), true);
+      } catch (e) { console.error('settings: backup restore failed', e); msg((e && e.message) || tr('settings.restore_failed', 'Restore failed.'), true); }
     });
     on('mau', 'change', async e => {
       const want = e.target.checked;
-      const r = await L.post('/api/update/auto', { enable: want });
-      if (!r || !r.ok) { e.target.checked = !want; msg((r && (r.error || r.msg)) || tr('settings.auto_updates_failed', 'Could not change automatic updates.'), true); }
-      else msg(want ? tr('settings.auto_updates_enabled', 'Automatic security updates enabled.') : tr('settings.auto_updates_disabled', 'Automatic security updates disabled.'));
+      try {
+        const r = await L.post('/api/update/auto', { enable: want });
+        if (!r || !r.ok) { e.target.checked = !want; msg((r && (r.error || r.msg)) || tr('settings.auto_updates_failed', 'Could not change automatic updates.'), true); }
+        else msg(want ? tr('settings.auto_updates_enabled', 'Automatic security updates enabled.') : tr('settings.auto_updates_disabled', 'Automatic security updates disabled.'));
+      } catch (err) { console.error('settings: could not change auto-updates', err); e.target.checked = !want; msg((err && err.message) || tr('settings.auto_updates_failed', 'Could not change automatic updates.'), true); }
     });
     on('openm', 'click', () => L.app('maintenance'));
   },
@@ -1172,8 +1303,10 @@ async function lensAction(x) {
 async function rename() {
   const n = await L.dialog({ title: tr('settings.rename_pc_title', 'Rename your PC'), text: tr('settings.rename_pc_text', 'You can use letters, numbers and hyphens.'), input: 'text', value: SYS.hostname, buttons: [tr('settings.rename', 'Rename'), tr('cancel', 'Cancel')] });
   if (!n || n === SYS.hostname) return;
-  const r = await L.post('/api/hostname', { name: n.replace(/[^A-Za-z0-9-]/g, '-') });
-  if (r.ok) { SYS = await L.get('/api/sys'); render(); } else L.dialog({ title: tr('settings.couldnt_rename', "Couldn't rename"), text: r.msg });
+  try {
+    const r = await L.post('/api/hostname', { name: n.replace(/[^A-Za-z0-9-]/g, '-') });
+    if (r && r.ok) { SYS = await L.get('/api/sys'); render(); } else L.dialog({ title: tr('settings.couldnt_rename', "Couldn't rename"), text: (r && (r.msg || r.error)) || tr('settings.try_again', 'Try again.') });
+  } catch (e) { console.error('settings: rename failed', e); L.dialog({ title: tr('settings.couldnt_rename', "Couldn't rename"), text: (e && e.message) || tr('settings.try_again', 'Try again.') }); }
 }
 function fmtLeft(sec) {
   const s = Math.max(0, Math.round(Number(sec) || 0)), h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60);
@@ -1185,7 +1318,7 @@ async function openGuidePath(path) {
   catch (e) { L.dialog({ title: tr('settings.help_open_failed', 'Could not open the guide'), text: tr('settings.help_open_failed_text', 'The guide could not be opened in Notepad.') }); }
 }
 async function openGuide() {
-  const g = await L.get('/api/help/guide').catch(() => null);
+  const g = await L.get('/api/help/guide').catch(e => { console.warn('settings: could not load user guide', e); return null; });
   if (!g || !g.ok) {
     L.dialog({ title: tr('settings.help_unavailable', 'User guide unavailable'), text: (g && g.error) || tr('settings.help_unavailable_text', 'The user guide could not be found on this system.') });
     return;
@@ -1218,8 +1351,9 @@ function resolvePage(args) {
 const localizeSettings = () => { if (document.getElementById('tt')) LWin.setTitle(tr('settings', 'Settings')); if (SYS && SYS.fullname) $('#uname').textContent = SYS.fullname; renderNav(); const q = (($('#find') && $('#find').value) || '').trim(); if (q) search(q); else if (SYS && SYS.hostname && page) render(); };
 L.on('i18n', localizeSettings);
 LWin.init({ icon: '/ui/img/apps/settings.svg', onArgs: a => { const p = resolvePage(a); if (p) go(p); } }).then(async () => {
-  SYS = await L.get('/api/sys');
-  $('#av').textContent = (SYS.fullname || 'U')[0].toUpperCase(); $('#uname').textContent = SYS.fullname; $('#fic').innerHTML = I('search');
+  try { SYS = await L.get('/api/sys'); }
+  catch (e) { console.error('settings: could not load system info', e); SYS = {}; }
+  $('#av').textContent = ((SYS.fullname || 'U')[0] || 'U').toUpperCase(); $('#uname').textContent = SYS.fullname || ''; $('#fic').innerHTML = I('search');
   $('#find').oninput = L.debounce(e => search(e.target.value), 120);
   $('#find').onkeydown = e => {
     if (e.key === 'Enter') { const first = $('#main .row.click'); if (first) { e.preventDefault(); first.click(); } }

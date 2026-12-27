@@ -151,7 +151,7 @@ function success(msg) { $('#succ').textContent = msg; $('#err').textContent = ''
 
 async function refresh() {
   try {
-    const c = await L.get('/api/compat'), sys = await L.get('/api/sys'), term = await L.get('/api/terminal/status').catch(() => ({ ok: true, installed: [] }));
+    const c = await L.get('/api/compat'), sys = await L.get('/api/sys'), term = await L.get('/api/terminal/status').catch(e => { console.warn('compat: terminal status unavailable', e); return { ok: true, installed: [] }; });
     $('#checks').innerHTML = row(tr('compat.row_installed', 'Installed system'), !sys.live, sys.live ? tr('compat.installed_live', 'Run from an installed disk for full support') : tr('compat.installed_disk', 'Running from disk'))
       + row(tr('compat.row_graphics', 'Linux graphics'), !!sys.gpu, sys.gpu ? (sys.gpu + (sys.softwareGL ? tr('compat.software_rendering', ' — software rendering') : '')) : tr('compat.no_gpu', 'No GPU detected'))
       + row(tr('compat.row_terminal', 'Terminal Emulator'), term.installed && term.installed.length > 0, term.installed && term.installed.length ? term.installed.join(', ') : tr('compat.restoring_fallbacks', 'Restoring fallbacks'))
@@ -217,8 +217,10 @@ async function loadCentre() {
     if (btn) { btn.disabled = !gate.supported; btn.title = gate.supported ? '' : (gate.reasons || []).join(' '); }
     $('#cp-add').onclick = async () => {
       const name = $('#cp-name').value.trim(); if (!name) return;
-      const r = await L.post('/api/compat/profiles', { name, status: $('#cp-status').value, wineVersion: $('#cp-wine').value.trim() });
-      if (r.ok) { success(tr('compat.profile_saved', 'Profile saved.')); loadCentre(); } else error(r.error || tr('compat.profile_failed', 'Could not save profile.'));
+      try {
+        const r = await L.post('/api/compat/profiles', { name, status: $('#cp-status').value, wineVersion: $('#cp-wine').value.trim() });
+        if (r.ok) { success(tr('compat.profile_saved', 'Profile saved.')); loadCentre(); } else error(r.error || tr('compat.profile_failed', 'Could not save profile.'));
+      } catch (e) { console.error('compat: could not save profile', e); error(e); }
     };
   } catch (e) { error(e); }
 }
