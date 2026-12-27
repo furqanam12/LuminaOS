@@ -649,5 +649,161 @@ console.log(JSON.stringify(out));
         ])
 
 
+class OverlayOpenCloseTests(unittest.TestCase):
+    """LUMI-130: opening one overlay panel must never leave another one visible.
+
+    Runs the real overlay.html script in Node with a small DOM stub and a
+    controllable requestAnimationFrame queue, so a delayed show callback can be
+    interrupted by another open/close exactly as it can in the live shell.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        node = shutil.which("node")
+        if not node:
+            raise unittest.SkipTest("node is required for overlay open/close checks")
+        script = r"""
+const fs = require('fs'), vm = require('vm');
+const file = process.argv[1] || 'src/ui/overlay.html';
+const html = fs.readFileSync(file, 'utf8');
+const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
+const src = scripts[scripts.length - 1];
+
+function makeClassList() {
+  const s = new Set();
+  return {
+    add(...n) { n.forEach(x => s.add(x)); },
+    remove(...n) { n.forEach(x => s.delete(x)); },
+    toggle(n, on) { on = on === undefined ? !s.has(n) : !!on; on ? s.add(n) : s.delete(n); return on; },
+    contains(n) { return s.has(n); },
+  };
+}
+function makeEl(id) {
+  const e = {
+    id: id || '', dataset: {}, style: { setProperty() {}, getPropertyValue() { return ''; } },
+    classList: makeClassList(), children: [],
+    value: '', textContent: '', innerHTML: '', offsetWidth: 0, offsetLeft: 0, offsetTop: 0, offsetParent: null, scrollHeight: 0,
+    addEventListener() {}, removeEventListener() {}, focus() {}, blur() {}, click() {},
+    setAttribute() {}, getAttribute() { return null; }, removeAttribute() {},
+    appendChild(c) { this.children.push(c); return c; }, prepend(c) { this.children.unshift(c); return c; },
+    insertAdjacentHTML() {}, remove() {}, contains() { return false; }, closest() { return null; },
+    querySelector() { return makeEl(); }, querySelectorAll() { return []; },
+    getBoundingClientRect() { return { left: 0, top: 0, width: 0, height: 0, right: 0, bottom: 0 }; },
+    scrollIntoView() {}, setSelectionRange() {},
+  };
+  e.parentElement = e;
+  return e;
+}
+function makeContext() {
+  const els = {};
+  const document = {
+    documentElement: makeEl('html'), body: makeEl('body'),
+    getElementById(id) { return els[id] || (els[id] = makeEl(id)); },
+    createElement(tag) { return makeEl(tag); },
+    querySelector() { return null; }, querySelectorAll() { return []; },
+    addEventListener() {}, removeEventListener() {}, hasFocus() { return true; },
+  };
+  let rafQ = [], rafId = 0;
+  const timers = new Map(); let timerId = 0;
+  const nativeCalls = [];
+  const L = {
+    settings: { theme: 'dark', startPinned: [], pinned: [] }, geom: { x: 0, y: 0, w: 1280, h: 720 },
+    icon() { return ''; }, tr(k, en) { return en || k; }, bdi(s) { return s; }, esc(s) { return s; },
+    isRTL() { return false; }, appIcon() { return ''; }, appName(a) { return (a && a.name) || ''; },
+    rel() { return ''; }, date() { return ''; }, time() { return ''; }, locale() { return 'en-GB'; },
+    weekStart() { return 1; }, num(n) { return String(n); }, bytes() { return ''; },
+    on() {}, emit() {},
+    native(cmd, extra) { nativeCalls.push([cmd, extra]); },
+    ui() { return Promise.resolve({ ok: true }); },
+    get() { return Promise.resolve([]); }, post() { return Promise.resolve({ ok: true }); },
+    init() { return new Promise(() => {}); },
+    menu() { return makeEl(); }, closeMenu() {}, app() {}, launch() {}, notify() {}, dialog() { return Promise.resolve(false); },
+    log() {}, imgFail() {}, ripple() {}, debounce(fn) { return fn; }, motion: { on() { return false; } }, motionOn() { return false; },
+  };
+  const context = vm.createContext({
+    document, console, L, Lumina: L,
+    screen: { width: 1280, height: 720 }, innerWidth: 1280, innerHeight: 720,
+    location: { search: '', origin: 'http://127.0.0.1:7700' }, navigator: { language: 'en-GB' },
+    localStorage: { getItem() { return null; }, setItem() {} },
+    requestAnimationFrame(cb) { rafQ.push(cb); return ++rafId; },
+    cancelAnimationFrame(id) { rafQ[id - 1] = null; },
+    setTimeout(cb) { timers.set(++timerId, cb); return timerId; },
+    clearTimeout(id) { timers.delete(id); },
+    setInterval() { return 1; }, clearInterval() {},
+    addEventListener() {}, removeEventListener() {},
+    matchMedia() { return { matches: false, addEventListener() {} }; },
+    URL, URLSearchParams, AbortController,
+  });
+  context.window = context;
+  vm.runInContext(src, context, { filename: 'overlay.html' });
+  function flushRaf() {
+    for (let round = 0; round < 4; round++) {
+      const q = rafQ; rafQ = [];
+      q.forEach(cb => { if (cb) cb(); });
+    }
+  }
+  function state() {
+    const out = [];
+    for (const k of ['start', 'cc', 'notifications', 'search', 'command', 'launchpad', 'taskview', 'power']) {
+      const e = els[k];
+      if (e && e.classList.contains('show')) out.push(k);
+    }
+    return out;
+  }
+  return { context, flushRaf, state, nativeCalls };
+}
+function scenario(fn) {
+  const c = makeContext();
+  fn(c.context, c.flushRaf);
+  c.flushRaf();
+  return { shown: c.state(), overlayRects: c.nativeCalls.filter(x => x[0] === 'overlay').map(x => x[1]) };
+}
+const results = {
+  openStart: scenario(ctx => ctx.open('start')),
+  toggleStart: scenario((ctx, flush) => { ctx.open('start'); flush(); ctx.open('start'); }),
+  openCc: scenario(ctx => ctx.open('cc')),
+  toggleCc: scenario((ctx, flush) => { ctx.open('cc'); flush(); ctx.open('cc'); }),
+  raceCcStart: scenario(ctx => { ctx.open('cc'); ctx.open('start'); }),
+  raceCcCloseStart: scenario(ctx => { ctx.open('cc'); ctx.close(); ctx.open('start'); }),
+  raceStartCc: scenario(ctx => { ctx.open('start'); ctx.open('cc'); }),
+  reopenStart: scenario((ctx, flush) => { ctx.open('start'); flush(); ctx.close(); ctx.open('start'); }),
+  switchStartCc: scenario((ctx, flush) => { ctx.open('start'); flush(); ctx.open('cc'); }),
+  closeStaleRaf: scenario(ctx => { ctx.open('start'); ctx.close(); }),
+  closeStaleRafThenCc: scenario((ctx, flush) => { ctx.open('start'); ctx.close(); flush(); ctx.open('cc'); }),
+  openStartThenCcThenStart: scenario(ctx => { ctx.open('start'); ctx.open('cc'); ctx.open('start'); }),
+};
+console.log(JSON.stringify(results));
+"""
+        result = subprocess.run([node, "-e", script, "src/ui/overlay.html"], capture_output=True, text=True,
+                                encoding="utf-8", cwd=str(ROOT), timeout=30)
+        if result.returncode != 0:
+            raise AssertionError(result.stderr or result.stdout)
+        cls.out = json.loads(result.stdout)
+
+    def test_single_panel_open_and_toggle(self):
+        self.assertEqual(self.out["openStart"]["shown"], ["start"])
+        self.assertEqual(self.out["toggleStart"]["shown"], [])
+        self.assertEqual(self.out["openCc"]["shown"], ["cc"])
+        self.assertEqual(self.out["toggleCc"]["shown"], [])
+
+    def test_switching_panels_keeps_only_the_last_one(self):
+        self.assertEqual(self.out["switchStartCc"]["shown"], ["cc"])
+        self.assertEqual(self.out["reopenStart"]["shown"], ["start"])
+        self.assertEqual(self.out["openStartThenCcThenStart"]["shown"], ["start"])
+
+    def test_interrupted_show_callback_cannot_reopen_old_panel(self):
+        self.assertEqual(self.out["raceCcStart"]["shown"], ["start"])
+        self.assertEqual(self.out["raceCcCloseStart"]["shown"], ["start"])
+        self.assertEqual(self.out["raceStartCc"]["shown"], ["cc"])
+        self.assertEqual(self.out["closeStaleRaf"]["shown"], [])
+        self.assertEqual(self.out["closeStaleRafThenCc"]["shown"], ["cc"])
+
+    def test_overlay_window_rect_matches_open_panel(self):
+        self.assertEqual(self.out["openStart"]["overlayRects"][-1],
+                         {"show": True, "full": False, "rect": [0, 30, 1280, 690]})
+        self.assertEqual(self.out["openCc"]["overlayRects"][-1],
+                         {"show": True, "full": False, "rect": [880, 30, 400, 690]})
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
