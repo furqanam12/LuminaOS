@@ -1,12 +1,16 @@
 #!/usr/bin/env python3
 """Focused checks for the LuminaOS 1.1 release-readiness kit."""
 import ast
+import hashlib
+import json
 import os
 import pathlib
 import re
+import shlex
 import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -133,6 +137,126 @@ class ReleaseTests(unittest.TestCase):
         for rel in ("release/wsl2/wsl-build.sh", "virtualbox/create-luminaos-vm.sh"):
             result = subprocess.run(["bash", "-n", str(ROOT / rel)], capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, rel + ": " + result.stderr)
+
+    def test_build_pool_documented_and_staged(self):
+        build = (ROOT / "build.sh").read_text(encoding="utf-8")
+        for marker in ("ORCHARDOS_POOL", "--help", "--pool", "--pool-dists",
+                       "installer will fetch packages online"):
+            self.assertIn(marker, build, marker)
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertIn("ORCHARDOS_POOL", readme)
+        self.assertIn("Offline package pool", readme)
+        bash = shutil.which("bash")
+        self.assertIsNotNone(bash, "bash is required")
+        help_run = subprocess.run([bash, str(ROOT / "build.sh"), "--help"],
+                                  capture_output=True, text=True)
+        self.assertEqual(help_run.returncode, 0, help_run.stderr)
+        self.assertIn("Usage:", help_run.stdout)
+        self.assertIn("ORCHARDOS_POOL", help_run.stdout)
+        bad_run = subprocess.run([bash, str(ROOT / "build.sh"), "--bogus"],
+                                 capture_output=True, text=True)
+        self.assertEqual(bad_run.returncode, 2)
+
+        match = re.search(r"^stage_offline_pool\(\) \{\n.*?^\}\n", build, re.S | re.M)
+        self.assertIsNotNone(match, "stage_offline_pool() not found in build.sh")
+        function = match.group(0)
+        with tempfile.TemporaryDirectory(prefix="lumina-pool-") as tmp:
+            tmp = pathlib.Path(tmp)
+            here = tmp / "tree"
+            here.mkdir()
+            iso = tmp / "iso"
+            iso.mkdir()
+            script = tmp / "stage.sh"
+
+            def write_script(iso_dir):
+                script.write_text(
+                    "set -euo pipefail\n"
+                    "HERE=%s\nISO=%s\n%s\nstage_offline_pool\n"
+                    % (shlex.quote(here.as_posix()), shlex.quote(iso_dir.as_posix()), function),
+                    encoding="utf-8")
+
+            def run(env_extra=None):
+                env = dict(os.environ)
+                env.pop("ORCHARDOS_POOL", None)
+                if env_extra:
+                    env.update(env_extra)
+                return subprocess.run([bash, script.as_posix()], capture_output=True,
+                                      text=True, env=env)
+
+            write_script(iso)
+            result = run()
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("not found", result.stdout)
+            self.assertIn("installer will fetch packages online", result.stdout)
+            self.assertFalse((iso / "pool").exists())
+
+            src = tmp / "legacy" / "iso"
+            (src / "pool" / "main").mkdir(parents=True)
+            (src / "dists" / "trixie").mkdir(parents=True)
+            (src / "pool" / "main" / "grub.deb").write_bytes(b"deb")
+            (src / "dists" / "trixie" / "Packages").write_text("Package: grub\n", encoding="utf-8")
+            result = run({"ORCHARDOS_POOL": (src / "pool").as_posix()})
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("copied", result.stdout)
+            self.assertTrue((iso / "pool" / "main" / "grub.deb").is_file())
+            self.assertTrue((iso / "dists" / "trixie" / "Packages").is_file())
+
+            result = run({"ORCHARDOS_POOL": (tmp / "missing").as_posix()})
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("reusing existing", result.stdout)
+
+            iso2 = tmp / "iso2"
+            iso2.mkdir()
+            write_script(iso2)
+            broken = tmp / "broken" / "pool"
+            broken.mkdir(parents=True)
+            (broken / "a.deb").write_bytes(b"deb")
+            result = run({"ORCHARDOS_POOL": broken.as_posix()})
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("no sibling dists/", result.stderr)
+            self.assertIn("installer will fetch packages online", result.stdout)
+            self.assertFalse((iso2 / "pool").exists())
+
+    def test_build_manifest_records_pool_checksum(self):
+        tool = ROOT / "tools/build-manifest.py"
+        with tempfile.TemporaryDirectory(prefix="lumina-manifest-") as tmp:
+            tmp = pathlib.Path(tmp)
+            iso = tmp / "LuminaOS-1.1-amd64.iso"
+            iso.write_bytes(b"iso-bytes")
+            pool = tmp / "iso" / "pool"
+            dists = tmp / "iso" / "dists"
+            (pool / "main").mkdir(parents=True)
+            (dists / "trixie").mkdir(parents=True)
+            (pool / "main" / "grub.deb").write_bytes(b"deb-bytes")
+            (dists / "trixie" / "Packages").write_bytes(b"Package: grub\n")
+
+            def build_manifest(out, *extra):
+                result = subprocess.run(
+                    [sys.executable, str(tool), "iso", str(iso), str(out)] + list(extra),
+                    capture_output=True, text=True)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                return json.loads(out.read_text(encoding="utf-8"))
+
+            manifest = build_manifest(tmp / "explicit.manifest.json",
+                                      "--pool", str(pool), "--pool-dists", str(dists))
+            self.assertTrue(manifest["pool"]["used"])
+            self.assertEqual(manifest["pool"]["fileCount"], 2)
+            self.assertEqual([f["path"] for f in manifest["pool"]["files"]],
+                             ["dists/trixie/Packages", "pool/main/grub.deb"])
+            lines = "".join("%s  %s\n" % (f["sha256"], f["path"])
+                            for f in manifest["pool"]["files"])
+            self.assertEqual(manifest["pool"]["sha256"],
+                             hashlib.sha256(lines.encode("utf-8")).hexdigest())
+            self.assertEqual(manifest["pool"]["size"],
+                             len(b"deb-bytes") + len(b"Package: grub\n"))
+            self.assertEqual(manifest["pool"]["files"][1]["sha256"],
+                             hashlib.sha256(b"deb-bytes").hexdigest())
+
+            sibling = build_manifest(tmp / "sibling.manifest.json", "--pool", str(pool))
+            self.assertEqual(sibling["pool"], manifest["pool"])
+
+            absent = build_manifest(tmp / "absent.manifest.json", "--pool", str(tmp / "missing"))
+            self.assertEqual(absent["pool"], {"used": False})
 
     def test_guest_validator_is_read_only(self):
         source = (ROOT / "tools/validate-guest.py").read_text(encoding="utf-8")

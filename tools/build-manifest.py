@@ -13,7 +13,11 @@ Subcommands:
 
   iso <iso> <out.json> --sbom <sbom.json> [--version V] [--codename C]
       Release manifest for an ISO: sha256, size, build time, git revision,
-      and a copy of the SBOM summary.
+      and a copy of the SBOM summary.  --pool <dir> [--pool-dists <dir>]
+      records the optional offline apt pool copied into the ISO: every file
+      with its size and SHA-256, plus an aggregate SHA-256 over the sorted
+      "<sha256>  <path>" lines (the format sha256sum prints).  When the pool
+      directory is absent the manifest records {"used": false}.
 """
 import argparse
 import hashlib
@@ -34,6 +38,40 @@ def sha256_file(path, chunk=1024 * 1024):
                 break
             h.update(b)
     return h.hexdigest()
+
+
+def dir_manifest(entries):
+    """Hash every file under the given (prefix, directory) pairs.
+
+    Returns per-file size and SHA-256 plus an aggregate SHA-256 over the
+    sorted ``<sha256>  <path>`` lines (the format sha256sum prints).
+    """
+    files = []
+    for prefix, directory in entries:
+        if not directory or not os.path.isdir(directory):
+            continue
+        for root, dirs, names in os.walk(directory):
+            dirs.sort()
+            for name in sorted(names):
+                full = os.path.join(root, name)
+                if not os.path.isfile(full):
+                    continue
+                rel = os.path.relpath(full, directory).replace(os.sep, "/")
+                files.append({
+                    "path": prefix + "/" + rel,
+                    "size": os.path.getsize(full),
+                    "sha256": sha256_file(full),
+                })
+    files.sort(key=lambda f: f["path"])
+    digest = hashlib.sha256()
+    for f in files:
+        digest.update(("%s  %s\n" % (f["sha256"], f["path"])).encode("utf-8"))
+    return {
+        "fileCount": len(files),
+        "size": sum(f["size"] for f in files),
+        "sha256": digest.hexdigest(),
+        "files": files,
+    }
 
 
 def git_revision(root="."):
@@ -112,6 +150,21 @@ def cmd_iso(args):
             }
         except Exception as e:
             sbom_summary = {"error": str(e)}
+    pool = None
+    if args.pool:
+        if os.path.isdir(args.pool):
+            dists = args.pool_dists or os.path.join(
+                os.path.dirname(os.path.abspath(args.pool)), "dists")
+            pm = dir_manifest([("pool", args.pool), ("dists", dists)])
+            pool = {
+                "used": True,
+                "fileCount": pm["fileCount"],
+                "size": pm["size"],
+                "sha256": pm["sha256"],
+                "files": pm["files"],
+            }
+        else:
+            pool = {"used": False}
     data = {
         "format": "lumina-release-manifest",
         "version": 1,
@@ -126,9 +179,11 @@ def cmd_iso(args):
             "sha256": sha256_file(args.iso),
         },
         "sbom": sbom_summary,
-        "note": ("Checksums prove file consistency; verify the detached GPG signature "
-                 "(.iso.asc) with the published release key to establish who built it."),
     }
+    if pool is not None:
+        data["pool"] = pool
+    data["note"] = ("Checksums prove file consistency; verify the detached GPG signature "
+                    "(.iso.asc) with the published release key to establish who built it.")
     with open(args.out, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=1)
     print("Release manifest written: %s" % args.out)
@@ -148,6 +203,11 @@ def main():
     s2.add_argument("--version", default="1.1")
     s2.add_argument("--codename", default="Aurora")
     s2.add_argument("--repo", default=".")
+    s2.add_argument("--pool", default=None,
+                    help="offline apt pool directory included in the ISO")
+    s2.add_argument("--pool-dists", default=None,
+                    help="apt repository index directory included with the pool "
+                         "(default: sibling dists/ of --pool)")
     s2.set_defaults(func=cmd_iso)
     args = ap.parse_args()
     return args.func(args)
