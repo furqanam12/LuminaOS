@@ -467,7 +467,7 @@ class ShellUIFixTests(unittest.TestCase):
         self.assertIn("calc(62px * var(--ui-scale, 1))", self.overlay_css)
         self.assertIn("function uiScale()", self.overlay)
         self.assertIn("min(var(--ui-scale, 1), 1.2)", self.topbar)
-        self.assertIn("(Number(L.settings.uiScale) || 100) / 100", self.dock)
+        self.assertIn("(Number(st.uiScale) || 100) / 100", self.dock)
         self.assertIn("var(--ui-scale, 1)", self.desktop)
         self.assertIn("var(--ui-scale, 1)", self.toasts)
         self.assertIn("var(--ui-scale, 1)", self.perf)
