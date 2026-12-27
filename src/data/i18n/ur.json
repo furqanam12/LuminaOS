@@ -1720,7 +1720,7 @@
   "settings.android_image": "Android سسٹم امیج",
   "settings.android_image_ready": "آرامبھ شدہ",
   "settings.android_image_missing": "ڈاؤن لوڈ نہیں ہوا",
-  "settings.android_ready": "تیار — اسٹارٹ مینو سے Android ایپس کھولیں",
+  "settings.android_ready": "اینڈرائیڈ سیٹ اپ ہے اور استعمال کے لیے تیار ہے۔",
   "settings.android_profile": "Android ڈسپلے پروفائل",
   "settings.android_profile_note": "Samsung Galaxy S24 Ultra Android ایپس کو فون کی شکل کی ونڈو (19.5:9) میں چلاتا ہے۔",
   "settings.android_profile_saved": "Android ڈسپلے پروفائل محفوظ ہو گیا۔ لاگو کرنے کے لیے Android ایپس دوبارہ کھولیں۔",
@@ -1729,7 +1729,6 @@
   "settings.missing": "غائب",
   "settings.setup_android": "اینڈرائیڈ سیٹ اپ کریں",
   "settings.setup_android_desc": "Android سسٹم امیج ڈاؤن لوڈ کرتا ہے (تقریباً 1 GB)۔ انسٹالڈ سسٹم پر کام کرتا ہے؛ لائیو سیشن میں دستیاب نہیں۔",
-  "settings.android_ready": "اینڈرائیڈ سیٹ اپ ہے اور استعمال کے لیے تیار ہے۔",
   "settings.linux_apps": "لینکس ایپس",
   "settings.flatpak": "Flatpak اور Flathub",
   "settings.flatpak_installed": "Flatpak انسٹال ہے",
@@ -2548,5 +2547,8 @@
   "win.snap_right": "دائیں طرف اسنیپ کریں",
   "win.snap_right_third": "دائیں تہائی میں اسنیپ کریں",
   "win.snap_top_left": "اوپر بائیں اسنیپ کریں",
-  "win.snap_top_right": "اوپر دائیں اسنیپ کریں"
+  "win.snap_top_right": "اوپر دائیں اسنیپ کریں",
+  "dock.android": "اینڈرائیڈ",
+  "dock.installing_apk": "{name} انسٹال ہو رہی ہے…",
+  "dock.install_failed": "APK انسٹال نہیں ہو سکی۔"
 }

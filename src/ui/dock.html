@@ -418,6 +418,32 @@ document.addEventListener('mousemove', (e) => { if (mx != null && outsidePill(e)
 document.addEventListener('mouseleave', () => { if (mx != null) resetMagnify(); });
 window.addEventListener('blur', () => { if (mx != null) resetMagnify(); });
 
+/* Drop an APK (dragged from Files or the desktop) on the dock to install it
+   into Android: /api/fs/open routes .apk files to lumina-android install. */
+function droppedApks(dt) {
+  const uris = ((dt && dt.getData('text/uri-list')) || '').split(/\r?\n/).filter(Boolean);
+  return uris.filter(u => /^file:\/\//i.test(u))
+    .map(u => decodeURIComponent(u.replace(/^file:\/\//i, '')))
+    .filter(p => /\.apk$/i.test(p));
+}
+function hasFileDrag(e) {
+  const t = e.dataTransfer && e.dataTransfer.types;
+  return !!t && (t.includes('text/uri-list') || t.includes('Files'));
+}
+$('dock').addEventListener('dragover', (e) => { if (hasFileDrag(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
+$('dock').addEventListener('drop', async (e) => {
+  const apks = droppedApks(e.dataTransfer);
+  if (!apks.length) return;
+  e.preventDefault();
+  for (const path of apks) {
+    const name = path.split('/').pop();
+    try {
+      const r = await L.post('/api/fs/open', { path });
+      L.notify(tr('dock.android', 'Android'), r && r.ok ? tr('dock.installing_apk', 'Installing {name}…', { name }) : ((r && r.error) || tr('dock.install_failed', 'Could not install the APK.')), 'lumina-android', 'Android');
+    } catch (err) { L.notify(tr('dock.android', 'Android'), (err && err.message) || tr('dock.install_failed', 'Could not install the APK.'), 'lumina-android', 'Android'); }
+  }
+});
+
 function updateGlass() {
   // While the pointer is magnifying the dock the pill is still moving: skip
   // the layout reads and the dockrect POST until it settles (mouseleave /

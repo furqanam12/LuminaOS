@@ -693,4 +693,27 @@ L.on('ui', m => {
     }
   }
 });
+/* Drop an APK anywhere on the desktop to install it into Android. */
+function desktopApks(dt) {
+  const uris = ((dt && dt.getData('text/uri-list')) || '').split(/\r?\n/).filter(Boolean);
+  return uris.filter(u => /^file:\/\//i.test(u))
+    .map(u => decodeURIComponent(u.replace(/^file:\/\//i, '')))
+    .filter(p => /\.apk$/i.test(p));
+}
+document.addEventListener('dragover', (e) => {
+  const t = e.dataTransfer && e.dataTransfer.types;
+  if (t && (t.includes('text/uri-list') || t.includes('Files'))) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; }
+});
+document.addEventListener('drop', async (e) => {
+  const apks = desktopApks(e.dataTransfer);
+  if (!apks.length) return;
+  e.preventDefault();
+  for (const path of apks) {
+    const name = path.split('/').pop();
+    try {
+      const r = await L.post('/api/fs/open', { path });
+      L.notify(tr('dock.android', 'Android'), r && r.ok ? tr('dock.installing_apk', 'Installing {name}…', { name }) : ((r && r.error) || tr('dock.install_failed', 'Could not install the APK.')), 'lumina-android', 'Android');
+    } catch (err) { L.notify(tr('dock.android', 'Android'), (err && err.message) || tr('dock.install_failed', 'Could not install the APK.'), 'lumina-android', 'Android'); }
+  }
+});
 </script></body></html>

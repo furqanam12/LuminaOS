@@ -427,7 +427,7 @@ function renderItems() {
     el.onmousedown = e => { if (e.button === 2 && selected.has(list[i].path)) return; pick(i, e); };
     el.ondblclick = () => openItem(list[i]);
     el.oncontextmenu = e => { e.preventDefault(); e.stopPropagation(); itemMenu(e, list[i]); };
-    el.ondragstart = e => { if (!selected.has(list[i].path)) pick(i, {}); e.dataTransfer.setData('text/x-lumina', JSON.stringify([...selected])); };
+    el.ondragstart = e => { if (!selected.has(list[i].path)) pick(i, {}); e.dataTransfer.setData('text/x-lumina', JSON.stringify([...selected])); e.dataTransfer.setData('text/uri-list', [...selected].map(p => 'file://' + encodeURI(p)).join('\r\n')); e.dataTransfer.effectAllowed = 'copyMove'; };
     if (list[i].dir) {
       el.ondragover = e => { e.preventDefault(); el.classList.add('drop-hint'); };
       el.ondragleave = () => el.classList.remove('drop-hint');

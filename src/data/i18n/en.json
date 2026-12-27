@@ -1720,7 +1720,7 @@
   "settings.android_image": "Android system image",
   "settings.android_image_ready": "Initialised",
   "settings.android_image_missing": "Not downloaded",
-  "settings.android_ready": "Ready — open Android apps from the Start menu",
+  "settings.android_ready": "Android is set up and ready to use.",
   "settings.android_profile": "Android display profile",
   "settings.android_profile_note": "Samsung Galaxy S24 Ultra runs Android apps in a phone-shaped window (19.5:9).",
   "settings.android_profile_saved": "Android display profile saved. Reopen Android apps to apply it.",
@@ -1729,7 +1729,6 @@
   "settings.missing": "Missing",
   "settings.setup_android": "Set up Android",
   "settings.setup_android_desc": "Downloads the Android system image (about 1 GB). Works on an installed system; not available in the live session.",
-  "settings.android_ready": "Android is set up and ready to use.",
   "settings.linux_apps": "Linux apps",
   "settings.flatpak": "Flatpak & Flathub",
   "settings.flatpak_installed": "Flatpak is installed",
@@ -2548,5 +2547,8 @@
   "win.snap_right": "Snap right",
   "win.snap_right_third": "Snap right third",
   "win.snap_top_left": "Snap top left",
-  "win.snap_top_right": "Snap top right"
+  "win.snap_top_right": "Snap top right",
+  "dock.android": "Android",
+  "dock.installing_apk": "Installing {name}…",
+  "dock.install_failed": "Could not install the APK."
 }
