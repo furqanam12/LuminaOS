@@ -1,0 +1,59 @@
+[12:16:10] session: user=furqan display=:0 uptime=933.72s
+[12:16:10] shell pids: 7787 
+[12:16:10] settings before: {"theme": "dark", "accent": "#ff375f", "wallpaper": "aurora.jpg", "reduceMotion": false, "motionLevel": "full", "transparency": true, "lockOnStartup": false, "dockSize": 44, "dockMagnify": true, "clock24": true, "focus": false, "focusUntil": 0, "quietStart": "", "quietEnd": "", "notificationRules": 
+[12:16:10] validate-guest
+[12:16:12] idle_mem_probe balanced (60 s)
+idle CPU: {'n': 60, 'median': 1.01, 'mean': 1.77, 'min': 0.0, 'max': 9.69, 'p95': 8.12}
+memory used 72.8% (1436 MiB used / 1974 MiB total), lumina PSS 1136.7 MiB
+written /tmp/lumi56/out/idle_mem_balanced.json
+[12:17:13] luminabench 1.1-balanced --full
+JSON report: /tmp/lumi56/out/luminabench-balanced.json
+Markdown report: /tmp/lumi56/out/luminabench-balanced.md
+[12:17:43] benchmark-performance balanced (60 s)
+[12:18:47] launch_probe
+munmap_chunk(): invalid pointer
+/tmp/lumi56/run_perf.sh: line 42: 13065 Aborted                 python3 "$BASE/launch_probe.py" --out "$OUT/launch.json"
+[12:18:47] launch_probe failed
+[12:18:47] frame_probe balanced
+munmap_chunk(): invalid pointer
+/tmp/lumi56/run_perf.sh: line 46: 13069 Aborted                 python3 "$BASE/frame_probe.py" --out "$OUT/frame-balanced.json"
+[12:18:47] frame_probe balanced failed
+[12:18:47] switch to low-power
+[12:18:52] settings low-power: {"theme": "dark", "accent": "#ff375f", "wallpaper": "aurora.jpg", "reduceMotion": false, "motionLevel": "full", "transparency": false, "lockOnStartup": false, "dockSize": 44, "dockMagnify": false, "clock24": true, "focus": false, "focusUntil": 0, "quietStart": "", "quietEnd": "", "notificationRules"
+[12:18:52] idle_mem_probe low-power (30 s)
+idle CPU: {'n': 30, 'median': 0.98, 'mean': 1.24, 'min': 0.0, 'max': 4.12, 'p95': 4.12}
+memory used 74.0% (1460 MiB used / 1974 MiB total), lumina PSS 1137.4 MiB
+written /tmp/lumi56/out/idle_mem_lowpower.json
+[12:19:24] luminabench 1.1-low-power --full
+JSON report: /tmp/lumi56/out/luminabench-lowpower.json
+Markdown report: /tmp/lumi56/out/luminabench-lowpower.md
+[12:19:55] benchmark-performance low-power (60 s)
+[12:20:58] frame_probe low-power
+munmap_chunk(): invalid pointer
+/tmp/lumi56/run_perf.sh: line 66: 13361 Aborted                 python3 "$BASE/frame_probe.py" --out "$OUT/frame-lowpower.json"
+[12:20:59] frame_probe low-power failed
+[12:20:59] restore balanced
+[12:21:01] done
+total 120
+drwxrwxr-x 2 furqan furqan   440 Dec 25 12:21 .
+drwxrwxr-x 6 furqan furqan   360 Dec 25 12:14 ..
+-rw-rw-r-- 1 furqan furqan     0 Dec 25 12:17 benchmark-performance-balanced.err
+-rw-rw-r-- 1 furqan furqan  1022 Dec 25 12:18 benchmark-performance-balanced.json
+-rw-rw-r-- 1 furqan furqan     0 Dec 25 12:19 benchmark-performance-lowpower.err
+-rw-rw-r-- 1 furqan furqan  1030 Dec 25 12:20 benchmark-performance-lowpower.json
+-rw-rw-r-- 1 furqan furqan     0 Dec 25 12:14 endurance.log
+-rw-rw-r-- 1 furqan furqan  4184 Dec 25 12:21 environment.txt
+-rw-rw-r-- 1 furqan furqan 14904 Dec 25 12:17 idle_mem_balanced.json
+-rw-rw-r-- 1 furqan furqan 13357 Dec 25 12:19 idle_mem_lowpower.json
+-rw-rw-r-- 1 furqan furqan 14227 Dec 25 12:17 luminabench-balanced.json
+-rw-rw-r-- 1 furqan furqan  2121 Dec 25 12:17 luminabench-balanced.md
+-rw-rw-r-- 1 furqan furqan 14230 Dec 25 12:19 luminabench-lowpower.json
+-rw-rw-r-- 1 furqan furqan  2124 Dec 25 12:19 luminabench-lowpower.md
+-rw-rw-r-- 1 furqan furqan    53 Dec 25 12:13 prep.log
+-rw-rw-r-- 1 furqan furqan  1835 Dec 25 12:21 settings-after.json
+-rw-rw-r-- 1 furqan furqan  1832 Dec 25 12:16 settings-before.json
+-rw-rw-r-- 1 furqan furqan  1841 Dec 25 12:18 settings-lowpower-check.json
+-rw-rw-r-- 1 furqan furqan  1841 Dec 25 12:18 settings-lowpower.json
+-rw-rw-r-- 1 furqan furqan  1835 Dec 25 12:20 settings-restored.json
+-rw-rw-r-- 1 furqan furqan     0 Dec 25 12:16 validate-guest.err
+-rw-rw-r-- 1 furqan furqan  4330 Dec 25 12:16 validate-guest.json

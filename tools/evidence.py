@@ -390,7 +390,7 @@ def resolve_artifact(root, artifact, evidence_dir=None):
 
 
 def discover_isos(root, extra=None):
-    """Find candidate ISO files: explicit paths, env, release/, repo root, E:\\LuminaOS-Artifacts."""
+    """Find candidate ISO files: explicit paths, env, release/, repo root, E:\\LuminaOS\\Artifacts."""
     if extra is not None:
         candidates = [Path(p) for p in extra]
     else:
@@ -404,6 +404,7 @@ def discover_isos(root, extra=None):
             dirs.append(Path(env_dir))
         dirs.extend([Path(root) / "release", Path(root)])
         if os.name == "nt" or Path("E:/").exists():
+            dirs.append(Path("E:/LuminaOS/Artifacts"))
             dirs.append(Path("E:/LuminaOS-Artifacts"))
         for directory in dirs:
             if directory.is_dir():
@@ -428,7 +429,7 @@ def read_gate_evidence(root, path=None, iso_paths=None):
 
     An entry counts only when status == "evidenced", evidence is non-empty,
     artifact exists, recorded is an ISO timestamp, and iso_sha256 matches an
-    ISO found in E:\\LuminaOS-Artifacts, release/ or the repository root (or
+    ISO found in E:\\LuminaOS\\Artifacts, E:\\LuminaOS-Artifacts, release/ or the repository root (or
     the explicit iso_paths list).
     """
     root = Path(root)
@@ -524,7 +525,7 @@ def read_gate_evidence(root, path=None, iso_paths=None):
         else:
             iso_sha = iso_sha.lower()
             if not isos:
-                errors.append("no ISO found in E:\\LuminaOS-Artifacts, release/ or the repository root to verify iso_sha256")
+                errors.append("no ISO found in E:\\LuminaOS\\Artifacts, E:\\LuminaOS-Artifacts, release/ or the repository root to verify iso_sha256")
             elif iso_sha not in iso_hashes.values():
                 errors.append("iso_sha256 does not match any ISO found (%s)" % ", ".join(
                     display_path(iso, root) for iso in isos))

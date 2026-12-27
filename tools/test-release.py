@@ -43,7 +43,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertIn("[GUEST]", checklist)
         self.assertIn("795b7ae8a3d0d2522d0d298500c66be047e2dddc68dc1acc414f4c3bf8160993", status)
         self.assertIn("Validated on the final ISO", status)
-        self.assertIn("57 evidenced, 14 pending, 0 failed", status)
+        self.assertIn("69 evidenced, 2 pending, 0 failed", status)
 
         contributing = (ROOT / "CONTRIBUTING.md").read_text(encoding="utf-8")
         self.assertIn("tools/run-tests.sh", contributing)
@@ -151,7 +151,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertNotIn("wsl.exe --unregister", prepare)
         self.assertNotIn("Remove-Item", prepare)
         self.assertIn("LuminaBuild", build)
-        self.assertIn("E:\\LuminaOS-Artifacts", build)
+        self.assertIn("E:\\LuminaOS\\Artifacts", build)
 
     def test_manifest_checksums(self):
         manifest = (RELEASE / "ARTIFACT_MANIFEST.md").read_text(encoding="utf-8")
@@ -179,7 +179,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertNotIn("**READY FOR STABLE**", status)
         self.assertIn("795b7ae8a3d0d2522d0d298500c66be047e2dddc68dc1acc414f4c3bf8160993", status)
         self.assertIn("Validated on the final ISO", status)
-        self.assertIn("57 evidenced, 14 pending, 0 failed", status)
+        self.assertIn("69 evidenced, 2 pending, 0 failed", status)
         self.assertIn("Physical hardware", status)
         self.assertIn("A-08", status)
         self.assertIn("C-11", status)

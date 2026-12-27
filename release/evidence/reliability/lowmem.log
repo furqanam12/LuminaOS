@@ -1,0 +1,10 @@
+baseline {"memAvailableMiB": 1170.9, "memUsedPercent": 40.7, "api": {"ok": true, "latencyMs": [78.2, 11.3, 2.0], "errors": []}, "shellPids": [7787], "desktopWindows": ["Lumina desktop", "\"Terminal\"", "Lumina topbar", "Lumina dock", "", "", "", "", "light-locker", "xfwm4", "lumina-shell"]}
+baseline_launch {"calculator": {"ok": true, "apiMs": 4.5, "windowMappedMs": 1256.5}}
+pressure_reached {"allocatedMiB": 1056, "memAvailableMiB": 196.7, "memUsedPercent": 90.0, "swapUsedMiB": 906.9}
+under_pressure {"memAvailableMiB": 299.7, "api": {"ok": true, "latencyMs": [2.1, 2.0, 3.5], "errors": []}, "shellPids": [7787], "shellAlive": true, "desktopWindows": ["Lumina desktop", "\"Terminal\"", "Lumina topbar", "Lumina dock", "", "", "", "", "light-locker", "xfwm4", "lumina-shell"]}
+under_pressure_launch {"calculator": {"ok": true, "apiMs": 15.7, "windowMappedMs": 880.5}}
+under_pressure_after_launch {"shellPids": [7787], "api": {"ok": true, "latencyMs": [117.0, 193.7], "errors": []}, "oom": []}
+after_release {"memAvailableMiB": 1364.0, "memUsedPercent": 30.9, "swapUsedMiB": 1009.5, "api": {"ok": true, "latencyMs": [16.7, 3.1, 1.9], "errors": []}, "shellPids": [7787], "shellAlive": true, "desktopWindows": ["Lumina desktop", "\"Terminal\"", "Lumina topbar", "Lumina dock", "", "", "", "", "light-locker", "
+recovery_launch {"calculator": {"ok": true, "apiMs": 4.1, "windowMappedMs": 1518.2}}
+verdict {'shellSurvived': True, 'apiAnsweredUnderPressure': True, 'recovered': True}
+written /tmp/lumi56/out/lowmem.json

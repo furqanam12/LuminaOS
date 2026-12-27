@@ -1,0 +1,191 @@
+{
+ "format": "lumina-net-probe",
+ "version": 1,
+ "phase": "reconnect",
+ "generated": "2026-12-25T15:23:39-0500",
+ "interfaces": {
+  "enp0s3": {
+   "operstate": "up",
+   "carrier": "1"
+  }
+ },
+ "ipAddr": {
+  "rc": 0,
+  "out": "lo               UNKNOWN        127.0.0.1/8 ::1/128 \nenp0s3           UP             10.0.2.15/24 fd17:625c:f037:2:a59b:343:dafc:25f2/64 fe80::ae34:cce0:ff96:7667/64"
+ },
+ "ipRoute": {
+  "rc": 0,
+  "out": "default via 10.0.2.2 dev enp0s3 proto dhcp src 10.0.2.15 metric 100 \n10.0.2.0/24 dev enp0s3 proto kernel scope link src 10.0.2.15 metric 100"
+ },
+ "curlGateway": {
+  "rc": 0,
+  "out": "200"
+ },
+ "curlInternet": {
+  "rc": 0,
+  "out": "200"
+ },
+ "dnsLookup": {
+  "rc": 0,
+  "out": "2a04:4e42:54::644 debian.map.fastlydns.net deb.debian.org"
+ },
+ "routeGet": {
+  "rc": 0,
+  "out": "1.1.1.1 via 10.0.2.2 dev enp0s3 src 10.0.2.15 uid 1000 \n    cache"
+ },
+ "shellPids": [
+  7787
+ ],
+ "windows": [
+  "Lumina desktop",
+  "\"Terminal\"",
+  "Lumina topbar",
+  "Lumina dock",
+  "",
+  "",
+  "",
+  "",
+  "light-locker",
+  "xfwm4",
+  "lumina-shell"
+ ],
+ "api": {
+  "/api/health": {
+   "ok": true,
+   "latencyMs": 33.9,
+   "data": {
+    "ok": true,
+    "service": "lumina-api",
+    "version": "1.0"
+   }
+  },
+  "/api/net": {
+   "ok": true,
+   "latencyMs": 2.1,
+   "data": {
+    "available": true,
+    "devices": [
+     {
+      "device": "enp0s3",
+      "type": "ethernet",
+      "state": "unavailable",
+      "connection": ""
+     }
+    ],
+    "wifi": [],
+    "enabled": true,
+    "primary": null,
+    "ip": "127.0.0.1"
+   }
+  },
+  "/api/stats": {
+   "ok": true,
+   "latencyMs": 4.9,
+   "data": {
+    "cpu": 8.0,
+    "percpu": [
+     10.3,
+     5.4
+    ],
+    "cpuReady": true,
+    "cpuAvailable": true,
+    "ioReady": true,
+    "mem": {
+     "used": 645865472,
+     "total": 2069516288,
+     "percent": 31.2
+    },
+    "swap": {
+     "used": 1030680576,
+     "total": 2069884928
+    },
+    "diskRead": 10708.362352580409,
+    "diskWrite": 95304.42493796562,
+    "netRecv": 7680.687928624507,
+    "netSent": 4152.366192530142,
+    "disk": {
+     "used": 11043123200,
+     "total": 20956397568
+    },
+    "procs": 143,
+    "uptime": 12183.932500839233,
+    "freq": 2904.002,
+    "battery": {
+     "percent": 62.0,
+     "plugged": false
+    }
+   }
+  }
+ },
+ "updatesCheck": {
+  "ok": true,
+  "latencyMs": 2468.1,
+  "data": {
+   "ok": true,
+   "updates": [],
+   "count": 0,
+   "securityCount": 0,
+   "downloadSize": null,
+   "dataSaver": false,
+   "checked": 1798230219.9356117,
+   "source": "apt-get -s upgrade",
+   "note": "Simulation only; no packages were installed or changed."
+  }
+ },
+ "storeOpen": {
+  "ok": true
+ },
+ "windowsAfterStore": [
+  "Lumina desktop",
+  "\"Terminal\"",
+  "Lumina Store",
+  "Lumina topbar",
+  "Lumina dock",
+  "",
+  "",
+  "",
+  "",
+  "light-locker",
+  "xfwm4",
+  "lumina-shell"
+ ],
+ "storeApi": {
+  "ok": true,
+  "latencyMs": 19.7,
+  "keys": [
+   "apps",
+   "categories",
+   "verificationPolicy"
+  ],
+  "sample": "{\"apps\": [{\"id\": \"firefox-esr\", \"name\": \"Firefox\", \"pkg\": \"firefox-esr\", \"kind\": \"apt\", \"category\": \"internet\", \"icon\": \"firefox\", \"desc\": \"Fast, private web browser from Mozilla.\", \"essential\": true, \"installed\": true, \"verification\": {\"identifier\": \"firefox-esr\", \"publisher\": \"Mozilla\", \"source\": \"Debian 13 signed APT repository\", \"packageType\": \"APT\", \"architecture\": \"amd64\", \"installedSize\": null, \"downloadSize\": null, \"license\": null, \"installationStatus\": \"installed\", \"compatibility\": \"Native Linux\", \"verificationDate\": null, \"verified\": false, \"knownLimitations\": \"\", \"noSimulatedProgres"
+ },
+ "shellPidsAfter": [
+  7787
+ ],
+ "windowsAfter": [
+  "Lumina desktop",
+  "\"Terminal\"",
+  "Lumina topbar",
+  "Lumina dock",
+  "",
+  "",
+  "",
+  "",
+  "light-locker",
+  "xfwm4",
+  "lumina-shell"
+ ],
+ "logs": {
+  "lumina-shell.log": {
+   "bytes": 629,
+   "tail": [
+    "[boot] + 8207ms splash assets built 1024x768",
+    "[boot] +15183ms desktop booted",
+    "[boot] +19204ms chrome windows created",
+    "[boot] +27851ms desktop boot-lifted",
+    "",
+    "(xfce4-terminal:8993): xfce4-terminal-WARNING **: 12:03:31.825: Failed to connect to session manager: Failed to connect to the session manager: SESSION_MANAGER environment variable not defined"
+   ]
+  }
+ }
+}

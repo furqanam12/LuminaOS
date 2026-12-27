@@ -1,0 +1,3 @@
+Endurance report written: /tmp/lumi56/out/endurance-2h.json
+Duration: 7200.0s, samples: 241, verdict: observed
+Observed for 2.0 h; review sustained memory/FD growth and responsiveness before accepting this run as an endurance pass.
