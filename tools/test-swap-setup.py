@@ -34,6 +34,7 @@ class SwapSetupTests(unittest.TestCase):
         with open(os.path.join(self.root, "etc/fstab"), "w") as f:
             f.write("UUID=root / ext4 errors=remount-ro 0 1\n")
         self.stub("fallocate", 'echo "fallocate $*" >> "$STUB_LOG"; : > "$3"')
+        self.stub("chattr", 'echo "chattr $*" >> "$STUB_LOG"')
         self.stub("mkswap", 'echo "mkswap $*" >> "$STUB_LOG"')
         self.stub("swapon", 'echo "swapon $*" >> "$STUB_LOG"')
         self.stub("findmnt", 'echo "/dev/sda2"')
@@ -85,6 +86,7 @@ class SwapSetupTests(unittest.TestCase):
     def test_fresh_install_creates_ram_sized_swap_and_resume(self):
         self.run_helper(ram_kb=4194304, free_kb=20 * 1024 * 1024)
         log = self.stub_log()
+        self.assertIn("chattr +C", log)
         self.assertIn("fallocate -l 4096M", log)
         self.assertIn("mkswap", log)
         self.assertIn("swapon", log)
@@ -140,6 +142,13 @@ class SwapSetupTests(unittest.TestCase):
         self.assertNotIn("fallocate", self.stub_log())
         self.assertFalse(os.path.exists(os.path.join(self.root, "etc/lumina/swap-setup-done")))
         self.assertEqual(self.read("var/log/lumina-swap-setup.log"), "")
+
+    def test_btrfs_subvolume_root_source_is_stripped(self):
+        self.stub("findmnt", 'echo "/dev/sda2[/@]"')
+        self.run_helper()
+        grub = self.read("etc/default/grub.d/zz-lumina-resume.cfg")
+        self.assertIn("resume=UUID=11111111-2222-3333-4444-555555555555", grub)
+        self.assertIn("resume_offset=2564096", grub)
 
     def test_missing_filefrag_writes_resume_without_offset(self):
         os.unlink(os.path.join(self.bin, "filefrag"))

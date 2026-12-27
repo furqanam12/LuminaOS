@@ -155,13 +155,36 @@ class SourceTests(unittest.TestCase):
             out = result.stdout
             for entry in ("safe graphics", "minimal desktop / Rescue", "terminal Rescue", "previous kernel"):
                 self.assertIn("menuentry 'LuminaOS (" + entry + ")'", out)
-            self.assertIn("linux /vmlinuz-6.12.0 root=UUID=1111-2222", out)
-            self.assertIn("initrd /initrd.img-6.12.0", out)
-            self.assertIn("linux /vmlinuz-6.12.1 root=UUID=1111-2222", out)
-            self.assertIn("initrd /initrd.img-6.12.1", out)
+            # /boot is on the root filesystem here: GRUB paths must include /boot.
+            self.assertIn("linux /boot/vmlinuz-6.12.2 root=UUID=1111-2222", out)
+            self.assertIn("initrd /boot/initrd.img-6.12.2", out)
+            self.assertIn("linux /boot/vmlinuz-6.12.1 root=UUID=1111-2222", out)
+            self.assertIn("initrd /boot/initrd.img-6.12.1", out)
+            self.assertNotIn("recordfail", out)
             self.assertNotIn("6.13.0", out)
             self.assertNotIn("//boot", out)
             self.assertNotRegex(script.read_text(encoding="utf-8"), r"\$\{[A-Za-z_]+/[^}]*\}")
+            # Separate /boot partition: root is set to the boot filesystem, so
+            # the kernel paths are relative to it.
+            env2 = dict(env, GRUB_DEVICE="/dev/sda2", GRUB_DEVICE_BOOT="/dev/sda1",
+                        GRUB_DEVICE_BOOT_UUID="3333-4444")
+            result2 = subprocess.run([shell, str(script)], capture_output=True, text=True, env=env2)
+            self.assertEqual(result2.returncode, 0, result2.stderr)
+            out2 = result2.stdout
+            self.assertIn("search --no-floppy --fs-uuid --set=root 3333-4444", out2)
+            self.assertIn("linux /vmlinuz-6.12.2 root=UUID=1111-2222", out2)
+            self.assertIn("initrd /initrd.img-6.12.2", out2)
+
+    def test_live_hook_is_executable(self):
+        hook = "system/usr/lib/live/config/2000-lumina"
+        if (ROOT / ".git").exists() and shutil.which("git"):
+            r = subprocess.run(["git", "-C", str(ROOT), "ls-files", "-s", hook],
+                               capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertTrue(r.stdout.startswith("100755 "),
+                            "live-config executes hooks directly; " + hook + " must be executable in git: " + r.stdout.strip())
+        elif os.name != "nt":
+            self.assertTrue(os.access(ROOT / hook, os.X_OK))
 
     def test_shell_syntax(self):
         scripts = [ROOT / "build.sh", ROOT / "src/bin/lumina-install", ROOT / "src/bin/lumina-ctl",

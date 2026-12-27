@@ -73,6 +73,9 @@ if [ -f "$SWAPFILE" ]; then
   fi
 fi
 if [ ! -f "$SWAPFILE" ]; then
+  : > "$SWAPFILE"
+  # btrfs swapfiles must be nocow before any data is written; no-op elsewhere.
+  command -v chattr >/dev/null 2>&1 && chattr +C "$SWAPFILE" 2>/dev/null || true
   if command -v fallocate >/dev/null 2>&1; then
     fallocate -l "${size_mb}M" "$SWAPFILE" || dd if=/dev/zero of="$SWAPFILE" bs=1M count="$size_mb" status=none || { log "could not allocate swapfile"; exit 0; }
   else
@@ -89,6 +92,8 @@ fi
 
 # resume=UUID=<root> resume_offset=<first physical block of /swapfile>
 root_src=$(findmnt -no SOURCE / 2>/dev/null)
+# btrfs subvolumes report "/dev/sda2[/@]"; blkid needs the device alone.
+root_src="${root_src%%\[*}"
 root_uuid=""
 [ -n "$root_src" ] && root_uuid=$(blkid -s UUID -o value "$root_src" 2>/dev/null)
 offset=""

@@ -6,23 +6,31 @@ ROOT_UUID="${GRUB_DEVICE_UUID:-}"
 BOOT_UUID="${GRUB_DEVICE_BOOT_UUID:-$ROOT_UUID}"
 BOOT_DIR="${LUMINA_BOOT_DIR:-/boot}"
 
-KERNEL=""
-INITRD=""
-for f in "$BOOT_DIR"/vmlinuz-*; do
-  [ -f "$f" ] || continue
-  case "$f" in *.old) continue ;; esac
-  KERNEL="$f"
-  INITRD="$BOOT_DIR/initrd.img-${f#"$BOOT_DIR"/vmlinuz-}"
-  break
-done
-[ -n "$KERNEL" ] && [ -f "$INITRD" ] || exit 0
+# GRUB paths are relative to the filesystem set as root below: /boot/... when
+# /boot is a directory on the root filesystem (the default install), or /...
+# when /boot is a separate partition (root is then set to the boot filesystem).
+BOOT_PREFIX="/boot"
+if [ -n "${GRUB_DEVICE_BOOT_UUID:-}" ] && [ "$GRUB_DEVICE_BOOT_UUID" != "$ROOT_UUID" ]; then
+  BOOT_PREFIX=""
+elif [ -n "${GRUB_DEVICE_BOOT:-}" ] && [ -n "${GRUB_DEVICE:-}" ] && [ "$GRUB_DEVICE_BOOT" != "$GRUB_DEVICE" ]; then
+  BOOT_PREFIX=""
+fi
 
-KPATH="/${KERNEL#"$BOOT_DIR"/}"
-IPATH="/${INITRD#"$BOOT_DIR"/}"
+# Newest kernel for the recovery entries; the previous entry is the second
+# newest. Version sort keeps 6.12.122 newer than 6.12.9.
+KERNELS=$(ls -1 "$BOOT_DIR"/vmlinuz-* 2>/dev/null | grep -v '\.old$' | sort -V)
+KERNEL=$(printf '%s\n' "$KERNELS" | tail -n 1)
+PREV=$(printf '%s\n' "$KERNELS" | tail -n 2 | head -n 1)
+[ "$PREV" = "$KERNEL" ] && PREV=""
+[ -n "$KERNEL" ] || exit 0
+INITRD="$BOOT_DIR/initrd.img-${KERNEL#"$BOOT_DIR"/vmlinuz-}"
+[ -f "$INITRD" ] || exit 0
+
+KPATH="${BOOT_PREFIX}/${KERNEL#"$BOOT_DIR"/}"
+IPATH="${BOOT_PREFIX}/${INITRD#"$BOOT_DIR"/}"
 
 cat <<ENTRY
 menuentry 'LuminaOS (safe graphics)' --class lumina --class gnu-linux --class os {
-    recordfail
     load_video
     set gfxpayload=keep
     insmod gzio
@@ -33,8 +41,8 @@ menuentry 'LuminaOS (safe graphics)' --class lumina --class gnu-linux --class os
     initrd ${IPATH}
 }
 menuentry 'LuminaOS (minimal desktop / Rescue)' --class lumina --class gnu-linux --class os {
-    recordfail
     load_video
+    set gfxpayload=keep
     insmod gzio
     search --no-floppy --fs-uuid --set=root ${BOOT_UUID}
     echo 'Loading LuminaOS minimal desktop...'
@@ -42,8 +50,8 @@ menuentry 'LuminaOS (minimal desktop / Rescue)' --class lumina --class gnu-linux
     initrd ${IPATH}
 }
 menuentry 'LuminaOS (terminal Rescue)' --class lumina --class gnu-linux --class os {
-    recordfail
     load_video
+    set gfxpayload=keep
     insmod gzio
     search --no-floppy --fs-uuid --set=root ${BOOT_UUID}
     echo 'Loading LuminaOS terminal recovery...'
@@ -53,20 +61,11 @@ menuentry 'LuminaOS (terminal Rescue)' --class lumina --class gnu-linux --class 
 ENTRY
 
 # Previous working kernel (second newest vmlinuz, if one exists)
-PREV=""
-LAST=""
-for f in "$BOOT_DIR"/vmlinuz-*; do
-  [ -f "$f" ] || continue
-  case "$f" in *.old) continue ;; esac
-  PREV="$LAST"
-  LAST="$f"
-done
 if [ -n "$PREV" ] && [ -f "$BOOT_DIR/initrd.img-${PREV#"$BOOT_DIR"/vmlinuz-}" ]; then
-  PKPATH="/${PREV#"$BOOT_DIR"/}"
-  PIPATH="/initrd.img-${PREV#"$BOOT_DIR"/vmlinuz-}"
+  PKPATH="${BOOT_PREFIX}/${PREV#"$BOOT_DIR"/}"
+  PIPATH="${BOOT_PREFIX}/initrd.img-${PREV#"$BOOT_DIR"/vmlinuz-}"
   cat <<ENTRY2
 menuentry 'LuminaOS (previous kernel)' --class lumina --class gnu-linux --class os {
-    recordfail
     load_video
     insmod gzio
     search --no-floppy --fs-uuid --set=root ${BOOT_UUID}
