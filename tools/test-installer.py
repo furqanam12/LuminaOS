@@ -189,5 +189,134 @@ class SourceTests(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
 
 
+class CalamaresConfigTests(unittest.TestCase):
+    """Regression checks for the Calamares installer configuration."""
+
+    def read(self, rel):
+        return (ROOT / rel).read_text(encoding="utf-8")
+
+    def packages(self):
+        return {line.strip() for line in self.read("packages.list").splitlines()
+                if line.strip() and not line.strip().startswith("#")}
+
+    def load_tool(self, name):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(name, ROOT / "tools" / (name + ".py"))
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod
+
+    def test_users_conf_password_policy_and_no_autologin(self):
+        conf = self.read("system/etc/calamares/modules/users.conf")
+        self.assertIn("doAutologin: false", conf)
+        self.assertIn("setRootPassword: false", conf)
+        self.assertIn("sudoersGroup: sudo", conf)
+        self.assertNotIn("issuePassword", conf)
+        self.assertIn("passwordRequirements:", conf)
+        self.assertIn("minLength: 8", conf)
+        self.assertIn("maxLength: 64", conf)
+        self.assertIn("allowWeakPasswords: false", conf)
+        self.assertIn("libpwquality:", conf)
+        # The live image ships libpwquality1/libcrack2 but not cracklib-runtime,
+        # so dictcheck must be off or every password fails to validate.
+        self.assertNotIn("cracklib-runtime", self.packages())
+        self.assertIn("dictcheck=0", conf)
+
+    def test_partition_conf_luks_btrfs_and_lvm_consistency(self):
+        conf = self.read("system/etc/calamares/modules/partition.conf")
+        for marker in ("luksGeneration: luks1", "enableLuksAutomatedPartitioning: true",
+                       "preCheckEncryption: false", "showNotEncryptedBootMessage: true",
+                       'defaultFileSystemType: "ext4"',
+                       'availableFileSystemTypes: ["ext4", "btrfs", "xfs"]',
+                       "initialPartitioningChoice: none", "initialSwapChoice: none"):
+            self.assertIn(marker, conf)
+        pkgs = self.packages()
+        for pkg in ("cryptsetup", "cryptsetup-initramfs", "btrfs-progs", "xfsprogs",
+                    "e2fsprogs", "dosfstools", "squashfs-tools"):
+            self.assertIn(pkg, pkgs, "partition.conf needs " + pkg)
+        lvm_enabled = re.search(r"lvm:\s*\n\s*enable:\s*true", conf) is not None
+        self.assertEqual(lvm_enabled, "lvm2" in pkgs,
+                         "LVM must stay disabled unless lvm2 is installed in the image")
+
+    def test_welcome_conf_minimum_requirements_and_offline(self):
+        conf = self.read("system/etc/calamares/modules/welcome.conf")
+        self.assertIn("requiredStorage:    15", conf)
+        self.assertIn("requiredRam:        1.8", conf)
+        self.assertIn("internetCheckUrl:", conf)
+        req = conf.split("requirements:", 1)[1]
+        # Offline installs must never be blocked on network access.
+        self.assertNotRegex(req, r"(?m)^\s*-\s*internet\s*$")
+        required_block = req.split("required:", 1)[1]
+        for item in ("storage", "ram", "root"):
+            self.assertRegex(required_block, r"(?m)^\s*-\s*%s\s*$" % item)
+
+    def test_branding_paths_and_style_keys(self):
+        desc = self.read("system/etc/calamares/branding/debian/branding.desc")
+        self.assertIn("componentName:   debian", desc)
+        self.assertIn('productName:         "LuminaOS"', desc)
+        self.assertIn('productLogo:         "lumina-logo.png"', desc)
+        self.assertIn('productIcon:         "lumina-logo.png"', desc)
+        self.assertIn('productWelcome:      "lumina-welcome.png"', desc)
+        self.assertIn('slideshow:               "show.qml"', desc)
+        for key in ("SidebarBackground", "SidebarText", "SidebarTextCurrent", "SidebarBackgroundCurrent"):
+            self.assertRegex(desc, r'(?m)^\s+%s:\s+"#[0-9a-f]{6}"$' % key)
+        self.assertNotRegex(desc, r"(?m)^[ \t]+sidebar")
+        build = self.read("build.sh")
+        for marker in ("lumina-logo.png", "lumina-welcome.png", "slide$i.png"):
+            self.assertIn(marker, build)
+        qml = self.read("system/etc/calamares/branding/debian/show.qml")
+        self.assertNotIn("Debian", qml)
+        self.assertIn("LuminaOS", qml)
+        # build.sh rewrites literal slideN.png names to slide1.png; all three
+        # generated slides must still be referenced after that rewrite.
+        rewritten = re.sub(r"slide[0-9]+\.(png|svg)", "slide1.png", qml)
+        self.assertIn('"slide1.png"', rewritten)
+        self.assertIn('"slide" + "2.png"', rewritten)
+        self.assertIn('"slide" + "3.png"', rewritten)
+
+    def test_shellprocess_cleanup_hook_is_static_and_chrooted(self):
+        conf = self.read("system/etc/calamares/modules/lumina-cleanup.conf")
+        self.assertIn("dontChroot: false", conf)
+        timeout = int(re.search(r"(?m)^timeout:\s*(\d+)\s*$", conf).group(1))
+        self.assertGreaterEqual(timeout, 60)
+        scripts = re.findall(r'(?m)^\s*-\s+"([^"]+)"\s*$', conf)
+        self.assertEqual(scripts, ["/usr/libexec/lumina/lumina-live-cleanup"])
+        for ch in ("$", "`", ";", "|", "&", ">", "<"):
+            self.assertNotIn(ch, scripts[0])
+        self.assertIn("lumina-live-cleanup", self.read("build.sh"))
+
+    def test_packages_conf_removes_live_packages_offline(self):
+        conf = self.read("system/etc/calamares/modules/packages.conf")
+        self.assertIn("backend: apt", conf)
+        self.assertNotRegex(conf, r"(?m)^\s*-\s*install:")
+        self.assertNotRegex(conf, r"(?m)^\s*update_db:\s*true")
+        for pkg in ("live-boot", "live-boot-initramfs-tools", "live-config",
+                    "live-config-systemd", "calamares-settings-debian"):
+            self.assertIn("'" + pkg + "'", conf)
+
+    def test_calamares_patchers_handle_comments_and_inline_instances(self):
+        add = self.load_tool("calamares-add-cleanup")
+        nom = self.load_tool("calamares-no-media-sources")
+        fixture = self.read("tools/fixtures/calamares-settings-debian-13.0.13.conf")
+        # A comment mentioning lumina-cleanup must not suppress patching.
+        out, changed = add.patch_settings("# lumina-cleanup is added at build time\n" + fixture)
+        self.assertTrue(changed)
+        self.assertIn("- id: lumina-cleanup", out)
+        self.assertIn("shellprocess@lumina-cleanup", out)
+        # An inline empty instances list is replaced, not duplicated.
+        out, changed = add.patch_settings(fixture.replace("sequence:", "instances: []\n\nsequence:"))
+        self.assertTrue(changed)
+        self.assertEqual(out.count("instances:"), 1)
+        self.assertIn("- id: lumina-cleanup", out)
+        # umount with a trailing comment still gets the cleanup before it.
+        out, changed = add.patch_settings(fixture.replace("  - umount\n", "  - umount  # target\n"))
+        self.assertTrue(changed)
+        self.assertLess(out.index("shellprocess@lumina-cleanup"), out.index("- umount  # target"))
+        # Trailing comments on media-source steps are stripped too.
+        out, changed = nom.strip_settings(fixture.replace("  - sources-media\n", "  - sources-media  # medium\n"))
+        self.assertTrue(changed)
+        self.assertNotIn("sources-media", out)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

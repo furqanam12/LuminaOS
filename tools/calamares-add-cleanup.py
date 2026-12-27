@@ -55,9 +55,17 @@ def _instances_block_end(lines, start):
     return len(lines)
 
 
+def _has_instance(lines):
+    pattern = re.compile(r"^\s*-\s+id:\s*%s\s*(#.*)?$" % re.escape(INSTANCE_ID))
+    return any(pattern.match(line.rstrip("\r\n")) for line in lines)
+
+
+def _has_exec_item(lines, start, end):
+    pattern = re.compile(r"^\s*-\s+%s\s*(#.*)?$" % re.escape(INSTANCE_KEY))
+    return any(pattern.match(lines[k].rstrip("\r\n")) for k in range(start + 1, end))
+
+
 def patch_settings(text):
-    if INSTANCE_ID in text:
-        return text, False
     lines = text.splitlines(keepends=True)
     start = None
     exec_indent = 0
@@ -76,67 +84,82 @@ def patch_settings(text):
         raise SystemExit("calamares-add-cleanup: no exec: sequence found in settings.conf")
 
     end = _exec_block_end(lines, start, exec_indent)
-    item_indent = " " * (exec_indent + 2)
-    last_item = None
-    for k in range(start + 1, end):
-        raw = lines[k].rstrip("\r\n")
-        if not raw.strip() or raw.lstrip().startswith("#"):
-            continue
-        m = re.match(r"^(\s*)-\s", raw)
-        if m and last_item is None:
-            item_indent = m.group(1)
-        last_item = k
-    if last_item is None:
-        raise SystemExit("calamares-add-cleanup: exec: sequence is empty in settings.conf")
+    have_exec = _has_exec_item(lines, start, end)
+    have_instance = _has_instance(lines)
+    if have_exec and have_instance:
+        return text, False
 
-    umount_item = None
-    for k in range(start + 1, end):
-        if re.match(r"^\s*-\s+umount\s*$", lines[k].rstrip("\r\n")):
-            umount_item = k
-            break
-    insert_at = umount_item if umount_item is not None else last_item + 1
-    if insert_at == last_item + 1 and not lines[last_item].endswith("\n"):
-        lines[last_item] += "\n"
-    lines.insert(insert_at, "%s- %s\n" % (item_indent, INSTANCE_KEY))
-
-    inst_start = None
-    for i, line in enumerate(lines):
-        if re.match(r"^instances\s*:\s*(#.*)?$", line.rstrip("\r\n")):
-            inst_start = i
-            break
-    if inst_start is not None:
-        inst_end = _instances_block_end(lines, inst_start)
-        last = None
-        inst_indent = ""
-        for k in range(inst_start + 1, inst_end):
+    if not have_exec:
+        item_indent = " " * (exec_indent + 2)
+        last_item = None
+        for k in range(start + 1, end):
             raw = lines[k].rstrip("\r\n")
             if not raw.strip() or raw.lstrip().startswith("#"):
                 continue
             m = re.match(r"^(\s*)-\s", raw)
-            if m and last is None:
-                inst_indent = m.group(1)
-            last = k
-        block = ("%s- id: %s\n%s  module: shellprocess\n%s  config: lumina-cleanup.conf\n"
-                 % (inst_indent, INSTANCE_ID, inst_indent, inst_indent))
-        if last is None:
-            lines.insert(inst_start + 1, block)
-        else:
-            if not lines[last].endswith("\n"):
-                lines[last] += "\n"
-            lines.insert(last + 1, block)
-    else:
-        seq = None
-        for i, line in enumerate(lines):
-            if re.match(r"^sequence\s*:\s*(#.*)?$", line.rstrip("\r\n")):
-                seq = i
+            if m and last_item is None:
+                item_indent = m.group(1)
+            last_item = k
+        if last_item is None:
+            raise SystemExit("calamares-add-cleanup: exec: sequence is empty in settings.conf")
+
+        umount_item = None
+        for k in range(start + 1, end):
+            if re.match(r"^\s*-\s+umount\s*(#.*)?$", lines[k].rstrip("\r\n")):
+                umount_item = k
                 break
-        block = INSTANCE_BLOCK + "\n"
-        if seq is not None:
-            lines.insert(seq, block)
+        insert_at = umount_item if umount_item is not None else last_item + 1
+        if insert_at == last_item + 1 and not lines[last_item].endswith("\n"):
+            lines[last_item] += "\n"
+        lines.insert(insert_at, "%s- %s\n" % (item_indent, INSTANCE_KEY))
+
+    if not have_instance:
+        inst_start = None
+        inline_empty = None
+        for i, line in enumerate(lines):
+            raw = line.rstrip("\r\n")
+            if re.match(r"^instances\s*:\s*(#.*)?$", raw):
+                inst_start = i
+                break
+            if re.match(r"^instances\s*:\s*\[\s*\]\s*(#.*)?$", raw):
+                inline_empty = i
+                break
+        if inline_empty is not None:
+            lines[inline_empty] = "instances:\n"
+            inst_start = inline_empty
+        if inst_start is not None:
+            inst_end = _instances_block_end(lines, inst_start)
+            last = None
+            inst_indent = ""
+            for k in range(inst_start + 1, inst_end):
+                raw = lines[k].rstrip("\r\n")
+                if not raw.strip() or raw.lstrip().startswith("#"):
+                    continue
+                m = re.match(r"^(\s*)-\s", raw)
+                if m and last is None:
+                    inst_indent = m.group(1)
+                last = k
+            block = ("%s- id: %s\n%s  module: shellprocess\n%s  config: lumina-cleanup.conf\n"
+                     % (inst_indent, INSTANCE_ID, inst_indent, inst_indent))
+            if last is None:
+                lines.insert(inst_start + 1, block)
+            else:
+                if not lines[last].endswith("\n"):
+                    lines[last] += "\n"
+                lines.insert(last + 1, block)
         else:
-            if lines and not lines[-1].endswith("\n"):
-                lines[-1] += "\n"
-            lines.append(block)
+            seq = None
+            for i, line in enumerate(lines):
+                if re.match(r"^sequence\s*:\s*(#.*)?$", line.rstrip("\r\n")):
+                    seq = i
+                    break
+            block = INSTANCE_BLOCK + "\n"
+            if seq is not None:
+                lines.insert(seq, block)
+            else:
+                if lines and not lines[-1].endswith("\n"):
+                    lines[-1] += "\n"
+                lines.append(block)
     return "".join(lines), True
 
 
