@@ -1198,8 +1198,8 @@ const PAGES = {
       try {
         const r = await L.post('/api/spaces/restore', {});
         if (r && r.ok) { await L.setSettings(r.settingsPatch || {}); await PAGES.spaces(pg); msg(tr('settings.restored_previous_desktop', 'Previous desktop restored.')); }
-        else msg((r && r.error) || tr('settings.restore_failed', 'Could not restore the previous desktop.'), true);
-      } catch (e) { L.log('settings: space restore failed', e); msg((e && e.message) || tr('settings.restore_failed', 'Could not restore the previous desktop.'), true); }
+        else msg((r && r.error) || tr('settings.space_restore_failed', 'Could not restore the previous desktop.'), true);
+      } catch (e) { L.log('settings: space restore failed', e); msg((e && e.message) || tr('settings.space_restore_failed', 'Could not restore the previous desktop.'), true); }
     };
     $('#sp-create').onclick = async () => {
       const name = $('#sp-new').value.trim(); if (!name) return;
