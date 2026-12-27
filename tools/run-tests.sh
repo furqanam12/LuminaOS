@@ -50,6 +50,7 @@ bash -n tools/gen-brand.sh
 bash -n tools/sign-iso.sh
 bash -n tools/verify-release.sh
 bash -n tools/run-tests.sh
+bash -n src/bin/lumina-terminal
 sh -n src/bin/lumina-ctl
 sh -n src/bin/lumina-session
 sh -n src/bin/lumina-install
@@ -160,6 +161,8 @@ if "$PY" -m pytest --version >/dev/null 2>&1; then
 else
   run_suite "$PY" tools/test-api-integration.py
 fi
+echo "==> CLI tool error-handling tests (lumina-ctl, lumina-app, lumina-session, lumina-install, lumina-terminal, lumina-android)"
+run_suite "$PY" tools/test-cli-tools.py
 
 echo "==> All local tests passed"
 echo "==> Total: $TOTAL checks passed across $SUITES suites"

@@ -139,7 +139,16 @@ def run_zygote():
             except OSError:
                 pass
     srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    srv.bind(path)
+    try:
+        srv.bind(path)
+    except OSError as e:
+        _log_exception("zygote")
+        print("lumina-app: zygote could not bind %s: %s" % (path, e), file=sys.stderr, flush=True)
+        try:
+            srv.close()
+        except OSError:
+            pass
+        return 1
     try:
         os.chmod(path, 0o600)
     except OSError:
@@ -184,11 +193,21 @@ def run_zygote():
                 req = json.loads(data.decode("utf-8", "replace").strip() or "{}")
             except ValueError:
                 req = {}
+            if not isinstance(req, dict):
+                req = {}
             aid = req.get("aid", "")
             args = req.get("args") or []
             if not _valid_aid(aid) or not isinstance(args, list):
                 continue
-            pid = os.fork()
+            env = req.get("env")
+            if not isinstance(env, dict):
+                env = {}
+            try:
+                pid = os.fork()
+            except OSError as e:
+                _log_exception("zygote")
+                print("lumina-app: zygote could not fork for %s: %s" % (aid, e), file=sys.stderr, flush=True)
+                continue
             if pid == 0:
                 try:
                     srv.close()
@@ -196,7 +215,7 @@ def run_zygote():
                     pass
                 for sig in (signal.SIGCHLD, signal.SIGTERM, signal.SIGINT):
                     signal.signal(sig, signal.SIG_DFL)
-                for k, v in (req.get("env") or {}).items():
+                for k, v in env.items():
                     if k in ("LUMINA_DEVTOOLS", "LUMINA_DEBUG", "LUMINA_GPU", "LUMINA_PORT"):
                         os.environ[k] = str(v)
                 try:
@@ -412,16 +431,16 @@ def _load_gui():
                 if self._crash_source is not None:
                     GLib.source_remove(self._crash_source)
                 self._crash_source = GLib.timeout_add(int(delay * 1000), _do)
-            except Exception:
-                pass
+            except Exception as e:
+                print("[%s] could not schedule reload: %s" % (self.aid, e), flush=True)
 
         def on_web_crash(self, view, reason):
             try:
                 self._crash_count = int(getattr(self, "_crash_count", 0)) + 1
                 self._notify_recovery = True
                 self._schedule_reload("web process terminated (%s), crash #%d" % (reason, self._crash_count))
-            except Exception:
-                pass
+            except Exception as e:
+                print("[%s] web crash handler failed: %s" % (self.aid, e), flush=True)
 
         def on_load_failed(self, view, event, uri, error):
             try:
@@ -452,8 +471,8 @@ def _load_gui():
                                 _t("notif.backend.view_crashed.body",
                                    "The {name} window was reloaded after a WebKit crash.",
                                    name=TITLES.get(self.aid, self.aid)))
-            except Exception:
-                pass
+            except Exception as e:
+                print("[%s] load-changed handler failed: %s" % (self.aid, e), flush=True)
 
         def _show_error_page(self, msg):
             """Render a local error page with Retry when the app page cannot load."""
@@ -490,8 +509,11 @@ def _load_gui():
             return False
 
         def send(self, event, data=None):
-            self.view.evaluate_javascript("window.Lumina && Lumina._native(%s)" %
-                                          json.dumps({"event": event, "data": data}), -1, None, None, None, None, None)
+            try:
+                self.view.evaluate_javascript("window.Lumina && Lumina._native(%s)" %
+                                              json.dumps({"event": event, "data": data}), -1, None, None, None, None, None)
+            except Exception as e:
+                print("[%s] could not send %s to page: %s" % (self.aid, event, e), flush=True)
 
         def update_shape(self):
             gw = self.get_window()
@@ -576,6 +598,8 @@ def _load_gui():
                 m = json.loads(res.get_js_value().to_string())
             except Exception:
                 return
+            if not isinstance(m, dict):
+                return
             c = m.get("cmd")
             t = Gtk.get_current_event_time()
             if c == "move":
@@ -614,7 +638,10 @@ def _load_gui():
             elif c == "title":
                 self.set_title(m.get("title") or TITLES.get(self.aid, ""))
             elif c == "size":
-                self.resize(int(m["w"]) + 2 * M, int(m["h"]) + 2 * M)
+                try:
+                    self.resize(int(m["w"]) + 2 * M, int(m["h"]) + 2 * M)
+                except (KeyError, TypeError, ValueError) as e:
+                    print("[%s] invalid size request: %s" % (self.aid, e), flush=True)
             elif c == "fullscreen":
                 self.fullscreen() if m.get("on") else self.unfullscreen()
             elif c == "ready":
@@ -706,14 +733,26 @@ def _notify(title, body, icon="lumina-logo", app="LuminaOS"):
         pass
 
 
+def _load_gui_or_exit(aid):
+    try:
+        _load_gui()
+    except BaseException as e:
+        _log_exception(aid)
+        print("lumina-app: could not load the GTK/WebKit2 libraries: %s" % e, file=sys.stderr)
+        sys.exit(1)
+
+
 def main():
     signal.signal(signal.SIGINT, signal.SIG_DFL)
     argv = sys.argv[1:]
     if not argv:
         print(__doc__)
         sys.exit(1)
+    if argv[0] in ("-h", "--help", "help"):
+        print(__doc__)
+        sys.exit(0)
     if argv[0] == "--zygote":
-        _load_gui()
+        _load_gui_or_exit("zygote")
         sys.exit(run_zygote())
     if argv[0] == "--no-zygote":
         argv = argv[1:]
@@ -721,7 +760,11 @@ def main():
             print(__doc__)
             sys.exit(1)
         aid, args = argv[0], argv[1:]
-        _load_gui()
+        if not _valid_aid(aid):
+            print("lumina-app: invalid app id: %r" % aid, file=sys.stderr)
+            print(__doc__)
+            sys.exit(2)
+        _load_gui_or_exit(aid)
         try:
             sys.exit(run_direct(aid, args))
         except SystemExit:
@@ -730,9 +773,13 @@ def main():
             _log_exception(aid)
             raise
     aid, args = argv[0], argv[1:]
+    if not _valid_aid(aid):
+        print("lumina-app: invalid app id: %r" % aid, file=sys.stderr)
+        print(__doc__)
+        sys.exit(2)
     if _send_to_zygote(aid, args):
         return
-    _load_gui()
+    _load_gui_or_exit(aid)
     try:
         sys.exit(run_direct(aid, args))
     except SystemExit:

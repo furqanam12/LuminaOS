@@ -8,17 +8,45 @@ TOK="$(cat "$HOME/.cache/lumina/api-token" 2>/dev/null)"
 PORT="${LUMINA_PORT:-$(cat "$HOME/.cache/lumina/api-port" 2>/dev/null || echo 7700)}"
 case "$PORT" in *[!0-9]*|"") PORT=7700 ;; esac
 BASE="http://127.0.0.1:$PORT"
+
+usage() {
+  cat <<'EOF'
+usage: lumina-ctl <command> [arg]
+commands: start cc launchpad search command taskview lock power notifications
+          snip [region|full|window] perf files settings taskmgr store notepad
+          calculator about welcome setup compat rescue updates check terminal
+EOF
+}
+
+json_escape() {
+  printf '%s' "$1" | tr '\n\r\t' '   ' | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g'
+}
+
 # Pass the token header through curl's stdin config (-K -) so the secret never
 # appears in /proc/<pid>/cmdline while the request runs.
 api_post() {
   if [ -n "$TOK" ]; then
-    printf 'header = "X-Lumina-Token: %s"\n' "$TOK" | curl -s -m 3 -K - -X POST -H 'Content-Type: application/json' -d "$1" "$BASE$2" >/dev/null
+    resp=$(printf 'header = "X-Lumina-Token: %s"\n' "$TOK" | curl -sS -m 3 -K - -X POST -H 'Content-Type: application/json' -d "$1" "$BASE$2" 2>&1)
   else
-    curl -s -m 3 -X POST -H 'Content-Type: application/json' -d "$1" "$BASE$2" >/dev/null
+    resp=$(curl -sS -m 3 -X POST -H 'Content-Type: application/json' -d "$1" "$BASE$2" 2>&1)
   fi
+  rc=$?
+  if [ "$rc" -ne 0 ]; then
+    echo "lumina-ctl: request to $BASE$2 failed: $resp" >&2
+    return "$rc"
+  fi
+  case "$resp" in
+    *'"ok": false'*|*'"ok":false'*)
+      echo "lumina-ctl: $BASE$2 reported an error: $resp" >&2
+      return 1 ;;
+  esac
+  return 0
 }
+
 cmd="${1:-start}"; arg="${2:-}"
 case "$cmd" in
+  -h|--help|help)
+    usage; exit 0 ;;
   lock)
     # Real session lock: light-locker / LightDM greeter is a separate process
     # that survives a shell crash, restart, VT switch or SIGTERM to lumina-shell.
@@ -26,9 +54,29 @@ case "$cmd" in
     if command -v dm-tool >/dev/null 2>&1 && dm-tool lock >/dev/null 2>&1; then exit 0; fi
     echo "No trusted session locker is available (install light-locker)." >&2
     exit 1 ;;
-  files|settings|taskmgr|store|notepad|calculator|about|welcome|setup|compat|rescue|updates) exec lumina-app "$cmd" ;;
-  check) exec lumina-app check ;;
-  terminal) exec x-terminal-emulator ;;
-  snip) api_post "{\"mode\":\"${arg:-region}\"}" /api/snip ;;
+  files|settings|taskmgr|store|notepad|calculator|about|welcome|setup|compat|rescue|updates|check)
+    if ! command -v lumina-app >/dev/null 2>&1; then
+      echo "lumina-ctl: lumina-app is not installed." >&2
+      exit 1
+    fi
+    exec lumina-app "$cmd" ;;
+  terminal)
+    if command -v x-terminal-emulator >/dev/null 2>&1; then exec x-terminal-emulator; fi
+    if command -v lumina-terminal >/dev/null 2>&1; then exec lumina-terminal; fi
+    echo "lumina-ctl: no terminal emulator found (install x-terminal-emulator or lumina-terminal)." >&2
+    exit 1 ;;
+  snip)
+    case "${arg:-region}" in
+      region|full|window) ;;
+      *) echo "lumina-ctl: invalid snip mode: $arg (expected region, full or window)" >&2; exit 2 ;;
+    esac
+    api_post "{\"mode\":\"$(json_escape "${arg:-region}")\"}" /api/snip
+    exit ;;
+  start|cc|launchpad|search|command|taskview|power|notifications|perf)
+    ;;
+  *)
+    echo "lumina-ctl: unknown command: $cmd" >&2
+    usage >&2
+    exit 2 ;;
 esac
-api_post "{\"cmd\":\"$cmd\",\"arg\":\"$arg\"}" /api/ui
+api_post "{\"cmd\":\"$cmd\",\"arg\":\"$(json_escape "$arg")\"}" /api/ui

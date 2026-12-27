@@ -26,6 +26,10 @@ if grep -q '"language"[[:space:]]*:[[:space:]]*"ur"' "$HOME/.config/lumina/setti
 fi
 
 if [ -z "$DBUS_SESSION_BUS_ADDRESS" ]; then
+  if ! command -v dbus-run-session >/dev/null 2>&1; then
+    echo "lumina-session: dbus-run-session is not installed; cannot start the session bus." >&2
+    exit 1
+  fi
   exec dbus-run-session -- "$0" "$@"
 fi
 # Session start timeline (seconds since the session began) for boot diagnostics.
@@ -56,8 +60,8 @@ if [ -f "$HOME/.cache/lumina-minimal-session" ]; then LUMINA_SAFE_MODE=1; export
 if command -v VBoxClient >/dev/null 2>&1 && [ -c /dev/vboxguest ]; then
   vbox_running() {
     for p in $(pgrep -f "VBoxClient $1" 2>/dev/null); do
-      d=$(tr '\0' '\n' < "/proc/$p/environ" 2>/dev/null | sed -n 's/^DISPLAY=//p' | head -1)
-      [ "$d" = "$DISPLAY" ] && return 0
+      d=$( { tr '\0' '\n' < "/proc/$p/environ"; } 2>/dev/null | sed -n 's/^DISPLAY=//p' | head -1)
+      [ -n "${DISPLAY:-}" ] && [ "$d" = "$DISPLAY" ] && return 0
     done
     return 1
   }
@@ -95,11 +99,19 @@ wm_supervise() {
     rc=$?
     [ "$rc" = 0 ] && break
     kill -0 $$ 2>/dev/null || break
+    if [ "$rc" = 126 ] || [ "$rc" = 127 ]; then
+      slog "xfwm4 could not be executed (rc=$rc); not restarting"
+      break
+    fi
     slog "xfwm4 exited rc=$rc; restarting"
     sleep 2
   done
 }
-wm_supervise >/dev/null 2>&1 &
+if command -v xfwm4 >/dev/null 2>&1; then
+  wm_supervise >/dev/null 2>&1 &
+else
+  slog "xfwm4 is not installed; window manager supervisor skipped"
+fi
 # The shell maps its splash the moment it starts (~1.3s after launch), so the
 # window manager has that long to take over the display; the splash is a
 # full-screen undecorated window at 0,0 and is adopted by xfwm4 if it arrives
@@ -130,12 +142,13 @@ autostart_early() {
   # a private dir holding every system entry except the deferred ones so the
   # user's own Hidden=true overrides still apply.
   early="${XDG_RUNTIME_DIR:-$HOME/.cache/lumina}/autostart-early"
-  rm -rf "$early"; mkdir -p "$early/autostart"
+  rm -rf "$early" 2>/dev/null
+  mkdir -p "$early/autostart" 2>/dev/null || return 0
   for f in /etc/xdg/autostart/*.desktop; do
     [ -f "$f" ] || continue
     b=$(basename "$f")
     autostart_deferred "$b" && continue
-    ln -sf "$f" "$early/autostart/$b"
+    ln -sf "$f" "$early/autostart/$b" 2>/dev/null || true
   done
   XDG_CONFIG_DIRS="$early" dex -a -e Lumina -e XFCE >/dev/null 2>&1
 }
@@ -182,7 +195,7 @@ if [ "${LUMINA_SAFE_MODE:-}" != "1" ] && command -v lumina-app >/dev/null 2>&1; 
       sleep 0.2; i=$((i + 1))
     done
     exec lumina-app --zygote
-  ) >/dev/null 2>&1 &
+  ) >>"$HOME/.cache/lumina-zygote.log" 2>&1 &
 fi
 
 # Screen reader: enable the AT-SPI bridge and start Orca when the saved
@@ -191,26 +204,27 @@ fi
 # empty and Orca has nothing to read.
 if grep -q '"screenReader"[[:space:]]*:[[:space:]]*true' "$HOME/.config/lumina/settings.json" 2>/dev/null; then
   if command -v gsettings >/dev/null 2>&1; then
-    gsettings set org.gnome.desktop.interface toolkit-accessibility true >/dev/null 2>&1
-    gsettings set org.gnome.desktop.a11y.applications screen-reader-enabled true >/dev/null 2>&1
+    gsettings set org.gnome.desktop.interface toolkit-accessibility true >/dev/null 2>&1 || slog "gsettings toolkit-accessibility failed"
+    gsettings set org.gnome.desktop.a11y.applications screen-reader-enabled true >/dev/null 2>&1 || slog "gsettings screen-reader-enabled failed"
   fi
   if command -v dbus-send >/dev/null 2>&1; then
     dbus-send --session --print-reply --dest=org.a11y.Bus /org/a11y/bus \
-      org.freedesktop.DBus.Properties.Set string:org.a11y.Status string:IsEnabled variant:boolean:true >/dev/null 2>&1
+      org.freedesktop.DBus.Properties.Set string:org.a11y.Status string:IsEnabled variant:boolean:true >/dev/null 2>&1 || slog "a11y bus IsEnabled failed"
     dbus-send --session --print-reply --dest=org.a11y.Bus /org/a11y/bus \
-      org.freedesktop.DBus.Properties.Set string:org.a11y.Status string:ScreenReaderEnabled variant:boolean:true >/dev/null 2>&1
+      org.freedesktop.DBus.Properties.Set string:org.a11y.Status string:ScreenReaderEnabled variant:boolean:true >/dev/null 2>&1 || slog "a11y bus ScreenReaderEnabled failed"
   fi
   if command -v orca >/dev/null 2>&1; then
-    (sleep 2; orca --replace) >/dev/null 2>&1 &
+    (sleep 2; orca --replace || slog "orca exited rc=$?") >/dev/null 2>&1 &
   fi
 fi
 
-CONF="$HOME/.config/lumina"; mkdir -p "$CONF"
+CONF="$HOME/.config/lumina"; mkdir -p "$CONF" 2>/dev/null || slog "could not create $CONF"
 if [ "${LUMINA_SAFE_MODE:-}" != "1" ]; then
   if [ -e /run/live/medium ]; then
     # Live ISO: show the short tour once, and offer installation at the end.
     if [ ! -f "$CONF/welcomed" ]; then
-      touch "$CONF/welcomed"; (sleep 6; lumina-app welcome) &
+      touch "$CONF/welcomed" 2>/dev/null || slog "could not write $CONF/welcomed"
+      (sleep 6; lumina-app welcome) &
     fi
   elif [ ! -f "$CONF/setup-complete" ]; then
     # Installed system: guide the new user through security and basic setup.
