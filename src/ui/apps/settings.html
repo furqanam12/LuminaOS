@@ -180,7 +180,7 @@ const SECTION_KEYS = { system: 'system', bluetooth: 'bluetooth', network: 'netwo
   personalisation: 'settings.personalisation', apps: 'settings.apps', compat: 'settings.compat', update: 'settings.update',
   dock: 'settings.dock', startup: 'settings.startup', walls: 'settings.walls', help: 'settings.help' };
 const sectionLabel = (id, fallback) => SECTION_KEYS[id] ? tr(SECTION_KEYS[id], fallback) : fallback;
-const sw = (id, on) => `<label class="switch"><input type="checkbox" id="${id}" ${on ? 'checked' : ''}><span></span></label>`;
+const sw = (id, on, dis) => `<label class="switch"><input type="checkbox" id="${id}" ${on ? 'checked' : ''}${dis ? ' disabled' : ''}><span></span></label>`;
 const kbLayouts = a => (a && a.keyboard && Array.isArray(a.keyboard.layouts) && a.keyboard.layouts.length) ? a.keyboard.layouts : ['us', 'us,pk', 'pk'];
 const kbLabel = v => v === 'us' ? tr('settings.kbd_en_us', 'English (US)') : (v === 'us,ur' || v === 'us,pk') ? tr('settings.kbd_en_ur', 'English + Urdu') : tr('settings.kbd_ur_pk', 'Urdu (PK)');
 const kbSelect = (id, a) => {
@@ -719,19 +719,30 @@ const PAGES = {
   },
   async personalisation(pg) {
     const s = S();
+    const custom = !ACCENTS.includes(s.accent);
     pg.innerHTML = head(tr('settings.personalisation', 'Personalisation')) + `<div class="hero"><div class="prev" style="background-image:var(--wall);width:240px;height:140px"><u></u><s></s><i></i></div>
       <div><h2>${L.esc(tr('settings.make_yours', 'Make it yours'))}</h2><div class="muted">${L.esc(tr('settings.make_yours_desc', 'Wallpaper, colours and effects apply instantly across LuminaOS.'))}</div></div></div>
       <div class="h2">${L.esc(tr('settings.theme', 'Theme'))}</div><div class="themes">${['dark', 'light'].map(t => `<div class="theme ${s.theme === t ? 'on' : ''}" data-t="${t}"><div class="tp" style="background-image:var(--wall)"><i style="background:${t === 'dark' ? 'rgba(24,24,30,.92)' : 'rgba(246,246,250,.94)'}"></i></div><span>${L.esc(t === 'dark' ? tr('settings.dark', 'Dark') : tr('settings.light', 'Light'))}</span></div>`).join('')}</div>
       <div class="h2">${L.esc(tr('settings.accent_colour', 'Accent colour'))}</div><div class="card" style="padding:16px"><div class="sw-row">${ACCENTS.map(a => `<div class="swatch ${s.accent === a ? 'on' : ''}" data-a="${a}" style="background:${a}"></div>`).join('')}
-        <label class="swatch" style="background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red);position:relative" title="${L.esc(tr('settings.custom_colour', 'Custom colour'))}" aria-label="${L.esc(tr('settings.custom_colour', 'Custom colour'))}"><input type="color" id="cust" value="${s.accent}" aria-label="${L.esc(tr('settings.custom_colour', 'Custom colour'))}" style="opacity:0;position:absolute;inset:0;width:100%;height:100%"></label></div></div>
+        <label class="swatch ${custom ? 'on' : ''}" style="background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red);position:relative" title="${L.esc(tr('settings.custom_colour', 'Custom colour'))}" aria-label="${L.esc(tr('settings.custom_colour', 'Custom colour'))}"><input type="color" id="cust" value="${s.accent}" aria-label="${L.esc(tr('settings.custom_colour', 'Custom colour'))}" style="opacity:0;position:absolute;inset:0;width:100%;height:100%"></label></div></div>
       <div class="h2">${L.esc(tr('settings.background', 'Background'))}</div>${link('image', tr('settings.background', 'Background'), tr('settings.background_desc', 'Choose a picture for your desktop and lock screen'), 'walls')}
       <div class="h2">${L.esc(tr('settings.effects', 'Effects'))}</div>${row('layout', tr('settings.transparency_effects', 'Transparency effects'), tr('settings.transparency_effects_desc', 'Frosted glass on the dock, menus and Control Centre'), sw('tr', s.transparency !== false))}
       ${row('sparkle', tr('settings.motion', 'Motion'), tr('settings.motion_desc3', 'Full, Subtle or Off for spring, genie and fade animations'), motionSelect('an'))}
       ${link('pin', tr('settings.dock_taskbar', 'Dock & taskbar'), tr('settings.dock_taskbar_desc', 'Size, magnification, pinned apps'), 'dock')}
       ${row('clock', tr('settings.clock24', '24-hour clock'), tr('settings.clock24_desc', 'Show time as 18:30 instead of 6:30 PM'), sw('c24', s.clock24 !== false))}`;
-    pg.querySelectorAll('.theme').forEach(t => t.onclick = () => { L.setSettings({ theme: t.dataset.t }).catch(() => { }); pg.querySelectorAll('.theme').forEach(x => x.classList.toggle('on', x === t)); });
-    pg.querySelectorAll('.swatch[data-a]').forEach(w => w.onclick = () => { L.setSettings({ accent: w.dataset.a }).catch(() => { }); pg.querySelectorAll('.swatch').forEach(x => x.classList.toggle('on', x === w)); });
-    on('cust', 'change', e => L.setSettings({ accent: e.target.value }).catch(() => { }));
+    pg.querySelectorAll('.theme').forEach(t => t.onclick = async () => {
+      try { await L.setSettings({ theme: t.dataset.t }); } catch (e) { L.log('settings: theme change failed', e); return; }
+      pg.querySelectorAll('.theme').forEach(x => x.classList.toggle('on', x === t));
+    });
+    pg.querySelectorAll('.swatch[data-a]').forEach(w => w.onclick = async () => {
+      try { await L.setSettings({ accent: w.dataset.a }); } catch (e) { L.log('settings: accent change failed', e); return; }
+      pg.querySelectorAll('.swatch').forEach(x => x.classList.toggle('on', x === w));
+    });
+    on('cust', 'change', async e => {
+      try { await L.setSettings({ accent: e.target.value }); } catch (err) { L.log('settings: accent change failed', err); return; }
+      const label = e.target.closest('.swatch');
+      pg.querySelectorAll('.swatch').forEach(x => x.classList.toggle('on', x === label));
+    });
     on('tr', 'change', e => L.setSettings({ transparency: e.target.checked }).catch(() => { }));
     on('an', 'change', e => L.setSettings({ motionLevel: e.target.value }).catch(() => { }));
     on('c24', 'change', e => L.setSettings({ clock24: e.target.checked }).catch(() => { }));
@@ -755,17 +766,23 @@ const PAGES = {
   },
   async dock(pg) {
     const s = S();
+    const motionFull = motionLevel(s) === 'full';
     pg.innerHTML = head() + row('apps', tr('settings.icon_size', 'Icon size'), tr('settings.icon_size_desc', 'Size of the icons in the dock'), slider('ds', s.dockSize || 44, 32, 64))
-      + row('zoomin', tr('settings.magnification', 'Magnification'), tr('settings.magnification_desc', 'Icons grow under the pointer, like macOS'), sw('dm', s.dockMagnify !== false))
+      + row('zoomin', tr('settings.magnification', 'Magnification'), tr('settings.magnification_desc', 'Icons grow under the pointer, like macOS') + (motionFull ? '' : ' · ' + tr('settings.requires_full_motion', 'Requires Full motion')), sw('dm', s.dockMagnify !== false))
       + row('layout', tr('settings.desktop_widgets', 'Desktop widgets'), tr('settings.desktop_widgets_desc', 'Show the clock, system, calendar and quick-notes widgets on the desktop'), sw('wd', s.widgets))
       + `<div class="h2">${L.esc(tr('settings.pinned_apps', 'Pinned apps'))}</div><div class="card applist" id="pins"></div>`;
+    if (!motionFull) { const dm = $('#dm'); if (dm) dm.disabled = true; }
     on('ds', 'change', e => L.setSettings({ dockSize: +e.target.value }).catch(() => { }));
     on('dm', 'change', e => L.setSettings({ dockMagnify: e.target.checked }).catch(() => { }));
     on('wd', 'change', e => L.setSettings({ widgets: e.target.checked }).catch(() => { }));
     const apps = await L.get('/api/apps');
     const draw = () => { $('#pins').innerHTML = (S().pinned || []).map(id => { const a = apps.find(x => x.id === id) || { id, name: id };
       return `<div class="row" style="border:0;margin:0;background:transparent"><img alt="" src="${L.appIcon(a)}"><div class="rt"><b>${L.bdi(L.appName(a))}</b></div><button class="icon-btn" data-un="${L.esc(id)}" title="${L.esc(tr('settings.unpin', 'Unpin'))}" aria-label="${L.esc(tr('settings.unpin', 'Unpin'))}">${I('x')}</button></div>`; }).join('') || `<div class="card empty">${L.esc(tr('settings.no_pinned', 'No pinned apps'))}</div>`;
-      $('#pins').querySelectorAll('[data-un]').forEach(b => b.onclick = () => { L.setSettings({ pinned: S().pinned.filter(x => x !== b.dataset.un) }).catch(() => { }); draw(); }); };
+      $('#pins').querySelectorAll('[data-un]').forEach(b => b.onclick = async () => {
+        try { await L.setSettings({ pinned: (S().pinned || []).filter(x => x !== b.dataset.un) }); }
+        catch (e) { L.log('settings: could not unpin app', e); }
+        draw();
+      }); };
     draw();
   },
   async accessibility(pg) {
@@ -801,6 +818,7 @@ const PAGES = {
       const bridgeText = bridge.available
         ? `AT-SPI bridge: ${(bridge.toolkitAccessibility || bridge.busEnabled) ? tr('settings.atspi_enabled', 'enabled') : tr('settings.atspi_ready', 'ready (turns on with the screen reader)')}${a.orca && a.orca.running ? ' · ' + tr('settings.orca_running', 'Orca running') : ''}`
         : tr('settings.atspi_missing', 'AT-SPI bridge is not installed (at-spi2-core).');
+      const curCursor = parseInt(String(a.cursorSize == null ? '' : a.cursorSize).replace(/[^0-9]/g, ''), 10) || 24;
       box.innerHTML = `<div style="display:grid;gap:8px;margin-top:8px">
         ${a.onboard.available ? row('keyboard', tr('settings.onboard', 'On-screen keyboard'), tr('settings.onboard_desc', 'Onboard virtual keyboard'), `<button class="btn small" id="acc-onboard">${L.esc(a.onboard.running ? tr('close', 'Close') : tr('settings.start', 'Start'))}</button>`) : ''}
         ${xkbRow('sticky', 'keyboard', tr('settings.sticky_keys', 'Sticky keys'), tr('settings.sticky_keys_desc', 'Modifier keys latch for one action'), a.stickyKeys)}
@@ -810,8 +828,8 @@ const PAGES = {
         ${a.magnifier.available ? row('zoomin', tr('settings.magnifier', 'Screen magnifier (xmag)'), a.magnifier.note, `<button class="btn small" id="acc-mag">${L.esc(a.magnifier.running ? tr('close', 'Close') : tr('settings.start', 'Start'))}</button>`) : `<div class="muted">${L.esc(tr('settings.magnifier_missing', 'Screen magnifier: xmag is not installed.'))}</div>`}
         ${row('keyboard', tr('settings.keyboard_layout', 'Keyboard layout'), tr('settings.keyboard_layout_desc', 'Switch between English and Urdu (Alt+Shift)'), kbSelect('acc-kbd', a))}
         ${kbApplied(a)}
-        ${row('mouse', tr('settings.pointer_size', 'Pointer size'), tr('settings.pointer_size_desc', 'Cursor size in pixels'), `<select class="input" id="acc-cur" style="width:100px" aria-label="${L.esc(tr('settings.pointer_size', 'Pointer size'))}">${[24,32,48,64].map(n => `<option value="${n}" ${(parseInt(String(a.cursorSize).replace(/[^0-9]/g, ''), 10) || 24) === n ? 'selected' : ''}>${n}px</option>`).join('')}</select>`)}
-      </div><div class="muted" style="margin-top:8px">${L.esc(bridgeText)}</div><div class="muted" style="margin-top:8px">${L.esc(a.note)}</div>`;
+        ${row('mouse', tr('settings.pointer_size', 'Pointer size'), tr('settings.pointer_size_desc', 'Cursor size in pixels'), `<select class="input" id="acc-cur" style="width:100px" aria-label="${L.esc(tr('settings.pointer_size', 'Pointer size'))}">${[24,32,48,64].map(n => `<option value="${n}" ${curCursor === n ? 'selected' : ''}>${n}px</option>`).join('')}</select>`)}
+      </div><div class="muted" style="margin-top:8px">${L.esc(bridgeText)}</div>`;
       const postA11y = async (path, body) => {
         try { return await L.post(path, body); }
         catch (e) { L.log('settings: accessibility action failed', path, e); return { ok: false, error: (e && e.message) || tr('settings.try_again', 'Try again.') }; }
@@ -826,8 +844,8 @@ const PAGES = {
         };
       });
       const mg = $('#acc-mag'); if (mg) mg.onclick = async () => { const r = await postA11y('/api/accessibility/magnifier', { enable: !a.magnifier.running }); if (r.ok) PAGES.accessibility(pg); else L.dialog({ title: tr('settings.unavailable_title', 'Unavailable'), text: r.error }); };
-      const kb = $('#acc-kbd'); if (kb) kb.onchange = async e => { const r = await postA11y('/api/accessibility/keyboard', { layout: e.target.value }); if (!r.ok) L.dialog({ title: tr('settings.keyboard_layout', 'Keyboard layout'), text: r.error }); else setKbApplied(r.layout || e.target.value); };
-      const cu = $('#acc-cur'); if (cu) cu.onchange = async e => { const r = await postA11y('/api/accessibility/cursor-size', { size: +e.target.value }); if (!r.ok) L.dialog({ title: tr('settings.pointer_size', 'Pointer size'), text: r.error }); };
+      const kb = $('#acc-kbd'); if (kb) { let prev = kb.value; kb.onchange = async e => { const r = await postA11y('/api/accessibility/keyboard', { layout: e.target.value }); if (!r.ok) { e.target.value = prev; L.dialog({ title: tr('settings.keyboard_layout', 'Keyboard layout'), text: r.error }); } else { prev = e.target.value; const ap = $('#kb-applied'); if (ap) ap.textContent = tr('settings.active_layout', 'Active layout: {layout}', { layout: r.layout || e.target.value }); } }; }
+      const cu = $('#acc-cur'); if (cu) { let prev = String(curCursor); cu.onchange = async e => { const r = await postA11y('/api/accessibility/cursor-size', { size: +e.target.value }); if (!r.ok) { e.target.value = prev; L.dialog({ title: tr('settings.pointer_size', 'Pointer size'), text: r.error }); } else prev = e.target.value; }; }
     }).catch(e => { console.warn('settings: could not read accessibility status', e); if ($('#acc-backends')) $('#acc-backends').textContent = tr('settings.status_failed', 'Could not read accessibility status.'); });
   },
   async users(pg) {
@@ -852,17 +870,19 @@ const PAGES = {
       const pass = $('#upass').value, pass2 = $('#upass2').value;
       if (!name || !pass) return L.dialog({ title: tr('settings.invalid_input', 'Invalid input'), text: tr('settings.enter_user_pass', 'Enter a username and a password.') });
       if (pass !== pass2) return L.dialog({ title: tr('settings.passwords_mismatch', 'Passwords do not match'), text: tr('settings.passwords_mismatch_text', 'Type the same password in both boxes.') });
+      const btn = $('#uadd'); if (btn) btn.disabled = true;
       try {
-        const r = await L.post('/api/users/add', { name, fullname: full, password: pass });
+        const r = await L.post('/api/users/add', { name, fullname: full, password: pass }, { timeoutMs: 90000 });
         if (r && r.ok) { L.notify(tr('settings.account_created', 'Account created'), tr('settings.account_created_text', '{name} can now sign in at the lock screen.', { name }), 'lumina-settings', tr('settings', 'Settings')); render(); }
         else L.dialog({ title: tr('settings.account_create_failed', 'Could not create account'), text: (r && (r.error || r.msg)) || tr('settings.try_other_username', 'Try another username.') });
       } catch (e) { L.log('settings: could not create account', e); L.dialog({ title: tr('settings.account_create_failed', 'Could not create account'), text: (e && e.message) || tr('settings.try_other_username', 'Try another username.') }); }
+      finally { if (btn && btn.isConnected) btn.disabled = false; }
     });
     pg.querySelectorAll('[data-usrpw]').forEach(b => b.onclick = async () => {
       const pw = await L.dialog({ title: tr('settings.new_password_for', 'New password for {name}', { name: b.dataset.usrpw }), text: tr('settings.new_password_text', 'The account will use this password the next time it signs in.'), input: 'password', buttons: [tr('settings.set_password', 'Set password'), tr('cancel', 'Cancel')] });
       if (!pw) return;
       try {
-        const r = await L.post('/api/users/password', { name: b.dataset.usrpw, password: pw });
+        const r = await L.post('/api/users/password', { name: b.dataset.usrpw, password: pw }, { timeoutMs: 60000 });
         if (r && r.ok) L.notify(tr('settings.password_updated', 'Password updated'), b.dataset.usrpw, 'lumina-settings', tr('settings', 'Settings'));
         else L.dialog({ title: tr('settings.password_change_failed', 'Could not change password'), text: (r && (r.error || r.msg)) || tr('settings.try_again', 'Try again.') });
       } catch (e) { L.log('settings: could not change user password', e); L.dialog({ title: tr('settings.password_change_failed', 'Could not change password'), text: (e && e.message) || tr('settings.try_again', 'Try again.') }); }
@@ -872,7 +892,7 @@ const PAGES = {
       if (name === self || name === 'lumina') return;
       if (await L.dialog({ title: tr('settings.delete_user', 'Delete user?'), text: tr('settings.delete_user_text', 'Delete {name} and their home folder?', { name }), buttons: [tr('settings.delete', 'Delete'), tr('cancel', 'Cancel')] })) {
         try {
-          const r = await L.post('/api/users/remove', { name });
+          const r = await L.post('/api/users/remove', { name }, { timeoutMs: 90000 });
           if (r && r.ok) { L.notify(tr('settings.deleted', 'Deleted'), tr('settings.user_removed', '{name} removed.', { name }), 'lumina-settings', tr('settings', 'Settings')); render(); }
           else L.dialog({ title: tr('settings.user_delete_failed', 'Could not delete user'), text: (r && (r.error || r.msg)) || tr('settings.try_again', 'Try again.') });
         } catch (e) { L.log('settings: could not delete user', e); L.dialog({ title: tr('settings.user_delete_failed', 'Could not delete user'), text: (e && e.message) || tr('settings.try_again', 'Try again.') }); }
@@ -886,8 +906,8 @@ const PAGES = {
     const apps = await L.get('/api/apps');
     const draw = q => { $('#al').innerHTML = apps.filter(a => !q || a.name.toLowerCase().includes(q)).map(a => row('', `<span style="display:flex;align-items:center;gap:12px"><img alt="" src="${L.appIcon(a)}">${L.bdi(L.appName(a))}</span>`,
       L.esc(a.comment || a.generic || a.id), `<span class="pill">${a.world === 'windows' ? L.esc(tr('settings.windows', 'Windows')) : a.world === 'android' ? L.esc(tr('settings.android', 'Android')) : a.lumina ? 'LuminaOS' : L.esc(tr('settings.linux', 'Linux'))}</span><button class="icon-btn" data-m="${L.esc(a.id)}" aria-label="${L.esc(tr('settings.more_actions_for', 'More actions for {name}', { name: L.appName(a) }))}" title="${L.esc(tr('settings.more_actions', 'More actions'))}">${I('more')}</button>`)).join('') || `<div class="card empty">${L.esc(tr('settings.no_apps', 'No apps match your search.'))}</div>`; 
-      $('#al').querySelectorAll('[data-m]').forEach(b => b.onclick = e => { const id = b.dataset.m; L.menu(e.clientX, e.clientY, [{ label: tr('open', 'Open'), icon: 'external', action: () => L.launch(id) },
-        { label: tr('settings.pin_to_dock', 'Pin to dock'), icon: 'pin', action: () => L.setSettings({ pinned: [...new Set([...(S().pinned || []), id])] }).catch(() => { }) },
+      $('#al').querySelectorAll('[data-m]').forEach(b => b.onclick = e => { const id = b.dataset.m; const pinned = (S().pinned || []).includes(id); L.menu(e.clientX, e.clientY, [{ label: tr('open', 'Open'), icon: 'external', action: () => L.launch(id) },
+        { label: pinned ? tr('dock.unpin', 'Unpin from dock') : tr('settings.pin_to_dock', 'Pin to dock'), icon: 'pin', action: () => L.setSettings({ pinned: pinned ? (S().pinned || []).filter(x => x !== id) : [...new Set([...(S().pinned || []), id])] }).catch(() => { }) },
         { label: tr('settings.uninstall', 'Uninstall'), icon: 'trash', danger: true, disabled: id.startsWith('lumina-'), action: () => L.app('store', ['--uninstall', id]) }]); }); };
     draw(''); on('af', 'input', e => draw(e.target.value.toLowerCase()));
   },
@@ -914,11 +934,9 @@ const PAGES = {
       <div class="h2">${L.esc(tr('settings.account_settings', 'Account settings'))}</div>${row('user', tr('settings.your_info', 'Your info'), tr('settings.name_picture', 'Name and picture'), `<button class="btn small" id="uinfo2">${L.esc(tr('settings.view', 'View'))}</button>`)}
       ${row('lock', tr('settings.password', 'Password'), SYS.live ? tr('settings.password_desc_live', 'The live session password is "live"') : tr('settings.password_desc', 'Change the password you use to sign in'), `<button class="btn small" id="pwb2">${L.esc(tr('settings.change', 'Change'))}</button>`)}
       ${row('lock', tr('settings.lock_after_signin', 'Lock after sign-in'), SYS.live ? tr('settings.lock_after_signin_live', 'The live session opens directly to the desktop') : tr('settings.lock_after_signin_desc', 'Ask the trusted session locker (light-locker) to lock again after sign-in'), sw('los', S().lockOnStartup === true))}
-      ${row('lock', tr('settings.lock_auto', 'Lock automatically'), tr('settings.lock_auto_desc', 'Show the lock screen when waking from sleep'), sw('al', S().autolock !== false))}
       ${row('sparkle', tr('settings.first_run', 'First-run setup'), tr('settings.first_run_desc', 'Review your password, device name, time zone and appearance'), `<button class="btn small" id="setup">${L.esc(tr('settings.open', 'Open'))}</button>`)}
       <div class="h2">${L.esc(tr('settings.user_accounts', 'User accounts'))}</div>${link('users', tr('settings.user_accounts', 'User accounts'), tr('settings.users_intro', 'Create additional user accounts and manage who can sign into this computer. Accounts created here are administrators (sudo).'), 'users')}`;
     on('los', 'change', e => L.setSettings({ lockOnStartup: e.target.checked }).catch(() => { }));
-    on('al', 'change', e => L.setSettings({ autolock: e.target.checked }).catch(() => { }));
     on('setup', 'click', () => L.app('setup'));
     const showInfo = () => L.dialog({ title: tr('settings.your_info', 'Your info'), text: tr('settings.your_info_text', 'Name: {name} · Username: {user} · Account type: Administrator (sudo) · Device: {device}', { name: SYS.fullname || '', user: SYS.user || '', device: SYS.hostname || '' }), buttons: [tr('ok', 'OK')] });
     on('uinfo', 'click', showInfo); on('uinfo2', 'click', showInfo);
@@ -928,39 +946,52 @@ const PAGES = {
       const nw2 = await L.dialog({ title: tr('settings.change_password', 'Change password'), text: tr('settings.confirm_new_password', 'Confirm the new password'), input: 'password', buttons: [tr('settings.change', 'Change'), tr('cancel', 'Cancel')] }); if (nw2 == null) return;
       if (nw !== nw2) return L.dialog({ title: tr('settings.passwords_dont_match', "Passwords don't match") });
       try {
-        const r = await L.post('/api/password', { old, new: nw }); L.dialog({ title: r.ok ? tr('settings.password_changed', 'Password changed') : tr('settings.password_change_failed2', "Couldn't change password"), text: r.ok ? '' : r.error });
+        const r = await L.post('/api/password', { old, new: nw }, { timeoutMs: 60000 }); L.dialog({ title: r.ok ? tr('settings.password_changed', 'Password changed') : tr('settings.password_change_failed2', "Couldn't change password"), text: r.ok ? '' : r.error });
       } catch (e) { L.log('settings: password change failed', e); L.dialog({ title: tr('settings.password_change_failed2', "Couldn't change password"), text: (e && e.message) || tr('settings.try_again', 'Try again.') }); }
     };
     on('pwb', 'click', changePw); on('pwb2', 'click', changePw);
   },
   async clipboard(pg) {
-    pg.innerHTML = head(tr('settings.clipboard', 'Clipboard')) + `<div class="h2">${L.esc(tr('settings.history', 'History'))}</div>`;
+    pg.innerHTML = head(tr('settings.clipboard', 'Clipboard')) + `<div class="h2">${L.esc(tr('settings.history', 'History'))}</div>`
+      + `<div style="margin-bottom:10px;display:flex;gap:8px"><button class="btn" id="copy-top">${L.esc(tr('settings.copy_top', 'Copy top item'))}</button><button class="btn" id="clear">${L.esc(tr('settings.clear_all', 'Clear all'))}</button></div>`
+      + `<div id="cl-list"></div>`;
+    const list = $('#cl-list');
     const load = async () => {
+      let items;
       try {
         const r = await L.get('/api/clipboard/history');
-        const items = r.items || [];
-        pg.innerHTML += (items.length ? items.map((it, i) =>
-          `<div class="card" style="padding:8px 10px;margin-bottom:6px"><div style="display:flex;justify-content:space-between"><button class="btn small danger" id="del-${i}">${L.esc(tr('settings.delete', 'Delete'))}</button><span class="muted" style="font-size:10px">${L.esc(tr('settings.item_n', 'Item {n}', { n: i + 1 }))}</span></div><div style="word-break:break-all;color:var(--fg-2)" dir="auto">${L.esc(it.text.slice(0, 100))}${it.text.length > 100 ? '...' : ''}|length:${it.text.length}</div></div>`
-        ).join('') : `<div class="card empty">${L.esc(tr('settings.clipboard_empty', 'No clipboard history yet. Select text in any app to save it.'))}</div>`);
-        pg.querySelectorAll('[id^="del-"]').forEach(b => b.onclick = async () => {
-          const i = b.id.split('-')[1];
-          try { await L.post('/api/clipboard/clear', { index: i }); load(); }
-          catch (e) { L.log('settings: could not delete clipboard item', e); L.notify(tr('settings.clipboard', 'Clipboard'), (e && e.message) || tr('settings.try_again', 'Try again.'), 'clipboard', tr('settings', 'Settings')); }
-        });
-      } catch(e) {
+        items = (r && r.items) || [];
+      } catch (e) {
         console.warn('settings: could not load clipboard history', e);
-        pg.innerHTML += `<div class="card empty">${L.esc(tr('settings.clipboard_load_failed', 'Could not load clipboard history.'))}</div>`;
+        list.innerHTML = `<div class="card empty">${L.esc(tr('settings.clipboard_load_failed', 'Could not load clipboard history.'))}</div>`;
+        return;
       }
+      list.innerHTML = items.length ? items.map((it, i) =>
+        `<div class="card" style="padding:8px 10px;margin-bottom:6px"><div style="display:flex;justify-content:space-between;align-items:center"><button class="btn small danger" data-del="${i}">${L.esc(tr('settings.delete', 'Delete'))}</button><span class="muted" style="font-size:10px">${L.esc(tr('settings.item_n', 'Item {n}', { n: i + 1 }))}</span></div><div style="word-break:break-all;color:var(--fg-2)" dir="auto">${L.esc(it.text.slice(0, 100))}${it.text.length > 100 ? '…' : ''}</div></div>`
+      ).join('') : `<div class="card empty">${L.esc(tr('settings.clipboard_empty', 'No clipboard history yet. Select text in any app to save it.'))}</div>`;
+      list.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
+        try {
+          const r = await L.post('/api/clipboard/clear', { index: +b.dataset.del });
+          if (!r || !r.ok) throw new Error((r && r.error) || tr('settings.try_again', 'Try again.'));
+          await load();
+        } catch (e) { L.log('settings: could not delete clipboard item', e); L.notify(tr('settings.clipboard', 'Clipboard'), (e && e.message) || tr('settings.try_again', 'Try again.'), 'clipboard', tr('settings', 'Settings')); }
+      });
     };
-    pg.innerHTML += `<div style="margin-bottom:10px"><button class="btn" id="copy-top">${L.esc(tr('settings.copy_top', 'Copy top item'))}</button><button class="btn" id="clear">${L.esc(tr('settings.clear_all', 'Clear all'))}</button></div>`;
-    pg.querySelectorAll('#copy-top, #clear').forEach(b => b.onclick = async () => {
+    on('copy-top', 'click', async () => {
       try {
-        if (b.id === 'copy-top') { await L.post('/api/clipboard/copy', { index: 0 }); L.notify(tr('settings.copied', 'Copied'), tr('settings.top_copied', 'Top item copied to clipboard'), 'clipboard', tr('settings', 'Settings')); }
-        else if (b.id === 'clear') await L.post('/api/clipboard/clear', { all: true });
-      } catch (e) { L.log('settings: clipboard action failed', b.id, e); L.notify(tr('settings.clipboard', 'Clipboard'), (e && e.message) || tr('settings.try_again', 'Try again.'), 'clipboard', tr('settings', 'Settings')); }
-      load();
+        const r = await L.post('/api/clipboard/copy', { index: 0 });
+        if (!r || !r.ok) throw new Error((r && r.error && r.error !== 'index out of range' && r.error) || tr('settings.copy_failed', 'Nothing to copy — the clipboard history is empty.'));
+        L.notify(tr('settings.copied', 'Copied'), tr('settings.top_copied', 'Top item copied to clipboard'), 'clipboard', tr('settings', 'Settings'));
+      } catch (e) { L.log('settings: clipboard copy failed', e); L.notify(tr('settings.clipboard', 'Clipboard'), (e && e.message) || tr('settings.try_again', 'Try again.'), 'clipboard', tr('settings', 'Settings')); }
     });
-    load();
+    on('clear', 'click', async () => {
+      try {
+        const r = await L.post('/api/clipboard/clear', { all: true });
+        if (!r || !r.ok) throw new Error((r && r.error) || tr('settings.try_again', 'Try again.'));
+        await load();
+      } catch (e) { L.log('settings: could not clear clipboard', e); L.notify(tr('settings.clipboard', 'Clipboard'), (e && e.message) || tr('settings.try_again', 'Try again.'), 'clipboard', tr('settings', 'Settings')); }
+    });
+    await load();
   },
   async time(pg) {
     const [tz, acc] = await Promise.all([L.get('/api/timezones'), L.get('/api/accessibility/status').catch(() => null)]);
@@ -980,14 +1011,24 @@ const PAGES = {
           <div class="lang-info-item"><div class="li-ic">${I('refresh')}</div><div class="li-tx"><b>${L.esc(tr('settings.lang_reopen_title', 'Reopen apps'))}</b><span>${L.esc(tr('settings.lang_reopen_note', 'Some apps may need to be reopened after you change the language.'))}</span></div></div>
         </div>
       </div>`;
+    let kbPrev = ($('#kbl') && $('#kbl').value) || '';
     on('kbl', 'change', async e => {
-      try { const r = await L.post('/api/accessibility/keyboard', { layout: e.target.value }); if (!r || !r.ok) L.dialog({ title: tr('settings.keyboard_layout', 'Keyboard layout'), text: (r && r.error) || tr('settings.try_again', 'Try again.') }); else setKbApplied(r.layout || e.target.value); }
-      catch (err) { L.log('settings: keyboard layout change failed', err); L.dialog({ title: tr('settings.keyboard_layout', 'Keyboard layout'), text: (err && err.message) || tr('settings.try_again', 'Try again.') }); }
+      try { const r = await L.post('/api/accessibility/keyboard', { layout: e.target.value }); if (!r || !r.ok) { e.target.value = kbPrev; L.dialog({ title: tr('settings.keyboard_layout', 'Keyboard layout'), text: (r && r.error) || tr('settings.try_again', 'Try again.') }); } else { kbPrev = e.target.value; setKbApplied(r.layout || e.target.value); } }
+      catch (err) { e.target.value = kbPrev; L.log('settings: keyboard layout change failed', err); L.dialog({ title: tr('settings.keyboard_layout', 'Keyboard layout'), text: (err && err.message) || tr('settings.try_again', 'Try again.') }); }
     });
     timers.push(setInterval(() => { const c = $('#clk'); if (c) c.textContent = L.time(new Date(), true); }, 1000));
+    let tzCur = tz.current;
     on('tz', 'change', async e => {
-      try { const r = await L.post('/api/timezone', { zone: e.target.value }); if (!r || !r.ok) L.dialog({ title: tr('settings.tz_failed', "Couldn't set time zone"), text: (r && (r.msg || r.error)) || tr('settings.try_again', 'Try again.') }); }
-      catch (err) { L.log('settings: timezone change failed', err); L.dialog({ title: tr('settings.tz_failed', "Couldn't set time zone"), text: (err && err.message) || tr('settings.try_again', 'Try again.') }); }
+      const sel = e.target, want = sel.value;
+      const fail = m => { if ([...sel.options].some(o => o.value === tzCur)) sel.value = tzCur; L.dialog({ title: tr('settings.tz_failed', "Couldn't set time zone"), text: m || tr('settings.try_again', 'Try again.') }); };
+      try {
+        const r = await L.post('/api/timezone', { zone: want });
+        if (!r || !r.ok) return fail((r && (r.msg || r.error)) || '');
+        tzCur = want;
+        const sub = sel.closest('.row') && sel.closest('.row').querySelector('.rt small');
+        if (sub) sub.textContent = tr('settings.currently', 'Currently {zone}', { zone: want });
+        const dt = $('#dt'); if (dt) dt.textContent = new Date().toLocaleDateString(L.locale(), { dateStyle: 'full' });
+      } catch (err) { L.log('settings: timezone change failed', err); fail((err && err.message) || ''); }
     });
     on('c24', 'change', e => L.setSettings({ clock24: e.target.checked }).catch(() => { }));
     on('lang', 'change', e => {
@@ -1008,9 +1049,9 @@ const PAGES = {
       <div class="h2">${L.esc(tr('settings.android_apps', 'Android apps (experimental)'))}</div>${row('android', tr('settings.waydroid', 'Waydroid'), c.waydroid ? tr('settings.installed', 'Installed') : tr('settings.not_installed', 'Not installed'), st(c.waydroid, tr('settings.installed', 'Installed'), tr('settings.not_installed', 'Not installed')))}
       ${row('shield', tr('settings.kernel_binder', 'Kernel support (binder)'), c.binder ? tr('settings.binder_ok', 'Available') : tr('settings.binder_missing', 'The kernel does not expose binder; Android needs a kernel with binder support'), st(c.binder, tr('settings.binder_ok', 'Available'), tr('settings.missing', 'Missing')))}
       ${row('download', tr('settings.android_image', 'Android system image'), c.waydroidImage ? tr('settings.android_image_ready', 'Initialised') : tr('settings.android_image_missing', 'Not downloaded — run Set up Android'), st(c.waydroidImage, tr('settings.android_image_ready', 'Initialised'), tr('settings.android_image_missing', 'Not downloaded')))}
-      ${row('rocket', tr('settings.setup_android', 'Set up Android'), (c.waydroid && c.binder && c.waydroidImage && !SYS.live) ? tr('settings.android_ready', 'Ready — open Android apps from the Start menu') : tr('settings.setup_android_desc', 'Downloads the Android system image (about 1 GB). Works on an installed system; not available in the live session.'), (c.waydroid && c.binder && c.waydroidImage && !SYS.live) ? `<button class="btn small primary" id="aopen">${L.esc(tr('settings.open', 'Open'))}</button>` : `<button class="btn small" id="aset"${SYS.live ? ' disabled' : ''}>${L.esc(tr('settings.set_up', 'Set up'))}</button>`)}
+      ${row('rocket', tr('settings.setup_android', 'Set up Android'), (c.waydroid && c.binder && c.waydroidImage && !SYS.live) ? tr('settings.android_ready', 'Ready — open Android apps from the Start menu') : tr('settings.setup_android_desc', 'Downloads the Android system image (about 1 GB). Works on an installed system; not available in the live session.'), (c.waydroid && c.binder && c.waydroidImage && !SYS.live) ? `<button class="btn small primary" id="aopen">${L.esc(tr('settings.open', 'Open'))}</button>` : `<button class="btn small" id="aset"${(SYS.live || !c.binder) ? ' disabled' : ''}>${L.esc(tr('settings.set_up', 'Set up'))}</button>`)}
       <div class="h2">${L.esc(tr('settings.linux_apps', 'Linux apps'))}</div>${row('bag', tr('settings.flatpak', 'Flatpak & Flathub'), c.flatpak ? tr('settings.flatpak_installed', 'Flatpak is installed') : tr('settings.flatpak_missing', 'Flatpak is not installed'), st(c.flatpak, tr('settings.ready', 'Ready'), tr('settings.optional', 'Optional')))}
-      <div class="h2">${L.esc(tr('settings.security_kali', 'Security & Kali Suite'))}</div>${row('terminal', tr('settings.kali_tools', 'Kali Tools & Terminal'), c.kali ? tr('settings.kali_configured', 'Configured (Kali repos active)') : tr('settings.kali_available', 'Available in Compatibility Wizard'), st(c.kali, tr('settings.ready', 'Ready'), tr('settings.optional', 'Optional')))}`;
+      <div class="h2">${L.esc(tr('settings.security_kali', 'Security & Kali Suite'))}</div>${row('terminal', tr('settings.kali_tools', 'Kali Tools & Terminal'), c.kaliRepo ? tr('settings.kali_configured', 'Configured (Kali repos active)') : ((c.kaliTools || []).length ? tr('settings.kali_tools_installed', 'Kali tools installed: {tools}', { tools: c.kaliTools.join(', ') }) : tr('settings.kali_available', 'Available in Compatibility Wizard')), st(c.kali, tr('settings.ready', 'Ready'), tr('settings.optional', 'Optional')))}`;
     on('compat-wizard', 'click', () => L.app('compat'));
     on('wins', 'click', () => L.app('store', ['wine']));
     on('wset', 'click', async () => {
@@ -1028,83 +1069,146 @@ const PAGES = {
     on('aopen', 'click', () => L.launch('lumina-android.desktop'));
   },
   async update(pg) {
-    const [info, histRes] = await Promise.all([
-      L.get('/api/updates/info').catch(e => { console.warn('settings: could not load update channel', e); return null; }),
-      L.get('/api/update/history').catch(e => { console.warn('settings: could not load update history', e); return null; }),
+    const [drv, hist] = await Promise.all([
+      L.get('/api/drivers').catch(e => { console.warn('settings: could not load driver state', e); return null; }),
+      L.get('/api/update/history').catch(e => { console.warn('settings: could not load update history', e); return null; })
     ]);
-    const curCh = info && Array.isArray(info.channels) ? info.channels.find(c => c.id === info.current) : null;
-    const chNote = info && info.ok ? tr('updates.channel_note', '<b>Channel: {label}</b> — {desc} Security updates are always visible, including in Data Saver mode.', { label: L.esc(curCh ? curCh.label : (info.current || tr('updates.stable', 'Stable'))), desc: L.esc(curCh ? curCh.description : '') }) : '';
-    const hist = (histRes && histRes.history) || [];
-    const isVbox = /virtualbox|innotek/i.test((SYS.vendor || '') + (SYS.product || ''));
-    const gpuSub = [SYS.gpu || tr('settings.unknown', 'Unknown'), SYS.gpuRenderer || ''].filter(Boolean).join(' · ') + (SYS.softwareGL ? tr('compat.software_rendering', ' — software rendering') : '');
-    const histIcon = x => x.kind === 'update' ? 'update' : x.kind === 'recover' ? 'backup' : 'refresh';
-    pg.innerHTML = head(tr('settings.update', 'Update & drivers'))
-      + `<div class="hero upd-hero"><div class="ri" style="width:64px;height:64px;border-radius:18px;background:linear-gradient(145deg, var(--accent-2), var(--accent-solid, var(--accent)));color:#fff;display:grid;place-items:center;box-shadow:0 8px 20px rgba(var(--accent-rgb),.28), inset 0 1px 0 rgba(255,255,255,.3)" id="uic">${I('update').replace('class="ic"', 'class="ic" style="width:30px;height:30px"')}</div>
-        <div style="flex:1;min-width:0"><h2 id="ut">${localStorage.upCount ? L.esc(tr('settings.updates_available', '{n} updates available', { n: localStorage.upCount })) : L.esc(tr('settings.up_to_date', "You're up to date"))}</h2><div class="muted" id="us">${localStorage.lastCheck ? L.esc(tr('settings.last_checked_colon', 'Last checked: {date}', { date: new Date(+localStorage.lastCheck).toLocaleString(L.locale()) })) : L.esc(tr('settings.not_checked', 'Not checked yet'))}</div>
-        <div class="progress" id="up" style="margin-top:10px;display:none;width:280px"><i style="display:block;height:100%;width:100%;background:var(--accent);transform-origin:left center;transform:scaleX(var(--p,0));transition:transform .4s var(--ease-out)"></i></div></div>
-        <div class="ctl" style="display:flex;gap:8px;flex:none;flex-wrap:wrap;justify-content:flex-end"><button class="btn primary" id="chk">${L.esc(tr('settings.check_updates', 'Check for updates'))}</button><button class="btn" id="ins" style="display:${localStorage.upCount ? '' : 'none'}">${L.esc(tr('settings.install_all', 'Install all'))}</button></div></div>`
-      + (chNote ? `<div class="card upd-note">${chNote}${info.note ? `<div class="muted" style="margin-top:6px;font-size:11.5px">${L.esc(info.note)}</div>` : ''}</div>` : '')
-      + `<div class="h2">${L.esc(tr('settings.drivers', 'Drivers'))}</div>`
-      + row('monitor', tr('settings.graphics', 'Graphics'), L.esc(gpuSub), `<button class="btn small" data-go="display">${L.esc(tr('display', 'Display'))}</button>`)
-      + (isVbox ? row('puzzle', tr('settings.guest_additions', 'VirtualBox Guest Additions'), tr('settings.guest_additions_desc', 'Shared clipboard, display resizing, shared folders'), `<span class="pill ok">${L.esc(tr('settings.active', 'Active'))}</span>`) : '')
-      + row('cpu', tr('settings.firmware', 'Firmware & microcode'), L.esc(tr('settings.firmware_desc', 'Provided by the Linux kernel {kernel}', { kernel: SYS.kernel || tr('settings.unknown', 'Unknown') })), SYS.arch ? `<span class="pill" title="${L.esc(tr('settings.system_type', 'System type'))}">${L.esc(SYS.arch)}</span>` : '')
-      + `<div class="h2">${L.esc(tr('settings.device_specs', 'Device specifications'))}</div><div class="card"><dl class="kv">
-          <dt>${L.esc(tr('about.device', 'Device'))}</dt><dd>${L.bdi([SYS.vendor, SYS.product].filter(Boolean).join(' ') || SYS.hostname || tr('settings.unknown', 'Unknown'))}</dd>
-          <dt>${L.esc(tr('settings.edition', 'Edition'))}</dt><dd>${L.bdi(SYS.os || 'LuminaOS')}</dd>
-          <dt>${L.esc(tr('settings.version', 'Version'))}</dt><dd>${L.bdi(SYS.version || tr('settings.unknown', 'Unknown'))}${SYS.codename ? ' ' + L.bdi(SYS.codename) : ''}</dd>
-          <dt>${L.esc(tr('about.kernel', 'Kernel'))}</dt><dd>Linux ${L.bdi(SYS.kernel || tr('settings.unknown', 'Unknown'))}</dd>
-          <dt>${L.esc(tr('about.processor', 'Processor'))}</dt><dd>${L.bdi(SYS.cpu || tr('settings.unknown', 'Unknown'))}${SYS.cores ? ' (' + L.esc(tr('settings.cores', '{n} cores', { n: SYS.cores })) + ')' : ''}</dd>
-          <dt>${L.esc(tr('desktop.memory', 'Memory'))}</dt><dd>${SYS.mem ? L.bytes(SYS.mem) : L.esc(tr('settings.unknown', 'Unknown'))}</dd>
-          <dt>${L.esc(tr('about.graphics', 'Graphics'))}</dt><dd>${L.bdi(SYS.gpu || tr('settings.unknown', 'Unknown'))}${SYS.gpuRenderer ? ' · ' + L.bdi(SYS.gpuRenderer) : ''}</dd>
-          <dt>${L.esc(tr('settings.system_type', 'System type'))}</dt><dd>${L.esc(tr('settings.system_type_val', '64-bit operating system, {arch}', { arch: SYS.arch || tr('settings.unknown', 'Unknown') }))}</dd>
-        </dl></div>`
-      + `<div class="h2">${L.esc(tr('updates.update_history', 'Update history'))}</div>`
-      + (hist.length ? hist.slice(0, 4).map(x => row(histIcon(x), L.esc(x.detail || x.kind || tr('updates.kind_update', 'update')), new Date((x.time || 0) * 1000).toLocaleString(L.locale()) + (x.kind ? ' · ' + L.esc(x.kind) : ''))).join('') : `<div class="card empty">${L.esc(tr('updates.no_history', 'No update history yet.'))}</div>`)
-      + `<div style="margin:12px 0 0"><button class="btn small" id="open-uc">${I('external')} ${L.esc(tr('settings.open_update_centre', 'Open Update Centre'))}</button></div>`
+    const d = drv || {}, ga = d.vbox || {}, mc = d.microcode || {}, mcPkgs = mc.packages || [];
+    const gaSub = !ga.vm ? tr('settings.not_vbox', 'Not a VirtualBox VM')
+      : (ga.running || ga.installed) ? tr('settings.guest_additions_desc', 'Shared clipboard, display resizing, shared folders') + (ga.version ? ' · ' + ga.version : '')
+      : tr('settings.not_installed', 'Not installed');
+    const gaPill = !ga.vm ? `<span class="pill">${L.esc(tr('settings.not_vbox', 'Not a VirtualBox VM'))}</span>`
+      : ga.running ? `<span class="pill ok">${L.esc(tr('settings.active', 'Active'))}</span>`
+      : ga.installed ? `<span class="pill no">${L.esc(tr('settings.not_running', 'Not running'))}</span>`
+      : `<span class="pill no">${L.esc(tr('settings.not_installed', 'Not installed'))}</span>`;
+    const mcSub = mc.revision && mcPkgs.length ? tr('settings.microcode_installed', 'CPU microcode {rev} · {pkg} installed', { rev: mc.revision, pkg: mcPkgs.join(', ') })
+      : mc.revision ? tr('settings.microcode_no_pkg', 'CPU microcode {rev} · no microcode package installed', { rev: mc.revision })
+      : mcPkgs.length ? tr('settings.microcode_pkg_only', 'Microcode package installed: {pkg}', { pkg: mcPkgs.join(', ') })
+      : tr('settings.microcode_unknown', 'Microcode revision not reported by this CPU');
+    const gpuSub = [d.gpu || tr('settings.unknown', 'Unknown'), d.driver, d.renderer].filter(Boolean).join(' · ');
+    const gpuPill = !d.gpu ? `<span class="pill">${L.esc(tr('settings.unknown', 'Unknown'))}</span>`
+      : d.softwareGL ? `<span class="pill no">${L.esc(tr('settings.software_rendering', 'Software rendering'))}</span>`
+      : `<span class="pill ok">${L.esc(tr('settings.in_use', 'In use'))}</span>`;
+    pg.innerHTML = head(tr('settings.update', 'Update & drivers')) + `<div class="hero"><div class="ri" style="width:64px;height:64px;border-radius:18px;background:var(--accent-solid, var(--accent));color:#fff;display:grid;place-items:center" id="uic">${I('update').replace('class="ic"', 'class="ic" style="width:30px;height:30px"')}</div>
+      <div style="flex:1"><h2 id="ut">${L.esc(tr('settings.not_checked', 'Not checked yet'))}</h2><div class="muted" id="us">${L.esc(tr('settings.not_checked_desc', 'Check for updates to see if your system is current.'))}</div>
+      <div class="progress" id="up" style="margin-top:10px;display:none;width:280px"><i style="display:block;height:100%;width:100%;background:var(--accent);transform-origin:left center;transform:scaleX(var(--p,0));transition:transform .4s var(--ease-out)"></i></div></div>
+      <button class="btn primary" id="chk">${L.esc(tr('settings.check_updates', 'Check for updates'))}</button><button class="btn" id="ins" style="display:none">${L.esc(tr('settings.install_all', 'Install all'))}</button></div>
+      <div class="h2">${L.esc(tr('settings.drivers', 'Drivers'))}</div>${row('monitor', tr('settings.graphics', 'Graphics'), L.esc(gpuSub), gpuPill)}
+      ${row('puzzle', tr('settings.guest_additions', 'VirtualBox Guest Additions'), L.esc(gaSub), gaPill)}
+      ${row('cpu', tr('settings.firmware', 'Firmware & microcode'), L.esc(mcSub), `<span class="pill ${mcPkgs.length ? 'ok' : 'no'}">${L.esc(mcPkgs.length ? tr('settings.installed', 'Installed') : tr('settings.not_installed', 'Not installed'))}</span>`)}`
+      + `<div style="margin:10px 0"><button class="btn small" id="open-uc">${I('external')} ${L.esc(tr('settings.open_update_centre', 'Open Update Centre'))}</button></div>`
       + `<div class="card" id="upd-rec" style="display:none;margin-top:14px;padding:14px 16px;border-color:var(--warn)"><b>${L.esc(tr('settings.interrupted_update', 'Interrupted update detected'))}</b><div class="muted" style="margin:4px 0 10px;font-size:12px">${L.esc(tr('settings.interrupted_update_desc', 'A previous update did not finish. Package consistency can be checked and repaired without touching your personal files.'))}</div><button class="btn primary small" id="upd-repair">${L.esc(tr('settings.repair_updates', 'Repair package updates'))}</button><div class="muted" id="upd-rec-msg" style="margin-top:8px;font-size:12px"></div></div>`;
-    if (histRes && histRes.recoveryNeeded && $('#upd-rec')) $('#upd-rec').style.display = '';
+    if (hist && hist.recoveryNeeded && $('#upd-rec')) $('#upd-rec').style.display = '';
+    const when = t => t ? new Date(t * 1000).toLocaleString(L.locale()) : '';
+    const lastEntry = ((hist && Array.isArray(hist.history)) ? hist.history : []).find(x => x && (x.kind === 'check' || x.kind === 'update'));
+    if (lastEntry) {
+      const ut = $('#ut'), us = $('#us'), ins = $('#ins');
+      if (lastEntry.kind === 'check' && lastEntry.state === 'checked') {
+        const n = Number(lastEntry.updates) || 0;
+        ut.textContent = n ? tr('settings.updates_available', '{n} updates available', { n }) : tr('settings.up_to_date', "You're up to date");
+        us.textContent = tr('settings.last_checked_colon', 'Last checked: {date}', { date: when(lastEntry.time) });
+        if (ins) ins.style.display = n ? '' : 'none';
+      } else if (lastEntry.kind === 'check' && lastEntry.state === 'failed') {
+        ut.textContent = tr('settings.update_check_failed', "Couldn't check for updates");
+        us.textContent = lastEntry.detail || tr('settings.check_internet', 'Check your internet connection and try again.');
+      } else if (lastEntry.kind === 'update' && lastEntry.state === 'done') {
+        ut.textContent = tr('settings.updates_installed', 'Updates installed');
+        us.textContent = tr('settings.last_update', 'Last update: {date}', { date: when(lastEntry.time) });
+      } else if (lastEntry.kind === 'update' && lastEntry.state === 'failed') {
+        ut.textContent = tr('settings.update_failed', 'Update failed');
+        us.textContent = lastEntry.detail || tr('settings.check_internet', 'Check your internet connection and try again.');
+      } else if (lastEntry.kind === 'update' && lastEntry.state === 'started') {
+        ut.textContent = tr('settings.update_interrupted', 'Update did not finish');
+        us.textContent = tr('settings.last_update', 'Last update: {date}', { date: when(lastEntry.time) });
+      }
+    }
     on('open-uc', 'click', () => L.app('updates'));
     on('upd-repair', 'click', async () => {
       const m = $('#upd-rec-msg'); if (m) m.textContent = tr('settings.checking_repairing', 'Checking and repairing packages…');
       try {
-        const r = await L.post('/api/update/recover', {});
+        const r = await L.post('/api/update/recover', {}, { timeoutMs: 330000 });
         if (m) m.textContent = r && r.ok ? (r.msg || tr('settings.pkg_repaired', 'Package database repaired.')) : ((r && (r.msg || r.error)) || tr('settings.repair_failed', 'Repair failed.'));
         if (r && r.ok && $('#upd-rec')) $('#upd-rec').style.display = 'none';
       } catch (e) { L.log('settings: package repair failed', e); if (m) m.textContent = (e && e.message) || tr('settings.repair_failed', 'Repair failed.'); }
     });
     const upd = j => {
       if (!j) return;
+      const ut = $('#ut'), us = $('#us'), ins = $('#ins');
+      if (!ut || !us) return;
       if (j.kind !== 'update') {
         // Error responses (401/429/500) have no kind/state: show the message
         // instead of leaving the page on "Checking for updates…".
-        if (j.error || j.ok === false) { updMode = null; $('#ut').textContent = tr('settings.update_check_failed', "Couldn't check for updates"); $('#us').textContent = j.error || tr('settings.check_internet', 'Check your internet connection and try again.'); }
+        if (j.state === undefined && (j.error || j.ok === false)) { updMode = null; ut.textContent = tr('settings.update_check_failed', "Couldn't check for updates"); us.textContent = j.error || tr('settings.check_internet', 'Check your internet connection and try again.'); }
         return;
       }
       const bar = $('#up'); if (!bar) return; bar.style.display = j.state === 'running' ? '' : 'none'; bar.firstElementChild.style.setProperty('--p', ((j.progress || 5) / 100).toFixed(3));
       if (j.state === 'done' && j.updates) {
-        localStorage.lastCheck = Date.now(); localStorage.upCount = j.updates.length || '';
-        $('#ut').textContent = j.updates.length ? tr('settings.updates_available', '{n} updates available', { n: j.updates.length }) : tr('settings.up_to_date', "You're up to date");
-        $('#us').textContent = (j.warning ? j.warning + ' ' : '') + (j.updates.length ? j.updates.slice(0, 6).join(', ') + (j.updates.length > 6 ? '…' : '') : tr('settings.last_checked_colon', 'Last checked: {date}', { date: new Date(+localStorage.lastCheck).toLocaleString(L.locale()) }));
-        $('#ins').style.display = j.updates.length ? '' : 'none';
+        const n = j.updates.length;
+        ut.textContent = n ? tr('settings.updates_available', '{n} updates available', { n }) : tr('settings.up_to_date', "You're up to date");
+        us.textContent = (j.warning ? j.warning + ' ' : '') + (n ? j.updates.slice(0, 6).join(', ') + (n > 6 ? '…' : '') : tr('settings.last_checked_colon', 'Last checked: {date}', { date: new Date().toLocaleString(L.locale()) }));
+        if (ins) ins.style.display = n ? '' : 'none';
       }
-      else if (j.state === 'done') { updMode = null; localStorage.upCount = ''; $('#ut').textContent = tr('settings.updates_installed', 'Updates installed'); $('#ins').style.display = 'none'; }
-      else if (j.state === 'failed') { updMode = null; $('#ut').textContent = tr('settings.update_check_failed', "Couldn't check for updates"); $('#us').textContent = tr('settings.check_internet', 'Check your internet connection and try again.'); }
-      else $('#ut').textContent = (updMode === 'install' || (j.updates === undefined && j.progress > 0)) ? tr('settings.installing_updates', 'Installing updates…') : tr('settings.checking_updates', 'Checking for updates…');
+      else if (j.state === 'done') { updMode = null; ut.textContent = tr('settings.updates_installed', 'Updates installed'); us.textContent = tr('settings.last_update', 'Last update: {date}', { date: new Date().toLocaleString(L.locale()) }); if (ins) ins.style.display = 'none'; }
+      else if (j.state === 'failed') {
+        const install = updMode === 'install';
+        updMode = null;
+        ut.textContent = install ? tr('settings.update_failed', 'Update failed') : tr('settings.update_check_failed', "Couldn't check for updates");
+        us.textContent = j.error || j.last || tr('settings.check_internet', 'Check your internet connection and try again.');
+      }
+      else ut.textContent = (updMode === 'install' || (j.updates === undefined && j.progress > 0)) ? tr('settings.installing_updates', 'Installing updates…') : tr('settings.checking_updates', 'Checking for updates…');
     };
     if (!PAGES._jobHooked) { L.on('job', j => upd(j)); PAGES._jobHooked = true; }
     on('chk', 'click', async () => { updMode = 'check'; try { const j = await L.post('/api/update/check'); upd(j); } catch (e) { upd({ error: (e && e.message) || tr('settings.check_internet', 'Check your internet connection and try again.') }); } });
     on('ins', 'click', async () => { updMode = 'install'; try { const j = await L.post('/api/update/install'); upd(j); } catch (e) { upd({ error: (e && e.message) || tr('settings.check_internet', 'Check your internet connection and try again.') }); } });
   },
   async backup(pg) {
-    pg.innerHTML = head(tr('settings.settings_history', 'Settings history & recovery'))
-      + `<div class="muted" style="margin-bottom:12px;line-height:1.6">${L.esc(tr('settings.history_intro', 'Every settings change is saved as a revision you can restore. You can also import a settings export or reset all settings to defaults.'))}</div>`
-      + row('clock', tr('settings.settings_revisions', 'Settings revisions'), tr('settings.settings_revisions_desc', 'Every change is saved as a reversible revision'), `<button class="btn small" id="revs">${L.esc(tr('settings.view_history', 'View history'))}</button>`)
+    pg.innerHTML = head(tr('settings.backup_restore', 'Backup & restore'))
+      + `<div class="muted" style="margin-bottom:12px;line-height:1.6">${L.esc(tr('settings.backup_intro', 'A personal backup saves your selected folders (settings, and optionally Documents / Pictures / Desktop) into one verified archive. It is separate from system snapshots and never includes API keys or tokens.'))}</div>`
+      + `<div class="h2">${L.esc(tr('settings.create_backup', 'Create backup'))}</div>` + row('backup', tr('settings.backup_now', 'Backup now'), tr('settings.backup_now_desc', 'Save settings & preferences to ~/lumina-backup-<date>.tar.gz'), `<button class="btn primary" id="creat">${L.esc(tr('settings.create', 'Create'))}</button>`)
+      + `<div class="h2">${L.esc(tr('settings.restore_backup', 'Restore backup'))}</div>` + row('restore', tr('settings.restore_from_file', 'Restore from file'), tr('settings.restore_from_file_desc', 'Replace files from a previous personal backup'), `<button class="btn primary" id="rest">${L.esc(tr('settings.restore_ellipsis', 'Restore…'))}</button>`)
+      + `<div class="h2">${L.esc(tr('settings.auto_updates', 'Auto-updates'))}</div>` + row('clock', tr('settings.auto_security_updates', 'Automatic security updates'), tr('settings.auto_updates_desc', 'Install updates automatically once a day'), sw('au', false, true))
+      + `<div class="h2">${L.esc(tr('settings.settings_history', 'Settings history & recovery'))}</div>` + row('clock', tr('settings.settings_revisions', 'Settings revisions'), tr('settings.settings_revisions_desc', 'Every change is saved as a reversible revision'), `<button class="btn small" id="revs">${L.esc(tr('settings.view_history', 'View history'))}</button>`)
       + row('filetext', tr('settings.import_settings', 'Import settings'), tr('settings.import_settings_desc', 'Load a LuminaOS settings export (JSON)'), `<button class="btn small" id="imp-s">${L.esc(tr('settings.import_ellipsis', 'Import…'))}</button>`)
       + row('restore', tr('settings.restore_defaults', 'Restore default settings'), tr('settings.restore_defaults_desc', 'Reset all settings to defaults (reversible)'), `<button class="btn small danger" id="reset-s">${L.esc(tr('settings.restore_defaults_btn', 'Restore defaults'))}</button>`)
       + `<div class="h2">${L.esc(tr('settings.advanced', 'Advanced'))}</div>` + row('trash', tr('settings.clear_clipboard', 'Clear clipboard history'), tr('settings.clear_clipboard_desc', 'Delete all saved clipboard entries'), `<button class="btn small danger" id="clb">${L.esc(tr('settings.clear_all', 'Clear all'))}</button>`)
       + `<div class="card" id="revs-box" style="display:none;padding:4px 14px;margin-top:10px"></div>`
       + `<div class="muted" id="bkmsg" style="margin-top:10px;font-size:12.5px" role="status" aria-live="polite"></div>`;
     const msg = (t, err) => { const el = $('#bkmsg'); if (el) { el.textContent = t || ''; el.style.color = err ? '#ff6b6b' : ''; } };
+    let au = null;
+    try { au = await L.get('/api/update/auto/get'); } catch (e) { console.warn('settings: could not read automatic update state', e); }
+    const auEl = $('#au');
+    if (auEl) {
+      if (au && typeof au.enabled === 'boolean') { auEl.checked = au.enabled; auEl.disabled = false; }
+      else msg(tr('settings.auto_updates_load_failed', 'Could not read the automatic update state.'), true);
+    }
+    on('creat', 'click', async () => {
+      msg(tr('settings.creating_backup', 'Creating backup…'));
+      try {
+        const r = await L.runOp('/api/backup/create', { dest: '~/lumina-backup-' + new Date().toISOString().slice(0, 10) + '.tar.gz', scopes: ['settings'] });
+        if (r.ok) { msg(r.files != null ? tr('settings.backup_created_files', 'Backup created: {dest} ({n} files)', { dest: r.dest || '', n: r.files }) : tr('settings.backup_created', 'Backup created: {dest}', { dest: r.dest || '' })); L.notify(tr('settings.backup_created_toast', 'Backup created'), tr('settings.saved_to', 'Saved to {dest}', { dest: r.dest }), 'backup', tr('settings', 'Settings')); }
+        else msg((r.error || tr('settings.backup_failed', 'Could not create backup.')) + (r.preserved ? ' ' + r.preserved : ''), true);
+      } catch (e) { L.log('settings: backup create failed', e); msg((e && e.message) || tr('settings.backup_failed', 'Could not create backup.'), true); }
+    });
+    on('rest', 'click', async () => {
+      const p = await L.dialog({ title: tr('settings.restore_personal', 'Restore personal backup'), text: tr('settings.restore_path', 'Enter the path of a LuminaOS backup (.tar.gz):'), input: 'text', buttons: [tr('settings.continue', 'Continue'), tr('cancel', 'Cancel')] });
+      if (!p) return;
+      const ok = await L.dialog({ title: tr('settings.restore_this', 'Restore this backup?'), text: tr('settings.restore_this_text', 'Files in the backed-up folders will be replaced by the backup versions. Files created after the backup are kept. If applying fails, overwritten files are restored from a rollback copy.'), buttons: [tr('settings.restore', 'Restore'), tr('cancel', 'Cancel')] });
+      if (ok !== true) return;
+      msg(tr('settings.restoring_backup', 'Restoring backup…'));
+      try {
+        const res = await L.runOp('/api/backup/restore', { src: String(p).trim() });
+        if (res.ok) { msg(tr('settings.restore_finished', 'Restore finished.')); L.notify(tr('settings.restored', 'Restored'), tr('settings.settings_restored', 'Settings restored from backup.'), 'backup', tr('settings', 'Settings')); }
+        else msg((res.error || tr('settings.restore_failed', 'Restore failed.')) + (res.preserved ? ' ' + res.preserved : ''), true);
+      } catch (e) { L.log('settings: backup restore failed', e); msg((e && e.message) || tr('settings.restore_failed', 'Restore failed.'), true); }
+    });
+    on('au', 'change', async e => {
+      const want = e.target.checked;
+      try {
+        const r = await L.post('/api/update/auto', { enable: want }, { timeoutMs: 90000 });
+        if (!r || !r.ok) { e.target.checked = !want; msg((r && (r.error || r.msg)) || tr('settings.auto_updates_failed', 'Could not change automatic updates.'), true); }
+        else msg(want ? tr('settings.auto_updates_enabled', 'Automatic security updates enabled.') : tr('settings.auto_updates_disabled', 'Automatic security updates disabled.'));
+      } catch (err) { L.log('settings: could not change auto-updates', err); e.target.checked = !want; msg((err && err.message) || tr('settings.auto_updates_failed', 'Could not change automatic updates.'), true); }
+    });
     on('revs', 'click', async () => {
       const box = $('#revs-box'); if (!box) return;
       box.style.display = box.style.display === 'none' ? '' : 'none';
