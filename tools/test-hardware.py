@@ -18,7 +18,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 API = ROOT / "src/lib/lumina/api.py"
 TREE = ast.parse(API.read_text(encoding="utf-8"), filename=str(API))
-FUNCTIONS = {"apply_saved_keyboard", "apply_brightness", "brightness_state", "_xrandr_brightness",
+FUNCTIONS = {"apply_saved_keyboard", "apply_brightness", "brightness_state", "_xrandr_brightness", "_apply_gamma",
              "pointer_status", "apply_pointer_settings", "apply_saved_pointer",
              "_cpu_governor", "_set_cpu_governor", "apply_saved_governor", "apply_saved_brightness",
              "_xinput_devices", "_xinput_props", "pointer_devices", "_xinput_set",
@@ -274,6 +274,21 @@ class HardwareTests(unittest.TestCase):
         res = self.api["apply_brightness"]({"brightness": 60})
         self.assertTrue(res["ok"])
         self.assertEqual(res["effective"], 60)
+
+    def test_night_light_gamma_applies_with_brightnessctl(self):
+        """Night light must reach the outputs even when brightnessctl owns the backlight."""
+        self.which.add("brightnessctl")
+        self.which.add("xrandr")
+        self.xrandr_verbose = "VGA-1 connected primary\n\tBrightness: 0.70\n"
+        res = self.api["apply_brightness"]({"brightness": 70, "nightLight": True})
+        self.assertTrue(res["ok"])
+        self.assertTrue(res["gammaApplied"])
+        self.assertIn(["xrandr", "--output", "VGA-1", "--gamma", "1.0:0.88:0.72"], self.calls)
+        self.calls.clear()
+        res = self.api["apply_brightness"]({"brightness": 70, "nightLight": False})
+        self.assertTrue(res["ok"])
+        self.assertTrue(res["gammaApplied"])
+        self.assertIn(["xrandr", "--output", "VGA-1", "--gamma", "1.0:1.0:1.0"], self.calls)
 
     def test_brightness_state_reads_xrandr_not_cache(self):
         self.which.add("xrandr")

@@ -60,6 +60,8 @@ DEFAULTS = {
     "dockSize": 44,
     "dockMagnify": True,
     "clock24": True,
+    "notifications": True,       # master switch: show notifications at all
+    "sounds": True,              # play a chime for non-silent notifications
     "focus": False,
     "focusUntil": 0,
     "quietStart": "",
@@ -1106,6 +1108,15 @@ def set_settings(patch):
         if _rec is not None:
             s["revision"] = _rec(before, changed)
     apply_native_theme(s, changed)
+    if "performancePreset" in changed:
+        # The preset is not only visual: Balanced / low-power also pick the
+        # CPU frequency governor, so the Performance page and Power profiles
+        # behave the same immediately. Resolved through globals() so the
+        # isolated AST tests of set_settings keep working.
+        _gov = globals().get("_set_cpu_governor")
+        gov = {"balanced": "schedutil", "low-power": "powersave"}.get(s.get("performancePreset"))
+        if _gov and gov:
+            _gov(gov)
     HUB.emit("settings", s)
     return s
 
@@ -1367,17 +1378,33 @@ def brightness_state():
     return {"supported": False, "mechanism": None, "level": None}
 
 
+def _apply_gamma(gamma):
+    """Set the output gamma on every connected xrandr output (night light)."""
+    if not shutil.which("xrandr"):
+        return False
+    applied = False
+    for out in connected_outputs():
+        rc, _ = sh_rc(["xrandr", "--output", out, "--gamma", gamma], 5)
+        applied = applied or rc == 0
+    return applied
+
+
 def apply_brightness(s):
     """Apply brightness through a real backend and report requested vs effective."""
     level = max(0, min(100, int(s.get("brightness", 100))))
-    gamma = "1.0:0.88:0.72" if s.get("nightLight") else "1.0:1.0:1.0"
+    night = bool(s.get("nightLight"))
+    gamma = "1.0:0.88:0.72" if night else "1.0:1.0:1.0"
     # 1. brightnessctl (hardware backlight on most laptops)
     if shutil.which("brightnessctl"):
         rc, _ = sh_rc(["brightnessctl", "-q", "set", "%d%%" % level], 5)
         if rc == 0:
             _BRIGHTNESS_LAST.update(mechanism="brightnessctl", level=level)
             st = brightness_state()
-            return {"ok": True, "requested": level, "effective": st.get("level", level), "mechanism": "brightnessctl"}
+            # Night light is a colour-temperature change, not a backlight
+            # change: it must still reach the outputs through xrandr gamma.
+            return {"ok": True, "requested": level, "effective": st.get("level", level),
+                    "mechanism": "brightnessctl", "nightLight": night,
+                    "gammaApplied": _apply_gamma(gamma)}
     # 2. sysfs backlight directly
     cur, mx = _sysfs_backlight()
     if cur and os.access(cur, os.W_OK):
@@ -1389,7 +1416,8 @@ def apply_brightness(s):
                 f.write(str(val))
             _BRIGHTNESS_LAST.update(mechanism="sysfs-backlight", level=level)
             return {"ok": True, "requested": level,
-                    "effective": round(100.0 * val / m) if m else level, "mechanism": "sysfs-backlight"}
+                    "effective": round(100.0 * val / m) if m else level, "mechanism": "sysfs-backlight",
+                    "nightLight": night, "gammaApplied": _apply_gamma(gamma)}
         except Exception:
             pass
     # 3. xrandr software dimming (works on VMs and external outputs without DDC)
@@ -1405,7 +1433,7 @@ def apply_brightness(s):
             st = brightness_state()
             eff = st.get("level")
             return {"ok": True, "requested": level, "effective": eff if eff is not None else level,
-                    "mechanism": "xrandr-software",
+                    "mechanism": "xrandr-software", "nightLight": night, "gammaApplied": applied,
                     "note": "Software dimming (xrandr). The hardware backlight was not changed."}
         return {"ok": False, "requested": level, "effective": None, "mechanism": "xrandr-software",
                 "error": "The display output has no active CRTC, so software dimming could not be applied."}
@@ -1445,6 +1473,8 @@ def notify(title, body="", icon="", app="LuminaOS", actions=None, urgency=1):
     global _notifs
     settings = get_settings()
     now = time.time()
+    if settings.get("notifications") is False:
+        return {"id": "", "suppressed": True}
     try:
         rules = settings.get("notificationRules")
         rule = rules.get(app, "normal") if isinstance(rules, dict) else "normal"
@@ -1479,7 +1509,30 @@ def notify(title, body="", icon="", app="LuminaOS", actions=None, urgency=1):
         except Exception:
             pass
     HUB.emit("notification", {"n": n, "silent": silent})
+    if not silent:
+        # Resolved through globals() so the AST-extracted unit tests of
+        # notify() keep working without the sound helper.
+        _chime = globals().get("_play_notification_sound")
+        if _chime:
+            try:
+                _chime()
+            except Exception:
+                pass
     return n
+
+
+def _play_notification_sound():
+    """Play the notification chime when System sounds is on (never blocks)."""
+    if get_settings().get("sounds") is False:
+        return False
+    path = os.path.join(ROOT, "data", "sounds", "notify.wav")
+    if not os.path.isfile(path):
+        return False
+    for player, args in (("paplay", [path]), ("pw-play", [path]), ("aplay", ["-q", path])):
+        if shutil.which(player):
+            spawn([player] + args)
+            return True
+    return False
 
 # ----------------------------------------------------------------- PAM auth
 class _PamMessage(ctypes.Structure):
@@ -2372,7 +2425,8 @@ def trash(paths):
     return ok
 
 def empty_trash():
-    sh(["gio", "trash", "--empty"])
+    rc, _out = sh_rc(["gio", "trash", "--empty"], 30)
+    return rc == 0
 
 
 def trash_restore(original):
@@ -2529,15 +2583,27 @@ def audio_get():
     return dict(res)
 
 def audio_set(volume=None, muted=None):
+    ok = True
+    err = ""
     if volume is not None:
         v = max(0, min(100, int(volume)))
-        if sh_rc(["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", "%d%%" % v])[0] != 0:
-            sh(["pactl", "set-sink-volume", "@DEFAULT_SINK@", "%d%%" % v], 4)
+        rc, out = sh_rc(["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", "%d%%" % v], 5)
+        if rc != 0:
+            rc, out = sh_rc(["pactl", "set-sink-volume", "@DEFAULT_SINK@", "%d%%" % v], 4)
+        if rc != 0:
+            ok = False
+            err = out or "Could not change the volume"
     if muted is not None:
-        if sh_rc(["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "1" if muted else "0"])[0] != 0:
-            sh(["pactl", "set-sink-mute", "@DEFAULT_SINK@", "1" if muted else "0"], 4)
+        rc, out = sh_rc(["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "1" if muted else "0"], 5)
+        if rc != 0:
+            rc, out = sh_rc(["pactl", "set-sink-mute", "@DEFAULT_SINK@", "1" if muted else "0"], 4)
+        if rc != 0:
+            ok = False
+            err = err or out or "Could not change mute"
     globals().get("_AUDIO_CACHE", {}).update(t=0.0, data=None)
     a = audio_get()
+    ok = ok and bool(a.get("available"))
+    a.update({"ok": ok, "error": "" if ok else (err or "No audio output is available")})
     HUB.emit("audio", a)
     return a
 
@@ -2668,6 +2734,17 @@ def bt_set(enabled):
     _bt_cache_clear()
     state = bt_get()
     ok = state["enabled"] == bool(enabled)
+    if not ok:
+        # The radio did not follow the unprivileged call (for example the
+        # bluetooth service is stopped): let the privileged helper start or
+        # stop the service and power the adapter.
+        rc3, msg3 = sh_rc(priv_prefix() + ["bt-enable" if enabled else "bt-disable"], 40)
+        if rc3 == 0:
+            _bt_cache_clear()
+            state = bt_get()
+            ok = state["enabled"] == bool(enabled)
+        if not ok and not last_err:
+            last_err = msg3
     state.update({"ok": ok, "error": "" if ok else (last_err or "Could not change the Bluetooth radio state")})
     return state
 
@@ -2870,6 +2947,12 @@ def display_set(output, mode):
     if rc == 0:
         try:
             set_settings({"displayOutput": output, "displayMode": mode})
+        except Exception:
+            pass
+        # A mode change resets the output's gamma and brightness; put the
+        # saved brightness and night light back on the new mode.
+        try:
+            apply_brightness(get_settings())
         except Exception:
             pass
     ok = rc == 0
@@ -3075,6 +3158,14 @@ def _set_cpu_governor(gov):
         except Exception:
             pass
     return wrote, ("sysfs" if wrote else ""), gov
+
+
+def _cpu_governor_current():
+    """The live CPU frequency governor, or "" when the CPU exposes none."""
+    try:
+        return open("/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor").read().strip()
+    except Exception:
+        return ""
 
 
 def apply_saved_governor():
@@ -5002,8 +5093,18 @@ class Handler(BaseHTTPRequestHandler):
                         default = line.split(":", 1)[1].strip()
                     elif line.startswith("printer "):
                         parts = line.split(None, 2)
+                        raw = parts[2] if len(parts) > 2 else ""
+                        low = raw.lower()
+                        if "now printing" in low:
+                            status = "Printing"
+                        elif "is idle" in low:
+                            status = "Idle"
+                        elif "disabled" in low:
+                            status = "Disabled"
+                        else:
+                            status = raw
                         printers.append({"name": parts[1], "default": parts[1] == default,
-                                         "status": parts[2] if len(parts) > 2 else ""})
+                                         "status": status})
             except Exception:
                 pass
             return self._send(200, {"printers": printers, "available": bool(shutil.which("lpstat")),
@@ -5370,8 +5471,9 @@ class Handler(BaseHTTPRequestHandler):
                 shutil.rmtree(x) if os.path.isdir(x) and not os.path.islink(x) else os.remove(x)
             return self._send(200, {"ok": True})
         if p == "/api/fs/emptytrash":
-            empty_trash()
-            return self._send(200, {"ok": True})
+            ok = empty_trash()
+            return self._send(200 if ok else 500, {"ok": ok,
+                                                   "error": "" if ok else "The Trash could not be emptied"})
         if p == "/api/fs/restore":
             try:
                 ok = trash_restore(b["path"])
@@ -5406,7 +5508,8 @@ class Handler(BaseHTTPRequestHandler):
             r = mount_dev(b["dev"])
             return self._send(200 if r.get("ok") else 500, r)
         if p == "/api/audio":
-            return self._send(200, audio_set(b.get("volume"), b.get("muted")))
+            r = audio_set(b.get("volume"), b.get("muted"))
+            return self._send(200 if r.get("ok") else 503, r)
         if p == "/api/audio/output/set":
             sink = str(b.get("device", "")).strip()
             if sink and any(s["name"] == sink for s in audio_outputs()):
@@ -5426,8 +5529,22 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, r)
             return self._send(503 if r.get("available") is False else 400, r)
         if p == "/api/net":
+            want = None
+            out = ""
             if "enabled" in b:
-                sh(["nmcli", "networking", "on" if b["enabled"] else "off"])
+                want = bool(b["enabled"])
+                _rc, out = sh_rc(["nmcli", "networking", "on" if want else "off"], 15)
+            if "airplane" in b:
+                # Airplane mode stops all communication: networking and the
+                # Bluetooth radio. Turning it off restores both.
+                on = bool(b["airplane"])
+                want = not on
+                _rc, out = sh_rc(["nmcli", "networking", "on" if want else "off"], 15)
+                if shutil.which("rfkill"):
+                    sh_rc(["rfkill", "block" if on else "unblock", "bluetooth"], 10)
+                elif shutil.which("bluetoothctl"):
+                    sh_rc(["bluetoothctl", "power", "off" if on else "on"], 10)
+                _bt_cache_clear()
             if b.get("connect"):
                 args = ["nmcli", "dev", "wifi", "connect", b["connect"]]
                 if b.get("password"):
@@ -5438,8 +5555,13 @@ class Handler(BaseHTTPRequestHandler):
                                                        "error": "" if ok else (out or "Could not connect to the network")})
             globals().get("_NET_CACHE", {}).update(t=0.0, data=None)
             r = net_get()
+            if want is not None:
+                r["ok"] = bool(r.get("available")) and (bool(r.get("enabled")) == want)
+                r["error"] = "" if r["ok"] else (
+                    out or ("NetworkManager (nmcli) is not installed" if not r.get("available")
+                            else "Could not change the network state"))
             HUB.emit("net", r)
-            return self._send(200, r)
+            return self._send(200 if r.get("ok", True) else 400, r)
         if p == "/api/display":
             r = display_set(b["output"], b["mode"])
             return self._send(200 if r.get("ok") else 400, r)
@@ -5761,8 +5883,17 @@ class Handler(BaseHTTPRequestHandler):
                               "dockMagnify": True, "perfShadows": True})
             set_settings(patch)
             gov = {"powersaver": "powersave", "low-power": "powersave",
-                   "performance": "performance", "balanced": "schedutil"}[prof]
-            gov_ok, gov_mech, gov_eff = _set_cpu_governor(gov)
+                   "performance": "performance", "balanced": "schedutil"}.get(prof)
+            if gov:
+                _set_cpu_governor(gov)
+                cur = _cpu_governor_current()
+                gov_ok = bool(cur) and cur == _cpu_governor(gov)
+                gov_eff = cur or gov
+                gov_mech = "cpufreq" if cur else ""
+            else:
+                # Custom keeps the current CPU governor; only the preset label
+                # and visual effects are saved.
+                gov_ok, gov_eff, gov_mech = False, _cpu_governor_current(), ""
             HUB.emit("power-profile", {"profile": prof})
             return self._send(200, {"ok": True, "profile": prof, "governor": gov_eff,
                                     "governorApplied": gov_ok, "governorMechanism": gov_mech})
@@ -5772,9 +5903,21 @@ class Handler(BaseHTTPRequestHandler):
                 level = max(0, min(100, int(b.get("level", 100))))
             except (TypeError, ValueError):
                 return self._send(400, {"ok": False, "error": "level must be a number from 0 to 100"})
-            res = apply_brightness({"brightness": level, "nightLight": get_settings().get("nightLight")})
+            cur = get_settings()
+            night = cur.get("nightLight")
+            if "nightLight" in b:
+                night = bool(b.get("nightLight"))
+            res = apply_brightness({"brightness": level, "nightLight": night})
+            if res.get("ok") and "nightLight" in b and res.get("gammaApplied") is False:
+                # Brightness may have changed, but the requested night-light
+                # state did not reach the display: do not save it as applied.
+                res = dict(res, ok=False,
+                           error="This display does not support colour temperature control (xrandr gamma).")
             if res.get("ok"):
-                set_settings({"brightness": level})
+                patch = {"brightness": level}
+                if "nightLight" in b:
+                    patch["nightLight"] = night
+                set_settings(patch)
                 HUB.emit("brightness", {"level": res.get("effective", level), "mechanism": res.get("mechanism")})
                 res["level"] = res.get("effective", level)
                 return self._send(200, res)
@@ -6272,6 +6415,7 @@ def audio_inputs():
     if cur:
         names[cur] = " ".join(buf).strip() or cur
     srcs = []
+    default = sh(["pactl", "get-default-source"], 4)
     for line in out.splitlines():
         parts = line.split("\t")
         if len(parts) < 2:
@@ -6280,7 +6424,8 @@ def audio_inputs():
             name = parts[1]
             if name.endswith(".monitor"):
                 continue
-            srcs.append({"name": name, "description": names.get(name, name)})
+            srcs.append({"name": name, "description": names.get(name, name),
+                         "default": name == default})
     return srcs
 
 
