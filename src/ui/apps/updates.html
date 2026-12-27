@@ -127,7 +127,7 @@ async function installAll() {
     installJob = r.id;
     onJob(r);
   } catch (e) {
-    console.error('updates: could not start install', e);
+    L.log('updates: could not start install', e);
     $('#bar').style.display = 'none';
     setMsg((e && e.message) || tr('updates.start_failed', 'Update could not be started.'), true);
     return;
@@ -152,7 +152,7 @@ async function loadHistory() {
   let h;
   try { h = await L.get('/api/update/history'); }
   catch (e) {
-    console.error('updates: could not load history', e);
+    L.log('updates: could not load history', e);
     $('#history').innerHTML = `<div class="item"><span class="d">${esc(tr('updates.history_failed', 'Could not load update history.'))}</span></div>`;
     return;
   }
@@ -166,7 +166,7 @@ async function loadAuto() {
   let r;
   try { r = await L.get('/api/update/auto/get'); }
   catch (e) {
-    console.error('updates: could not read automatic update state', e);
+    L.log('updates: could not read automatic update state', e);
     $('#au').disabled = true;
     $('#au-mech').textContent = tr('updates.auto_read_failed', 'Could not read automatic update state.');
     return;
@@ -191,7 +191,7 @@ async function init() {
       setMsg(r.ok ? (r.msg || tr('updates.repaired', 'Repaired.')) : (r.msg || r.error || tr('rescue.repair_failed', 'Repair failed.')), !r.ok);
       if (r.ok) { $('#rec').style.display = 'none'; $('#rec-h').style.display = 'none'; }
     } catch (e) {
-      console.error('updates: package repair failed', e);
+      L.log('updates: package repair failed', e);
       setMsg((e && e.message) || tr('rescue.repair_failed', 'Repair failed.'), true);
     }
     loadHistory();
@@ -203,7 +203,7 @@ async function init() {
       if (!r || !r.ok) { e.target.checked = !want; setMsg((r && (r.error || r.msg)) || tr('updates.auto_failed', 'Could not change auto-updates.'), true); }
       else setMsg(want ? tr('updates.auto_on', 'Automatic security updates enabled.') : tr('updates.auto_off', 'Automatic security updates disabled.'));
     } catch (err) {
-      console.error('updates: could not change auto-updates', err);
+      L.log('updates: could not change auto-updates', err);
       e.target.checked = !want;
       setMsg((err && err.message) || tr('updates.auto_failed', 'Could not change auto-updates.'), true);
     }

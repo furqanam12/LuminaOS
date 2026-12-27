@@ -253,5 +253,5 @@ L.on('ui', m => {
   }
 });
 L.on('reshape', () => { L._lastHit = null; hit(); });
-L.init().then(s => { if (s) { lastBri = Number(s.brightness); } });
+L.init().then(s => { if (s) { lastBri = Number(s.brightness); } }).catch(() => { });
 </script></body></html>

@@ -220,7 +220,7 @@ async function loadCentre() {
       try {
         const r = await L.post('/api/compat/profiles', { name, status: $('#cp-status').value, wineVersion: $('#cp-wine').value.trim() });
         if (r.ok) { success(tr('compat.profile_saved', 'Profile saved.')); loadCentre(); } else error(r.error || tr('compat.profile_failed', 'Could not save profile.'));
-      } catch (e) { console.error('compat: could not save profile', e); error(e); }
+      } catch (e) { L.log('compat: could not save profile', e); error(e); }
     };
   } catch (e) { error(e); }
 }

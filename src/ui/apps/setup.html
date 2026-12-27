@@ -170,7 +170,7 @@ $('#installLive').onclick = async () => {
   try {
     const r = await L.post('/api/install/launch', {});
     if (!r || !r.ok) error((r && r.error) || tr('welcome.installer_failed', 'The installer could not be started in this session.'));
-  } catch (e) { console.error('setup: installer launch failed', e); error((e && e.message) || tr('welcome.installer_failed', 'The installer could not be started in this session.')); }
+  } catch (e) { L.log('setup: installer launch failed', e); error((e && e.message) || tr('welcome.installer_failed', 'The installer could not be started in this session.')); }
 };
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape') LWin.close();

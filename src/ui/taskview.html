@@ -70,14 +70,14 @@ function render() {
     el.onclick = e => {
       if (e.target.closest('[data-x]')) return;
       close();
-      L.post('/api/window', { xid: w.xid, action: 'activate' });
+      L.post('/api/window', { xid: w.xid, action: 'activate' }).catch(() => { });
     };
     el.onkeydown = e => { if (e.target === el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); el.click(); } };
   });
   box.querySelectorAll('[data-x]').forEach(x => x.onclick = e => {
     e.stopPropagation();
     const w = wins[+x.dataset.x];
-    L.post('/api/window', { xid: w.xid, action: 'close' });
+    L.post('/api/window', { xid: w.xid, action: 'close' }).catch(() => { });
     x.closest('.tw').classList.add('out');
   });
   if (L.motion && L.motion.on()) {
@@ -104,11 +104,11 @@ L.init().then(async () => {
   try {
     wins = await L.get('/api/windows') || [];
   } catch (e) {
-    console.error('taskview: could not load windows', e);
+    L.log('taskview: could not load windows', e);
     wins = []; winsSig = '';
     $('wins').innerHTML = `<div class="empty">${L.esc(tr('tv.load_failed', 'Could not load open windows.'))}</div>`;
     return;
   }
   render();
-});
+}).catch(() => { });
 </script></body></html>

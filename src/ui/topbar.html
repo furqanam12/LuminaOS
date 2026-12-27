@@ -148,7 +148,7 @@ async function refresh() {
     statusLoading = false;
     if (timersReady && !document.hidden) {
       if (statusRefreshPending) { statusRefreshPending = false; refresh(); }
-      else if (generation === statusGeneration) statusTimer = setTimeout(refresh, L.settings.performancePreset === 'low-power' ? 60000 : 30000);
+      else if (generation === statusGeneration) statusTimer = setTimeout(refresh, (L.settings && L.settings.performancePreset) === 'low-power' ? 60000 : 30000);
     }
   }
 }
@@ -209,8 +209,8 @@ function appMenu(e) {
   const an = w ? (L.appName(w.appId || w.app || '') || tr('common.app', 'App')) : '';
   const items = w ? [{ label: tr('common.about_app', 'About {app}', { app: an }), icon: 'info', action: () => L.app('about') },
               { label: tr('settings', 'Settings'), icon: 'gear', action: () => L.app('settings') }, '-',
-              { label: tr('common.hide', 'Hide'), icon: 'minus', action: () => L.post('/api/window', { xid: w.xid, action: 'minimize' }) },
-              { label: tr('common.quit_app', 'Quit {app}', { app: an }), icon: 'x', danger: true, action: () => L.post('/api/window', { xid: w.xid, action: 'close' }) }]
+              { label: tr('common.hide', 'Hide'), icon: 'minus', action: () => L.post('/api/window', { xid: w.xid, action: 'minimize' }).catch(() => { }) },
+              { label: tr('common.quit_app', 'Quit {app}', { app: an }), icon: 'x', danger: true, action: () => L.post('/api/window', { xid: w.xid, action: 'close' }).catch(() => { }) }]
            : [{ label: tr('common.about_luminaos', 'About LuminaOS'), icon: 'info', action: () => L.app('about') }, { label: tr('common.personalise', 'Personalise'), icon: 'palette', action: () => L.app('settings', ['personalisation']) },
               { label: tr('common.change_wallpaper', 'Change wallpaper'), icon: 'image', action: () => L.app('settings', ['personalisation']) }];
   // menus need room: render them in the overlay window
@@ -229,7 +229,7 @@ $('tsearch').onkeydown = (e) => {
 let pending = null;
 L.on('ui', m => {
   if (m.cmd === 'menu-pick' && m.src === 'topbar' && pending) { const it = pending[m.i]; it && it.action && it.action(); pending = null; }
-  if (m.cmd === 'menu-pick' && m.src === 'tray' && pendingTray) { const w = pendingTray[m.i]; if (w) L.post('/api/window', { xid: w.xid, action: 'activate' }); pendingTray = null; }
+  if (m.cmd === 'menu-pick' && m.src === 'tray' && pendingTray) { const w = pendingTray[m.i]; if (w) L.post('/api/window', { xid: w.xid, action: 'activate' }).catch(() => { }); pendingTray = null; }
   if (m.cmd === 'overlay-state') { $('tray').classList.toggle('open', m.mode === 'cc'); $('clock').classList.toggle('open', m.mode === 'notifications'); $('logo').classList.toggle('open', m.mode === 'start'); $('tsearch').classList.toggle('open', m.mode === 'search'); }
 });
 L.on('windows', onWindows);
@@ -251,8 +251,8 @@ L.on('reveal', () => {
 });
 document.addEventListener('visibilitychange', refreshTimers);
 L.init().then(s => {
-  document.body.classList.toggle('focus', !!s.focus);
+  document.body.classList.toggle('focus', !!(s && s.focus));
   timersReady = true; refreshTimers();
-  L.get('/api/windows').then(onWindows);
-});
+  L.get('/api/windows').then(onWindows).catch(() => { });
+}).catch(() => { });
 </script></body></html>

@@ -132,7 +132,7 @@ async function runBackupOp(endpoint, body, startTitle) {
   $('#prog-cancel').style.display = 'none';
   let r;
   try { r = await L.post(endpoint, body); }
-  catch (e) { console.error('maintenance: could not start operation', endpoint, e); $('#prog').classList.remove('on'); setMsg((e && e.message) || tr('maint.start_failed', 'Could not start the operation.'), true); return { ok: false }; }
+  catch (e) { L.log('maintenance: could not start operation', endpoint, e); $('#prog').classList.remove('on'); setMsg((e && e.message) || tr('maint.start_failed', 'Could not start the operation.'), true); return { ok: false }; }
   if (!r || !r.ok) { $('#prog').classList.remove('on'); setMsg((r && r.error) || tr('maint.start_failed', 'Could not start the operation.'), true); return r || { ok: false }; }
   if (r.operation) showProgress(r.operation);
   signal.opId = r.opId;
@@ -141,7 +141,7 @@ async function runBackupOp(endpoint, body, startTitle) {
     await new Promise(res => setTimeout(res, 500));
     let q;
     try { q = await L.get('/api/ops', { id: r.opId }); }
-    catch (e) { console.error('maintenance: could not poll operation', r.opId, e); $('#prog').classList.remove('on'); setMsg((e && e.message) || tr('maint.lost_track', 'Lost track of the operation.'), true); return { ok: false }; }
+    catch (e) { L.log('maintenance: could not poll operation', r.opId, e); $('#prog').classList.remove('on'); setMsg((e && e.message) || tr('maint.lost_track', 'Lost track of the operation.'), true); return { ok: false }; }
     const op = q && q.operation;
     if (!op) { $('#prog').classList.remove('on'); setMsg(tr('maint.lost_track', 'Lost track of the operation.'), true); return { ok: false }; }
     showProgress(op);
@@ -182,7 +182,7 @@ async function loadBackups() {
         const v = await L.post('/api/backup/verify', { src: b.dataset.verify });
         if (v && v.ok) setMsg(tr('maint.verified', 'Backup verified: {n} files, {size} uncompressed, paths and checksums are valid.', { n: v.files, size: fmtSize(v.bytes) }));
         else setMsg(tr('maint.verify_failed', 'Verification failed: {err}', { err: (v && v.error) || tr('maint.unknown_error', 'unknown error') }), true);
-      } catch (e) { console.error('maintenance: verify failed', e); setMsg((e && e.message) || tr('maint.verify_failed', 'Verification failed: {err}', { err: tr('maint.unknown_error', 'unknown error') }), true); }
+      } catch (e) { L.log('maintenance: verify failed', e); setMsg((e && e.message) || tr('maint.verify_failed', 'Verification failed: {err}', { err: tr('maint.unknown_error', 'unknown error') }), true); }
     });
   } catch (e) { console.warn('maintenance: could not load backups', e); $('#backups').innerHTML = `<div class="item"><span class="d">${esc(tr('maint.load_backups_failed', 'Could not load backups.'))}</span></div>`; }
 }
@@ -201,7 +201,7 @@ async function loadSnapshots() {
         const res = await L.post('/api/snapshots', { action: 'create' });
         if (res && res.ok) { setMsg(tr('maint.snapshot_created', 'System snapshot created.')); L.notify(tr('maint.snapshot_created_title', 'Snapshot created'), tr('maint.snapshot_saved', 'System snapshot saved'), 'backup', tr('maintenance', 'Maintenance & Recovery')); loadSnapshots(); }
         else setMsg((res && (res.msg || res.error)) || tr('maint.snapshot_failed', 'Could not create snapshot.'), true);
-      } catch (e) { console.error('maintenance: snapshot create failed', e); setMsg((e && e.message) || tr('maint.snapshot_failed', 'Could not create snapshot.'), true); }
+      } catch (e) { L.log('maintenance: snapshot create failed', e); setMsg((e && e.message) || tr('maint.snapshot_failed', 'Could not create snapshot.'), true); }
     };
   } catch (e) { console.warn('maintenance: could not load snapshots', e); $('#snapshots').innerHTML = `<div class="item"><span class="d">${esc(tr('maint.load_snapshots_failed', 'Could not load snapshots.'))}</span></div>`; }
 }
@@ -254,7 +254,7 @@ async function init() {
     try {
       const r = await L.post('/api/ops/cancel', { id: lastOpId });
       if (!r || !r.ok) setMsg((r && r.error) || tr('maint.cancel_failed', 'This step cannot be cancelled safely right now.'), true);
-    } catch (e) { console.error('maintenance: cancel failed', e); setMsg((e && e.message) || tr('maint.cancel_failed', 'This step cannot be cancelled safely right now.'), true); }
+    } catch (e) { L.log('maintenance: cancel failed', e); setMsg((e && e.message) || tr('maint.cancel_failed', 'This step cannot be cancelled safely right now.'), true); }
   };
   $('#au').onchange = async e => {
     const want = e.target.checked;
@@ -262,7 +262,7 @@ async function init() {
       const r = await L.post('/api/update/auto', { enable: want });
       if (r && r.ok) { setMsg(want ? tr('updates.auto_on', 'Automatic security updates enabled.') : tr('updates.auto_off', 'Automatic security updates disabled.')); }
       else { e.target.checked = !want; setMsg((r && (r.error || r.msg)) || tr('maint.auto_change_failed', 'Could not change automatic updates — the setting was not changed.'), true); }
-    } catch (err) { console.error('maintenance: could not change auto-updates', err); e.target.checked = !want; setMsg((err && err.message) || tr('maint.auto_change_failed', 'Could not change automatic updates — the setting was not changed.'), true); }
+    } catch (err) { L.log('maintenance: could not change auto-updates', err); e.target.checked = !want; setMsg((err && err.message) || tr('maint.auto_change_failed', 'Could not change automatic updates — the setting was not changed.'), true); }
     loadAutoUpdate();
   };
   $('#open-rescue').onclick = () => L.app('rescue');
@@ -271,7 +271,7 @@ async function init() {
     try {
       const r = await L.post('/api/diagnostics/export', {});
       setMsg(r && r.ok ? tr('security.diag_saved', 'Diagnostics saved to {path}', { path: r.path || '' }) : ((r && r.error) || tr('security.diag_failed', 'Could not export diagnostics.')), !(r && r.ok));
-    } catch (e) { console.error('maintenance: diagnostics export failed', e); setMsg((e && e.message) || tr('security.diag_failed', 'Could not export diagnostics.'), true); }
+    } catch (e) { L.log('maintenance: diagnostics export failed', e); setMsg((e && e.message) || tr('security.diag_failed', 'Could not export diagnostics.'), true); }
   };
   await Promise.all([loadBackups(), loadSnapshots(), loadAutoUpdate()]);
 }

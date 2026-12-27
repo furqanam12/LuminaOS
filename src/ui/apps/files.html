@@ -141,7 +141,7 @@ async function loadSplit() {
   $('#saddr').textContent = splitPath || HOME;
   let r;
   try { r = await L.get('/api/fs/list', { path: splitPath }); }
-  catch (e) { console.error('files: could not load split folder', splitPath, e); splitItems = []; $('#ct2').innerHTML = L.ui.error(tr('files.load_failed', 'Could not load this folder.') + ' ' + ((e && e.message) || '')); return; }
+  catch (e) { L.log('files: could not load split folder', splitPath, e); splitItems = []; $('#ct2').innerHTML = L.ui.error(tr('files.load_failed', 'Could not load this folder.') + ' ' + ((e && e.message) || '')); return; }
   if (r.error) { splitItems = []; $('#ct2').innerHTML = `<div class="empty">${L.esc(r.error)}</div>`; return; }
   splitPath = r.path; splitItems = r.items; renderSplit();
 }
@@ -150,27 +150,34 @@ function renderSplit() {
   ct.innerHTML = splitItems.length ? `<div class="grid">${splitItems.map((it, i) => `<div class="it" data-i="${i}"><img alt="" src="${iconFor(it)}"><span>${L.esc(it.name)}</span></div>`).join('')}</div>` : `<div class="empty">${L.esc(tr('files.folder_empty', 'This folder is empty.'))}</div>`;
   ct.querySelectorAll('[data-i]').forEach(el => {
     const it = splitItems[+el.dataset.i];
-    el.ondblclick = () => { if (it.dir) { splitPath = it.path; loadSplit(); } else L.post('/api/fs/open', { path: it.path }); };
+    el.ondblclick = () => { if (it.dir) { splitPath = it.path; loadSplit(); } else L.post('/api/fs/open', { path: it.path }).catch(e => L.dialog({ title: tr('files.cant_open', "Couldn't open"), text: (e && e.message) || '' })); };
   });
 }
 async function extractArchive(it) {
-  const r = await L.post('/api/fs/archive/extract', { path: it.path, dest: T().path.startsWith('/') ? T().path : HOME });
-  if (!r.ok) L.dialog({ title: tr('files.extract_failed', 'Could not extract archive'), text: r.error }); else load();
+  try {
+    const r = await L.post('/api/fs/archive/extract', { path: it.path, dest: T().path.startsWith('/') ? T().path : HOME });
+    if (!r.ok) L.dialog({ title: tr('files.extract_failed', 'Could not extract archive'), text: r.error }); else load();
+  } catch (e) { L.dialog({ title: tr('files.extract_failed', 'Could not extract archive'), text: (e && e.message) || '' }); }
 }
 async function compressSelection() {
   const s = [...selected]; if (!s.length) return;
   const name = await L.dialog({ title: tr('files.create_archive', 'Create archive'), text: tr('files.archive_name', 'Archive file name'), input: 'text', value: 'Archive.zip', buttons: [tr('files.create', 'Create'), tr('cancel', 'Cancel')] });
   if (!name) return;
-  const r = await L.post('/api/fs/archive/create', { paths: s, dest: T().path, name });
+  let r;
+  try { r = await L.post('/api/fs/archive/create', { paths: s, dest: T().path, name }); }
+  catch (e) { L.dialog({ title: tr('files.archive_create_failed', 'Could not create archive'), text: (e && e.message) || '' }); return; }
   if (!r.ok) L.dialog({ title: tr('files.archive_create_failed', 'Could not create archive'), text: r.error });
   else { record(tr('files.create_archive', 'Create archive'), () => L.post('/api/fs/delete', { paths: [r.path] }), () => L.post('/api/fs/archive/create', { paths: s, dest: T().path, name })); load(); }
 }
 async function editPermissions(it) {
   const mode = await L.dialog({ title: tr('files.permissions', 'Permissions'), text: tr('files.perm_hint', 'Unix permission mode (for example 755)'), input: 'text', value: '755', buttons: [tr('files.apply', 'Apply'), tr('cancel', 'Cancel')] });
   if (!mode || !/^[0-7]{3}$/.test(mode)) return L.dialog({ title: tr('files.invalid_mode', 'Invalid mode'), text: tr('files.invalid_mode_text', 'Use three octal digits, 000–777.') });
-  const before = (await L.post('/api/fs/permissions', { path: it.path })).info;
-  const r = await L.post('/api/fs/permissions', { path: it.path, mode });
-  if (r.ok) record(tr('files.change_permissions', 'Change permissions'), () => L.post('/api/fs/permissions', { path: it.path, mode: before.octal }), () => L.post('/api/fs/permissions', { path: it.path, mode }));
+  try {
+    const before = (await L.post('/api/fs/permissions', { path: it.path })).info;
+    const r = await L.post('/api/fs/permissions', { path: it.path, mode });
+    if (r.ok) record(tr('files.change_permissions', 'Change permissions'), () => L.post('/api/fs/permissions', { path: it.path, mode: before.octal }), () => L.post('/api/fs/permissions', { path: it.path, mode }));
+    else L.dialog({ title: tr('files.permissions', 'Permissions'), text: (r && r.error) || '' });
+  } catch (e) { L.dialog({ title: tr('files.permissions', 'Permissions'), text: (e && e.message) || '' }); }
 }
 
 function newTab(path) { tabs.push({ path: path || 'home:', hist: [], fwd: [] }); cur = tabs.length - 1; renderTabs(); load(); }
@@ -214,7 +221,7 @@ function renderSide() {
   s.querySelectorAll('.nav').forEach(n => n.onclick = async () => {
     if (!n.dataset.p && n.dataset.dev) {
       try { const r = await L.post('/api/fs/mount', { dev: n.dataset.dev }); await loadPlaces(); if (r.mount) go(r.mount); }
-      catch (e) { console.error('files: could not mount drive', n.dataset.dev, e); L.dialog({ title: tr('files.cant_open_drive', "Couldn't open drive"), text: (e && e.message) || tr('settings.try_again', 'Try again.') }); }
+      catch (e) { L.log('files: could not mount drive', n.dataset.dev, e); L.dialog({ title: tr('files.cant_open_drive', "Couldn't open drive"), text: (e && e.message) || tr('settings.try_again', 'Try again.') }); }
       return;
     }
     go(n.dataset.p);
@@ -277,7 +284,7 @@ function renderToolbar() {
     { label: hidden ? tr('files.hide_hidden', 'Hide hidden items') : tr('files.show_hidden', 'Show hidden items'), icon: 'eye', action: () => { hidden = !hidden; load(); } },
     { label: tr('files.select_all', 'Select all'), icon: 'check', kbd: 'Ctrl+A', action: selectAll },
     { label: tr('files.compress_selection', 'Compress selection'), icon: 'download', disabled: !n, action: compressSelection },
-    { label: tr('files.open_in_terminal', 'Open in Terminal'), icon: 'terminal', disabled: !real, action: () => L.post('/api/terminal', { mode: 'standard', cwd: T().path }) },
+    { label: tr('files.open_in_terminal', 'Open in Terminal'), icon: 'terminal', disabled: !real, action: () => L.post('/api/terminal', { mode: 'standard', cwd: T().path }).catch(() => L.notify(tr('compat.term_open_failed', 'Could not open a terminal.'), '', 'terminal', tr('files', 'File Explorer'))) },
     '-', { label: tr('files.properties', 'Properties'), icon: 'info', action: () => { showDet = true; renderDet(); } }]); });
 }
 function sorted(list) {
@@ -286,7 +293,9 @@ function sorted(list) {
     : k === 'size' ? a.size - b.size : k === 'mtime' ? a.mtime - b.mtime : (a.mime || '').localeCompare(b.mime || '')));
 }
 async function loadPlaces() {
-  const r = await L.get('/api/fs/places'); PLACES = r.places; DRIVES = r.drives; HOME = r.home;
+  const r = await L.get('/api/fs/places').catch(() => null);
+  if (!r) return;
+  PLACES = r.places; DRIVES = r.drives; HOME = r.home;
   TRASH = (PLACES.find(x => x.icon === 'trash') || {}).path || HOME + '/.local/share/Trash/files';
 }
 async function load() {
@@ -307,7 +316,7 @@ async function load() {
       T().path = r.path; items = r.items; T().usage = r.usage; renderItems();
     }
   } catch (e) {
-    console.error('files: could not load folder', p, e);
+    L.log('files: could not load folder', p, e);
     items = []; ct._list = [];
     ct.innerHTML = L.ui.error(tr('files.load_failed', 'Could not load this folder.') + ' ' + ((e && e.message) || tr('settings.try_again', 'Try again.')));
   }
@@ -315,7 +324,7 @@ async function load() {
 }
 async function renderHome() {
   const ct = $('#ct'); const h = new Date().getHours();
-  const name = (L.sys && L.sys.fullname) || (await L.get('/api/sys')).fullname;
+  const name = (L.sys && L.sys.fullname) || (await L.get('/api/sys').catch(() => ({}))).fullname || '';
   const g = h < 5 ? tr('files.good_night', 'Good night') : h < 12 ? tr('files.good_morning', 'Good morning') : h < 18 ? tr('files.good_afternoon', 'Good afternoon') : tr('files.good_evening', 'Good evening');
   const qa = PLACES.filter(x => x.icon !== 'trash');
   ct.innerHTML = `<div class="page-in"><div class="greet">${g}, ${L.esc(name.split(' ')[0])}</div>
@@ -331,7 +340,7 @@ async function renderHome() {
   catch (e) { console.warn('files: could not load recent files', e); $('#rec').innerHTML = L.ui.error(tr('files.recent_failed', 'Could not load recent files.')); }
   if (rec.length) {
     $('#rec').innerHTML = rec.map(r => `<div class="r" data-p="${L.esc(r.path)}"><img alt="" src="${fileIcon(r)}"><span>${L.esc(r.name)}</span><span class="muted">${L.esc(r.path.replace(HOME, '~').replace(/\/[^/]+$/, ''))}</span><span class="muted" style="width:110px;text-align:right">${new Date(r.modified).toLocaleDateString(L.locale(), { day: 'numeric', month: 'short' })}</span></div>`).join('');
-    $('#rec').querySelectorAll('.r').forEach(r => r.ondblclick = () => L.post('/api/fs/open', { path: r.dataset.p }));
+    $('#rec').querySelectorAll('.r').forEach(r => r.ondblclick = () => L.post('/api/fs/open', { path: r.dataset.p }).catch(e => L.dialog({ title: tr('files.cant_open', "Couldn't open"), text: (e && e.message) || '' })));
   }
   $('#sb').textContent = tr('files.items_quick_access', '{n} items in Quick access', { n: qa.length + 1 });
 }
@@ -346,7 +355,7 @@ function renderComputer() {
     const d = DRIVES[+t.dataset.i];
     if (d.mount) go(d.mount); else {
       try { const r = await L.post('/api/fs/mount', { dev: d.dev }); await loadPlaces(); if (r.mount) go(r.mount); else L.dialog({ title: tr('files.cant_open_drive', "Couldn't open drive"), text: (r && r.error) || '' }); }
-      catch (e) { console.error('files: could not mount drive', d.dev, e); L.dialog({ title: tr('files.cant_open_drive', "Couldn't open drive"), text: (e && e.message) || tr('settings.try_again', 'Try again.') }); }
+      catch (e) { L.log('files: could not mount drive', d.dev, e); L.dialog({ title: tr('files.cant_open_drive', "Couldn't open drive"), text: (e && e.message) || tr('settings.try_again', 'Try again.') }); }
     }
   });
   items = []; $('#sb').textContent = tr('files.n_drives', '{n} drives', { n: DRIVES.length });
@@ -382,7 +391,7 @@ function renderItems() {
       el.ondragover = e => { e.preventDefault(); el.classList.add('drop-hint'); };
       el.ondragleave = () => el.classList.remove('drop-hint');
       el.ondrop = async e => { e.preventDefault(); el.classList.remove('drop-hint'); const ps = JSON.parse(e.dataTransfer.getData('text/x-lumina') || '[]').filter(p => p !== list[i].path);
-        if (ps.length) { await L.post('/api/fs/copy', { paths: ps, dest: list[i].path, move: !e.ctrlKey }); load(); } };
+        if (ps.length) { try { await L.post('/api/fs/copy', { paths: ps, dest: list[i].path, move: !e.ctrlKey }); load(); } catch (err) { L.dialog({ title: tr('files.cant_paste', "Couldn't paste"), text: (err && err.message) || '' }); } } };
     }
   });
   paintSel(); status();
@@ -416,7 +425,7 @@ function renderDet() {
 }
 function openItem(it) {
   if (it.dir) return go(it.path);
-  L.post('/api/fs/open', { path: it.path }).catch(e => { console.error('files: could not open file', it.path, e); L.dialog({ title: tr('files.open_failed', "Couldn't open"), text: (e && e.message) || tr('settings.try_again', 'Try again.') }); });
+  L.post('/api/fs/open', { path: it.path }).catch(e => { L.log('files: could not open file', it.path, e); L.dialog({ title: tr('files.open_failed', "Couldn't open"), text: (e && e.message) || tr('settings.try_again', 'Try again.') }); });
 }
 function setClip(move) { const s = [...selected]; if (!s.length) return; clip = { paths: s, move }; renderToolbar();
   document.querySelectorAll('#ct .sel').forEach(e => e.style.opacity = move ? .5 : 1); }
@@ -432,7 +441,9 @@ async function paste() {
     if (body.conflict === 'skip') return;
   }
   const sources = [...clip.paths], moving = !!clip.move, dest = T().path;
-  const r = await L.post('/api/fs/copy', body);
+  let r;
+  try { r = await L.post('/api/fs/copy', body); }
+  catch (e) { L.dialog({ title: tr('files.cant_paste', "Couldn't paste"), text: (e && e.message) || '' }); return; }
   if (!r.ok) L.dialog({ title: tr('files.cant_paste', "Couldn't paste"), text: r.error });
   else record(moving ? tr('files.move_items', 'Move items') : tr('files.copy_items', 'Copy items'),
     async () => { if (moving) {
@@ -443,8 +454,8 @@ async function paste() {
     async () => L.post('/api/fs/copy', { paths: sources, dest, move: moving }));
   if (moving) clip = null; load();
 }
-async function newFolder() { const r = await L.post('/api/fs/mkdir', { path: T().path }); if (!r || !r.ok) { L.dialog({ title: tr('files.cant_create_folder', "Couldn't create folder"), text: (r && r.error) || tr('files.create_failed', 'The folder could not be created.') }); return; } await load(); if (r.path) { record(tr('files.create_folder', 'Create folder'), () => L.post('/api/fs/delete', { paths: [r.path] }), () => L.post('/api/fs/mkdir', { path: T().path })); selectPath(r.path); rename(); } }
-async function newFile(n) { const r = await L.post('/api/fs/newfile', { path: T().path, name: n }); if (!r || !r.ok) { L.dialog({ title: tr('files.cant_create_file', "Couldn't create file"), text: (r && r.error) || tr('files.create_failed', 'The file could not be created.') }); return; } await load(); if (r.path) { record(tr('files.create_file', 'Create file'), () => L.post('/api/fs/delete', { paths: [r.path] }), () => L.post('/api/fs/newfile', { path: T().path, name: n })); selectPath(r.path); rename(); } }
+async function newFolder() { let r; try { r = await L.post('/api/fs/mkdir', { path: T().path }); } catch (e) { L.dialog({ title: tr('files.cant_create_folder', "Couldn't create folder"), text: (e && e.message) || tr('files.create_failed', 'The folder could not be created.') }); return; } if (!r || !r.ok) { L.dialog({ title: tr('files.cant_create_folder', "Couldn't create folder"), text: (r && r.error) || tr('files.create_failed', 'The folder could not be created.') }); return; } await load(); if (r.path) { record(tr('files.create_folder', 'Create folder'), () => L.post('/api/fs/delete', { paths: [r.path] }), () => L.post('/api/fs/mkdir', { path: T().path })); selectPath(r.path); rename(); } }
+async function newFile(n) { let r; try { r = await L.post('/api/fs/newfile', { path: T().path, name: n }); } catch (e) { L.dialog({ title: tr('files.cant_create_file', "Couldn't create file"), text: (e && e.message) || tr('files.create_failed', 'The file could not be created.') }); return; } if (!r || !r.ok) { L.dialog({ title: tr('files.cant_create_file', "Couldn't create file"), text: (r && r.error) || tr('files.create_failed', 'The file could not be created.') }); return; } await load(); if (r.path) { record(tr('files.create_file', 'Create file'), () => L.post('/api/fs/delete', { paths: [r.path] }), () => L.post('/api/fs/newfile', { path: T().path, name: n })); selectPath(r.path); rename(); } }
 function selectPath(p) { selected.clear(); selected.add(p); paintSel(); renderToolbar(); }
 function rename() {
   const s = selItems(); if (s.length !== 1) return; const it = s[0];
@@ -455,10 +466,12 @@ function rename() {
   i.onmousedown = e => e.stopPropagation(); i.ondblclick = e => e.stopPropagation();
   let done = false;
   const fin = async ok => { if (done) return; done = true; if (ok && i.value && i.value !== it.name) {
-    const r = await L.post('/api/fs/rename', { path: it.path, name: i.value });
-    if (!r.ok) L.dialog({ title: tr('files.cant_rename', "Couldn't rename"), text: r.error });
-    else { const from = it.path, to = r.path || (it.path.replace(/\/[^/]+$/, '') + '/' + i.value);
-      record(tr('files.rename', 'Rename'), () => L.post('/api/fs/rename', { path: to, name: it.name }), () => L.post('/api/fs/rename', { path: from, name: i.value })); }
+    try {
+      const r = await L.post('/api/fs/rename', { path: it.path, name: i.value });
+      if (!r.ok) L.dialog({ title: tr('files.cant_rename', "Couldn't rename"), text: r.error });
+      else { const from = it.path, to = r.path || (it.path.replace(/\/[^/]+$/, '') + '/' + i.value);
+        record(tr('files.rename', 'Rename'), () => L.post('/api/fs/rename', { path: to, name: it.name }), () => L.post('/api/fs/rename', { path: from, name: i.value })); }
+    } catch (e) { L.dialog({ title: tr('files.cant_rename', "Couldn't rename"), text: (e && e.message) || '' }); }
     load(); } else span.innerHTML = old; };
   i.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') fin(true); if (e.key === 'Escape') fin(false); };
   i.onblur = () => fin(true);
@@ -467,17 +480,22 @@ async function del(perm) {
   const s = [...selected]; if (!s.length) return;
   if (T().path === TRASH || perm === true) {
     const ok = await L.dialog({ title: tr('files.delete_perm_title', 'Delete permanently?'), text: tr('files.delete_perm_text', "{n} item(s) will be deleted. This can't be undone.", { n: s.length }), buttons: [tr('files.delete', 'Delete'), tr('cancel', 'Cancel')] });
-    if (!ok) return; const r = await L.post('/api/fs/delete', { paths: s });
-    if (!r || !r.ok) L.dialog({ title: tr('files.cant_delete', "Couldn't delete"), text: (r && r.error) || tr('files.delete_failed', 'The items could not be deleted.') });
+    if (!ok) return;
+    try {
+      const r = await L.post('/api/fs/delete', { paths: s });
+      if (!r || !r.ok) L.dialog({ title: tr('files.cant_delete', "Couldn't delete"), text: (r && r.error) || tr('files.delete_failed', 'The items could not be deleted.') });
+    } catch (e) { L.dialog({ title: tr('files.cant_delete', "Couldn't delete"), text: (e && e.message) || tr('files.delete_failed', 'The items could not be deleted.') }); }
   } else {
-    const r = await L.post('/api/fs/trash', { paths: s });
-    if (!r || !r.ok) L.dialog({ title: tr('files.cant_trash', "Couldn't move to Trash"), text: (r && r.error) || tr('files.trash_failed', 'The items could not be moved to the Trash.') });
-    else record(tr('files.move_to_trash', 'Move to Trash'), async () => { for (const p of s) await L.post('/api/fs/restore', { path: p }); },
-      () => L.post('/api/fs/trash', { paths: s }));
+    try {
+      const r = await L.post('/api/fs/trash', { paths: s });
+      if (!r || !r.ok) L.dialog({ title: tr('files.cant_trash', "Couldn't move to Trash"), text: (r && r.error) || tr('files.trash_failed', 'The items could not be moved to the Trash.') });
+      else record(tr('files.move_to_trash', 'Move to Trash'), async () => { for (const p of s) await L.post('/api/fs/restore', { path: p }); },
+        () => L.post('/api/fs/trash', { paths: s }));
+    } catch (e) { L.dialog({ title: tr('files.cant_trash', "Couldn't move to Trash"), text: (e && e.message) || tr('files.trash_failed', 'The items could not be moved to the Trash.') }); }
   }
   load();
 }
-async function emptyTrash() { const ok = await L.dialog({ title: tr('files.empty_trash_title', 'Empty Trash?'), text: tr('files.empty_trash_text', 'All items in the Trash will be permanently deleted.'), buttons: [tr('files.empty_trash', 'Empty Trash'), tr('cancel', 'Cancel')] }); if (ok) { const r = await L.post('/api/fs/emptytrash'); if (!r || !r.ok) L.dialog({ title: tr('files.cant_empty_trash', "Couldn't empty Trash"), text: (r && r.error) || tr('files.empty_trash_failed', 'The Trash could not be emptied.') }); load(); } }
+async function emptyTrash() { const ok = await L.dialog({ title: tr('files.empty_trash_title', 'Empty Trash?'), text: tr('files.empty_trash_text', 'All items in the Trash will be permanently deleted.'), buttons: [tr('files.empty_trash', 'Empty Trash'), tr('cancel', 'Cancel')] }); if (ok) { try { const r = await L.post('/api/fs/emptytrash'); if (!r || !r.ok) L.dialog({ title: tr('files.cant_empty_trash', "Couldn't empty Trash"), text: (r && r.error) || tr('files.empty_trash_failed', 'The Trash could not be emptied.') }); } catch (e) { L.dialog({ title: tr('files.cant_empty_trash', "Couldn't empty Trash"), text: (e && e.message) || tr('files.empty_trash_failed', 'The Trash could not be emptied.') }); } load(); } }
 function itemMenu(e, it) {
   if (!selected.has(it.path)) { selected.clear(); selected.add(it.path); paintSel(); renderToolbar(); }
   const multi = selected.size > 1, low = it.name.toLowerCase();
@@ -505,7 +523,7 @@ function bgMenu(e) {
     { label: tr('files.refresh', 'Refresh'), icon: 'refresh', kbd: 'F5', action: load }, '-',
     { label: tr('files.paste', 'Paste'), icon: 'paste', kbd: 'Ctrl+V', disabled: !clip, action: paste },
     { label: tr('files.new_folder', 'New folder'), icon: 'folder', kbd: 'Ctrl+Shift+N', action: newFolder }, { label: tr('files.new_text_doc', 'New text document'), icon: 'filetext', action: () => newFile('New text document.txt') }, '-',
-    { label: tr('files.open_in_terminal', 'Open in Terminal'), icon: 'terminal', action: () => L.post('/api/terminal', { mode: 'standard', cwd: T().path }) },
+    { label: tr('files.open_in_terminal', 'Open in Terminal'), icon: 'terminal', action: () => L.post('/api/terminal', { mode: 'standard', cwd: T().path }).catch(() => L.notify(tr('compat.term_open_failed', 'Could not open a terminal.'), '', 'terminal', tr('files', 'File Explorer'))) },
     { label: hidden ? tr('files.hide_hidden', 'Hide hidden items') : tr('files.show_hidden', 'Show hidden items'), icon: 'eye', action: () => { hidden = !hidden; load(); } }]);
 }
 function rubber(e) {
@@ -537,24 +555,24 @@ function localize() {
   renderDet(); status();
 }
 L.on('i18n', localize);
-LWin.init({
+Promise.resolve(LWin.init({
   titlebar: '<div class="tabs" id="tabs"></div>', icon: '/ui/img/apps/files.svg',
   onArgs: a => { newTab(argPath(a)); },
-}).then(async () => {
+})).then(async () => {
   $('#bk').innerHTML = L.icon('left'); $('#fw').innerHTML = L.icon('right'); $('#upb').innerHTML = L.icon('up'); $('#rf').innerHTML = L.icon('refresh'); $('#sic').innerHTML = L.icon('search');
   $('#bk').onclick = back; $('#fw').onclick = fwd; $('#upb').onclick = up; $('#rf').onclick = load;
   try { await loadPlaces(); }
-  catch (e) { console.error('files: could not load places', e); }
+  catch (e) { L.log('files: could not load places', e); }
   tabs = [{ path: argPath(LWin.args), hist: [], fwd: [] }]; renderTabs(); load();
   const ct = $('#ct');
   ct.addEventListener('mousedown', rubber);
   ct.addEventListener('contextmenu', e => { if (!e.target.closest('[data-i]')) { e.preventDefault(); bgMenu(e); } });
   ct.addEventListener('dragover', e => { if (T().path.startsWith('/')) e.preventDefault(); });
   ct.addEventListener('drop', async e => { if (e.target.closest('[data-i]')) return; e.preventDefault(); const ps = JSON.parse(e.dataTransfer.getData('text/x-lumina') || '[]');
-    if (ps.length && T().path.startsWith('/')) { await L.post('/api/fs/copy', { paths: ps, dest: T().path, move: false }); load(); } });
+    if (ps.length && T().path.startsWith('/')) { try { await L.post('/api/fs/copy', { paths: ps, dest: T().path, move: false }); load(); } catch (err) { L.dialog({ title: tr('files.cant_paste', "Couldn't paste"), text: (err && err.message) || '' }); } } });
   $('#ct2').addEventListener('dragover', e => { if (splitOn) e.preventDefault(); });
   $('#ct2').addEventListener('drop', async e => { if (!splitOn) return; e.preventDefault(); const ps = JSON.parse(e.dataTransfer.getData('text/x-lumina') || '[]');
-    if (ps.length && splitPath) { await L.post('/api/fs/copy', { paths: ps, dest: splitPath, move: e.ctrlKey }); loadSplit(); load(); } });
+    if (ps.length && splitPath) { try { await L.post('/api/fs/copy', { paths: ps, dest: splitPath, move: e.ctrlKey }); loadSplit(); load(); } catch (err) { L.dialog({ title: tr('files.cant_paste', "Couldn't paste"), text: (err && err.message) || '' }); } } });
   const q = $('#q');
   q.oninput = L.debounce(() => { if (T().path.startsWith('/') || T().path === 'recent:') renderItems(); }, 120);
   q.onkeydown = e => { if (e.key === 'Enter' && q.value.trim()) { go('search:' + q.value.trim()); } if (e.key === 'Escape') { q.value = ''; renderItems(); } };
@@ -577,7 +595,7 @@ LWin.init({
       const el = document.querySelector(`#ct [data-i="${lastIdx}"]`); el && el.scrollIntoView({ block: 'nearest' });
     }
   });
-});
+}).catch(() => { });
 function argPath(a) {
   const x = (a || [])[0];
   if (!x) return 'home:';

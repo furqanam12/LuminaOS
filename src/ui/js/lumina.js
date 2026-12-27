@@ -278,7 +278,7 @@
       return r.json().catch(() => ({}));
     },
     on(ev, fn) { (this.listeners[ev] = this.listeners[ev] || []).push(fn); },
-    emit(ev, data) { (this.listeners[ev] || []).forEach(f => { try { f(data); } catch (e) { console.error(e); } }); },
+    emit(ev, data) { (this.listeners[ev] || []).forEach(f => { try { f(data); } catch (e) { L.log('listener error (' + ev + '): ' + ((e && (e.stack || e.message)) || e)); } }); },
     tokenUrl(url) {
       // Append the per-boot token for binary endpoints consumed from <img>
       // tags (fs/raw), which cannot set HTTP headers.
@@ -345,6 +345,16 @@
     native(cmd, extra) {
       try { window.webkit.messageHandlers.lumina.postMessage(JSON.stringify(Object.assign({ cmd }, extra || {}))); } catch (e) { }
     },
+    log(...args) {
+      try {
+        const msg = args.map(a => {
+          if (a instanceof Error) return a.stack || a.message;
+          if (typeof a === 'string') return a;
+          try { return JSON.stringify(a); } catch (_) { return String(a); }
+        }).join(' ');
+        window.webkit.messageHandlers.lumina.postMessage(JSON.stringify({ cmd: 'log', msg }));
+      } catch (e) { }
+    },
     _native(m) { if (m.event === 'geom') { this.geom = m.data; this.applyGeom(); } this.emit(m.event, m.data); },
     launch(id, args) {
       return this.post('/api/launch', { id, args: args || [] }).then(r => {
@@ -364,8 +374,8 @@
         return { ok: false, error: String((e && e.message) || e) };
       });
     },
-    ui(cmd, extra) { return this.post('/api/ui', Object.assign({ cmd }, extra || {})); },
-    notify(title, body, icon, app) { return this.post('/api/notify', { title, body, icon, app }); },
+    ui(cmd, extra) { return this.post('/api/ui', Object.assign({ cmd }, extra || {})).catch(() => ({ ok: false })); },
+    notify(title, body, icon, app) { return this.post('/api/notify', { title, body, icon, app }).catch(() => ({ ok: false })); },
     async setSettings(patch) {
       const opts = arguments[1];
       const previous = this.settings, optimistic = Object.assign({}, previous, patch);
@@ -588,7 +598,8 @@
       }
       // EventSource cannot set headers, so the per-boot token goes in the
       // query string; the server never logs query strings.
-      const tok = encodeURIComponent(localStorage.getItem('lumina-token') || '');
+      let tok = '';
+      try { tok = encodeURIComponent(localStorage.getItem('lumina-token') || ''); } catch (_) { }
       const es = new EventSource('/api/events' + (tok ? '?token=' + tok : ''));
       es.onmessage = (e) => {
         let m; try { m = JSON.parse(e.data); } catch (_) { return; }
@@ -646,7 +657,7 @@
       this.connect();
       this.native('ready');
       this.ready = true;
-      this.get('/api/sys').then(s => { this.sys = s; this.applySys(); this.emit('sys', s); });
+      this.get('/api/sys').then(s => { this.sys = s; this.applySys(); this.emit('sys', s); }).catch(() => { });
       return this.settings;
     },
 
@@ -1170,7 +1181,7 @@
       if (e.key === 'Escape') { L.closeMenu(); return; }
       if (s && e.key.toLowerCase() === 'k') { e.preventDefault(); L.ui('command'); return; }
       if (s && e.key === '/') { e.preventDefault(); L.shortcuts(); return; }
-      if (e.metaKey && e.key.toLowerCase() === 'l') { e.preventDefault(); L.post('/api/power', { action: 'lock' }).then(r => { if (!r || !r.ok) L.notify(L.tr('power.lock_failed', 'Could not lock the screen'), (r && r.error) || L.tr('power.no_locker', 'No trusted session locker is available.'), 'lock', 'LuminaOS'); }); return; }
+      if (e.metaKey && e.key.toLowerCase() === 'l') { e.preventDefault(); L.post('/api/power', { action: 'lock' }).then(r => { if (!r || !r.ok) L.notify(L.tr('power.lock_failed', 'Could not lock the screen'), (r && r.error) || L.tr('power.no_locker', 'No trusted session locker is available.'), 'lock', 'LuminaOS'); }).catch(() => { L.notify(L.tr('power.lock_failed', 'Could not lock the screen'), L.tr('power.locker_no_response', 'The session locker did not respond.'), 'lock', 'LuminaOS'); }); return; }
       if (e.metaKey && e.key === 'Tab') { e.preventDefault(); L.ui('taskview'); return; }
     });
   })();
