@@ -118,6 +118,9 @@ run_suite "$PY" tools/test-release.py
 echo "==> Motion contract tests"
 run_suite "$PY" tools/test-motion.py
 
+echo "==> API error-shape consistency tests (LUMI-123: real HTTP server, temp HOME/token)"
+run_suite "$PY" tools/test-error-shape.py
+
 echo "==> Performance tests (Python)"
 run_suite "$PY" tools/test-performance.py
 
