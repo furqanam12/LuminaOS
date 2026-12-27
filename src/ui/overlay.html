@@ -424,8 +424,8 @@ async function doSearch(q, box) {
         if (!navigator.clipboard || !navigator.clipboard.writeText) { if (sub) sub.textContent = tr('search.copy_unavailable', 'Copy unavailable'); return; }
         navigator.clipboard.writeText(String(x.payload.text)).then(() => { if (sub) sub.textContent = tr('search.copied', 'Copied'); }, () => { if (sub) sub.textContent = tr('search.copy_failed', 'Copy failed'); });
       } });
-      else if (['action', 'settings', 'app', 'space', 'files', 'recent', 'store'].includes(x.kind) && !seen.has((x.title || '').toLowerCase())) {
-        results.push({ g: tr('lens', 'Lens'), name: x.title, gl: ({ action: 'bolt', settings: 'gear', app: 'apps', space: 'layout', files: 'folder', recent: 'clock', store: 'bag' })[x.kind] || 'sparkle',
+      else if (['action', 'settings', 'app', 'space', 'files', 'recent', 'store', 'content'].includes(x.kind) && !seen.has((x.title || '').toLowerCase())) {
+        results.push({ g: tr('lens', 'Lens'), name: x.title, gl: ({ action: 'bolt', settings: 'gear', app: 'apps', space: 'layout', files: 'folder', recent: 'clock', store: 'bag', content: 'filetext' })[x.kind] || 'sparkle',
           sub: x.subtitle || '', act: () => lensAction(x) });
         seen.add((x.title || '').toLowerCase());
       }

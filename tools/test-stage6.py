@@ -145,6 +145,8 @@ class LensTests(unittest.TestCase):
                 f.write("x")
             res = self.ln.query("10 km to mi", home=tmp, settings={})
             self.assertTrue(any(r["kind"] == "calculate" and "6.2137" in r["title"] for r in res["results"]))
+            res_calc = self.ln.query("125 x 16", home=tmp, settings={})
+            self.assertTrue(any(r["kind"] == "calculate" and "2000" in r["title"] for r in res_calc["results"]))
             res2 = self.ln.query("Open Downloads", home=tmp, settings={})
             self.assertTrue(any(r["title"] == "Open Downloads" for r in res2["results"]))
             res3 = self.ln.query("assignment.pdf", home=tmp, settings={"lensFileSearch": True})
@@ -157,7 +159,89 @@ class LensTests(unittest.TestCase):
             self.assertFalse(st["searchHistory"])
             self.assertFalse(st["contentIndexing"])
             self.assertTrue(st["localFirst"])
-            self.assertIn("Not configured", st["onlineSearch"])
+            self.assertNotIn("onlineSearch", st)
+            self.assertNotIn("privacyNote", st)
+
+    def test_filename_search_toggle_controls_file_results(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(os.path.join(tmp, "Documents"), exist_ok=True)
+            with open(os.path.join(tmp, "Documents", "budget-2026.txt"), "w") as f:
+                f.write("x")
+            self.ln._FILE_INDEX.update(key=None, t=0.0, items=None)
+            recent = lambda n: [{"name": "budget-2026.txt", "path": os.path.join(tmp, "Documents", "budget-2026.txt")}]
+            on = self.ln.query("budget", home=tmp, settings={"lensFileSearch": True}, recent_fn=recent)
+            self.assertTrue(any(r["kind"] == "file" for r in on["results"]))
+            self.assertTrue(any(r["kind"] == "recent" for r in on["results"]))
+            off = self.ln.query("budget", home=tmp, settings={"lensFileSearch": False}, recent_fn=recent)
+            self.assertFalse(any(r["kind"] == "file" for r in off["results"]))
+            self.assertTrue(any(r["kind"] == "recent" for r in off["results"]))
+
+    def test_excluded_directories_are_relative_to_home_and_authoritative(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for rel in ("Documents/Private/plan.txt", "Documents/open.txt", "Documents/node_modules/pkg.js"):
+                p = os.path.join(tmp, rel)
+                os.makedirs(os.path.dirname(p), exist_ok=True)
+                with open(p, "w") as f:
+                    f.write("x")
+            self.ln._FILE_INDEX.update(key=None, t=0.0, items=None)
+            res = self.ln.query("plan", home=tmp, settings={"lensExcludedDirs": ["Documents/Private"]})
+            self.assertFalse(any(r["kind"] == "file" for r in res["results"]))
+            res2 = self.ln.query("open", home=tmp, settings={"lensExcludedDirs": ["Documents/Private"]})
+            self.assertTrue(any(r["kind"] == "file" for r in res2["results"]))
+            # The saved list is authoritative: removing a default stops excluding it.
+            kept = self.ln.query("pkg.js", home=tmp, settings={"lensExcludedDirs": ["Documents/Private"]})
+            self.assertTrue(any(r["kind"] == "file" for r in kept["results"]))
+            default = self.ln.query("pkg.js", home=tmp, settings={})
+            self.assertFalse(any(r["kind"] == "file" for r in default["results"]))
+
+    def test_search_history_saved_only_when_enabled_and_cleared(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            cache = os.path.join(tmp, "cache")
+            self.ln.query("first query", home=tmp, settings={"lensHistory": True}, history_dir=cache)
+            self.ln.query("second query", home=tmp, settings={"lensHistory": True}, history_dir=cache)
+            self.assertEqual(self.ln.load_history(cache), ["second query", "first query"])
+            # Typing in the overlay saves each prefix; only the final query stays.
+            self.ln.record_history(cache, "rep")
+            self.ln.record_history(cache, "repo")
+            self.ln.record_history(cache, "report")
+            self.assertEqual(self.ln.load_history(cache), ["report", "second query", "first query"])
+            self.ln.clear_history(cache)
+            self.ln.query("first query", home=tmp, settings={"lensHistory": True}, history_dir=cache)
+            self.ln.query("second query", home=tmp, settings={"lensHistory": True}, history_dir=cache)
+            self.assertEqual(self.ln.status({"lensHistory": True}, cache_dir=cache)["historyCount"], 2)
+            self.ln.query("not saved", home=tmp, settings={"lensHistory": False}, history_dir=cache)
+            self.assertEqual(self.ln.load_history(cache), ["second query", "first query"])
+            self.assertTrue(self.ln.clear_history(cache))
+            self.assertEqual(self.ln.load_history(cache), [])
+            self.assertFalse(self.ln.clear_history(cache))
+            self.assertEqual(self.ln.status({"lensHistory": True}, cache_dir=cache)["historyCount"], 0)
+
+    def test_content_indexing_finds_text_and_respects_exclusions(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            docs = os.path.join(tmp, "Documents")
+            os.makedirs(os.path.join(docs, "Private"), exist_ok=True)
+            with open(os.path.join(docs, "notes.txt"), "w", encoding="utf-8") as f:
+                f.write("Shopping list\nbuy saffron and cardamom\n")
+            with open(os.path.join(docs, "Private", "diary.txt"), "w", encoding="utf-8") as f:
+                f.write("saffron secret\n")
+            with open(os.path.join(docs, "blob.bin"), "wb") as f:
+                f.write(b"\x00\x01saffron\x00")
+            self.ln._FILE_INDEX.update(key=None, t=0.0, items=None)
+            self.ln.drop_content_index()
+            off = self.ln.query("saffron", home=tmp, settings={"lensContentIndexing": False})
+            self.assertFalse(any(r["kind"] == "content" for r in off["results"]))
+            on = self.ln.query("saffron", home=tmp, settings={"lensContentIndexing": True})
+            hits = [r for r in on["results"] if r["kind"] == "content"]
+            self.assertEqual(sorted(r["title"] for r in hits), ["diary.txt", "notes.txt"])
+            self.assertTrue(all("saffron" in r["subtitle"] for r in hits))
+            self.assertGreaterEqual(on["indexedFiles"], 2)
+            self.assertFalse(any(r["title"] == "blob.bin" for r in on["results"]))
+            excluded = self.ln.query("saffron", home=tmp,
+                                     settings={"lensContentIndexing": True, "lensExcludedDirs": ["~/Documents/Private"]})
+            self.assertEqual([r["title"] for r in excluded["results"] if r["kind"] == "content"], ["notes.txt"])
+            self.assertEqual(self.ln.refresh_content_index({"lensContentIndexing": True}, tmp), 2)
+            self.assertEqual(self.ln.refresh_content_index({"lensContentIndexing": False}, tmp), 0)
+            self.assertIsNone(self.ln._CONTENT_INDEX["items"])
 
 
 class DataSaverTests(unittest.TestCase):

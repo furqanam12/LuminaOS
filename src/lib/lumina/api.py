@@ -1085,6 +1085,25 @@ def set_settings(patch):
             raise ValueError("Unsupported language")
         if "toastPosition" in patch and patch["toastPosition"] not in ("right", "left"):
             raise ValueError("Unsupported toast position")
+        if "lensExcludedDirs" in patch:
+            dirs = patch["lensExcludedDirs"]
+            if not isinstance(dirs, list) or len(dirs) > 100:
+                raise ValueError("Excluded directories must be a list of up to 100 folders")
+            clean = []
+            for d in dirs:
+                if not isinstance(d, str):
+                    raise ValueError("Excluded directories must be folder names or paths")
+                d = d.strip()
+                if not d:
+                    continue
+                if len(d) > 512:
+                    raise ValueError("An excluded folder path is too long")
+                if d not in clean:
+                    clean.append(d)
+            patch["lensExcludedDirs"] = clean
+        for key in ("lensHistory", "lensContentIndexing", "lensFileSearch"):
+            if key in patch and not isinstance(patch[key], bool):
+                raise ValueError(key + " must be true or false")
         changed = {key: value for key, value in patch.items() if current.get(key) != value}
         if not changed:
             return current
@@ -1101,6 +1120,10 @@ def set_settings(patch):
         write_json(SETTINGS_FILE, cur)
         if "language" in changed:
             globals().get("_lang_cache", {}).update(key=None)
+        if "lensContentIndexing" in changed or "lensExcludedDirs" in changed:
+            lens_mod = globals().get("_lens")
+            if lens_mod is not None:
+                lens_mod.drop_content_index()
         s = _effective_motion(dict(DEFAULTS, **cur))
         _rec = globals().get("_record_revision")
         if _rec is not None:
@@ -4895,7 +4918,7 @@ class Handler(BaseHTTPRequestHandler):
             r = help_guide()
             return self._send(200 if r.get("ok") else 404, r)
         if p == "/api/lens/status":
-            return self._send(200, _lens.status(get_settings(), CONF_DIR))
+            return self._send(200, _lens.status(get_settings(), CONF_DIR, cache_dir=CACHE))
         if p == "/api/lens/search":
             q_lens = q.get("q", "")
             st = get_settings()
@@ -4903,7 +4926,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, _lens.query(
                 q_lens, HOME, st, recent_fn=recent_files,
                 catalog_fn=(None if st.get("dataSaver") and st.get("dsCatalogueRefresh") else store_catalog),
-                apps_fn=apps_fn, conf=CONF_DIR))
+                apps_fn=apps_fn, conf=CONF_DIR, history_dir=CACHE))
         if p == "/api/data-saver":
             return self._send(200, _ds.report(get_settings(), sh))
         if p == "/api/data-saver/traffic":
@@ -6008,13 +6031,7 @@ class Handler(BaseHTTPRequestHandler):
             r = _spaces.delete_space(str(b.get("id") or ""), CONF_DIR)
             return self._send(200 if r.get("ok") else 400, r)
         if p == "/api/lens/clear-history":
-            hp = os.path.join(CACHE, "lens-history.json")
-            removed = False
-            try:
-                if os.path.exists(hp):
-                    os.unlink(hp); removed = True
-            except OSError:
-                pass
+            removed = _lens.clear_history(CACHE)
             return self._send(200, {"ok": True, "removed": removed,
                                     "message": "Search history cleared." if removed else "No search history was stored."})
         if p == "/api/data-saver":
@@ -6220,6 +6237,16 @@ def clipboard_copy(index=0):
         return {"ok": False, "error": str(e)}
 
 
+def _lens_index_loop():
+    """Keep the Lens content index warm while content indexing is switched on."""
+    while True:
+        try:
+            _lens.refresh_content_index(get_settings(), HOME)
+        except Exception as e:
+            log_error("Lens content index refresh failed", e)
+        time.sleep(30.0)
+
+
 def _clipboard_watcher():
     """Record clipboard changes (in the shell process).
 
@@ -6408,6 +6435,7 @@ def serve(shell, port=None):
             _audit_flush()
 
     threading.Thread(target=_audit_flusher, daemon=True).start()
+    threading.Thread(target=_lens_index_loop, daemon=True).start()
     threading.Thread(target=apply_saved_display, daemon=True).start()
     threading.Thread(target=apply_saved_keyboard, daemon=True).start()
     threading.Thread(target=apply_saved_pointer, daemon=True).start()

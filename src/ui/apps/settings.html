@@ -1154,21 +1154,42 @@ const PAGES = {
   async lens(pg) {
     const st = await L.get('/api/lens/status').catch(() => ({}));
     const s = S();
-    pg.innerHTML = head(tr('lens', 'Lumina Lens')) + `<div class="muted" style="margin-bottom:14px;line-height:1.6">${L.esc(st.privacyNote || tr('settings.lens_privacy', 'Local, deterministic search across apps, files, settings, calculations and actions.'))}</div>`
-      + row('search', tr('settings.search_history', 'Search history'), tr('settings.search_history_desc', 'Queries are not saved by default'), sw('lh', !!s.lensHistory))
-      + row('filetext', tr('settings.content_indexing', 'Background content indexing'), tr('settings.content_indexing_desc', 'Off by default; no expensive background indexing'), sw('lci', !!s.lensContentIndexing))
-      + row('folder', tr('settings.filename_search', 'Filename search'), tr('settings.filename_search_desc', 'Bounded search of your folders respecting permissions'), sw('lfs', s.lensFileSearch !== false))
-      + `<div class="h2">${L.esc(tr('settings.excluded_dirs', 'Excluded directories'))}</div><div class="card" style="padding:12px 16px"><div class="muted" style="font-size:12px">${L.esc((st.excludedDirs || []).join(', '))}</div></div>`
+    const excl = Array.isArray(st.excludedDirs) ? st.excludedDirs : (Array.isArray(s.lensExcludedDirs) ? s.lensExcludedDirs : []);
+    const histN = Number(st.historyCount) || 0;
+    pg.innerHTML = head(tr('lens', 'Lumina Lens')) + `<div class="muted" style="margin-bottom:14px;line-height:1.6">${L.esc(tr('settings.lens_privacy', 'Searches apps, files, settings and calculations on this PC.'))}</div>`
+      + row('search', tr('settings.search_history', 'Search history'), tr('settings.search_history_desc', 'Save your searches on this PC'), sw('lh', !!s.lensHistory))
+      + row('filetext', tr('settings.content_indexing', 'Search inside files'), tr('settings.content_indexing_desc', 'Indexes text in your folders in the background'), sw('lci', !!s.lensContentIndexing))
+      + row('folder', tr('settings.filename_search', 'Filename search'), tr('settings.filename_search_desc', 'Match file names in your folders'), sw('lfs', s.lensFileSearch !== false))
+      + row('folder', tr('settings.excluded_dirs', 'Excluded directories'), tr('settings.excluded_dirs_desc', 'Folders Lens never searches, separated by commas'), `<textarea class="input" id="lens-excl" rows="2" aria-label="${L.esc(tr('settings.excluded_dirs', 'Excluded directories'))}" style="width:360px;height:auto;min-height:54px;padding:6px 10px;line-height:1.35;resize:vertical">${L.esc(excl.join(', '))}</textarea><button class="btn small" id="lens-excl-save">${L.esc(tr('save', 'Save'))}</button>`)
+      + row('trash', tr('settings.clear_search_history', 'Clear search history'), tr('settings.clear_search_history_desc', 'Delete saved searches from this PC'), `<span class="muted" id="lens-hist" style="font-size:12px">${L.esc(tr('settings.lens_history_count', 'Saved searches: {n}', { n: histN }))}</span><button class="btn small" id="lens-clear">${L.esc(tr('settings.clear', 'Clear'))}</button>`)
       + `<div class="h2">${L.esc(tr('settings.try_lens', 'Try Lens'))}</div><div style="display:flex;gap:8px"><input class="input" id="lens-q" placeholder="${L.esc(tr('settings.lens_ph', 'e.g. 125 x 16, 10 km to mi, Open Downloads'))}" style="flex:1"><button class="btn primary small" id="lens-go">${L.esc(tr('search', 'Search'))}</button></div>`
       + `<div id="lens-res" style="margin-top:10px"></div>`
-      + `<div style="display:flex;gap:8px;margin-top:14px"><button class="btn small" id="lens-clear">${L.esc(tr('settings.clear_search_history', 'Clear search history'))}</button></div>`
-      + `<div class="muted" style="margin-top:10px;font-size:12px">${L.esc(st.onlineSearch || '')}</div>`;
-    on('lh', 'change', e => L.setSettings({ lensHistory: e.target.checked }).catch(() => { }));
-    on('lci', 'change', e => L.setSettings({ lensContentIndexing: e.target.checked }).catch(() => { }));
-    on('lfs', 'change', e => L.setSettings({ lensFileSearch: e.target.checked }).catch(() => { }));
+      + `<div class="muted" id="lens-msg" style="margin-top:10px;font-size:12.5px"></div>`;
+    const msg = (t, err) => { const el = $('#lens-msg'); if (el) { el.textContent = t || ''; el.style.color = err ? '#ff6b6b' : ''; } };
+    const setHist = n => { const el = $('#lens-hist'); if (el) el.textContent = tr('settings.lens_history_count', 'Saved searches: {n}', { n: Number(n) || 0 }); };
+    const saveSwitch = (id, key) => on(id, 'change', async e => {
+      const want = e.target.checked;
+      try { await L.setSettings({ [key]: want }); }
+      catch (err) { e.target.checked = !want; L.log('settings: could not save Lens setting', key, err); }
+    });
+    saveSwitch('lh', 'lensHistory');
+    saveSwitch('lci', 'lensContentIndexing');
+    saveSwitch('lfs', 'lensFileSearch');
+    on('lens-excl-save', 'click', async () => {
+      const raw = ($('#lens-excl') && $('#lens-excl').value) || '';
+      const dirs = raw.split(/[\n,]+/).map(x => x.trim()).filter(Boolean);
+      try {
+        await L.setSettings({ lensExcludedDirs: dirs }, { silent: true });
+        if ($('#lens-excl')) $('#lens-excl').value = dirs.join(', ');
+        msg(tr('settings.saved', 'Saved.'));
+      } catch (e) { L.log('settings: could not save excluded directories', e); msg((e && e.message) || tr('settings.save_failed', 'Could not save settings. Please try again.'), true); }
+    });
     on('lens-clear', 'click', async () => {
-      try { const r = await L.post('/api/lens/clear-history', {}); L.notify('Lens', (r && r.message) || tr('settings.done', 'Done.')); }
-      catch (e) { L.log('settings: could not clear Lens history', e); L.notify('Lens', (e && e.message) || tr('settings.try_again', 'Try again.')); }
+      try {
+        const r = await L.post('/api/lens/clear-history', {});
+        setHist(0);
+        msg(r && r.removed ? tr('settings.history_cleared', 'Search history cleared.') : tr('settings.history_empty', 'No search history was stored.'));
+      } catch (e) { L.log('settings: could not clear Lens history', e); msg((e && e.message) || tr('settings.try_again', 'Try again.'), true); }
     });
     const run = async () => {
       const q = $('#lens-q').value.trim(); if (!q) return;
@@ -1176,8 +1197,9 @@ const PAGES = {
       try { r = await L.get('/api/lens/search', { q }); }
       catch (e) { L.log('settings: lens search failed', e); $('#lens-res').innerHTML = L.ui.error(tr('settings.lens_search_failed', 'Search failed.') + ' ' + ((e && e.message) || tr('settings.try_again', 'Try again.'))); return; }
       const res = r.results || [];
+      if (r.privacy && typeof r.privacy.historyCount === 'number') setHist(r.privacy.historyCount);
       $('#lens-res').innerHTML = res.length ? res.map((x, i) =>
-        `<div class="row click" data-lens="${i}" style="cursor:pointer"><span><b>${L.bdi(x.title)}</b><small>${L.bdi(x.subtitle || x.kind)}</small></span><span class="pill">${L.bdi(x.kind)}</span></div>`).join('')
+        `<div class="row click" data-lens="${i}" style="cursor:pointer"><div class="rt"><b>${L.bdi(x.title)}</b><small>${L.bdi(x.subtitle || x.kind)}</small></div></div>`).join('')
         : `<div class="muted" style="padding:8px">${L.esc(tr('settings.no_local_results', 'No local results.'))}</div>`;
       $('#lens-res').querySelectorAll('[data-lens]').forEach(el => el.onclick = () => lensAction(res[+el.dataset.lens]));
     };

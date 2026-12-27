@@ -259,6 +259,7 @@ class LensHardeningTests(unittest.TestCase):
 
     def setUp(self):
         self.ln._FILE_INDEX.update(key=None, t=0.0, items=None)
+        self.ln._CONTENT_INDEX.update(key=None, t=0.0, items=None)
 
     def test_bare_excluded_names_match_at_any_depth(self):
         with tempfile.TemporaryDirectory() as tmp:

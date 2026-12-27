@@ -266,9 +266,9 @@ Snapshot names must match `[A-Za-z0-9._-]{1,64}` and cannot start with a dot. `s
 | `/api/spaces/save` | POST | Save a space profile (body: `{id, profile}`) |
 | `/api/spaces/create` | POST | Create a space (body: `{name}`) |
 | `/api/spaces/delete` | POST | Delete a space (body: `{id}`) |
-| `/api/lens/status` | GET | Lens status |
-| `/api/lens/search` | GET | Lens search (`?q=...`) |
-| `/api/lens/clear-history` | POST | Clear Lens search history |
+| `/api/lens/status` | GET | Lens status (`searchHistory`, `contentIndexing`, `excludedDirs`, `historyCount`) |
+| `/api/lens/search` | GET | Lens search (`?q=...`; saves the query when `lensHistory` is on, searches file contents when `lensContentIndexing` is on) |
+| `/api/lens/clear-history` | POST | Clear Lens search history (`removed` reports whether a history file existed) |
 | `/api/data-saver` | GET | Data Saver report |
 | `/api/data-saver` | POST | Update Data Saver controls (boolean keys from the control list plus `dataSaver`) |
 | `/api/data-saver/traffic` | GET | Traffic counters |
