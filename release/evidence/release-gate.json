@@ -2,48 +2,79 @@
  "ok": true,
  "format": "lumina-release-gate",
  "version": 1,
- "generated": "2026-12-27T13:14:07+0500",
+ "generated": "2026-12-27T13:46:41+0500",
  "total": 71,
  "evidenced": 69,
  "pending": 2,
  "failed": 0,
  "runtimePending": 31,
+ "closed": 40,
+ "implementedUntested": 29,
+ "pendingHardware": 2,
+ "readiness": {
+  "closed": 40,
+  "implementedUntested": 29,
+  "pendingHardware": 2,
+  "definitions": {
+   "closed": "a recorded passing result exists (runtime pass, or a source-only check whose requirement is fully satisfied)",
+   "implementedUntested": "code/spec exists and the source condition holds, but the runtime test is still pending",
+   "pendingHardware": "requires physical hardware (A-08 physical installation, C-11 battery behavior)"
+  }
+ },
  "groups": {
   "A. Build and installation": {
    "evidenced": 13,
    "pending": 1,
    "failed": 0,
-   "runtimePending": 5
+   "runtimePending": 5,
+   "closed": 9,
+   "implementedUntested": 4,
+   "pendingHardware": 1
   },
   "B. Security": {
    "evidenced": 12,
    "pending": 0,
    "failed": 0,
-   "runtimePending": 7
+   "runtimePending": 7,
+   "closed": 5,
+   "implementedUntested": 7,
+   "pendingHardware": 0
   },
   "C. Performance": {
    "evidenced": 11,
    "pending": 1,
    "failed": 0,
-   "runtimePending": 3
+   "runtimePending": 3,
+   "closed": 9,
+   "implementedUntested": 2,
+   "pendingHardware": 1
   },
   "D. Reliability": {
    "evidenced": 12,
    "pending": 0,
    "failed": 0,
-   "runtimePending": 8
+   "runtimePending": 8,
+   "closed": 4,
+   "implementedUntested": 8,
+   "pendingHardware": 0
   },
   "E. Updates and maintenance": {
    "evidenced": 9,
    "pending": 0,
    "failed": 0,
-   "runtimePending": 4
+   "runtimePending": 4,
+   "closed": 5,
+   "implementedUntested": 4,
+   "pendingHardware": 0
   },
   "F. User experience": {
    "evidenced": 12,
    "pending": 0,
    "failed": 0,
-   "runtimePending": 4
+   "runtimePending": 4,
+   "closed": 8,
+   "implementedUntested": 4,
+   "pendingHardware": 0
   }
  },
  "readyForStable": false,
@@ -68,13 +99,16 @@
  "evidence": {
   "dir": "release/evidence",
   "schema": "release/evidence/schema/lumina-evidence.schema.json",
-  "head": "2b4150ccdca1a325ab4bf257435225fb5068a4fd",
+  "head": "7c1df17c0d98a7d0d0989fdfc5b5aa317a474e30",
   "freshnessChecked": true,
   "records": [],
   "problems": [
    {
     "file": "release/evidence/records/iso-build-2026-12-25.json",
-    "reason": "stale: built from 226bf531f3c5, current HEAD is 2b4150ccdca1"
+    "reason": "stale: built from 226bf531f3c5 (current-history 591c48279986), current HEAD is 7c1df17c0d98",
+    "warnings": [
+     "source.gitRevision 226bf531f3c5fbeed9d32e916b1178b696ef0e1c is not reachable from any branch in the current history (dangling commit after a history rewrite?); maps to 591c4827998649dda626beec258122cd086b6b31 in release/evidence/COMMIT-MAP.md"
+    ]
    }
   ]
  },
@@ -90,6 +124,7 @@
    "runtimeRequired": true,
    "runtimePending": false,
    "evidenceLevel": "runtime",
+   "readiness": "closed",
    "evidenceRefs": [],
    "gateEvidence": {
     "file": "release/evidence/gate-evidence.json",
@@ -109,6 +144,7 @@
    "runtimeRequired": true,
    "runtimePending": true,
    "evidenceLevel": "source",
+   "readiness": "implemented_untested",
    "evidenceRefs": []
   },
   {
@@ -122,6 +158,7 @@
    "runtimeRequired": true,
    "runtimePending": true,
    "evidenceLevel": "source",
+   "readiness": "implemented_untested",
    "evidenceRefs": []
   },
   {
@@ -135,6 +172,7 @@
    "runtimeRequired": true,
    "runtimePending": false,
    "evidenceLevel": "runtime",
+   "readiness": "closed",
    "evidenceRefs": [],
    "gateEvidence": {
     "file": "release/evidence/gate-evidence.json",
@@ -154,6 +192,7 @@
    "runtimeRequired": true,
    "runtimePending": false,
    "evidenceLevel": "runtime",
+   "readiness": "closed",
    "evidenceRefs": [],
    "gateEvidence": {
     "file": "release/evidence/gate-evidence.json",
@@ -173,6 +212,7 @@
    "runtimeRequired": true,
    "runtimePending": false,
    "evidenceLevel": "runtime",
+   "readiness": "closed",
    "evidenceRefs": [],
    "gateEvidence": {
     "file": "release/evidence/gate-evidence.json",
@@ -192,6 +232,7 @@
    "runtimeRequired": true,
    "runtimePending": false,
    "evidenceLevel": "runtime",
+   "readiness": "closed",
    "evidenceRefs": [],
    "gateEvidence": {
     "file": "release/evidence/gate-evidence.json",
@@ -211,6 +252,7 @@
    "runtimeRequired": true,
    "runtimePending": true,
    "evidenceLevel": "none",
+   "readiness": "pending_hardware",
    "evidenceRefs": []
   },
   {
@@ -224,6 +266,7 @@
    "runtimeRequired": true,
    "runtimePending": false,
    "evidenceLevel": "runtime",
+   "readiness": "closed",
    "evidenceRefs": [],
    "gateEvidence": {
     "file": "release/evidence/gate-evidence.json",
@@ -243,6 +286,7 @@
    "runtimeRequired": true,
    "runtimePending": false,
    "evidenceLevel": "runtime",
+   "readiness": "closed",
    "evidenceRefs": [],
    "gateEvidence": {
     "file": "release/evidence/gate-evidence.json",
@@ -262,6 +306,7 @@
    "runtimeRequired": true,
    "runtimePending": true,
    "evidenceLevel": "source",
+   "readiness": "implemented_untested",
    "evidenceRefs": []
   },
   {
@@ -275,6 +320,7 @@
    "runtimeRequired": true,
    "runtimePending": true,
    "evidenceLevel": "source",
+   "readiness": "implemented_untested",
    "evidenceRefs": []
   },
   {
@@ -288,6 +334,7 @@
    "runtimeRequired": true,
    "runtimePending": false,
    "evidenceLevel": "runtime",
+   "readiness": "closed",
    "evidenceRefs": [],
    "gateEvidence": {
     "file": "release/evidence/gate-evidence.json",
@@ -307,6 +354,7 @@
    "runtimeRequired": false,
    "runtimePending": false,
    "evidenceLevel": "source",
+   "readiness": "closed",
    "evidenceRefs": []
   },
   {
@@ -320,6 +368,7 @@
    "runtimeRequired": false,
    "runtimePending": false,
    "evidenceLevel": "source",
+   "readiness": "closed",
    "evidenceRefs": []
   },
   {
@@ -333,6 +382,7 @@
    "runtimeRequired": true,
    "runtimePending": true,
    "evidenceLevel": "source",
+   "readiness": "implemented_untested",
    "evidenceRefs": []
   },
   {
@@ -346,6 +396,7 @@
    "runtimeRequired": false,
    "runtimePending": false,
    "evidenceLevel": "source",
+   "readiness": "closed",
    "evidenceRefs": []
   },
   {
@@ -359,6 +410,7 @@
    "runtimeRequired": true,
    "runtimePending": true,
    "evidenceLevel": "source",
+   "readiness": "implemented_untested",
    "evidenceRefs": []
   },
   {
@@ -372,6 +424,7 @@
    "runtimeRequired": true,
    "runtimePending": true,
    "evidenceLevel": "source",
+   "readiness": "implemented_untested",
    "evidenceRefs": []
   },
   {
@@ -385,6 +438,7 @@
    "runtimeRequired": true,
    "runtimePending": true,
    "evidenceLevel": "source",
+   "readiness": "implemented_untested",
    "evidenceRefs": []
   },
   {
@@ -398,6 +452,7 @@
    "runtimeRequired": true,
    "runtimePending": true,
    "evidenceLevel": "source",
+   "readiness": "implemented_untested",
    "evidenceRefs": []
   },
   {
@@ -411,6 +466,7 @@
    "runtimeRequired": true,
    "runtimePending": true,
    "evidenceLevel": "source",
+   "readiness": "implemented_untested",
    "evidenceRefs": []
   },
   {
@@ -424,6 +480,7 @@
    "runtimeRequired": false,
    "runtimePending": false,
    "evidenceLevel": "source",
+   "readiness": "closed",
    "evidenceRefs": []
   },
   {
@@ -437,6 +494,7 @@
    "runtimeRequired": true,
    "runtimePending": true,
    "evidenceLevel": "source",
+   "readiness": "implemented_untested",
    "evidenceRefs": []
   },
   {
@@ -450,6 +508,7 @@
    "runtimeRequired": false,
    "runtimePending": false,
    "evidenceLevel": "source",
+   "readiness": "closed",
    "evidenceRefs": []
   },
   {
@@ -463,6 +522,7 @@
    "runtimeRequired": false,
    "runtimePending": false,
    "evidenceLevel": "source",
+   "readiness": "closed",
    "evidenceRefs": []
   },
   {
@@ -476,6 +536,7 @@
    "runtimeRequired": true,
    "runtimePending": false,
    "evidenceLevel": "runtime",
+   "readiness": "closed",
    "evidenceRefs": [],
    "gateEvidence": {
     "file": "release/evidence/gate-evidence.json",
@@ -495,6 +556,7 @@
    "runtimeRequired": true,
    "runtimePending": false,
    "evidenceLevel": "runtime",
+   "readiness": "closed",
    "evidenceRefs": [],
    "gateEvidence": {
     "file": "release/evidence/gate-evidence.json",
@@ -514,6 +576,7 @@
    "runtimeRequired": true,
    "runtimePending": false,
    "evidenceLevel": "runtime",
+   "readiness": "closed",
    "evidenceRefs": [],
    "gateEvidence": {
     "file": "release/evidence/gate-evidence.json",
@@ -533,6 +596,7 @@
    "runtimeRequired": true,
    "runtimePending": true,
    "evidenceLevel": "source",
+   "readiness": "implemented_untested",
    "evidenceRefs": []
   },
   {
@@ -546,6 +610,7 @@
    "runtimeRequired": true,
    "runtimePending": false,
    "evidenceLevel": "runtime",
+   "readiness": "closed",
    "evidenceRefs": [],
    "gateEvidence": {
     "file": "release/evidence/gate-evidence.json",
@@ -565,6 +630,7 @@
    "runtimeRequired": true,
    "runtimePending": false,
    "evidenceLevel": "runtime",
+   "readiness": "closed",
    "evidenceRefs": [],
    "gateEvidence": {
     "file": "release/evidence/gate-evidence.json",
@@ -584,6 +650,7 @@
    "runtimeRequired": true,
    "runtimePending": false,
    "evidenceLevel": "runtime",
+   "readiness": "closed",
    "evidenceRefs": [],
    "gateEvidence": {
     "file": "release/evidence/gate-evidence.json",
@@ -603,6 +670,7 @@
    "runtimeRequired": true,
    "runtimePending": false,
    "evidenceLevel": "runtime",
+   "readiness": "closed",
    "evidenceRefs": [],
    "gateEvidence": {
     "file": "release/evidence/gate-evidence.json",
@@ -622,6 +690,7 @@
    "runtimeRequired": true,
    "runtimePending": true,
    "evidenceLevel": "source",
+   "readiness": "implemented_untested",
    "evidenceRefs": []
   },
   {
@@ -635,6 +704,7 @@
    "runtimeRequired": true,
    "runtimePending": false,
    "evidenceLevel": "runtime",
+   "readiness": "closed",
    "evidenceRefs": [],
    "gateEvidence": {
     "file": "release/evidence/gate-evidence.json",
@@ -654,6 +724,7 @@
    "runtimeRequired": true,
    "runtimePending": true,
    "evidenceLevel": "none",
+   "readiness": "pending_hardware",
    "evidenceRefs": []
   },
   {
@@ -667,6 +738,7 @@
    "runtimeRequired": false,
    "runtimePending": false,
    "evidenceLevel": "source",
+   "readiness": "closed",
    "evidenceRefs": []
   },
   {
@@ -680,6 +752,7 @@
    "runtimeRequired": true,
    "runtimePending": true,
    "evidenceLevel": "source",
+   "readiness": "implemented_untested",
    "evidenceRefs": []
   },
   {
@@ -693,6 +766,7 @@
    "runtimeRequired": true,
    "runtimePending": true,
    "evidenceLevel": "source",
+   "readiness": "implemented_untested",
    "evidenceRefs": []
   },
   {
@@ -706,6 +780,7 @@
    "runtimeRequired": true,
    "runtimePending": true,
    "evidenceLevel": "source",
+   "readiness": "implemented_untested",
    "evidenceRefs": []
   },
   {
@@ -719,6 +794,7 @@
    "runtimeRequired": true,
    "runtimePending": true,
    "evidenceLevel": "source",
+   "readiness": "implemented_untested",
    "evidenceRefs": []
   },
   {
@@ -732,6 +808,7 @@
    "runtimeRequired": true,
    "runtimePending": true,
    "evidenceLevel": "source",
+   "readiness": "implemented_untested",
    "evidenceRefs": []
   },
   {
@@ -745,6 +822,7 @@
    "runtimeRequired": true,
    "runtimePending": true,
    "evidenceLevel": "source",
+   "readiness": "implemented_untested",
    "evidenceRefs": []
   },
   {
@@ -758,6 +836,7 @@
    "runtimeRequired": true,
    "runtimePending": false,
    "evidenceLevel": "runtime",
+   "readiness": "closed",
    "evidenceRefs": [],
    "gateEvidence": {
     "file": "release/evidence/gate-evidence.json",
@@ -777,6 +856,7 @@
    "runtimeRequired": true,
    "runtimePending": false,
    "evidenceLevel": "runtime",
+   "readiness": "closed",
    "evidenceRefs": [],
    "gateEvidence": {
     "file": "release/evidence/gate-evidence.json",
@@ -796,6 +876,7 @@
    "runtimeRequired": true,
    "runtimePending": false,
    "evidenceLevel": "runtime",
+   "readiness": "closed",
    "evidenceRefs": [],
    "gateEvidence": {
     "file": "release/evidence/gate-evidence.json",
@@ -815,6 +896,7 @@
    "runtimeRequired": true,
    "runtimePending": true,
    "evidenceLevel": "source",
+   "readiness": "implemented_untested",
    "evidenceRefs": []
   },
   {
@@ -828,6 +910,7 @@
    "runtimeRequired": true,
    "runtimePending": true,
    "evidenceLevel": "source",
+   "readiness": "implemented_untested",
    "evidenceRefs": []
   },
   {
@@ -841,6 +924,7 @@
    "runtimeRequired": true,
    "runtimePending": false,
    "evidenceLevel": "runtime",
+   "readiness": "closed",
    "evidenceRefs": [],
    "gateEvidence": {
     "file": "release/evidence/gate-evidence.json",
@@ -860,6 +944,7 @@
    "runtimeRequired": true,
    "runtimePending": true,
    "evidenceLevel": "source",
+   "readiness": "implemented_untested",
    "evidenceRefs": []
   },
   {
@@ -873,6 +958,7 @@
    "runtimeRequired": true,
    "runtimePending": false,
    "evidenceLevel": "runtime",
+   "readiness": "closed",
    "evidenceRefs": [],
    "gateEvidence": {
     "file": "release/evidence/gate-evidence.json",
@@ -892,6 +978,7 @@
    "runtimeRequired": false,
    "runtimePending": false,
    "evidenceLevel": "source",
+   "readiness": "closed",
    "evidenceRefs": []
   },
   {
@@ -905,6 +992,7 @@
    "runtimeRequired": true,
    "runtimePending": true,
    "evidenceLevel": "source",
+   "readiness": "implemented_untested",
    "evidenceRefs": []
   },
   {
@@ -918,6 +1006,7 @@
    "runtimeRequired": false,
    "runtimePending": false,
    "evidenceLevel": "source",
+   "readiness": "closed",
    "evidenceRefs": []
   },
   {
@@ -931,6 +1020,7 @@
    "runtimeRequired": true,
    "runtimePending": false,
    "evidenceLevel": "runtime",
+   "readiness": "closed",
    "evidenceRefs": [],
    "gateEvidence": {
     "file": "release/evidence/gate-evidence.json",
@@ -950,6 +1040,7 @@
    "runtimeRequired": false,
    "runtimePending": false,
    "evidenceLevel": "source",
+   "readiness": "closed",
    "evidenceRefs": []
   },
   {
@@ -963,6 +1054,7 @@
    "runtimeRequired": true,
    "runtimePending": true,
    "evidenceLevel": "source",
+   "readiness": "implemented_untested",
    "evidenceRefs": []
   },
   {
@@ -976,6 +1068,7 @@
    "runtimeRequired": true,
    "runtimePending": true,
    "evidenceLevel": "source",
+   "readiness": "implemented_untested",
    "evidenceRefs": []
   },
   {
@@ -989,6 +1082,7 @@
    "runtimeRequired": true,
    "runtimePending": true,
    "evidenceLevel": "source",
+   "readiness": "implemented_untested",
    "evidenceRefs": []
   },
   {
@@ -1002,6 +1096,7 @@
    "runtimeRequired": true,
    "runtimePending": false,
    "evidenceLevel": "runtime",
+   "readiness": "closed",
    "evidenceRefs": [],
    "gateEvidence": {
     "file": "release/evidence/gate-evidence.json",
@@ -1021,6 +1116,7 @@
    "runtimeRequired": true,
    "runtimePending": true,
    "evidenceLevel": "source",
+   "readiness": "implemented_untested",
    "evidenceRefs": []
   },
   {
@@ -1034,6 +1130,7 @@
    "runtimeRequired": false,
    "runtimePending": false,
    "evidenceLevel": "source",
+   "readiness": "closed",
    "evidenceRefs": []
   },
   {
@@ -1047,6 +1144,7 @@
    "runtimeRequired": true,
    "runtimePending": false,
    "evidenceLevel": "runtime",
+   "readiness": "closed",
    "evidenceRefs": [],
    "gateEvidence": {
     "file": "release/evidence/gate-evidence.json",
@@ -1066,6 +1164,7 @@
    "runtimeRequired": true,
    "runtimePending": true,
    "evidenceLevel": "source",
+   "readiness": "implemented_untested",
    "evidenceRefs": []
   },
   {
@@ -1079,6 +1178,7 @@
    "runtimeRequired": true,
    "runtimePending": true,
    "evidenceLevel": "source",
+   "readiness": "implemented_untested",
    "evidenceRefs": []
   },
   {
@@ -1092,6 +1192,7 @@
    "runtimeRequired": true,
    "runtimePending": false,
    "evidenceLevel": "runtime",
+   "readiness": "closed",
    "evidenceRefs": [],
    "gateEvidence": {
     "file": "release/evidence/gate-evidence.json",
@@ -1111,6 +1212,7 @@
    "runtimeRequired": true,
    "runtimePending": false,
    "evidenceLevel": "runtime",
+   "readiness": "closed",
    "evidenceRefs": [],
    "gateEvidence": {
     "file": "release/evidence/gate-evidence.json",
@@ -1130,6 +1232,7 @@
    "runtimeRequired": true,
    "runtimePending": false,
    "evidenceLevel": "runtime",
+   "readiness": "closed",
    "evidenceRefs": [],
    "gateEvidence": {
     "file": "release/evidence/gate-evidence.json",
@@ -1149,6 +1252,7 @@
    "runtimeRequired": true,
    "runtimePending": false,
    "evidenceLevel": "runtime",
+   "readiness": "closed",
    "evidenceRefs": [],
    "gateEvidence": {
     "file": "release/evidence/gate-evidence.json",
@@ -1168,8 +1272,9 @@
    "runtimeRequired": false,
    "runtimePending": false,
    "evidenceLevel": "source",
+   "readiness": "closed",
    "evidenceRefs": []
   }
  ],
- "note": "Pending runtime/installation/hardware checks are not failures; they mean the evidence does not yet exist and the release must be labelled honestly. Runtime checks are resolved only from valid entries in release/evidence/gate-evidence.json (artifact exists, iso_sha256 matches a found ISO) and valid, fresh records in release/evidence/records/ (see release/evidence/README.md and release/EVIDENCE_SCHEMA.md)."
+ "note": "Pending runtime/installation/hardware checks are not failures; they mean the evidence does not yet exist and the release must be labelled honestly. The honest headline is three readiness numbers: closed=40 (a recorded passing result exists), implementedUntested=29 (code/spec exists and the source condition holds, but the runtime test is still pending) and pendingHardware=2 (requires physical hardware). 'evidenced' (69 of 71, 97.18%) only means some recorded evidence exists (source-level or runtime), not that every check has a passing runtime result. Runtime checks are resolved only from valid entries in release/evidence/gate-evidence.json (artifact exists, iso_sha256 matches a found ISO) and valid, fresh records in release/evidence/records/ (see release/evidence/README.md and release/EVIDENCE_SCHEMA.md)."
 }
