@@ -627,6 +627,13 @@ nt.oninput = () => {
   }, 700);
 };
 let calKey = '';
+function scheduleTick(s) {
+  clearTimeout(widgetTickTimer); widgetTickTimer = null;
+  if (!s || !s.widgets) return;
+  const d = new Date();
+  const nextMinute = d.getTime() - d.getTime() % 60000 + 60000;
+  widgetTickTimer = setTimeout(() => { widgetTickTimer = null; tick(); scheduleTick(L.settings); }, Math.max(1, nextMinute - Date.now()));
+}
 function apply(s) {
   setWall(s.wallpaper);
   const on = !!s.widgets;
@@ -634,7 +641,7 @@ function apply(s) {
   document.body.classList.toggle('widgets-on', on);
   if (document.activeElement !== nt && nt.value !== (s.widgetNotes || '')) nt.value = s.widgetNotes || '';
   if (!on) {
-    clearInterval(widgetTickTimer); clearInterval(widgetStatsTimer);
+    clearTimeout(widgetTickTimer); clearInterval(widgetStatsTimer);
     widgetTickTimer = null; widgetStatsTimer = null; widgetStatsDelay = 0;
     return;
   }
@@ -643,8 +650,10 @@ function apply(s) {
   const ck = [s.language, L.weekStart()].join('|');
   if (ck !== calKey) { calKey = ck; glassPos(); renderCal(); }
   tick();
-  if (widgetTickTimer === null) widgetTickTimer = setInterval(tick, 1000);
-  const delay = s.performancePreset === 'low-power' ? 10000 : 5000;
+  // The clock widget shows HH:MM and a day-progress bar: waking once a
+  // minute at the boundary is enough (it used to wake every second).
+  if (widgetTickTimer === null) scheduleTick(s);
+  const delay = s.performancePreset === 'low-power' ? 20000 : 10000;
   if (widgetStatsTimer === null || widgetStatsDelay !== delay) {
     clearInterval(widgetStatsTimer); widgetStatsDelay = delay;
     widgetStatsTimer = setInterval(stats, delay); stats();
