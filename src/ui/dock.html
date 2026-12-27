@@ -12,7 +12,13 @@
   #dockwrap { position: fixed; left: 0; right: 0; bottom: 10px; display: flex; justify-content: center; pointer-events: none; }
   #dock { position: relative; display: flex; align-items: flex-end; pointer-events: auto;
     padding: 6px 7px; border-radius: 18px; gap: 0; height: calc(var(--s) + 14px); animation: dockIn 320ms var(--spring-soft);
-    transition: opacity var(--t); }
+    transition: opacity var(--t);
+    /* .glass sets isolation: isolate, which makes WebKitGTK composite the pill
+       and clip its children to the pill's rounded box: the magnified icons
+       (which grow above the pill on hover) were cut off at the pill's top
+       edge.  The dock keeps the glass layers (z-index -1) behind the icons
+       without its own stacking context, so the icons can pop out. */
+    isolation: auto; }
   #dock.glass::after { background: rgba(20,20,28,.5); }
   .light #dock.glass::after { background: rgba(250,250,253,.46); }
   @keyframes dockIn { from { transform: translateY(120%); } to { transform: none; } }
