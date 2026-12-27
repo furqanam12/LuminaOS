@@ -341,6 +341,21 @@ class AndroidTests(CliCase):
         self.assertIn("/dev/hwbinder", src)
         self.assertIn("grep -qw binder /proc/filesystems", src)
 
+    def test_phone_profile_sizes_weston_and_sets_waydroid_props(self):
+        src = (BIN / "lumina-android").read_text(encoding="utf-8")
+        self.assertIn('PROFILE="default"', src)
+        self.assertIn('androidProfile', src)
+        self.assertIn('iphone18promax', src)
+        self.assertIn('WESTON_W=1280', src)
+        self.assertIn('WESTON_H=800', src)
+        self.assertIn('--width="$WESTON_W" --height="$WESTON_H"', src)
+        self.assertIn('persist.waydroid.width', src)
+        self.assertIn('persist.waydroid.height', src)
+        self.assertIn('persist.waydroid.width_padding 0', src)
+        self.assertIn('persist.waydroid.height_padding 0', src)
+        self.assertIn('waydroid session stop', src)
+        self.assertIn('wait_session', src)
+
 
 class TerminalTests(CliCase):
     def test_help_prints_usage(self):

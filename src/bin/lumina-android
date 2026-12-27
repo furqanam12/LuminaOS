@@ -63,6 +63,33 @@ if [ ! -f /var/lib/waydroid/waydroid.cfg ] && [ ! -f "${HOME:-/nonexistent}/.loc
   exit 1
 fi
 
+# Android display profile (Settings -> Windows programs & Android).
+# "iphone18promax" runs Android apps in a phone-shaped window; iOS apps cannot run.
+PROFILE="default"
+SETTINGS="${HOME:-/nonexistent}/.config/lumina/settings.json"
+if [ -f "$SETTINGS" ] && command -v python3 >/dev/null 2>&1; then
+  PROFILE=$(python3 -c 'import json,sys
+try:
+    d = json.load(open(sys.argv[1], encoding="utf-8"))
+    p = d.get("androidProfile", "default")
+    print(p if p in ("default", "iphone18promax") else "default")
+except Exception:
+    print("default")' "$SETTINGS" 2>/dev/null || echo default)
+fi
+WESTON_W=1280
+WESTON_H=800
+if [ "$PROFILE" = "iphone18promax" ]; then
+  SCREEN_H=1080
+  if command -v xdpyinfo >/dev/null 2>&1; then
+    SCREEN_H=$(xdpyinfo 2>/dev/null | awk '/dimensions:/ { split($2, a, "x"); print a[2]; exit }')
+  fi
+  case "$SCREEN_H" in ""|*[!0-9]*) SCREEN_H=1080 ;; esac
+  WESTON_H=$((SCREEN_H - 80))
+  [ "$WESTON_H" -gt 1040 ] && WESTON_H=1040
+  [ "$WESTON_H" -lt 480 ] && WESTON_H=480
+  WESTON_W=$((WESTON_H * 9 / 19))
+fi
+
 RUNTIME="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 NESTED_PID=""
 cleanup() {
@@ -86,7 +113,7 @@ if [ -z "${WAYLAND_DISPLAY:-}" ]; then
   SOCK="wayland-lumina-android-$$"
   WESTON_LOG="$RUNTIME/lumina-android-weston.log"
   rm -f "$RUNTIME/$SOCK"
-  weston --backend=x11-backend.so --socket="$SOCK" --width=1280 --height=800 >"$WESTON_LOG" 2>&1 &
+  weston --backend=x11-backend.so --socket="$SOCK" --width="$WESTON_W" --height="$WESTON_H" >"$WESTON_LOG" 2>&1 &
   NESTED_PID=$!
   i=0
   while [ "$i" -lt 50 ] && [ ! -S "$RUNTIME/$SOCK" ]; do
@@ -106,9 +133,45 @@ fi
 
 # A Waydroid session is per user; start one if it is not already running.
 SESSION_LOG="$RUNTIME/lumina-android-session.log"
-if ! pgrep -u "$(id -u)" -f 'waydroid session' >/dev/null 2>&1; then
+wait_session() {
+  i=0
+  while [ "$i" -lt 40 ]; do
+    waydroid status 2>/dev/null | grep -q 'RUNNING' && return 0
+    sleep 0.5
+    i=$((i + 1))
+  done
+  return 1
+}
+start_session() {
   waydroid session start >"$SESSION_LOG" 2>&1 &
-  sleep 2
+  wait_session || true
+}
+if ! pgrep -u "$(id -u)" -f 'waydroid session' >/dev/null 2>&1; then
+  start_session
+fi
+
+# Apply the phone profile to the Android surface (persisted props; a session
+# restart is needed when the values change). The default profile clears them.
+if [ "$cmd" != "list" ]; then
+  cur_w=$(waydroid prop get persist.waydroid.width 2>/dev/null | tr -d '\r\n' || true)
+  cur_h=$(waydroid prop get persist.waydroid.height 2>/dev/null | tr -d '\r\n' || true)
+  if [ "$PROFILE" = "iphone18promax" ]; then
+    if [ "$cur_w" != "$WESTON_W" ] || [ "$cur_h" != "$WESTON_H" ]; then
+      waydroid prop set persist.waydroid.width "$WESTON_W" >/dev/null 2>&1 || true
+      waydroid prop set persist.waydroid.height "$WESTON_H" >/dev/null 2>&1 || true
+      waydroid prop set persist.waydroid.width_padding 0 >/dev/null 2>&1 || true
+      waydroid prop set persist.waydroid.height_padding 0 >/dev/null 2>&1 || true
+      waydroid session stop >/dev/null 2>&1 || true
+      sleep 1
+      start_session
+    fi
+  elif [ -n "$cur_w" ] || [ -n "$cur_h" ]; then
+    waydroid prop set persist.waydroid.width "" >/dev/null 2>&1 || true
+    waydroid prop set persist.waydroid.height "" >/dev/null 2>&1 || true
+    waydroid session stop >/dev/null 2>&1 || true
+    sleep 1
+    start_session
+  fi
 fi
 
 case "$cmd" in

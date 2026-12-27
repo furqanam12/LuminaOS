@@ -906,6 +906,7 @@ const PAGES = {
       <div class="h2">${L.esc(tr('settings.android_apps', 'Android apps (experimental)'))}</div>${row('android', tr('settings.waydroid', 'Waydroid'), c.waydroid ? tr('settings.installed', 'Installed') : tr('settings.not_installed', 'Not installed'), st(c.waydroid, tr('settings.installed', 'Installed'), tr('settings.not_installed', 'Not installed')))}
       ${row('shield', tr('settings.kernel_binder', 'Kernel support (binder)'), c.binder ? tr('settings.binder_ok', 'Available') : tr('settings.binder_missing', 'The kernel does not expose binder; Android needs a kernel with binder support'), st(c.binder, tr('settings.binder_ok', 'Available'), tr('settings.missing', 'Missing')))}
       ${row('download', tr('settings.android_image', 'Android system image'), c.waydroidImage ? tr('settings.android_image_ready', 'Initialised') : tr('settings.android_image_missing', 'Not downloaded — run Set up Android'), st(c.waydroidImage, tr('settings.android_image_ready', 'Initialised'), tr('settings.android_image_missing', 'Not downloaded')))}
+      ${row('monitor', tr('settings.android_profile', 'Android display profile'), tr('settings.android_profile_note', 'iPhone 18 Pro Max runs Android apps in a phone-shaped window. iOS (IPA) apps cannot run on LuminaOS.'), `<select class="input" id="aprofile" style="width:230px" aria-label="${L.esc(tr('settings.android_profile', 'Android display profile'))}">${(c.androidProfiles || []).map(p => `<option value="${L.esc(p.id)}"${p.id === c.androidProfile ? ' selected' : ''}>${L.esc(p.name)}</option>`).join('')}</select>`)}
       ${row('rocket', tr('settings.setup_android', 'Set up Android'), (c.waydroid && c.binder && c.waydroidImage && !SYS.live) ? tr('settings.android_ready', 'Ready — open Android apps from the Start menu') : tr('settings.setup_android_desc', 'Downloads the Android system image (about 1 GB). Works on an installed system; not available in the live session.'), (c.waydroid && c.binder && c.waydroidImage && !SYS.live) ? `<button class="btn small primary" id="aopen">${L.esc(tr('settings.open', 'Open'))}</button>` : `<button class="btn small" id="aset"${SYS.live ? ' disabled' : ''}>${L.esc(tr('settings.set_up', 'Set up'))}</button>`)}
       <div class="h2">${L.esc(tr('settings.linux_apps', 'Linux apps'))}</div>${row('bag', tr('settings.flatpak', 'Flatpak & Flathub'), c.flatpak ? tr('settings.flatpak_installed', 'Flatpak is installed') : tr('settings.flatpak_missing', 'Flatpak is not installed'), st(c.flatpak, tr('settings.ready', 'Ready'), tr('settings.optional', 'Optional')))}
       <div class="h2">${L.esc(tr('settings.security_kali', 'Security & Kali Suite'))}</div>${row('terminal', tr('settings.kali_tools', 'Kali Tools & Terminal'), c.kali ? tr('settings.kali_configured', 'Configured (Kali repos active)') : tr('settings.kali_available', 'Available in Compatibility Wizard'), st(c.kali, tr('settings.ready', 'Ready'), tr('settings.optional', 'Optional')))}`;
@@ -924,6 +925,12 @@ const PAGES = {
       catch (e) { L.log('settings: android setup failed', e); L.notify(tr('settings.android_setup', 'Android setup'), (e && e.message) || tr('settings.android_setup_failed', 'Could not start Android setup.'), 'lumina-android', tr('settings', 'Settings')); }
     });
     on('aopen', 'click', () => L.launch('lumina-android.desktop'));
+    on('aprofile', 'change', async e => {
+      try {
+        await L.setSettings({ androidProfile: e.target.value });
+        L.notify(tr('settings.android_profile', 'Android display profile'), tr('settings.android_profile_saved', 'Android display profile saved. Reopen Android apps to apply it.'), 'lumina-android', tr('settings', 'Settings'));
+      } catch (err) { L.log('settings: android profile failed', err); }
+    });
   },
   async update(pg) {
     pg.innerHTML = head(tr('settings.update', 'Update & drivers')) + `<div class="hero"><div class="ri" style="width:64px;height:64px;border-radius:18px;background:var(--accent-solid, var(--accent));color:#fff;display:grid;place-items:center" id="uic">${I('update').replace('class="ic"', 'class="ic" style="width:30px;height:30px"')}</div>
