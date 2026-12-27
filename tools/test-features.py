@@ -246,12 +246,12 @@ class ApiTests(unittest.TestCase):
         self.assertTrue(info["waydroidImage"])
         self.assertEqual(info["androidProfile"], "default")
         profiles = {p["id"]: p for p in info["androidProfiles"]}
-        self.assertIn("s24ultra", profiles)
-        self.assertIn("Samsung Galaxy S24 Ultra", profiles["s24ultra"]["name"])
+        self.assertIn("s25ultra", profiles)
+        self.assertIn("Samsung Galaxy S25 Ultra", profiles["s25ultra"]["name"])
         self.assertNotIn("iphone18promax", profiles)
         # A saved phone profile is reported back; unknown values fall back to default.
-        self.api["get_settings"] = lambda: {"androidProfile": "s24ultra"}
-        self.assertEqual(self.api["compat_info"]()["androidProfile"], "s24ultra")
+        self.api["get_settings"] = lambda: {"androidProfile": "s25ultra"}
+        self.assertEqual(self.api["compat_info"]()["androidProfile"], "s25ultra")
         self.api["get_settings"] = lambda: {"androidProfile": "bogus"}
         self.assertEqual(self.api["compat_info"]()["androidProfile"], "default")
         self.api["get_settings"] = lambda: {}
@@ -675,8 +675,9 @@ class SourceTests(unittest.TestCase):
         android = self.read("src/bin/lumina-android")
         for marker in ("/run/live/medium", "Android is unavailable in the live session",
                        "/dev/vndbinder", "/dev/hwbinder", "grep -qw binder /proc/filesystems",
-                       "weston --backend=x11-backend.so", "waydroid session start",
-                       "s24ultra", "persist.waydroid.width", "persist.waydroid.height",
+                       "--backend=x11-backend.so", "waydroid session start",
+                       "panel-position=none", '--config="$WESTON_INI"',
+                       "s25ultra", "persist.waydroid.width", "persist.waydroid.height",
                        "WESTON_W", "WESTON_H", '--width="$WESTON_W" --height="$WESTON_H"'):
             self.assertIn(marker, android)
         html = self.read("src/ui/apps/compat.html")
@@ -694,7 +695,7 @@ class SourceTests(unittest.TestCase):
                        "len(binder_devices) == 3", 'compat["waydroidImage"]',
                        '"Android image not downloaded"', '"androidProfile": android_profile',
                        '"androidProfiles": [dict(p) for p in android_profiles]',
-                       '"s24ultra"', "Samsung Galaxy S24 Ultra"):
+                       '"s25ultra"', "Samsung Galaxy S25 Ultra"):
             self.assertIn(marker, api)
         en = json.loads(self.read("src/data/i18n/en.json"))
         ur = json.loads(self.read("src/data/i18n/ur.json"))
@@ -784,7 +785,7 @@ class SourceTests(unittest.TestCase):
                     "bt-remove)", "bt-connect)", "bt-disconnect)", "user-add)", "user-remove)", "user-passwd)"):
             self.assertIn(cmd, pkg)
         android = self.read("src/bin/lumina-android")
-        self.assertIn("weston --backend=x11-backend.so", android)
+        self.assertIn("--backend=x11-backend.so", android)
         self.assertIn("waydroid session start", android)
 
     def test_store_owner_rejects_empty_desktop(self):

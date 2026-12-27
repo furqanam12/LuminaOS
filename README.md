@@ -165,8 +165,10 @@ asking them to install basics first:
   X11 desktop, can install `.apk` files and lists installed Android apps.
   `lumina-pkg android-setup` downloads the Android system image during setup;
   it refuses the live session and kernels without binder. Settings → Windows
-  programs & Android offers an Android display profile: "Samsung Galaxy S24
-  Ultra (phone)" runs Android apps in a phone-shaped window (19.5:9).
+  programs & Android offers an Android display profile: "Samsung Galaxy S25
+  Ultra (phone)" runs Android apps in a phone-shaped window (19.5:9) titled
+  "Samsung Galaxy S25 Ultra". The nested Weston runs without its panel so the
+  maximized Waydroid window matches the full output size.
 - **System Check** — a built-in app (Start → System Check, `lumina-app check`)
   and `GET /api/readiness` report, grouped by System / Work / Media /
   Compatibility / Hardware / Security, what this PC can do today and what to
