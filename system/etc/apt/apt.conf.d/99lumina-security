@@ -1,0 +1,7 @@
+// LuminaOS: refuse unsigned or insecure APT repositories and downgrades.
+// Debian's defaults already match these; the explicit drop-in documents the
+// update policy and keeps it enforced if a package or user changes defaults.
+APT::Get::AllowUnauthenticated "false";
+Acquire::AllowInsecureRepositories "false";
+Acquire::AllowDowngradeToInsecureRepositories "false";
+Acquire::Check-Valid-Until "true";

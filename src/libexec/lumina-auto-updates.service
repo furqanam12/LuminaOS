@@ -7,7 +7,9 @@ Wants=network-online.target
 Type=oneshot
 # systemd ExecStart is NOT a shell: '&&' and '|' would be passed to apt-get
 # as literal arguments.  Wrap in /bin/sh -c instead.
-ExecStart=/bin/bash -eo pipefail -c 'apt-get update -qq && apt-get -y -qq -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold upgrade 2>&1 | tail -n 5'
+# --with-new-pkgs lets security upgrades pull in new dependency packages
+# (e.g. a new kernel ABI) that plain "apt-get upgrade" would hold back.
+ExecStart=/bin/bash -eo pipefail -c 'apt-get update -qq && apt-get -y -qq --with-new-pkgs -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold upgrade 2>&1 | tail -n 5'
 # Keep the cache from growing unbounded
 ExecStartPost=/bin/sh -c 'apt-get -y -qq autoremove >/dev/null 2>&1 || true'
 User=root

@@ -112,18 +112,28 @@ async function check() {
 }
 async function installAll() {
   if (!pending.length) return;
-  const ok = await L.dialog({ title: tr('updates.install_title', 'Install all updates?'), text: tr('updates.install_text', '{n} package(s) will be installed. {backup} Security updates are never hidden by Data Saver.', { n: pending.length, backup: $('#prebak').checked ? tr('updates.backup_yes', 'A personal backup will be created first.') : tr('updates.backup_no', 'No backup will be created (not recommended).') }), buttons: [tr('install', 'Install'), tr('cancel', 'Cancel')] });
+  let ok;
+  try {
+    ok = await L.dialog({ title: tr('updates.install_title', 'Install all updates?'), text: tr('updates.install_text', '{n} package(s) will be installed. {backup} Security updates are never hidden by Data Saver.', { n: pending.length, backup: $('#prebak').checked ? tr('updates.backup_yes', 'A personal backup will be created first.') : tr('updates.backup_no', 'No backup will be created (not recommended).') }), buttons: [tr('install', 'Install'), tr('cancel', 'Cancel')] });
+  } catch (e) {
+    setMsg((e && e.message) || tr('updates.start_failed', 'Update could not be started.'), true);
+    return;
+  }
   if (ok !== true) return;
   try {
     if ($('#prebak').checked) {
       setMsg(tr('updates.creating_backup', 'Creating a personal backup first…'));
       const b = await L.runOp('/api/backup/create', { dest: '~/lumina-backup-before-update.tar.gz', scopes: ['settings'] });
-      if (!b.ok) { setMsg(tr('updates.backup_failed', 'Backup failed: {err}. Updates were not started.', { err: b.error || tr('updates.unknown', 'unknown') }), true); return; }
+      if (!b || !b.ok) { setMsg(tr('updates.backup_failed', 'Backup failed: {err}. Updates were not started.', { err: (b && b.error) || tr('updates.unknown', 'unknown') }), true); return; }
     }
     setMsg(tr('updates.installing', 'Installing updates…'));
     $('#bar').style.display = ''; $('#bar-fill').style.setProperty('--p', '0.08');
     const r = await L.post('/api/update/install', {});
-    if (!r || !r.id) { setMsg((r && (r.error || r.msg)) || tr('updates.start_failed', 'Update could not be started.'), true); return; }
+    if (!r || !r.id) {
+      $('#bar').style.display = 'none';
+      setMsg((r && (r.error || r.msg)) || tr('updates.start_failed', 'Update could not be started.'), true);
+      return;
+    }
     installJob = r.id;
     onJob(r);
   } catch (e) {
@@ -188,8 +198,8 @@ async function init() {
     setMsg(tr('updates.repairing', 'Repairing package database…'));
     try {
       const r = await L.post('/api/update/recover', {});
-      setMsg(r.ok ? (r.msg || tr('updates.repaired', 'Repaired.')) : (r.msg || r.error || tr('rescue.repair_failed', 'Repair failed.')), !r.ok);
-      if (r.ok) { $('#rec').style.display = 'none'; $('#rec-h').style.display = 'none'; }
+      setMsg(r && r.ok ? (r.msg || tr('updates.repaired', 'Repaired.')) : ((r && (r.msg || r.error)) || tr('rescue.repair_failed', 'Repair failed.')), !(r && r.ok));
+      if (r && r.ok) { $('#rec').style.display = 'none'; $('#rec-h').style.display = 'none'; }
     } catch (e) {
       L.log('updates: package repair failed', e);
       setMsg((e && e.message) || tr('rescue.repair_failed', 'Repair failed.'), true);

@@ -92,6 +92,8 @@ install -m 644 "$ROOT/src/libexec/lumina-auto-updates.service" \
 install -m 644 "$ROOT/src/libexec/lumina-ai-service.service" "$CORE/usr/lib/systemd/user/lumina-ai.service"
 install -m 644 "$ROOT/system/usr/share/polkit-1/actions/org.luminaos.pkg.policy" "$CORE/usr/share/polkit-1/actions/"
 install -m 644 "$ROOT/system/usr/share/polkit-1/rules.d/49-lumina.rules" "$CORE/usr/share/polkit-1/rules.d/"
+mkdir -p "$CORE/etc/apt/apt.conf.d"
+install -m 644 "$ROOT/system/etc/apt/apt.conf.d/99lumina-security" "$CORE/etc/apt/apt.conf.d/"
 make_pkg lumina-core "python3, python3-gi, python3-gi-cairo, python3-cairo, python3-psutil, python3-dbus, gir1.2-wnck-3.0, gir1.2-webkit2-4.1, pkexec, xdg-utils, libglib2.0-bin, udisks2" \
   "utils" "LuminaOS shared platform services" \
   "Shared Python platform modules, local API, privileged package helper, privacy and recovery services."

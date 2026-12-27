@@ -70,6 +70,9 @@ node --check src/ui/js/window.js
 echo "==> Security regression suite"
 run_suite "$PY" tools/test-security.py
 
+echo "==> Update path security tests (LUMI-103: lumina-pkg, updates.py, APT, Update Centre)"
+run_suite "$PY" tools/test-updates-security.py
+
 echo "==> Security policy suite (live/installed, lock, polkit, Privacy Centre)"
 run_suite "$PY" tools/test-security-policy.py
 
