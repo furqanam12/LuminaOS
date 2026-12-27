@@ -1946,22 +1946,20 @@ class Shell:
             # made "click the dock icon again to restore a minimised window"
             # a silent no-op.  CurrentTime (0) makes the WM use its own clock.
             t = Gdk.CURRENT_TIME
-            if action == "activate":
+            if action in ("activate", "present"):
+                # Both restore a minimised window and bring it to the front.
+                # Switch workspace first so a window on another desktop is
+                # shown there (activate_action=bring would otherwise drag it
+                # onto the current desktop).  wnck_window_unminimize() already
+                # activates the window (or its latest transient), so a second
+                # activate() would only send a duplicate _NET_ACTIVE_WINDOW.
                 ws = w.get_workspace()
                 if ws and ws != self.wnck.get_active_workspace():
                     ws.activate(t)
                 if w.is_minimized():
                     w.unminimize(t)
-                w.activate(t)
-            elif action == "present":
-                # Used by the Alt+Tab switcher: always bring the window to the
-                # front, restoring it first if it was minimised.
-                ws = w.get_workspace()
-                if ws and ws != self.wnck.get_active_workspace():
-                    ws.activate(t)
-                if w.is_minimized():
-                    w.unminimize(t)
-                w.activate(t)
+                else:
+                    w.activate(t)
             elif action == "minimize":
                 w.minimize()
             elif action == "close":
@@ -1969,9 +1967,9 @@ class Shell:
             elif action == "toggle":
                 if w.is_active() and not w.is_minimized():
                     w.minimize()
+                elif w.is_minimized():
+                    w.unminimize(t)
                 else:
-                    if w.is_minimized():
-                        w.unminimize(t)
                     w.activate(t)
             elif action == "maximize":
                 w.unmaximize() if w.is_maximized() else w.maximize()

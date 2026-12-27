@@ -213,35 +213,58 @@ function fitDock() {
   void dock.offsetWidth;
   dock.classList.remove('measuring');
 }
+let clickBusy = false;
+async function refreshWindows() {
+  try {
+    const fresh = await L.get('/api/windows', null, { timeoutMs: 4000 });
+    if (Array.isArray(fresh)) { windows = fresh; build(); }
+    return fresh;
+  } catch (e) { return null; }
+}
 async function clickApp(it) {
-  let list = windows;
+  if (clickBusy) return;
+  clickBusy = true;
   try {
     // Ask for the live stack instead of trusting the cached event copy: right
     // after a minimise the cache can still say "active", so the next click
     // minimised the window again and it could never be restored.
-    const fresh = await L.get('/api/windows');
-    if (Array.isArray(fresh)) { list = fresh; windows = list; build(); }
-  } catch (e) { /* offline: fall back to the cached list */ }
-  const pick = (w) => it.xwin ? 'x:' + w.class === it.key : (w.appId || ('x:' + w.class)) === it.key;
-  const ws = list.filter(pick);
-  if (!ws.length) return launch(it.key);
-  const act = ws.find(w => w.active && !w.minimized);
-  if (act && ws.length === 1) {
-    // Lumina web apps animate their own minimise; ask the window first and
-    // fall back to the WM action if it does not answer.
-    const aid = (act.appId || '').replace(/^lumina-/, '').replace(/\.desktop$/, '');
-    if (aid && (act.appId || '').indexOf('lumina-') === 0) {
-      L.ui('win-minimize-req', { id: aid });
-      setTimeout(() => L.post('/api/window', { xid: act.xid, action: 'minimize' }).catch(() => { }), 380);
-      return;
+    const fresh = await refreshWindows();
+    const list = Array.isArray(fresh) ? fresh : windows;
+    const pick = (w) => it.xwin ? 'x:' + w.class === it.key : (w.appId || ('x:' + w.class)) === it.key;
+    const ws = list.filter(pick);
+    if (!ws.length) { launch(it.key); return; }
+    const act = ws.find(w => w.active && !w.minimized);
+    let r;
+    if (act && ws.length === 1) {
+      // Lumina web apps animate their own minimise; ask the window first and
+      // fall back to the WM action if it does not answer.
+      const aid = (act.appId || '').replace(/^lumina-/, '').replace(/\.desktop$/, '');
+      if (aid && (act.appId || '').indexOf('lumina-') === 0) {
+        L.ui('win-minimize-req', { id: aid });
+        await new Promise(res => setTimeout(res, 380));
+      }
+      r = await L.post('/api/window', { xid: act.xid, action: 'minimize' }, { timeoutMs: 4000 }).catch(() => null);
     }
-    return L.post('/api/window', { xid: act.xid, action: 'minimize' }).catch(() => { });
+    else if (act) { const i = ws.indexOf(act); r = await L.post('/api/window', { xid: ws[(i + 1) % ws.length].xid, action: 'activate' }, { timeoutMs: 4000 }).catch(() => null); }
+    else {
+      // Nothing is focused: restore the most recently raised window (stacked
+      // order is bottom -> top).  A minimised window is unminimised and
+      // activated by the shell; a window on another workspace switches there.
+      const top = ws[ws.length - 1];
+      r = await L.post('/api/window', { xid: top.xid, action: 'activate' }, { timeoutMs: 4000 }).catch(() => null);
+    }
+    if (!r || !r.ok) {
+      // The window may have closed between the list and the click: refresh
+      // and fall back to launching the app instead of silently doing nothing.
+      const after = await refreshWindows();
+      if (Array.isArray(after) && !after.some(pick)) launch(it.key);
+    }
+  } catch (e) {
+    console.warn('dock: click failed', e);
+  } finally {
+    clickBusy = false;
+    refreshWindows();
   }
-  if (act) { const i = ws.indexOf(act); return L.post('/api/window', { xid: ws[(i + 1) % ws.length].xid, action: 'activate' }).catch(() => { }); }
-  // Nothing is focused: restore the most recently raised window (stacked
-  // order is bottom -> top).
-  const top = ws[ws.length - 1];
-  L.post('/api/window', { xid: top.xid, action: 'activate' }).catch(() => { });
 }
 /* Bounce the icon only.  Start / Launchpad launch the app themselves and use
    this for feedback, so bouncing must never launch a second copy. */
@@ -467,8 +490,7 @@ L.on('ui', m => {
 L.init().then(async () => {
   applySize();
   await loadApps();
-  try { windows = await L.get('/api/windows') || []; }
-  catch (e) { console.warn('dock: could not load windows', e); windows = []; }
+  await refreshWindows();
   build(); loadNotifs();
 }).catch(() => { });
 </script></body></html>
