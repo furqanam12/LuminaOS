@@ -13,6 +13,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Install test dependencies
+        run: |
+          python3 -m venv .venv
+          .venv/bin/python -m pip install --quiet pytest psutil
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+
+      - name: API integration tests (pytest)
+        run: python3 -m pytest -q tools/test-api-integration.py
+
+      - name: Security policy checks
+        run: python3 tools/check-policies.py
+
       - name: Full local test suite
         run: bash tools/run-tests.sh
 
@@ -38,24 +50,28 @@ jobs:
             grub-common mtools dosfstools debian-archive-keyring librsvg2-bin \
             imagemagick dpkg-dev rsync python3-pil fonts-inter
 
-      - name: Import signing key (optional)
-        if: ${{ env.GPG_KEY_ID != '' }}
+      - name: Import signing key
         env:
           GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
         run: |
-          test -n "$GPG_PRIVATE_KEY" || { echo "GPG_KEY_ID is set but GPG_PRIVATE_KEY is empty"; exit 1; }
+          test -n "$GPG_KEY_ID" || { echo "ERROR: tagged builds require the GPG_KEY_ID repository secret"; exit 1; }
+          test -n "$GPG_PRIVATE_KEY" || { echo "ERROR: tagged builds require the GPG_PRIVATE_KEY repository secret"; exit 1; }
           printf '%s' "$GPG_PRIVATE_KEY" | gpg --batch --import
 
       - name: Build
         run: bash build.sh
         env:
           LUMINA_GPG_KEY: ${{ env.GPG_KEY_ID }}
+          LUMINA_REQUIRE_SIGNATURE: "1"
 
       - name: Checksum and release verification
+        env:
+          LUMINA_REQUIRE_SIGNATURE: "1"
         run: |
           ls -la LuminaOS-*-amd64.iso*
           sha256sum LuminaOS-*-amd64.iso > LuminaOS-$(git describe --tags)-amd64.iso.sha256
           cat LuminaOS-*.sha256
+          test -s LuminaOS-*-amd64.iso.asc || { echo "ERROR: tagged release build is not signed"; exit 1; }
           bash tools/verify-release.sh LuminaOS-*-amd64.iso
 
       - name: Upload ISO artifact

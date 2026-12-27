@@ -368,6 +368,9 @@ python3 "$HERE/tools/build-manifest.py" iso "$OUT" "$OUT.manifest.json" \
 if [ -n "${LUMINA_GPG_KEY:-}" ]; then
   echo "==> Signing ISO (GPG)"
   bash "$HERE/tools/sign-iso.sh" "$OUT"
+elif [ "${LUMINA_REQUIRE_SIGNATURE:-0}" = "1" ]; then
+  echo "ERROR: LUMINA_REQUIRE_SIGNATURE=1 requires LUMINA_GPG_KEY; refusing to produce an unsigned release ISO." >&2
+  exit 1
 fi
 ls -lh "$OUT"
 echo "Done: $OUT"

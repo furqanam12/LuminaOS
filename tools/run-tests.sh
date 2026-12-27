@@ -25,7 +25,7 @@ run_suite() {
     return "$status"
   fi
   local count
-  count="$(grep -Eo '(Ran|JS SUMMARY:) [0-9]+ tests' "$log" | grep -Eo '[0-9]+' | tail -n 1 || true)"
+  count="$(grep -Eo '(Ran|JS SUMMARY:) [0-9]+ tests|[0-9]+ passed' "$log" | grep -Eo '[0-9]+' | tail -n 1 || true)"
   if [ -n "$count" ]; then
     TOTAL=$((TOTAL + count))
     SUITES=$((SUITES + 1))
@@ -38,7 +38,7 @@ echo "==> Python syntax"
   src/lib/lumina/lifecycle.py src/lib/lumina/display_backend.py src/lib/lumina/luminabench.py \
   src/bin/lumina-shell src/bin/lumina-app src/libexec/lumina-ai-service \
   tools/validate-guest.py tools/benchmark-performance.py tools/calamares-add-cleanup.py \
-  tools/luminabench.py tools/build-manifest.py tools/verify-installed-system.py tools/test-journeys.py tools/endurance.py tools/release-gate.py tools/evidence.py src/lib/lumina/rescue.py src/lib/lumina/updates.py src/lib/lumina/catalog.py src/lib/lumina/spaces.py src/lib/lumina/lens.py src/lib/lumina/data_saver.py src/lib/lumina/i18n.py tools/test-systemd-units.py tools/test-swap-setup.py tools/test-hardware.py tools/test-i18n.py tools/test-lib-modules.py tools/code-quality-scan.py tools/test-code-quality.py
+  tools/luminabench.py tools/build-manifest.py tools/verify-installed-system.py tools/test-journeys.py tools/endurance.py tools/release-gate.py tools/evidence.py src/lib/lumina/rescue.py src/lib/lumina/updates.py src/lib/lumina/catalog.py src/lib/lumina/spaces.py src/lib/lumina/lens.py src/lib/lumina/data_saver.py src/lib/lumina/i18n.py tools/test-systemd-units.py tools/test-swap-setup.py tools/test-hardware.py tools/test-i18n.py tools/test-lib-modules.py tools/code-quality-scan.py tools/test-code-quality.py tools/check-policies.py tools/test-api-integration.py
 
 echo "==> Shell syntax"
 bash -n build.sh
@@ -75,6 +75,9 @@ run_suite "$PY" tools/test-updates-security.py
 
 echo "==> Security policy suite (live/installed, lock, polkit, Privacy Centre)"
 run_suite "$PY" tools/test-security-policy.py
+
+echo "==> Security policy enforcement checks (token gate, secret logging, release signing)"
+run_suite "$PY" tools/check-policies.py
 
 echo "==> Module import smoke test"
 run_suite "$PY" tools/test-import-smoke.py
@@ -150,6 +153,12 @@ run_suite "$PY" tools/test-i18n.py
 
 echo "==> Static code-quality scan (bare excepts, unused imports, markers, dead functions, library prints)"
 run_suite "$PY" tools/test-code-quality.py
+echo "==> API integration tests (real HTTP server on a free port, temp HOME/token)"
+if "$PY" -m pytest --version >/dev/null 2>&1; then
+  run_suite "$PY" -m pytest -q tools/test-api-integration.py
+else
+  run_suite "$PY" tools/test-api-integration.py
+fi
 
 echo "==> All local tests passed"
 echo "==> Total: $TOTAL checks passed across $SUITES suites"

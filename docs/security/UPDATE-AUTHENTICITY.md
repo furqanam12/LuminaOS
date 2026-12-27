@@ -2,7 +2,7 @@
 
 **Owner:** Release subsystem owner
 **Review trigger:** build pipeline, signing keys, repository configuration, CI workflow.
-**Compliance tests:** `tools/test-release.py`, `tools/verify-release.sh`, `tools/test-security-policy.py`
+**Compliance tests:** `tools/test-release.py`, `tools/verify-release.sh`, `tools/test-security-policy.py`, `tools/check-policies.py`
 **Status labels:** see `SECURITY.md` (enforced / partially enforced / policy only).
 
 ## Release artifacts
@@ -11,15 +11,18 @@ A release consists of:
 
 - `LuminaOS-<version>-amd64.iso`
 - `.sha256` checksum file
-- `.asc` detached ASCII-armored GPG signature (only when `LUMINA_GPG_KEY` is set)
+- `.asc` detached ASCII-armored GPG signature (required for tagged CI builds;
+  local builds sign when `LUMINA_GPG_KEY` is set)
 - `.manifest.json` release manifest: product, version, codename, build time, git
   revision, ISO size and SHA-256, and SBOM summary (package name/version/
   architecture/source)
 - Inside the image: `/usr/share/lumina/sbom.json` (full package inventory) and
   `/usr/share/lumina/build-info.json`
 
-— **enforced** (`build.sh`; `test-release.py` checks the wiring). The signature
-is optional: **no signed ISO has been published yet**.
+— **enforced** (`build.sh`; `test-release.py` and `tools/check-policies.py`
+check the wiring). Tagged CI builds refuse to finish without a signature
+(`LUMINA_REQUIRE_SIGNATURE=1`); local builds remain optional when
+`LUMINA_GPG_KEY` is unset. **No signed ISO has been published yet**.
 
 ## Verification
 
@@ -29,24 +32,28 @@ tools/verify-release.sh LuminaOS-<version>-amd64.iso
 
 The script checks the SHA-256 file and validates the manifest against the ISO
 when present, and verifies the detached GPG signature when present. A missing
-`.sha256`, manifest or `.asc` is a **warning**, not a failure. A checksum alone
-proves only file consistency; the signature establishes who built the artifact.
-— **partially enforced** (signature is optional and missing signatures only
-warn).
+`.sha256`, manifest or `.asc` is a **warning** for local verification; with
+`LUMINA_REQUIRE_SIGNATURE=1` (set by CI for tagged builds) a missing `.asc` or
+`gpg` is a **failure**. A checksum alone proves only file consistency; the
+signature establishes who built the artifact. — **enforced** for tagged builds;
+**partially enforced** for local verification (signature optional).
 
 ## CI
 
 - Every push and pull request runs `tools/run-tests.sh` (syntax, security,
   policy, feature, platform, AI, installer, release, motion, performance and
-  other suites). — **enforced** (`.github/workflows/ci.yml`).
-- Tags (`v*`) build the ISO in a clean GitHub runner, sign it when
-  `GPG_KEY_ID`/`GPG_PRIVATE_KEY` secrets are configured, run
-  `verify-release.sh`, upload the ISO, signature (when present), manifest and
-  checksum as workflow artifacts, and attach the ISO, signature (when present)
-  and checksum to the GitHub Release. — **partially enforced** (signing is
-  optional; the manifest is a workflow artifact, not a release asset).
-- Target (LUMI-86): `tools/check-policies.py` runs in `tools/run-tests.sh` and
-  CI and requires release signing for tagged builds. — **policy only** today.
+  other suites), the pytest API integration suite, and
+  `tools/check-policies.py`. — **enforced** (`.github/workflows/ci.yml`).
+- Tags (`v*`) require the `GPG_KEY_ID`/`GPG_PRIVATE_KEY` repository secrets
+  (the key-import step fails when either is missing), build with
+  `LUMINA_REQUIRE_SIGNATURE=1` and `LUMINA_GPG_KEY`, require the `.asc`
+  signature before `verify-release.sh`, upload the ISO, signature, manifest and
+  checksum as workflow artifacts, and attach the ISO, signature and checksum to
+  the GitHub Release. — **enforced** for signing (the manifest is a workflow
+  artifact, not a release asset).
+- `tools/check-policies.py` runs in `tools/run-tests.sh` and CI and verifies
+  that every mutating route requires the token, no secrets are logged, and
+  release signing is required for tagged builds. — **enforced**.
 
 ## Package and update channels
 
