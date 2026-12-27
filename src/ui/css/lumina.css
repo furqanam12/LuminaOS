@@ -3,6 +3,7 @@
   --accent: #ff375f;
   --accent-rgb: 255, 55, 95;
   --accent-2: #ff6b8e;
+  --accent-text: var(--accent);
   --font: "Inter", "Inter Variable", "Noto Sans", "DejaVu Sans", sans-serif;
   --mono: "JetBrains Mono", "DejaVu Sans Mono", monospace;
   --r-xs: 6px; --r-sm: 8px; --r: 12px; --r-lg: 16px; --r-xl: 22px;
@@ -98,6 +99,7 @@
 /* Light-theme status pills: the bright dark-theme tones fail AA on tinted cards. */
 .light .pill.ok, .light .ok { color: #0b6b2e; }
 .light .pill.no, .light .pill.warn, .light .bad { color: #8a4b00; }
+.light .menu .mi.danger { color: #c81e3a; }
 /* Reduced motion keeps comprehension: short opacity/colour crossfades stay,
    while spatial movement, springs, parallax and loops are removed.  "Off"
    collapses everything to an immediate state change.  The OS preference is

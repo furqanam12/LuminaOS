@@ -21,13 +21,18 @@ import sys
 import time
 import traceback
 
+# Keep the AT-SPI bridge enabled so Orca and other assistive technology can
+# read the greeter's accessible tree (see GreeterA11y).
+os.environ["NO_AT_BRIDGE"] = "0"
+
 import gi
+gi.require_version("Atk", "1.0")
 gi.require_version("Gtk", "3.0")
 gi.require_version("Gdk", "3.0")
 gi.require_version("GdkPixbuf", "2.0")
 gi.require_version("Pango", "1.0")
 gi.require_version("PangoCairo", "1.0")
-from gi.repository import Gdk, GdkPixbuf, GLib, Gtk, Pango, PangoCairo
+from gi.repository import Atk, Gdk, GdkPixbuf, GLib, Gtk, Pango, PangoCairo
 import cairo
 
 UI_DIR = "/usr/share/lumina/ui"
@@ -49,6 +54,25 @@ DARK = (0.07, 0.075, 0.12)
 
 ENTRANCE_END = 1.30
 BG_REFRESH = 0.9
+
+# Accessible names and descriptions exposed through AT-SPI.  Kept as plain
+# data so the a11y audit can verify every control has a non-empty name.
+A11Y_LABELS = {
+    "window": ("LuminaOS Lock Screen", "Sign in to LuminaOS"),
+    "controls": ("Lock screen controls", "Sign-in controls for LuminaOS"),
+    "clock": ("Clock", "Current time and date"),
+    "user": ("Account", "Signed-in account"),
+    "field": ("Password", "Password field. Type your password and press Enter to sign in."),
+    "submit": ("Sign in", "Submit password and unlock"),
+    "restart": ("Restart", "Restart the computer"),
+    "shutdown": ("Shut down", "Shut down the computer"),
+    "layout": ("Keyboard layout", "Switch keyboard layout"),
+    "switch_user": ("Switch user", "Switch to this account"),
+    "current_user": ("Current user", "This account is selected"),
+    "cancel": ("Cancel", "Close this dialog"),
+    "status": ("Status", "Sign-in status and messages"),
+    "modal": {"restart": "Restart", "suspend": "Suspend", "shutdown": "Shut down"},
+}
 
 
 def log(msg):
@@ -1145,22 +1169,23 @@ class LockUI:
         self.hit["field"] = (fx, ftop, fw, fh)
         self.hit["submit"] = (bx - br * 1.3, by - br * 1.3, br * 2.6, br * 2.6)
 
+    def status_line(self):
+        """Current status line as (kind, text); shared by drawing and AT-SPI."""
+        if self.auth_state == "auth":
+            return "busy", "Unlocking\u2026"
+        if self.auth_state == "success":
+            return "ok", "Welcome"
+        if self.status_kind == "error":
+            return "error", self.status_text
+        if self.status_kind == "info":
+            return "info", self.status_text
+        if self.caps_on:
+            return "warn", "Caps Lock is on"
+        return "hint", "Press Enter to unlock"
+
     def _draw_status(self, cr, cx, cy, H, now, alpha):
         s = self.s
-        kind = None
-        text = ""
-        if self.auth_state == "auth":
-            kind, text = "busy", "Unlocking\u2026"
-        elif self.auth_state == "success":
-            kind, text = "ok", "Welcome"
-        elif self.status_kind == "error":
-            kind, text = "error", self.status_text
-        elif self.status_kind == "info":
-            kind, text = "info", self.status_text
-        elif self.caps_on:
-            kind, text = "warn", "Caps Lock is on"
-        else:
-            kind, text = "hint", "Press Enter to unlock"
+        kind, text = self.status_line()
         if not text:
             return
         px = 0.0155 * H
@@ -1843,6 +1868,263 @@ class LightDMBridge:
             log("power %s requested" % action)
 
 
+class GreeterA11y:
+    """AT-SPI accessible tree for the Cairo-drawn greeter.
+
+    The greeter paints every control itself, so assistive technology would
+    otherwise see an empty window.  A transparent Gtk.Fixed overlay mirrors
+    the controls as real widgets with accessible names and descriptions:
+    buttons call the same handlers as mouse and keyboard, the password field
+    is exposed as a protected entry, and the status line uses the ALERT role
+    so Orca announces sign-in errors.  The overlay never takes keyboard focus
+    (the window keeps its own Tab/Enter handling) and pointer input is
+    forwarded to the window's hit-testing so hover and press visuals stay
+    unchanged.
+    """
+
+    def __init__(self, win, ui):
+        self.win = win
+        self.ui = ui
+        self.fixed = Gtk.Fixed()
+        self.fixed.set_halign(Gtk.Align.FILL)
+        self.fixed.set_valign(Gtk.Align.FILL)
+        self.fixed.set_hexpand(True)
+        self.fixed.set_vexpand(True)
+        self.fixed.get_style_context().add_class("lumina-a11y")
+        acc = self.fixed.get_accessible()
+        acc.set_name(A11Y_LABELS["controls"][0])
+        acc.set_description(A11Y_LABELS["controls"][1])
+        self._sig = None
+        self._user_sig = ()
+        self._user_buttons = []
+        self._install_css()
+        self._build()
+
+    def _install_css(self):
+        try:
+            css = Gtk.CssProvider()
+            css.load_from_data(
+                b".lumina-a11y button, .lumina-a11y entry, .lumina-a11y label {"
+                b" background: none; border: none; box-shadow: none; outline: none;"
+                b" color: transparent; text-shadow: none; min-height: 0; min-width: 0;"
+                b" padding: 0; margin: 0; }"
+                b".lumina-a11y entry selection { background: transparent; color: transparent; }"
+            )
+            Gtk.StyleContext.add_provider_for_screen(
+                Gdk.Screen.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        except Exception:
+            pass
+
+    def _build(self):
+        self.clock = self._label(A11Y_LABELS["clock"][0], A11Y_LABELS["clock"][1])
+        self.user = self._label(A11Y_LABELS["user"][0], A11Y_LABELS["user"][1])
+        self.field = Gtk.Entry()
+        self.field.set_editable(False)
+        self.field.set_can_focus(False)
+        self.field.set_focus_on_click(False)
+        self.field.set_visibility(False)
+        self.field.set_opacity(0.0)
+        f_acc = self.field.get_accessible()
+        f_acc.set_name(A11Y_LABELS["field"][0])
+        f_acc.set_description(A11Y_LABELS["field"][1])
+        f_acc.set_role(Atk.Role.PASSWORD_TEXT)
+        self.field.connect("button-press-event", self._on_field_click)
+        self.fixed.put(self.field, 0, 0)
+        self.buttons = {
+            "submit": self._button("submit", A11Y_LABELS["submit"][0], A11Y_LABELS["submit"][1]),
+            "layout": self._button("layout", A11Y_LABELS["layout"][0], A11Y_LABELS["layout"][1]),
+            "power_restart": self._button("power_restart", A11Y_LABELS["restart"][0], A11Y_LABELS["restart"][1]),
+            "power_shutdown": self._button("power_shutdown", A11Y_LABELS["shutdown"][0], A11Y_LABELS["shutdown"][1]),
+            "modal_cancel": self._button("modal_cancel", A11Y_LABELS["cancel"][0], A11Y_LABELS["cancel"][1]),
+            "modal_ok": self._button("modal_ok", A11Y_LABELS["modal"]["shutdown"], A11Y_LABELS["shutdown"][1]),
+        }
+        self.status = self._label(A11Y_LABELS["status"][0], A11Y_LABELS["status"][1], role=Atk.Role.ALERT)
+
+    def _label(self, name, desc, role=None):
+        w = Gtk.Label(label="")
+        w.set_can_focus(False)
+        w.set_opacity(0.0)
+        acc = w.get_accessible()
+        acc.set_name(name)
+        acc.set_description(desc)
+        if role is not None:
+            acc.set_role(role)
+        self.fixed.put(w, 0, 0)
+        return w
+
+    def _button(self, key, name, desc):
+        b = Gtk.Button()
+        b.set_relief(Gtk.ReliefStyle.NONE)
+        b.set_can_focus(False)
+        b.set_focus_on_click(False)
+        b.set_opacity(0.0)
+        acc = b.get_accessible()
+        acc.set_name(name)
+        acc.set_description(desc)
+        b.connect("clicked", self._on_clicked, key)
+        b.connect("button-press-event", self._on_pressed, key)
+        b.connect("enter-notify-event", self._on_enter, key)
+        b.connect("leave-notify-event", self._on_leave, key)
+        self.fixed.put(b, 0, 0)
+        return b
+
+    # ---- events
+    def _on_clicked(self, _w, key):
+        if key == "modal_cancel":
+            self.win._modal_activate(False)
+        elif key == "modal_ok":
+            self.win._modal_activate(True)
+        else:
+            self.win._activate(key)
+
+    def _on_pressed(self, _w, _ev, key):
+        ui = self.ui
+        if ui.modal and key not in ("modal_cancel", "modal_ok"):
+            return False
+        ui.press = (key, time.monotonic())
+        ui.invalidate("full")
+        return False
+
+    def _on_enter(self, _w, _ev, key):
+        ui = self.ui
+        if ui.modal and key not in ("modal_cancel", "modal_ok"):
+            return False
+        if ui.hover != key:
+            ui.hover = key
+            ui.invalidate("full")
+        self.win._set_cursor(True)
+        return False
+
+    def _on_leave(self, _w, _ev, key):
+        ui = self.ui
+        if ui.hover == key:
+            ui.hover = None
+            ui.invalidate("full")
+        if ui.hover is None:
+            self.win._set_cursor(False)
+        return False
+
+    def _on_field_click(self, _w, _ev):
+        if not self.ui.modal:
+            self.win._activate("field")
+        return True
+
+    # ---- state sync
+    def _place(self, w, rect, visible):
+        if not visible or rect is None:
+            if w.get_visible():
+                w.hide()
+            return
+        x, y, ww, hh = rect
+        self.fixed.move(w, int(x), int(y))
+        w.set_size_request(max(1, int(ww)), max(1, int(hh)))
+        if not w.get_visible():
+            w.show()
+
+    def _sync_users(self, users, selected):
+        names = tuple(u["name"] for u in users)
+        if names != self._user_sig:
+            for b in self._user_buttons:
+                self.fixed.remove(b)
+                b.destroy()
+            self._user_buttons = []
+            for u in users:
+                label = u.get("display") or u["name"]
+                self._user_buttons.append(
+                    self._button("user:" + u["name"], label, A11Y_LABELS["switch_user"][1]))
+            self._user_sig = names
+        for i, b in enumerate(self._user_buttons):
+            u = users[i]
+            label = u.get("display") or u["name"]
+            acc = b.get_accessible()
+            acc.set_name(label)
+            acc.set_description(
+                A11Y_LABELS["current_user"][1] if i == selected else A11Y_LABELS["switch_user"][1])
+
+    def sync(self, force=False):
+        ui = self.ui
+        win = self.win
+        W = win.get_allocated_width()
+        H = win.get_allocated_height()
+        if W < 16 or H < 16:
+            return
+        s = ui.s
+        L = ui._layout(W, H)
+        cx = L["cx"]
+        users = ui.users
+        modal = ui.modal
+        status_kind, status_text = ui.status_line()
+        sig = (W, H, modal, ui.user_index, len(users), ui.layout_index, len(ui.layouts),
+               status_kind, status_text, ui.auth_state, ui.prompt_text,
+               len(ui.password), ui.caps_on, ui.display_name(), ui.clock_text(),
+               ui.date_text(), ui.greeting(), ui.layout_label(),
+               tuple(u["name"] for u in users))
+        if not force and sig == self._sig:
+            return
+        self._sig = sig
+        self._sync_users(users, ui.user_index)
+        hit = ui.hit
+        clock_text = "%s, %s" % (ui.clock_text(), ui.date_text())
+        self.clock.set_text(clock_text)
+        self.clock.get_accessible().set_name(clock_text)
+        self._place(self.clock, (cx - 0.25 * W, L["clock_y"] - 0.085 * H, 0.5 * W, 0.17 * H), True)
+        self.user.set_text(ui.display_name())
+        self.user.get_accessible().set_name(ui.display_name())
+        self.user.get_accessible().set_description(ui.greeting())
+        self._place(self.user, (cx - 0.2 * W, L["name_y"] - 24 * s, 0.4 * W, 48 * s), True)
+        self.status.set_text(status_text)
+        self.status.get_accessible().set_name(status_text)
+        self._place(self.status, (cx - 0.25 * W, L["status_y"] - 26 * s, 0.5 * W, 52 * s), bool(status_text))
+        fx, ftop, fw, fh = L["field"]
+        fy = L["fy"]
+        self.field.get_accessible().set_name(ui.prompt_text)
+        if self.field.get_text() != ui.password:
+            self.field.set_text(ui.password)
+        self._place(self.field, (fx, ftop, fw, fh), not modal)
+        submit = hit.get("submit") or (fx + fw - 60 * s, fy - 20 * s, 40 * s, 40 * s)
+        self._place(self.buttons["submit"], submit, not modal)
+        self.buttons["layout"].get_accessible().set_name(
+            "%s: %s" % (A11Y_LABELS["layout"][0], ui.layout_label()))
+        layout_rect = hit.get("layout") or (W - 0.15 * W, 0.02 * H, 0.12 * W, 0.05 * H)
+        self._place(self.buttons["layout"], layout_rect, not modal and len(ui.layouts) > 1)
+        r = 0.025 * H
+        shut_x = W - 0.030 * W - r
+        rest_x = shut_x - 2.0 * r - 14.0 * s
+        by = L["bottom_y"]
+        self._place(self.buttons["power_restart"],
+                    hit.get("power_restart") or (rest_x - r * 1.25, by - r * 1.25, r * 2.5, r * 2.5), not modal)
+        self._place(self.buttons["power_shutdown"],
+                    hit.get("power_shutdown") or (shut_x - r * 1.25, by - r * 1.25, r * 2.5, r * 2.5), not modal)
+        n = len(users)
+        if n > 1:
+            cr = 0.019 * H
+            gap = cr * 2.9
+            total = (n - 1) * gap
+            cy = L["chips_y"]
+            for i, b in enumerate(self._user_buttons):
+                x = cx - total / 2.0 + i * gap
+                self._place(b, hit.get("user:" + users[i]["name"]) or (x - cr * 1.3, cy - cr * 1.3, cr * 2.6, cr * 2.6), not modal)
+        else:
+            for b in self._user_buttons:
+                self._place(b, None, False)
+        if modal:
+            mw = 440.0 * s
+            mh = 268.0 * s
+            my = H * 0.5 - mh / 2.0
+            bw = 160.0 * s
+            bh = 44.0 * s
+            mby = my + mh - 62.0 * s
+            cancel_x = cx - 8.0 * s - bw
+            ok_x = cx + 8.0 * s
+            ok_label = A11Y_LABELS["modal"].get(modal, A11Y_LABELS["modal"]["shutdown"])
+            self.buttons["modal_ok"].get_accessible().set_name(ok_label)
+            self._place(self.buttons["modal_cancel"], hit.get("modal_cancel") or (cancel_x, mby, bw, bh), True)
+            self._place(self.buttons["modal_ok"], hit.get("modal_ok") or (ok_x, mby, bw, bh), True)
+        else:
+            self._place(self.buttons["modal_cancel"], None, False)
+            self._place(self.buttons["modal_ok"], None, False)
+
+
 class GreeterWindow(Gtk.Window):
     def __init__(self, ui, bridge):
         super().__init__(type=Gtk.WindowType.TOPLEVEL)
@@ -1879,6 +2161,14 @@ class GreeterWindow(Gtk.Window):
         self.show_all()
         self.present()
         self.grab_focus()
+        acc = self.get_accessible()
+        acc.set_name(A11Y_LABELS["window"][0])
+        acc.set_description(A11Y_LABELS["window"][1])
+        self._a11y = GreeterA11y(self, self.ui)
+        self.add(self._a11y.fixed)
+        self._a11y.fixed.show_all()
+        self._a11y.sync(force=True)
+        self._a11y_err = False
         self._last_motion = time.monotonic()
         self._blank = False
         self._cursor_arrow = None
@@ -1960,6 +2250,12 @@ class GreeterWindow(Gtk.Window):
     def _tick(self):
         now = time.monotonic()
         self._apply_geometry()
+        try:
+            self._a11y.sync()
+        except Exception:
+            if not self._a11y_err:
+                self._a11y_err = True
+                log("a11y sync error: " + traceback.format_exc().replace("\n", " | "))
         if self._cursor_blank is not None and not self._blank and (now - self._last_motion) > 2.6:
             try:
                 self.get_window().set_cursor(self._cursor_blank)
@@ -2071,6 +2367,19 @@ class GreeterWindow(Gtk.Window):
         ui.kb_focus = None
         self._activate(key)
         return True
+
+    def _modal_activate(self, ok):
+        ui = self.ui
+        if not ui.modal:
+            return
+        if not ok:
+            ui.close_modal()
+            return
+        action = ui.modal
+        ui.close_modal()
+        ui.press = ("modal_ok", time.monotonic())
+        if self.bridge is not None:
+            self.bridge.power(action)
 
     def _submit(self):
         ui = self.ui

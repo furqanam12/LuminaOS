@@ -125,7 +125,7 @@
   };
   function icon(name, cls) {
     const p = P[name] || P.apps;
-    return `<svg class="${cls || 'ic'}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+    return `<svg class="${cls || 'ic'}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${p}</svg>`;
   }
 
   const qs = new URLSearchParams(location.search);
@@ -146,6 +146,15 @@
   function solidAccent(rgb, target) {
     let c = rgb.slice(), guard = 0;
     while (contrastRatio(c, [255, 255, 255]) < target && guard++ < 60) c = c.map(v => v * 0.94);
+    return rgbHex(c);
+  }
+  function readableAccent(rgb, bgRgb, target) {
+    if (contrastRatio(rgb, bgRgb) >= target) return rgbHex(rgb);
+    const towardWhite = srgbLum(bgRgb) < 0.5;
+    let c = rgb.slice(), guard = 0;
+    while (contrastRatio(c, bgRgb) < target + 0.05 && guard++ < 60) {
+      c = c.map(v => towardWhite ? Math.min(255, v + (255 - v) * 0.12) : v * 0.9);
+    }
     return rgbHex(c);
   }
   const TRANSLATIONS = {
@@ -176,6 +185,7 @@
     'welcome to luminaos': 'welcome', 'welcome': 'welcome', 'settings': 'settings', 'files': 'files',
     'notepad': 'notepad', 'calculator': 'calculator', 'photos': 'photos', 'performance': 'performance',
   };
+  let dialogSeq = 0;
   const L = window.Lumina = {
     icon, icons: P, qs, settings: null, sys: null, geom: null, listeners: {}, ready: false,
     win: qs.get('win') || '',
@@ -498,6 +508,9 @@
       // Focus ring must stay visible against the page background (3:1).
       const bgRgb = s.theme === 'light' ? [243, 243, 246] : [18, 18, 24];
       h.style.setProperty('--focus-ring', contrastRatio(rgb, bgRgb) >= 3 ? a : (s.theme === 'light' ? '#1c1c22' : '#f2f2f7'));
+      // Accent-coloured text (links, section letters) must stay readable on
+      // the page background in both themes.
+      h.style.setProperty('--accent-text', readableAccent(rgb, bgRgb, 4.5));
       const wv = encodeURIComponent(s.wallpaper);
       const wurl = this.tokenUrl("/api/wallpaper/file?name=" + wv);
       const sw = (this.geom && this.geom.w) || screen.width, sh = (this.geom && this.geom.h) || screen.height;
@@ -719,6 +732,7 @@
     /* context menu */
     menu(x, y, items, onClose) {
       L.closeMenu();
+      L._menuPrev = document.activeElement;
       const m = document.createElement('div');
       m.className = 'menu';
       m.setAttribute('role', 'menu');
@@ -773,6 +787,8 @@
       // fade before detaching; .out already drops pointer events
       m.classList.add('out');
       setTimeout(() => m.remove(), 150);
+      const prev = L._menuPrev; L._menuPrev = null;
+      if (prev && typeof prev.focus === 'function') { try { prev.focus(); } catch (e) { } }
       L._menuClose && L._menuClose();
     },
 
@@ -781,11 +797,13 @@
       return new Promise(res => {
         const bg = document.createElement('div');
         bg.className = 'modal-bg';
-        bg.innerHTML = `<div class="modal"><h3>${L.esc(title || '')}</h3>${text ? `<p>${L.esc(text)}</p>` : ''}
-          ${input ? `<input class="input" style="width:100%" value="${L.esc(value || '')}" type="${input === 'password' ? 'password' : 'text'}">` : ''}
+        const titleId = 'dlg-title-' + (++dialogSeq);
+        bg.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="${titleId}"><h3 id="${titleId}">${L.esc(title || '')}</h3>${text ? `<p>${L.esc(text)}</p>` : ''}
+          ${input ? `<input class="input" style="width:100%" value="${L.esc(value || '')}" type="${input === 'password' ? 'password' : 'text'}" aria-label="${L.esc(title || '')}">` : ''}
           <div class="acts"></div></div>`;
         const acts = bg.querySelector('.acts');
         const inp = bg.querySelector('input');
+        const prevFocus = document.activeElement;
         let done = false;
         /* Resolve once.  A second Escape / a click on a button after the
            dialog started fading out must not resolve the promise twice. */
@@ -795,6 +813,7 @@
           document.removeEventListener('keydown', onKey, true);
           bg.classList.add('out');
           setTimeout(() => bg.remove(), 160);
+          if (prevFocus && typeof prevFocus.focus === 'function') { try { prevFocus.focus(); } catch (e) { } }
           res(v);
         }
         function pick(i) { close(i === 0 ? (inp ? inp.value : true) : (index ? i : null)); }
@@ -808,12 +827,20 @@
           btn.onclick = () => pick(i);
           acts.appendChild(btn);
         });
-        /* Enter confirms, Escape cancels — for every dialog, not only the ones
-           with a text field.  Capture phase so a page-level key handler cannot
-           swallow the key before the dialog sees it. */
+        /* Enter confirms, Escape cancels, Tab stays inside the dialog — for
+           every dialog, not only the ones with a text field.  Capture phase
+           so a page-level key handler cannot swallow the key before the
+           dialog sees it. */
         function onKey(e) {
           if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(null); return; }
-          if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); pick(0); }
+          if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); pick(0); return; }
+          if (e.key === 'Tab') {
+            const f = [...bg.querySelectorAll('button, input, select, textarea, a[href], [tabindex]:not([tabindex="-1"])')].filter(x => !x.disabled && x.offsetParent !== null);
+            if (!f.length) return;
+            const first = f[0], last = f[f.length - 1];
+            if (e.shiftKey && (document.activeElement === first || !bg.contains(document.activeElement))) { e.preventDefault(); last.focus(); }
+            else if (!e.shiftKey && (document.activeElement === last || !bg.contains(document.activeElement))) { e.preventDefault(); first.focus(); }
+          }
         }
         (parent || document.querySelector('.win-body') || document.body).appendChild(bg);
         document.addEventListener('keydown', onKey, true);
@@ -871,13 +898,18 @@
           </table>
           <button class="btn primary" type="button">${L.esc(this.tr('sc.got_it', 'Got it'))}</button>
         </div>`;
+      const prevFocus = document.activeElement;
       const close = () => {
         if (!d.parentNode) return;
         d.classList.remove('on');
         document.removeEventListener('keydown', onKey, true);
         setTimeout(() => d.remove(), 220);
+        if (prevFocus && typeof prevFocus.focus === 'function') { try { prevFocus.focus(); } catch (e) { } }
       };
-      const onKey = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
+      const onKey = (e) => {
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
+        else if (e.key === 'Tab') { e.preventDefault(); const b = d.querySelector('button'); if (b && b.focus) b.focus(); }
+      };
       d.addEventListener('mousedown', (e) => { if (e.target === d) close(); });
       d.querySelector('button').onclick = close;
       document.addEventListener('keydown', onKey, true);

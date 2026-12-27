@@ -35,7 +35,7 @@
   .empty { position: fixed; inset: 0; display: grid; place-items: center; color: rgba(255,255,255,.7); font-size: 14px; }
   #hint { position: fixed; left: 0; right: 0; bottom: 14px; text-align: center; font-size: calc(12px * var(--ui-scale, 1)); color: rgba(255,255,255,.55); }
 </style></head><body>
-<div id="bg"></div><div id="wins" role="dialog" aria-label="Task view" data-i18n-aria="taskview"></div><div id="hint" data-i18n="overlay.click_a_window_to_switch_to_it_esc_to_close">Click a window to switch to it · Esc to close</div>
+<div id="bg"></div><div id="wins" role="dialog" aria-label="Task view" aria-modal="true" data-i18n-aria="taskview"></div><div id="hint" data-i18n="overlay.click_a_window_to_switch_to_it_esc_to_close">Click a window to switch to it · Esc to close</div>
 <script src="js/lumina.js"></script>
 <script>
 const L = Lumina, $ = s => document.getElementById(s);
@@ -60,7 +60,7 @@ function render() {
     const shot = w.minimized
       ? `<img alt="" class="big" src="${L.esc(icon)}">`
       : `<img alt="" class="shot" src="${L.tokenUrl('/api/winthumb?xid=' + w.xid + '&w=520&g=' + encodeURIComponent(w.geom || '') + '&t=' + tvToken)}" onerror="this.className='big';this.src='${L.esc(icon)}'">`;
-    return `<div class="tw" data-i="${i}" data-xid="${w.xid}" style="animation-delay:${Math.min(i, 6) * 20}ms">
+    return `<div class="tw" data-i="${i}" data-xid="${w.xid}" role="group" tabindex="0" aria-label="${L.esc(w.title || w.app || tr('common.window', 'Window'))}" style="animation-delay:${Math.min(i, 6) * 20}ms">
       <div class="h"><img alt="" src="${L.esc(icon)}" onerror="Lumina.imgFail(this,'img/app-generic.svg')"><span>${L.esc(w.title || w.app || tr('common.window', 'Window'))}</span>
       <button class="x" type="button" data-x="${i}" title="${L.esc(tr('close', 'Close'))}" aria-label="${L.esc(tr('tv.close_window', 'Close window'))}">${L.icon('x')}</button></div>
       <div class="th">${shot}</div></div>`;
@@ -72,6 +72,7 @@ function render() {
       close();
       L.post('/api/window', { xid: w.xid, action: 'activate' });
     };
+    el.onkeydown = e => { if (e.target === el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); el.click(); } };
   });
   box.querySelectorAll('[data-x]').forEach(x => x.onclick = e => {
     e.stopPropagation();

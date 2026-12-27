@@ -158,6 +158,7 @@ function build() {
                   : it.xwin ? `<div class="ic"><img alt="" src="/api/winicon?xid=${it.xwin.xid}" onerror="Lumina.imgFail(this,'img/app-generic.svg')"></div>` : it.html;
         el.innerHTML = img + `<div class="dot"></div><div class="tip">${L.esc(name)}</div>`;
         el.setAttribute('role', 'button');
+        el.setAttribute('tabindex', '0');
         el.setAttribute('aria-label', name);
         el.onclick = (e) => { it.click ? it.click() : clickApp(it); };
         el.oncontextmenu = (e) => { e.preventDefault(); ctx(e, it); };
