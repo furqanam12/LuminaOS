@@ -246,12 +246,12 @@ class ApiTests(unittest.TestCase):
         self.assertTrue(info["waydroidImage"])
         self.assertEqual(info["androidProfile"], "default")
         profiles = {p["id"]: p for p in info["androidProfiles"]}
-        self.assertIn("iphone18promax", profiles)
-        self.assertIn("iPhone 18 Pro Max", profiles["iphone18promax"]["name"])
-        self.assertIn("iOS", profiles["iphone18promax"]["note"])
+        self.assertIn("s24ultra", profiles)
+        self.assertIn("Samsung Galaxy S24 Ultra", profiles["s24ultra"]["name"])
+        self.assertNotIn("iphone18promax", profiles)
         # A saved phone profile is reported back; unknown values fall back to default.
-        self.api["get_settings"] = lambda: {"androidProfile": "iphone18promax"}
-        self.assertEqual(self.api["compat_info"]()["androidProfile"], "iphone18promax")
+        self.api["get_settings"] = lambda: {"androidProfile": "s24ultra"}
+        self.assertEqual(self.api["compat_info"]()["androidProfile"], "s24ultra")
         self.api["get_settings"] = lambda: {"androidProfile": "bogus"}
         self.assertEqual(self.api["compat_info"]()["androidProfile"], "default")
         self.api["get_settings"] = lambda: {}
@@ -676,7 +676,7 @@ class SourceTests(unittest.TestCase):
         for marker in ("/run/live/medium", "Android is unavailable in the live session",
                        "/dev/vndbinder", "/dev/hwbinder", "grep -qw binder /proc/filesystems",
                        "weston --backend=x11-backend.so", "waydroid session start",
-                       "iphone18promax", "persist.waydroid.width", "persist.waydroid.height",
+                       "s24ultra", "persist.waydroid.width", "persist.waydroid.height",
                        "WESTON_W", "WESTON_H", '--width="$WESTON_W" --height="$WESTON_H"'):
             self.assertIn(marker, android)
         html = self.read("src/ui/apps/compat.html")
@@ -694,7 +694,7 @@ class SourceTests(unittest.TestCase):
                        "len(binder_devices) == 3", 'compat["waydroidImage"]',
                        '"Android image not downloaded"', '"androidProfile": android_profile',
                        '"androidProfiles": [dict(p) for p in android_profiles]',
-                       '"iphone18promax"', "iPhone 18 Pro Max"):
+                       '"s24ultra"', "Samsung Galaxy S24 Ultra"):
             self.assertIn(marker, api)
         en = json.loads(self.read("src/data/i18n/en.json"))
         ur = json.loads(self.read("src/data/i18n/ur.json"))

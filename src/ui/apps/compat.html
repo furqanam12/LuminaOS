@@ -183,7 +183,7 @@ async function refresh() {
       + row(tr('compat.row_wayland', 'Wayland session'), c.wayland || c.weston, c.wayland ? tr('compat.wayland_active', 'Wayland active') : (c.weston ? tr('compat.weston_ready', 'Running {s}; nested Weston fallback ready', { s: c.sessionType || 'x11' }) : tr('compat.weston_needed', 'Running {s}; nested Weston needed', { s: c.sessionType || 'x11' })))
       + row(tr('compat.row_live', 'Live session'), !sys.live, sys.live ? tr('compat.android_live_unavailable', 'Android is unavailable here') : tr('compat.supported_session', 'Supported session'))
       + row(tr('compat.row_android_profile', 'Android display profile'), true, `<select class="input" id="aprofile" style="width:210px" aria-label="${L.esc(tr('compat.row_android_profile', 'Android display profile'))}">${(c.androidProfiles || []).map(p => `<option value="${L.esc(p.id)}"${p.id === c.androidProfile ? ' selected' : ''}>${L.esc(p.name)}</option>`).join('')}</select>`)
-      + `<div class="muted" style="font-size:12px;margin-top:6px">${L.esc(tr('compat.android_profile_note', 'iPhone 18 Pro Max runs Android apps in a phone-shaped window. iOS (IPA) apps cannot run on LuminaOS.'))}</div>`;
+      + `<div class="muted" style="font-size:12px;margin-top:6px">${L.esc(tr('compat.android_profile_note', 'Samsung Galaxy S24 Ultra runs Android apps in a phone-shaped window (19.5:9).'))}</div>`;
     const ap = $('#aprofile');
     if (ap) ap.onchange = async () => {
       try { await L.setSettings({ androidProfile: ap.value }); success(tr('compat.android_profile_saved', 'Android display profile saved. Reopen Android apps to apply it.')); }

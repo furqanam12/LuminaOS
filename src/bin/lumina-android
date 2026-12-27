@@ -64,7 +64,7 @@ if [ ! -f /var/lib/waydroid/waydroid.cfg ] && [ ! -f "${HOME:-/nonexistent}/.loc
 fi
 
 # Android display profile (Settings -> Windows programs & Android).
-# "iphone18promax" runs Android apps in a phone-shaped window; iOS apps cannot run.
+# "s24ultra" runs Android apps in a phone-shaped window (19.5:9).
 PROFILE="default"
 SETTINGS="${HOME:-/nonexistent}/.config/lumina/settings.json"
 if [ -f "$SETTINGS" ] && command -v python3 >/dev/null 2>&1; then
@@ -72,13 +72,13 @@ if [ -f "$SETTINGS" ] && command -v python3 >/dev/null 2>&1; then
 try:
     d = json.load(open(sys.argv[1], encoding="utf-8"))
     p = d.get("androidProfile", "default")
-    print(p if p in ("default", "iphone18promax") else "default")
+    print(p if p in ("default", "s24ultra") else "default")
 except Exception:
     print("default")' "$SETTINGS" 2>/dev/null || echo default)
 fi
 WESTON_W=1280
 WESTON_H=800
-if [ "$PROFILE" = "iphone18promax" ]; then
+if [ "$PROFILE" != "default" ]; then
   SCREEN_H=1080
   if command -v xdpyinfo >/dev/null 2>&1; then
     SCREEN_H=$(xdpyinfo 2>/dev/null | awk '/dimensions:/ { split($2, a, "x"); print a[2]; exit }')
@@ -155,7 +155,7 @@ fi
 if [ "$cmd" != "list" ]; then
   cur_w=$(waydroid prop get persist.waydroid.width 2>/dev/null | tr -d '\r\n' || true)
   cur_h=$(waydroid prop get persist.waydroid.height 2>/dev/null | tr -d '\r\n' || true)
-  if [ "$PROFILE" = "iphone18promax" ]; then
+  if [ "$PROFILE" != "default" ]; then
     if [ "$cur_w" != "$WESTON_W" ] || [ "$cur_h" != "$WESTON_H" ]; then
       waydroid prop set persist.waydroid.width "$WESTON_W" >/dev/null 2>&1 || true
       waydroid prop set persist.waydroid.height "$WESTON_H" >/dev/null 2>&1 || true

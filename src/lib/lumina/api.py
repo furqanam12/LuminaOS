@@ -2964,8 +2964,8 @@ def compat_info():
     android_profiles = (
         {"id": "default", "name": "Default (tablet / desktop)", "width": 0, "height": 0,
          "note": "Waydroid's default window size."},
-        {"id": "iphone18promax", "name": "iPhone 18 Pro Max (phone)", "width": 480, "height": 1040,
-         "note": "Phone-shaped Android window (19.5:9) for Android apps. iOS (IPA) apps cannot run on LuminaOS."},
+        {"id": "s24ultra", "name": "Samsung Galaxy S24 Ultra (phone)", "width": 480, "height": 1040,
+         "note": "Phone-shaped Android window (19.5:9, 1440x3120 class) for Android apps."},
     )
     try:
         android_profile = get_settings().get("androidProfile", "default")

@@ -38,10 +38,9 @@
   `lumina-android` refuses the live session and checks all binder nodes.
 - **Android display profile.** Settings → Windows programs & Android and the
   Compatibility Wizard offer an Android display profile selector. The
-  "iPhone 18 Pro Max (phone)" profile runs Android apps in a phone-shaped
-  window (19.5:9, sized to the screen) by setting Waydroid's
-  `persist.waydroid.width`/`height` and the nested Weston window size; the
-  page states plainly that iOS (IPA) apps cannot run on LuminaOS.
+  "Samsung Galaxy S24 Ultra (phone)" profile runs Android apps in a
+  phone-shaped window (19.5:9, sized to the screen) by setting Waydroid's
+  `persist.waydroid.width`/`height` and the nested Weston window size.
 - **Tests:** `tools/test-features.py` (+2), `tools/test-stage5.py`,
   `tools/test-cli-tools.py` (+1), `tools/test-updates-security.py` (+1).
 
