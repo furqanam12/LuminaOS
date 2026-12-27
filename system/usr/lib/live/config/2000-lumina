@@ -4,7 +4,7 @@
 # /usr/libexec/lumina/lumina-live-cleanup (see src/lib/lumina/live_policy.py).
 if ! id lumina >/dev/null 2>&1; then
   useradd -m -s /bin/bash -c "Lumina Live User" lumina
-  for g in audio cdrom dip floppy video plugdev netdev powerdev scanner bluetooth users; do
+  for g in audio cdrom dip floppy video plugdev netdev powerdev scanner bluetooth users vboxadd; do
     getent group $g >/dev/null && usermod -aG $g lumina
   done
 fi
@@ -36,7 +36,8 @@ chmod 644 /etc/lightdm/lightdm.conf.d/55-lumina-live.conf
 
 # Live-only passwordless helper for the demo session. Installed systems use
 # polkit auth_admin (pkexec) for privileged package operations instead.
-cat > /etc/sudoers.d/lumina-live <<'SUDO'
-%sudo ALL=(root) NOPASSWD: /usr/libexec/lumina/lumina-pkg
+( umask 077; cat > /etc/sudoers.d/lumina-live <<'SUDO'
+lumina ALL=(root) NOPASSWD: /usr/libexec/lumina/lumina-pkg
 SUDO
+)
 chmod 0440 /etc/sudoers.d/lumina-live

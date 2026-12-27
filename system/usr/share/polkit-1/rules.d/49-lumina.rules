@@ -6,32 +6,34 @@
 // escalation).  Service start/stop from Task Manager now prompts through the
 // desktop authentication agent (mate-polkit) instead.
 //
-// Only the listed desktop settings actions are allowed for an ACTIVE local
-// session belonging to the signed-in user.  Everything privileged (package
-// installation, service management) goes through polkit authentication.
+// Only the actions the desktop UI actually needs are allowed for an ACTIVE
+// local session belonging to the signed-in user.  Everything else falls
+// through to polkit's own defaults (auth_admin_keep, i.e. a password prompt):
+//   - timedate1.set-time / set-local-rtc / set-ntp (system clock changes)
+//   - hostname1.set-machine-info
+//   - NetworkManager.settings.modify.system (system-wide connection edits)
+//   - NetworkManager.wifi.share.open / wifi.share.protected (hotspot sharing)
+//   - login1.set-wallpaper
+//   - udisks2.filesystem-mount-system (internal drives still prompt)
+//   - udisks2.filesystem-unmount-others, udisks2.power-off-drive
+// Package installation (org.luminaos.pkg) always goes through polkit
+// authentication (auth_admin_keep) via pkexec.
 polkit.addRule(function(action, subject) {
   if (!subject.local || !subject.active || !subject.session) return null;
   var allow = [
+    // Settings -> Date & Time / About / Network
     "org.freedesktop.timedate1.set-timezone",
-    "org.freedesktop.timedate1.set-time",
-    "org.freedesktop.timedate1.set-local-rtc",
-    "org.freedesktop.timedate1.set-ntp",
     "org.freedesktop.hostname1.set-hostname",
     "org.freedesktop.hostname1.set-static-hostname",
-    "org.freedesktop.hostname1.set-machine-info",
     "org.freedesktop.NetworkManager.network-control",
-    "org.freedesktop.NetworkManager.settings.modify.system",
-    "org.freedesktop.NetworkManager.wifi.share.open",
-    "org.freedesktop.NetworkManager.wifi.share.protected",
+    // Power menu (logind's own defaults already allow active local sessions)
     "org.freedesktop.login1.power-off",
     "org.freedesktop.login1.reboot",
     "org.freedesktop.login1.suspend",
     "org.freedesktop.login1.hibernate",
-    "org.freedesktop.login1.set-wallpaper",
-    "org.freedesktop.udisks2.filesystem-mount",
-    "org.freedesktop.udisks2.filesystem-mount-system",
-    "org.freedesktop.udisks2.filesystem-unmount-others",
-    "org.freedesktop.udisks2.power-off-drive"
+    // Removable media mounted from Files (udisks2's default for removable
+    // filesystems; internal/system filesystems still require authentication)
+    "org.freedesktop.udisks2.filesystem-mount"
   ];
   if (allow.indexOf(action.id) !== -1) return polkit.Result.YES;
   return null;

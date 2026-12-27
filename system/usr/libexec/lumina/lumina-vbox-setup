@@ -11,21 +11,27 @@ ISO=/usr/share/virtualbox/VBoxGuestAdditions.iso
 command -v VBoxClient >/dev/null 2>&1 && exit 0
 
 MNT=$(mktemp -d)
+LOG=$(mktemp /tmp/vboxadd.XXXXXX 2>/dev/null || true)
 mkdir -p "$MNT"
-mount -o loop,ro "$ISO" "$MNT" 2>/dev/null || { rmdir "$MNT"; exit 0; }
+mount -o loop,ro "$ISO" "$MNT" 2>/dev/null || { rmdir "$MNT"; [ -n "$LOG" ] && rm -f "$LOG"; exit 0; }
 
 # --no-setup: skip the kernel-module build (Debian's kernel already has them);
 # the userspace binaries install cleanly.
 if [ -x "$MNT/VBoxLinuxAdditions.run" ]; then
-  sh "$MNT/VBoxLinuxAdditions.run" install --no-setup >/tmp/vboxadd.log 2>&1 || true
+  if [ -n "$LOG" ]; then
+    sh "$MNT/VBoxLinuxAdditions.run" install --no-setup >"$LOG" 2>&1 || true
+  else
+    sh "$MNT/VBoxLinuxAdditions.run" install --no-setup >/dev/null 2>&1 || true
+  fi
 fi
 
 umount "$MNT" 2>/dev/null || true
 rmdir "$MNT" 2>/dev/null || true
+[ -n "$LOG" ] && rm -f "$LOG"
 
 # group used by the udev rule; escalated users join it in the session
 getent group vboxadd >/dev/null 2>&1 || groupadd -r vboxadd || true
 chgrp vboxadd /dev/vboxguest 2>/dev/null || true
-chmod 666 /dev/vboxguest 2>/dev/null || true
+chmod 660 /dev/vboxguest 2>/dev/null || true
 
 exit 0

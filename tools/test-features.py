@@ -586,7 +586,7 @@ class SourceTests(unittest.TestCase):
             self.assertIn(name, pkgs, "packages.list is missing " + name)
         rules = ROOT / "system/etc/udev/rules.d/99-lumina-vboxguest.rules"
         self.assertTrue(rules.is_file())
-        self.assertIn('KERNEL=="vboxguest", GROUP="vboxadd", MODE="0666"',
+        self.assertIn('KERNEL=="vboxguest", GROUP="vboxadd", MODE="0660"',
                       rules.read_text(encoding="utf-8"))
         self.assertFalse((ROOT / "system/etc/udev/rules.d/10-vboxguest.rules").exists())
         users = self.read("system/etc/calamares/modules/users.conf")

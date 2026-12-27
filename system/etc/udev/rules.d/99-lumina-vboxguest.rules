@@ -8,4 +8,8 @@
 # The Guest Additions installer drops /etc/udev/rules.d/60-vboxadd.rules with
 # OWNER="vboxadd", MODE="0660". udev applies rules in lexical order, so this
 # rule must sort after 60-vboxadd.rules to win.
-KERNEL=="vboxguest", GROUP="vboxadd", MODE="0666"
+#
+# Keep the device group-only (0660), never world-writable: desktop users are
+# added to vboxadd by Calamares (users.conf defaultGroups) and by the live
+# hook (2000-lumina / live config.conf.d), so 0660 is all the session needs.
+KERNEL=="vboxguest", GROUP="vboxadd", MODE="0660"
