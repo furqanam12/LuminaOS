@@ -372,7 +372,7 @@ class ShellHotPathTests(unittest.TestCase):
 
     def test_topbar_polling_intervals_are_relaxed(self):
         topbar = self.read("src/ui/topbar.html")
-        self.assertIn("L.settings.performancePreset === 'low-power' ? 60000 : 30000", topbar)
+        self.assertIn("(L.settings && L.settings.performancePreset) === 'low-power' ? 60000 : 30000", topbar)
         self.assertIn("batTimer = setTimeout(refreshBattery, 60000);", topbar)
         self.assertNotIn("? 60000 : 20000", topbar)
 

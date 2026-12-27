@@ -148,7 +148,7 @@ function sandbox() {
   }
   const windowEvents = new Events();
   const context = vm.createContext({
-    console: { log() {}, error: e => errors.push(e) }, document, Date: FakeDate,
+    console: { log() {}, warn() {}, error: e => errors.push(e) }, document, Date: FakeDate,
     URL, URLSearchParams, location: { search: '', origin: 'http://127.0.0.1:7700' },
     screen: { width: 1280, height: 720 }, innerWidth: 1280, innerHeight: 400,
     setTimeout: (fn, ms) => timers.timeout(fn, ms), clearTimeout: id => timers.clear(id),
@@ -559,7 +559,7 @@ test('topbar status timer waits for both requests, avoids overlap and recovers r
   assert.equal(env.eval('statusLoading'), false);
 });
 
-test('topbar low-power uses sixty-second awaited status interval without duplicates', TOPBAR, "performancePreset === 'low-power' ? 60000", async () => {
+test('topbar low-power uses sixty-second awaited status interval without duplicates', TOPBAR, "(L.settings && L.settings.performancePreset) === 'low-power' ? 60000", async () => {
   const env = sandbox(); env.load(TOPBAR); mockStatus(env); await env.start();
   assert.equal(env.timers.withDelay(30000).length, 1);
   env.L.settings.performancePreset = 'low-power'; env.L.emit('settings', env.L.settings); await flush();
