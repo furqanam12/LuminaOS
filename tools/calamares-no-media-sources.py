@@ -8,8 +8,11 @@ network (failing offline installs). The target already carries the final
 /etc/apt/sources.list from the image, so these steps are removed from the
 exec sequence. Idempotent; exits non-zero when no exec sequence is found.
 """
+import os
 import re
+import shutil
 import sys
+import tempfile
 
 DROP = ("sources-media", "sources-media-unmount", "sources-final")
 DROP_RE = re.compile(r"^\s*-\s+(%s)\s*(#.*)?$" % "|".join(re.escape(x) for x in DROP))
@@ -46,6 +49,25 @@ def strip_settings(text):
     return "".join(out), changed
 
 
+def _write_atomic(path, text):
+    directory = os.path.dirname(os.path.abspath(path))
+    fd, tmp = tempfile.mkstemp(prefix=".settings-", suffix=".tmp", dir=directory)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+        try:
+            shutil.copymode(path, tmp)
+        except OSError:
+            pass
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
 def main():
     path = sys.argv[1] if len(sys.argv) > 1 else "/etc/calamares/settings.conf"
     try:
@@ -56,8 +78,11 @@ def main():
         return 1
     new_text, changed = strip_settings(text)
     if changed:
-        with open(path, "w", encoding="utf-8") as f:
-            f.write(new_text)
+        try:
+            _write_atomic(path, new_text)
+        except OSError as e:
+            print("calamares-no-media-sources: cannot write %s (%s)" % (path, e), file=sys.stderr)
+            return 1
         print("calamares-no-media-sources: removed media-source steps from %s" % path)
     else:
         print("calamares-no-media-sources: no media-source steps in %s" % path)

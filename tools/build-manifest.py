@@ -27,9 +27,26 @@ import os
 import platform
 import subprocess
 import sys
+import tempfile
 import time
 
 logger = logging.getLogger("lumina.build-manifest")
+
+
+def write_json_atomic(path, data):
+    directory = os.path.dirname(os.path.abspath(path))
+    os.makedirs(directory, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=".manifest-", suffix=".tmp", dir=directory)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=1)
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
 
 
 def sha256_file(path, chunk=1024 * 1024):
@@ -83,7 +100,7 @@ def git_revision(root="."):
                            capture_output=True, text=True, timeout=5)
         if r.returncode == 0:
             return r.stdout.strip()
-    except Exception as exc:
+    except (OSError, subprocess.SubprocessError) as exc:
         logger.debug("git rev-parse failed in %s: %s", root, exc)
     return None
 
@@ -109,7 +126,7 @@ def dpkg_packages():
         return pkgs, None
     except FileNotFoundError:
         return pkgs, "dpkg-query is not available on this host"
-    except Exception as e:
+    except (OSError, subprocess.SubprocessError, ValueError) as e:
         return pkgs, str(e)[:200]
 
 
@@ -130,9 +147,7 @@ def cmd_sbom(args):
     }
     if note:
         data["note"] = note
-    os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
-    with open(args.out, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=1)
+    write_json_atomic(args.out, data)
     print("SBOM written: %s (%d packages)" % (args.out, len(pkgs)))
     return 0
 
@@ -151,7 +166,7 @@ def cmd_iso(args):
                 "packages": sb.get("packages", []),
                 "note": sb.get("note"),
             }
-        except Exception as e:
+        except (OSError, ValueError) as e:
             sbom_summary = {"error": str(e)}
     pool = None
     if args.pool:
@@ -187,8 +202,7 @@ def cmd_iso(args):
         data["pool"] = pool
     data["note"] = ("Checksums prove file consistency; verify the detached GPG signature "
                     "(.iso.asc) with the published release key to establish who built it.")
-    with open(args.out, "w", encoding="utf-8") as f:
-        json.dump(data, f, indent=1)
+    write_json_atomic(args.out, data)
     print("Release manifest written: %s" % args.out)
     return 0
 

@@ -6,7 +6,7 @@ rendered in a real browser at 1920x1080 without a VM.
   GET /_ctl?open=start   -> arms an overlay event for the next SSE connection
   GET /_shot?page=overlay.html&open=start&w=1920&h=1080  -> just arms state
 """
-import json, logging, os, time, threading, mimetypes
+import json, logging, os, socket, time, threading, mimetypes
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 import urllib.parse
 
@@ -15,9 +15,67 @@ logger = logging.getLogger("lumina.ui-harness")
 TREE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 UI = os.path.join(TREE, "src", "ui")
 PORT = int(os.environ.get("HARNESS_PORT", "7801"))
+MAX_BODY = 1024 * 1024
+MAX_THREADS = 32
+REQUEST_TIMEOUT = 30
 
 CTL = {"open": None, "events": []}
 LOCK = threading.Lock()
+
+
+def resolve_static(path):
+    """Map a request path to a file inside UI, or None (blocks traversal)."""
+    rel = path.lstrip("/")
+    if rel.startswith("ui/"):
+        rel = rel[3:]
+    if not rel:
+        rel = "desktop.html"
+    base = os.path.realpath(UI)
+    try:
+        fp = os.path.realpath(os.path.join(base, rel))
+        if os.path.normcase(os.path.commonpath([base, fp])) != os.path.normcase(base):
+            return None
+    except (ValueError, OSError):
+        return None
+    if not os.path.isfile(fp):
+        return None
+    return fp
+
+
+class BoundedThreadingHTTPServer(ThreadingHTTPServer):
+    """ThreadingHTTPServer with a hard cap on concurrent request threads."""
+
+    daemon_threads = True
+    max_threads = MAX_THREADS
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._slots = threading.BoundedSemaphore(self.max_threads)
+
+    def process_request(self, request, client_address):
+        if not self._slots.acquire(blocking=False):
+            try:
+                request.sendall(b"HTTP/1.1 503 Service Unavailable\r\n"
+                                b"Content-Length: 0\r\nConnection: close\r\n\r\n")
+                request.shutdown(socket.SHUT_WR)
+                request.settimeout(0.2)
+                while request.recv(4096):
+                    pass
+            except OSError:
+                pass
+            self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request, client_address)
+        except BaseException:
+            self._slots.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._slots.release()
 
 APPS = [
     ("lumina-files.desktop", "File Explorer", "Browse files and folders", "system-file-manager", ["files", "folder"]),
@@ -66,6 +124,7 @@ def app_obj(a):
 
 class H(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
+    timeout = REQUEST_TIMEOUT
 
     def log_message(self, *a):
         pass
@@ -84,7 +143,7 @@ class H(BaseHTTPRequestHandler):
         self.end_headers()
         try:
             self.wfile.write(body)
-        except Exception as exc:
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError) as exc:
             logger.debug("client disconnected before response was written: %s", exc)
 
     def _json(self, o, code=200):
@@ -95,9 +154,15 @@ class H(BaseHTTPRequestHandler):
         u = urllib.parse.urlparse(self.path)
         p = u.path
         q = dict(urllib.parse.parse_qsl(u.query))
+        with LOCK:
+            ctl = dict(CTL)
 
         if p == "/_delay":
-            ms = min(8000, max(0, int(q.get("ms", "1500"))))
+            try:
+                ms = int(q.get("ms", "1500"))
+            except ValueError:
+                return self._json({"error": "bad ms"}, 400)
+            ms = min(8000, max(0, ms))
             time.sleep(ms / 1000.0)
             png = (b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06"
                    b"\x00\x00\x00\x1f\x15\xc4\x89\x00\x00\x00\nIDATx\x9cc\x00\x01\x00\x00\x05\x00"
@@ -105,9 +170,15 @@ class H(BaseHTTPRequestHandler):
             return self._send(200, png, "image/png")
 
         if p == "/_ctl":
+            try:
+                events = json.loads(q.get("events") or "[]")
+            except ValueError:
+                return self._json({"error": "bad events"}, 400)
+            if not isinstance(events, list):
+                return self._json({"error": "events must be a list"}, 400)
             with LOCK:
                 CTL["open"] = q.get("open") or None
-                CTL["events"] = json.loads(q.get("events") or "[]")
+                CTL["events"] = events
                 CTL["theme"] = q.get("theme") or "dark"
                 CTL["act"] = q.get("act") or None
             return self._json({"ok": True})
@@ -119,8 +190,9 @@ class H(BaseHTTPRequestHandler):
             return self._json({"error": "harness"}, 503)
 
         if p == "/api/settings":
-            s = dict(SETTINGS)
-            s["theme"] = CTL.get("theme") or "dark"
+            with LOCK:
+                s = dict(SETTINGS)
+            s["theme"] = ctl.get("theme") or "dark"
             return self._json(s)
         if p == "/api/wallpapers":
             names = sorted(n for n in os.listdir(os.path.join(UI, "img", "wallpapers")) if n.endswith(".jpg"))
@@ -269,24 +341,21 @@ class H(BaseHTTPRequestHandler):
         if p.startswith("/api/wallpaper/"):
             f = os.path.join(UI, "img", "wallpapers", "aurora.jpg")
             with open(f, "rb") as fh:
-                return self._send(200, fh.read(), "image/jpeg")
+                data = fh.read()
+            return self._send(200, data, "image/jpeg")
         if p == "/api/icon" or p.startswith("/api/icon?"):
             f = os.path.join(UI, "img", "app-generic.svg")
             with open(f, "rb") as fh:
-                return self._send(200, fh.read(), "image/svg+xml")
+                data = fh.read()
+            return self._send(200, data, "image/svg+xml")
         if p.startswith("/api/fs/thumb") or p.startswith("/api/winicon") or p.startswith("/api/winthumb"):
             return self._send(404, b"", "text/plain")
         if p.startswith("/api/"):
             return self._json({})
 
         # static
-        rel = p.lstrip("/")
-        if rel.startswith("ui/"):
-            rel = rel[3:]
-        if not rel or rel == "":
-            rel = "desktop.html"
-        fp = os.path.normpath(os.path.join(UI, rel))
-        if not fp.startswith(os.path.normpath(UI)) or not os.path.isfile(fp):
+        fp = resolve_static(p)
+        if fp is None:
             return self._send(404, b"not found", "text/plain")
         ctype = mimetypes.guess_type(fp)[0] or "application/octet-stream"
         if fp.endswith(".html"):
@@ -314,13 +383,14 @@ class H(BaseHTTPRequestHandler):
             # wallpaper here so glass contrast can be judged.
             if b'class="wall"' not in data:
                 data = data.replace(b"</head>", b'<style>html,body{background:#0b0b10 url("/api/wallpaper/file?name=aurora.jpg") center/cover no-repeat fixed}</style></head>')
-            if CTL.get("open"):
-                inject = ("<script>setTimeout(function(){try{open(%r)}catch(e){"
-                          "try{L.ui(%r)}catch(e2){}}},300)</script>" % (CTL["open"], CTL["open"]))
+            if ctl.get("open"):
+                open_js = json.dumps(ctl["open"]).replace("</", "<\\/")
+                inject = ("<script>setTimeout(function(){try{open(%s)}catch(e){"
+                          "try{L.ui(%s)}catch(e2){}}},300)</script>" % (open_js, open_js))
                 data = data.replace(b"</body>", inject.encode() + b"</body>")
-            if CTL.get("act"):
+            if ctl.get("act"):
                 extra = ("<script>setTimeout(function(){try{%s}catch(e){console.log('act failed',e)}},1100)</script>"
-                         % CTL["act"])
+                         % ctl["act"])
                 data = data.replace(b"</body>", extra.encode() + b"</body>")
             # A blocking image holds back the load event until the surface has
             # rendered, so the screenshot is not taken on a blank page.
@@ -329,10 +399,15 @@ class H(BaseHTTPRequestHandler):
 
     # ---------------------------------------------------------------- POST
     def do_POST(self):
-        n = int(self.headers.get("Content-Length") or 0)
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            return self._json({"error": "bad Content-Length"}, 400)
+        if n < 0 or n > MAX_BODY:
+            return self._json({"error": "request body too large"}, 413)
         try:
             body = json.loads(self.rfile.read(n) or b"{}")
-        except Exception:
+        except ValueError:
             body = {}
         if self.path.startswith("/api/ui"):
             with LOCK:
@@ -340,15 +415,18 @@ class H(BaseHTTPRequestHandler):
                 CTL["last"] = body
             return self._json({"ok": True})
         if self.path.startswith("/api/settings"):
-            SETTINGS.update({k: v for k, v in body.items()})
-            return self._json(SETTINGS)
+            if not isinstance(body, dict):
+                return self._json({"error": "JSON object expected"}, 400)
+            with LOCK:
+                SETTINGS.update(body)
+                snapshot = dict(SETTINGS)
+            return self._json(snapshot)
         if self.path.startswith("/api/window"):
             return self._json({"ok": True})
         return self._json({"ok": True})
 
 
 if __name__ == "__main__":
-    srv = ThreadingHTTPServer(("127.0.0.1", PORT), H)
-    srv.daemon_threads = True
+    srv = BoundedThreadingHTTPServer(("127.0.0.1", PORT), H)
     print("harness on http://127.0.0.1:%d" % PORT, flush=True)
     srv.serve_forever()

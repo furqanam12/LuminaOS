@@ -24,6 +24,7 @@ import math
 import os
 import random
 import sys
+import tempfile
 
 try:
     from PIL import Image, ImageDraw, ImageFilter, ImageFont
@@ -140,7 +141,11 @@ def sky(W, H, rose_xy=(0.5, 0.42), mark_gain=1.0):
 
 
 def font(inter, weight, px):
-    return ImageFont.truetype(os.path.join(inter, FONTS[weight]), max(1, int(round(px))))
+    path = os.path.join(inter, FONTS[weight])
+    try:
+        return ImageFont.truetype(path, max(1, int(round(px))))
+    except OSError as e:
+        raise SystemExit("brand-render: cannot load font %s (%s)" % (path, e))
 
 
 def text_width(fnt, text, tracking):
@@ -210,8 +215,8 @@ def draw_lockup(img, inter, mark_cy=0.42, word_gap=0.085, word=True, tag=True,
 
 
 def load_logo(path, size):
-    img = Image.open(path).convert("RGBA")
-    return img.resize((int(size), int(size)), Image.LANCZOS)
+    with Image.open(path) as img:
+        return img.convert("RGBA").resize((int(size), int(size)), Image.LANCZOS)
 
 
 def render_plymouth_bg(inter):
@@ -335,8 +340,19 @@ def render_panels(ss=4):
 
 
 def save(img, path):
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    img.save(path, optimize=True)
+    directory = os.path.dirname(path) or "."
+    os.makedirs(directory, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=".brand-", suffix=".png", dir=directory)
+    os.close(fd)
+    try:
+        img.save(tmp, format="PNG", optimize=True)
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
 
 
 def main():

@@ -54,11 +54,31 @@ def add_ur(path=DEFAULT):
         return "invalid: %s" % e
     bak = path + ".bak-lumina"
     if not os.path.exists(bak):
-        shutil.copy2(path, bak)
+        bak_tmp = bak + ".tmp"
+        try:
+            shutil.copy2(path, bak_tmp)
+            os.replace(bak_tmp, bak)
+        except BaseException:
+            try:
+                os.unlink(bak_tmp)
+            except OSError:
+                pass
+            raise
     tmp = path + ".tmp-lumina"
-    with open(tmp, "w", encoding="utf-8", newline="\n") as f:
-        f.write(new_text)
-    os.replace(tmp, path)
+    try:
+        with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+            f.write(new_text)
+        try:
+            shutil.copymode(path, tmp)
+        except OSError:
+            pass
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
     return "added"
 
 

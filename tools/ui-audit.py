@@ -9,16 +9,41 @@ replacement.
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import urllib.parse
 import urllib.request
 
 PORT = int(os.environ.get("UI_AUDIT_PORT", "7801"))
-CHROME = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
+HTTP_TIMEOUT = 10
 BASE = "http://127.0.0.1:%d" % PORT
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".tmp-shots")
 PROFILE = os.path.join(OUT, "audit-profile")
+
+
+def find_chrome():
+    """Locate a Chrome/Chromium binary on this machine (env override first)."""
+    candidates = [
+        os.environ.get("UI_AUDIT_CHROME"),
+        os.environ.get("CHROME"),
+        shutil.which("google-chrome"),
+        shutil.which("google-chrome-stable"),
+        shutil.which("chromium"),
+        shutil.which("chromium-browser"),
+        shutil.which("chrome"),
+        shutil.which("msedge"),
+        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+        r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    ]
+    for candidate in candidates:
+        if candidate and os.path.isfile(candidate):
+            return candidate
+    return None
+
+
+CHROME = find_chrome()
 
 CASES = [
     dict(name="overlay/start", page="overlay.html", pre="open('start');", target="start"),
@@ -101,10 +126,13 @@ _OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 def arm(act, theme="dark"):
     url = BASE + "/_ctl?" + urllib.parse.urlencode({"act": act, "theme": theme})
-    _OPENER.open(url, timeout=10).read()
+    with _OPENER.open(url, timeout=HTTP_TIMEOUT) as resp:
+        resp.read()
 
 
 def audit(case):
+    if not CHROME:
+        return {"case": case["name"], "ERROR": "Chrome/Chromium not found (set UI_AUDIT_CHROME)"}
     target = case.get("target", "main")
     extra = case.get("extra", "null")
     pre = case.get("pre", "")
@@ -129,15 +157,24 @@ def audit(case):
            "--window-size=1920,1080", "--force-device-scale-factor=1",
            "--user-data-dir=" + PROFILE, "--virtual-time-budget=9000", "--dump-dom",
            BASE + "/ui/" + case["page"]] + case.get("flags", [])
-    p = subprocess.run(cmd, capture_output=True, timeout=120)
+    try:
+        p = subprocess.run(cmd, capture_output=True, timeout=120)
+    except subprocess.TimeoutExpired:
+        return {"case": case["name"], "ERROR": "chrome timed out"}
+    except OSError as e:
+        return {"case": case["name"], "ERROR": "chrome failed to start: %s" % e}
     text = p.stdout.decode("utf-8", "replace")
     m = re.search(r"<title>DIAG (\{.*?\})</title>", text, re.S)
     if not m:
-        return {"case": case["name"], "ERROR": "no DIAG title", "tail": text[-300:]}
+        err = p.stderr.decode("utf-8", "replace").strip()[-300:]
+        return {"case": case["name"], "ERROR": "no DIAG title", "tail": text[-300:], "stderr": err}
     return json.loads(m.group(1))
 
 
 def main():
+    if not CHROME:
+        print("ui-audit: Chrome/Chromium not found (set UI_AUDIT_CHROME)", file=sys.stderr)
+        return 2
     results = [audit(c) for c in CASES]
     for r in results:
         print(json.dumps(r, ensure_ascii=False))

@@ -14,11 +14,14 @@ import os
 import shutil
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 
 logger = logging.getLogger("lumina.validate-guest")
 
 BASE = "http://127.0.0.1:7700"
+API_TIMEOUT = 8
+_OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 FILES = {
     "Lumina shell": "/usr/bin/lumina-shell",
     "App host": "/usr/bin/lumina-app",
@@ -52,13 +55,15 @@ def api(path):
     """GET an API endpoint; data endpoints require the per-boot token."""
     headers = {}
     try:
-        tok = open(os.path.join(os.path.expanduser("~"), ".cache", "lumina", "api-token")).read().strip()
+        with open(os.path.join(os.path.expanduser("~"), ".cache", "lumina", "api-token"),
+                  encoding="utf-8") as f:
+            tok = f.read().strip()
         if tok:
             headers["X-Lumina-Token"] = tok
     except OSError:
         pass
     req = urllib.request.Request(BASE + path, headers=headers)
-    with urllib.request.urlopen(req, timeout=8) as response:
+    with _OPENER.open(req, timeout=API_TIMEOUT) as response:
         return json.load(response)
 
 
@@ -67,7 +72,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--base", default=BASE, help="Local Lumina API origin")
     args = parser.parse_args()
-    if not args.base.startswith("http://127.0.0.1:") and not args.base.startswith("http://localhost:"):
+    parsed = urllib.parse.urlparse(args.base)
+    try:
+        port = parsed.port
+    except ValueError:
+        port = None
+    if (parsed.scheme != "http" or parsed.hostname not in ("127.0.0.1", "localhost")
+            or port is None or parsed.username is not None or parsed.password is not None
+            or parsed.path not in ("", "/") or parsed.query or parsed.fragment):
         parser.error("Only a loopback Lumina API origin is allowed")
     BASE = args.base.rstrip("/")
 
@@ -98,7 +110,11 @@ def main():
     check("Settings schema", not missing, "missing: " + ", ".join(missing) if missing else "all keys present")
     check("Performance preset", settings.get("performancePreset") in ("custom", "balanced", "low-power"),
           settings.get("performancePreset"))
-    check("Accessibility scale", 80 <= int(settings.get("uiScale") or 100) <= 150, settings.get("uiScale"))
+    try:
+        ui_scale = int(settings.get("uiScale") or 100)
+    except (TypeError, ValueError):
+        ui_scale = None
+    check("Accessibility scale", ui_scale is not None and 80 <= ui_scale <= 150, settings.get("uiScale"))
     check("System information", bool(sysinfo.get("user") and sysinfo.get("os")), sysinfo.get("os", ""))
     check("First-run API", "live" in first_run and "complete" in first_run,
           "live=%s complete=%s" % (first_run.get("live"), first_run.get("complete")))
@@ -112,9 +128,11 @@ def main():
           "%s/%s checks OK%s" % (sum(1 for c in boot_list if c.get("ok")), len(boot_list),
                                  " (live session: installed-system/bootloader checks apply after install)" if live else ""))
     check("Compatibility API", all(k in compat for k in ("wine", "flatpak", "waydroid", "binder")), str(compat)[:160])
-    check("App catalogue", len(apps) > 0, "%s apps" % len(apps))
+    check("App catalogue", isinstance(apps, list) and len(apps) > 0,
+          "%s apps" % (len(apps) if isinstance(apps, list) else type(apps).__name__))
     check("Time zones", len(zones.get("zones") or []) > 0, str(zones.get("current", "")))
-    check("Notification centre", isinstance(notifications, list), "%s notifications" % len(notifications))
+    check("Notification centre", isinstance(notifications, list),
+          "%s notifications" % (len(notifications) if isinstance(notifications, list) else type(notifications).__name__))
     check("Readiness API", isinstance(readiness.get("checks"), list) and len(readiness.get("checks")) > 0,
           "%s checks" % len(readiness.get("checks") or []))
     check("Printers API", "printers" in printers and "available" in printers,
@@ -128,10 +146,11 @@ def main():
           "missing: " + ", ".join(missing_apps) if missing_apps else "office, media, printing, Bluetooth, audio")
     mime_ok = False
     try:
-        mime = open(FILES["MIME defaults"], encoding="utf-8", errors="ignore").read()
+        with open(FILES["MIME defaults"], encoding="utf-8", errors="ignore") as f:
+            mime = f.read()
         mime_ok = all(m in mime for m in ("application/pdf=org.gnome.Evince.desktop",
                                           "text/plain=lumina-notepad.desktop"))
-    except Exception as exc:
+    except OSError as exc:
         logger.debug("could not read MIME defaults %s: %s", FILES["MIME defaults"], exc)
     check("File associations", mime_ok, FILES["MIME defaults"])
 
@@ -139,15 +158,17 @@ def main():
         check(name, os.path.exists(path), path)
 
     try:
-        grub = open("/boot/grub/grub.cfg", encoding="utf-8", errors="ignore").read().lower()
+        with open("/boot/grub/grub.cfg", encoding="utf-8", errors="ignore") as f:
+            grub = f.read().lower()
         check("GRUB safe graphics entry", "safe graphics" in grub, "/boot/grub/grub.cfg")
-    except Exception as e:
+    except OSError as e:
         check("GRUB safe graphics entry", False, str(e))
     try:
-        shortcuts = open(FILES["Keyboard shortcuts"], encoding="utf-8", errors="ignore").read()
+        with open(FILES["Keyboard shortcuts"], encoding="utf-8", errors="ignore") as f:
+            shortcuts = f.read()
         check("Command palette shortcut", "lumina-ctl command" in shortcuts and "&lt;Primary&gt;k" in shortcuts,
               "Ctrl+K")
-    except Exception as e:
+    except OSError as e:
         check("Command palette shortcut", False, str(e))
 
     ok = all(c["ok"] for c in results)

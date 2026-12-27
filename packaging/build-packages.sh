@@ -38,14 +38,29 @@ STAGE="$(mktemp -d "$ROOT/work/pkg-stage.XXXXXX")"
 trap 'rm -rf "$STAGE"' EXIT
 
 build_deb() { # build_deb <package-dir> <deb-path>
-  local dir="$1" deb="$2"
+  local dir="$1" deb="$2" tmp err
+  tmp="$OUT/.$(basename "$deb").tmp.deb"
+  rm -f "$tmp"
   ( cd "$dir" && find . -type f ! -path './DEBIAN/*' -printf '%P\0' | LC_ALL=C sort -z | xargs -0 -r md5sum > DEBIAN/md5sums )
   if [ -d "$dir/etc" ]; then
     ( cd "$dir" && find etc -type f -printf '/%p\n' | LC_ALL=C sort > DEBIAN/conffiles )
   else
     rm -f "$dir/DEBIAN/conffiles"
   fi
-  "${DEB_BUILD[@]}" "$dir" "$deb" >/dev/null
+  if ! err="$("${DEB_BUILD[@]}" "$dir" "$tmp" 2>&1)"; then
+    rm -f "$tmp"
+    if [ "${DEB_BUILD[0]}" != "fakeroot" ] && command -v fakeroot >/dev/null 2>&1; then
+      if ! fakeroot dpkg-deb --build "$dir" "$tmp" >/dev/null; then
+        echo "ERROR: ${DEB_BUILD[*]} failed for $dir: $err" >&2
+        rm -f "$tmp"
+        return 1
+      fi
+    else
+      echo "ERROR: ${DEB_BUILD[*]} failed for $dir: $err" >&2
+      return 1
+    fi
+  fi
+  mv -f "$tmp" "$deb"
   echo "Built: $deb"
 }
 
