@@ -316,7 +316,7 @@ class UpdatePathContractTests(unittest.TestCase):
         self.assertIn("try {\n      const r = await L.post('/api/update/recover'", UI)
         self.assertIn("try {\n      const r = await L.post('/api/update/auto'", UI)
         self.assertIn("$('#bar').style.display = 'none';", UI)
-        self.assertIn("console.warn('updates: could not start install'", UI)
+        self.assertIn("L.log('updates: could not start install'", UI)
         self.assertNotIn("console.error", UI)
         node = shutil.which("node")
         if node:
