@@ -12,11 +12,13 @@ Pure stdlib; runs on Windows and Linux without GTK or psutil.
 """
 import importlib.machinery
 import importlib.util
+import gzip
 import io
 import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tarfile
 import tempfile
@@ -965,6 +967,401 @@ class BackupTests(unittest.TestCase):
         self.assertIn("lumina-backup-listed.tar.gz", names)
         item = [i for i in items if i["name"] == "lumina-backup-listed.tar.gz"][0]
         self.assertEqual(item["scopes"], ["settings"])
+
+    def test_backup_includes_hardlinked_files_as_regular(self):
+        a = self.write("Documents/hard-a.txt", "hardlink content")
+        b = os.path.join(self.home, "Documents", "hard-b.txt")
+        try:
+            os.link(a, b)
+        except (OSError, NotImplementedError):
+            self.skipTest("hard links not supported on this filesystem")
+        dest = os.path.join(self.outdir, "hard.tar.gz")
+        res = self.bk.create_backup(dest, scopes=["documents"], home=self.home)
+        self.assertTrue(res["ok"], res)
+        self.assertEqual(res["files"], 3)
+        with tarfile.open(dest, "r:gz") as tf:
+            members = {m.name: m for m in tf}
+        self.assertIn("Documents/hard-a.txt", members)
+        self.assertIn("Documents/hard-b.txt", members)
+        self.assertTrue(members["Documents/hard-b.txt"].isreg())
+        self.assertTrue(self.bk.verify_backup(dest, home=self.home)["ok"])
+        os.unlink(a)
+        os.unlink(b)
+        r = self.bk.restore_backup(dest, home=self.home)
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(self.read("Documents/hard-a.txt"), "hardlink content")
+        self.assertEqual(self.read("Documents/hard-b.txt"), "hardlink content")
+
+    def test_verify_detects_corrupt_gzip_trailer_and_midstream(self):
+        dest = os.path.join(self.outdir, "crc.tar.gz")
+        self.assertTrue(self.bk.create_backup(dest, scopes=["documents"], home=self.home)["ok"])
+        with open(dest, "rb") as f:
+            raw = f.read()
+        trailer = os.path.join(self.outdir, "trailer.tar.gz")
+        with open(trailer, "wb") as f:
+            f.write(raw[:-8] + bytes([raw[-8] ^ 0xFF]) + raw[-7:])
+        mid = os.path.join(self.outdir, "mid.tar.gz")
+        half = len(raw) // 2
+        with open(mid, "wb") as f:
+            f.write(raw[:half] + bytes([raw[half] ^ 0xFF]) + raw[half + 1:])
+        for path in (trailer, mid):
+            v = self.bk.verify_backup(path, home=self.home)
+            self.assertFalse(v["ok"], path)
+            r = self.bk.restore_backup(path, home=self.home)
+            self.assertFalse(r["ok"], path)
+            self.assertIn("none of your files were changed", r["preserved"])
+
+    def test_verify_rejects_trailing_garbage_inside_gzip(self):
+        dest = os.path.join(self.outdir, "clean.tar.gz")
+        self.assertTrue(self.bk.create_backup(dest, scopes=["documents"], home=self.home)["ok"])
+        with gzip.open(dest, "rb") as f:
+            raw = f.read()
+        bad = os.path.join(self.outdir, "garbage.tar.gz")
+        with open(bad, "wb") as f:
+            f.write(gzip.compress(raw + b"trailing garbage"))
+        v = self.bk.verify_backup(bad, home=self.home)
+        self.assertFalse(v["ok"])
+        self.assertIn("trailing", v["error"])
+
+    def test_verify_rejects_file_named_like_allowed_directory(self):
+        evil = os.path.join(self.outdir, "docfile.tar.gz")
+        with tarfile.open(evil, "w:gz") as tf:
+            data = b"not a folder"
+            ti = tarfile.TarInfo("Documents")
+            ti.size = len(data)
+            ti.mode = 0o644
+            tf.addfile(ti, io.BytesIO(data))
+        v = self.bk.verify_backup(evil, home=self.home)
+        self.assertFalse(v["ok"])
+        self.assertIn("outside allowed", v["error"])
+        fresh = os.path.join(self.tmp.name, "fresh-home")
+        os.makedirs(fresh)
+        r = self.bk.restore_backup(evil, home=fresh)
+        self.assertFalse(r["ok"])
+        self.assertFalse(os.path.lexists(os.path.join(fresh, "Documents")))
+
+    def test_backup_aborts_cleanly_when_file_read_fails_midway(self):
+        for i in range(3):
+            self.write("Documents/f%d.txt" % i, "x" * 5000)
+        dest = os.path.join(self.outdir, "shrink.tar.gz")
+        orig = self.bk._ProgressReader
+
+        class FailingReader(orig):
+            count = 0
+
+            def __init__(self, fobj, on_chunk):
+                super().__init__(fobj, on_chunk)
+                FailingReader.count += 1
+                self.fail = FailingReader.count == 2
+
+            def read(self, n=-1):
+                if self.fail:
+                    raise OSError("simulated read error")
+                return super().read(n)
+
+        with patch.object(self.bk, "_ProgressReader", FailingReader):
+            res = self.bk.create_backup(dest, scopes=["documents"], home=self.home)
+        self.assertFalse(res["ok"])
+        self.assertIn("Could not finish reading", res["error"])
+        self.assertFalse(os.path.exists(dest))
+        self.assertEqual([f for f in os.listdir(self.outdir) if ".part" in f], [])
+
+    def test_cancel_mid_file_leaves_no_partial_file(self):
+        self.write("Documents/big.bin", "z" * 200000)
+        dest = os.path.join(self.outdir, "cancel-mid.tar.gz")
+        ev = threading.Event()
+
+        def prog(done, total):
+            ev.set()
+
+        res = self.bk.create_backup(dest, scopes=["documents"], home=self.home,
+                                    progress=prog, cancel_event=ev)
+        self.assertFalse(res["ok"])
+        self.assertTrue(res["cancelled"])
+        self.assertFalse(os.path.exists(dest))
+        self.assertEqual([f for f in os.listdir(self.outdir) if ".part" in f], [])
+
+    def test_backup_succeeds_when_registry_cannot_be_written(self):
+        dest = os.path.join(self.outdir, "regfail.tar.gz")
+        with patch.object(self.bk, "_write_registry", side_effect=OSError("read-only registry")):
+            res = self.bk.create_backup(dest, scopes=["documents"], home=self.home)
+        self.assertTrue(res["ok"], res)
+        self.assertTrue(os.path.isfile(dest))
+        self.write("Documents/assignment.txt", "changed")
+        with patch.object(self.bk, "_write_registry", side_effect=OSError("read-only registry")):
+            r = self.bk.restore_backup(dest, home=self.home)
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(self.read("Documents/assignment.txt"), "my assignment")
+
+    def test_restore_returns_error_when_staging_cannot_be_created(self):
+        dest = os.path.join(self.outdir, "stage.tar.gz")
+        self.assertTrue(self.bk.create_backup(dest, scopes=["documents"], home=self.home)["ok"])
+        with patch.object(self.bk.tempfile, "mkdtemp", side_effect=PermissionError("home not writable")):
+            res = self.bk.restore_backup(dest, home=self.home)
+        self.assertFalse(res["ok"])
+        self.assertIn("staging", res["error"])
+        self.assertIn("No files were changed", res["preserved"])
+
+    def test_restore_keeps_rollback_copies_when_rollback_fails(self):
+        self.write(".config/xfce4/a.ini", "A-backup")
+        self.write(".config/xfce4/b.ini", "B-backup")
+        dest = os.path.join(self.outdir, "rbfail.tar.gz")
+        self.assertTrue(self.bk.create_backup(dest, scopes=["settings"], home=self.home)["ok"])
+        self.write(".config/xfce4/a.ini", "A-current")
+        bpath = os.path.join(self.home, ".config/xfce4/b.ini")
+        os.unlink(bpath)
+        os.makedirs(os.path.join(bpath, "sub"))
+        orig_replace = self.bk.os.replace
+
+        def flaky_replace(src, dst):
+            if ".rollback-backup" in str(src) and str(dst).endswith("a.ini"):
+                raise OSError("simulated rollback failure")
+            return orig_replace(src, dst)
+
+        with patch.object(self.bk.os, "replace", side_effect=flaky_replace):
+            res = self.bk.restore_backup(dest, home=self.home)
+        self.assertFalse(res["ok"])
+        self.assertEqual(res["rollbackErrors"], 1)
+        stages = [d for d in os.listdir(self.home) if d.startswith(".lumina-restore-")]
+        self.assertEqual(len(stages), 1)
+        self.assertIn(stages[0], res["preserved"])
+        kept = os.path.join(self.home, stages[0], ".rollback-backup", ".config", "xfce4", "a.ini")
+        self.assertTrue(os.path.isfile(kept))
+        with open(kept, encoding="utf-8") as f:
+            self.assertEqual(f.read(), "A-current")
+
+    def test_restore_recreates_empty_directories_and_rolls_them_back(self):
+        evil = os.path.join(self.outdir, "emptydir.tar.gz")
+        with tarfile.open(evil, "w:gz") as tf:
+            ti = tarfile.TarInfo("Documents/Empty Folder")
+            ti.type = tarfile.DIRTYPE
+            ti.mode = 0o755
+            tf.addfile(ti)
+        fresh = os.path.join(self.tmp.name, "fresh-empty")
+        os.makedirs(fresh)
+        r = self.bk.restore_backup(evil, home=fresh)
+        self.assertTrue(r["ok"], r)
+        self.assertTrue(os.path.isdir(os.path.join(fresh, "Documents", "Empty Folder")))
+        home2 = os.path.join(self.tmp.name, "fresh-fail")
+        os.makedirs(os.path.join(home2, "Documents", "blocked.txt"))
+        evil2 = os.path.join(self.outdir, "dirfail.tar.gz")
+        with tarfile.open(evil2, "w:gz") as tf:
+            ti = tarfile.TarInfo("Documents/newdir")
+            ti.type = tarfile.DIRTYPE
+            ti.mode = 0o755
+            tf.addfile(ti)
+            data = b"x"
+            ti = tarfile.TarInfo("Documents/newdir/a.txt")
+            ti.size = 1
+            ti.mode = 0o644
+            tf.addfile(ti, io.BytesIO(data))
+            ti = tarfile.TarInfo("Documents/blocked.txt")
+            ti.size = 1
+            ti.mode = 0o644
+            tf.addfile(ti, io.BytesIO(data))
+        r2 = self.bk.restore_backup(evil2, home=home2)
+        self.assertFalse(r2["ok"])
+        self.assertFalse(os.path.exists(os.path.join(home2, "Documents", "newdir")))
+
+    def test_restore_preserves_file_mtime(self):
+        p = self.write("Documents/dated.txt", "dated")
+        stamp = 1577934245
+        os.utime(p, (stamp, stamp))
+        dest = os.path.join(self.outdir, "mtime.tar.gz")
+        self.assertTrue(self.bk.create_backup(dest, scopes=["documents"], home=self.home)["ok"])
+        os.unlink(p)
+        r = self.bk.restore_backup(dest, home=self.home)
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(int(os.stat(p).st_mtime), stamp)
+
+    def test_restore_rejects_link_member_even_if_verify_is_bypassed(self):
+        evil = os.path.join(self.outdir, "symbypass.tar.gz")
+        with tarfile.open(evil, "w:gz") as tf:
+            data = b"data"
+            ti = tarfile.TarInfo("Documents/a.txt")
+            ti.size = len(data)
+            ti.mode = 0o644
+            tf.addfile(ti, io.BytesIO(data))
+            ti = tarfile.TarInfo("Documents/link")
+            ti.type = tarfile.SYMTYPE
+            ti.linkname = "Documents/a.txt"
+            tf.addfile(ti)
+        fresh = os.path.join(self.tmp.name, "fresh-sym")
+        os.makedirs(fresh)
+        with patch.object(self.bk, "verify_backup", return_value={"ok": True, "bytes": 4}):
+            r = self.bk.restore_backup(evil, home=fresh)
+        self.assertFalse(r["ok"])
+        self.assertIn("links or special files", r["error"])
+        self.assertFalse(os.path.lexists(os.path.join(fresh, "Documents", "link")))
+
+    def test_verify_counts_files_when_manifest_is_invalid(self):
+        path = os.path.join(self.outdir, "badmanifest.tar.gz")
+        with tarfile.open(path, "w:gz") as tf:
+            data = b"not json"
+            ti = tarfile.TarInfo("lumina-backup-manifest.json")
+            ti.size = len(data)
+            ti.mode = 0o600
+            tf.addfile(ti, io.BytesIO(data))
+            data = b"hi"
+            ti = tarfile.TarInfo("Documents/a.txt")
+            ti.size = 2
+            ti.mode = 0o644
+            tf.addfile(ti, io.BytesIO(data))
+        v = self.bk.verify_backup(path, home=self.home)
+        self.assertTrue(v["ok"], v)
+        self.assertEqual(v["files"], 1)
+        self.assertIsNone(v["manifest"])
+
+    def test_list_backups_handles_glob_characters_in_home(self):
+        home = os.path.join(self.tmp.name, "home[1]")
+        os.makedirs(os.path.join(home, "Documents"))
+        with open(os.path.join(home, "Documents", "a.txt"), "w", encoding="utf-8") as f:
+            f.write("x")
+        dest = os.path.join(home, "lumina-backup-glob.tar.gz")
+        self.assertTrue(self.bk.create_backup(dest, scopes=["documents"], home=home)["ok"])
+        names = [i["name"] for i in self.bk.list_backups(home)["items"]]
+        self.assertIn("lumina-backup-glob.tar.gz", names)
+
+
+class SnapshotCliTests(unittest.TestCase):
+    """lumina-snapshot CLI: name validation, symlink-safe listing, helper dispatch."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.sh = shutil.which("sh")
+        cls.script = (ROOT / "src/bin/lumina-snapshot").resolve().as_posix()
+
+    def setUp(self):
+        if not self.sh:
+            self.skipTest("sh not available")
+        self.tmp = tempfile.TemporaryDirectory(prefix="lumina-snap-")
+        self.addCleanup(self.tmp.cleanup)
+        self.snapdir = os.path.join(self.tmp.name, "snapshots")
+        os.makedirs(self.snapdir)
+        self.bindir = os.path.join(self.tmp.name, "bin")
+        os.makedirs(self.bindir)
+        self.helper_log = os.path.join(self.tmp.name, "helper.log")
+        self.helper = os.path.join(self.tmp.name, "lumina-pkg")
+        self.write_exec(self.helper,
+                        '#!/bin/sh\nprintf "%%s\\n" "$*" >> "%s"\nexit 0\n' % Path(self.helper_log).as_posix())
+        self.write_exec(os.path.join(self.bindir, "id"), "#!/bin/sh\necho 0\n")
+        self.write_exec(os.path.join(self.bindir, "findmnt"), "#!/bin/sh\necho btrfs\n")
+        self.write_exec(os.path.join(self.bindir, "btrfs"), "#!/bin/sh\nexit 0\n")
+        self.env = dict(os.environ)
+        self.env["PATH"] = Path(self.bindir).as_posix() + os.pathsep + self.env.get("PATH", "")
+        self.env["LUMINA_SNAPSHOT_DIR"] = Path(self.snapdir).as_posix()
+        self.env["LUMINA_PKG_HELPER"] = Path(self.helper).as_posix()
+
+    def write_exec(self, path, body):
+        with open(path, "w", encoding="utf-8", newline="\n") as f:
+            f.write(body)
+        os.chmod(path, 0o755)
+
+    def run_cli(self, *args, env=None):
+        r = subprocess.run([self.sh, self.script] + list(args), capture_output=True,
+                           text=True, env=env or self.env, timeout=20)
+        return r.returncode, (r.stdout + r.stderr).strip()
+
+    def helper_calls(self):
+        if not os.path.exists(self.helper_log):
+            return []
+        with open(self.helper_log, encoding="utf-8") as f:
+            return [line.strip() for line in f if line.strip()]
+
+    def test_list_skips_symlinks_invalid_names_and_files(self):
+        os.makedirs(os.path.join(self.snapdir, "20260101-120000"))
+        os.makedirs(os.path.join(self.snapdir, "20260102-120000"))
+        os.makedirs(os.path.join(self.snapdir, "bad name"))
+        with open(os.path.join(self.snapdir, "notes.txt"), "w", encoding="utf-8") as f:
+            f.write("x")
+        try:
+            os.symlink(os.path.join(self.snapdir, "20260101-120000"),
+                       os.path.join(self.snapdir, "link-snap"))
+        except (OSError, NotImplementedError):
+            pass
+        rc, out = self.run_cli("list")
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(out.splitlines(), ["20260102-120000", "20260101-120000"])
+
+    def test_list_missing_or_empty_directory(self):
+        missing = Path(os.path.join(self.tmp.name, "missing")).as_posix()
+        rc, out = self.run_cli("list", env=dict(self.env, LUMINA_SNAPSHOT_DIR=missing))
+        self.assertEqual(rc, 0)
+        self.assertIn("No snapshots yet", out)
+        rc, out = self.run_cli("list")
+        self.assertEqual(rc, 0)
+        self.assertIn("No snapshots yet", out)
+
+    def test_invalid_names_are_rejected_before_calling_helper(self):
+        for bad in ("../evil", ".hidden", "bad name", "a/b", "x;rm", "a" * 65):
+            rc, out = self.run_cli("create", bad)
+            self.assertEqual(rc, 2, (bad, out))
+            self.assertIn("Invalid snapshot name", out)
+            rc, out = self.run_cli("delete", bad)
+            self.assertEqual(rc, 2, (bad, out))
+        rc, out = self.run_cli("delete")
+        self.assertEqual(rc, 2)
+        self.assertIn("usage:", out)
+        self.assertEqual(self.helper_calls(), [])
+
+    def test_create_and_delete_dispatch_to_helper(self):
+        rc, out = self.run_cli("create", "my-snap")
+        self.assertEqual(rc, 0, out)
+        rc, out = self.run_cli("create")
+        self.assertEqual(rc, 0, out)
+        rc, out = self.run_cli("create", "a" * 64)
+        self.assertEqual(rc, 0, out)
+        rc, out = self.run_cli("delete", "my-snap")
+        self.assertEqual(rc, 0, out)
+        calls = self.helper_calls()
+        self.assertEqual(calls[0], "snapshot-create my-snap")
+        self.assertTrue(calls[1].startswith("snapshot-create "))
+        self.assertEqual(len(calls[1].split()[1]), 15)
+        self.assertEqual(calls[2], "snapshot-create " + "a" * 64)
+        self.assertEqual(calls[3], "snapshot-delete my-snap")
+
+    def test_create_requires_btrfs_root(self):
+        bindir = os.path.join(self.tmp.name, "ext4bin")
+        os.makedirs(bindir)
+        self.write_exec(os.path.join(bindir, "id"), "#!/bin/sh\necho 0\n")
+        self.write_exec(os.path.join(bindir, "findmnt"), "#!/bin/sh\necho ext4\n")
+        env = dict(self.env)
+        env["PATH"] = Path(bindir).as_posix() + os.pathsep + env.get("PATH", "")
+        rc, out = self.run_cli("create", "snap", env=env)
+        self.assertEqual(rc, 3, out)
+        self.assertIn("btrfs", out)
+        self.assertEqual(self.helper_calls(), [])
+
+    def test_status_reports_subvolumes_and_helper(self):
+        rc, out = self.run_cli("status")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("filesystem=btrfs", out)
+        self.assertIn("btrfs=yes", out)
+        self.assertIn("root_subvolume=yes", out)
+        self.assertIn("snapshot_dir_subvolume=yes", out)
+        self.assertIn("snapshot_dir=" + Path(self.snapdir).as_posix(), out)
+        self.assertIn("helper=yes", out)
+        missing = Path(os.path.join(self.tmp.name, "missing")).as_posix()
+        rc, out = self.run_cli("status", env=dict(self.env, LUMINA_SNAPSHOT_DIR=missing))
+        self.assertEqual(rc, 0, out)
+        self.assertIn("snapshot_dir=missing", out)
+        self.assertIn("snapshot_dir_subvolume=no", out)
+
+    def test_missing_helper_reports_clear_error(self):
+        env = dict(self.env)
+        env["LUMINA_PKG_HELPER"] = Path(os.path.join(self.tmp.name, "no-such-helper")).as_posix()
+        rc, out = self.run_cli("create", "snap", env=env)
+        self.assertEqual(rc, 4, out)
+        self.assertIn("Privileged helper not found", out)
+        self.assertEqual(self.helper_calls(), [])
+
+    def test_help_and_unknown_command(self):
+        rc, out = self.run_cli("--help")
+        self.assertEqual(rc, 0)
+        self.assertIn("usage:", out)
+        rc, out = self.run_cli("bogus")
+        self.assertEqual(rc, 2)
+        self.assertIn("usage:", out)
 
 
 class ZygoteTests(unittest.TestCase):

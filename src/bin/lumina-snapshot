@@ -9,6 +9,7 @@ set -u
 
 SNAP_DIR="${LUMINA_SNAPSHOT_DIR:-/.snapshots}"
 HELPER="${LUMINA_PKG_HELPER:-/usr/libexec/lumina/lumina-pkg}"
+MAX_NAME_LEN=64
 
 usage() {
   echo "usage: lumina-snapshot list|create [name]|delete <name>|status" >&2
@@ -19,8 +20,9 @@ root_fs() {
 }
 
 need_btrfs_root() {
-  if [ "$(root_fs)" != "btrfs" ]; then
-    echo "Snapshots require a btrfs root filesystem (found $(root_fs))." >&2
+  fs="$(root_fs)"
+  if [ "$fs" != "btrfs" ]; then
+    echo "Snapshots require a btrfs root filesystem (found $fs)." >&2
     exit 3
   fi
   if ! command -v btrfs >/dev/null 2>&1; then
@@ -29,8 +31,21 @@ need_btrfs_root() {
   fi
 }
 
+valid_name() {
+  _name="$1"
+  case "$_name" in
+    ""|.*|*[!A-Za-z0-9._-]*) return 1 ;;
+  esac
+  [ "${#_name}" -le "$MAX_NAME_LEN" ] || return 1
+  return 0
+}
+
 run_privileged() {
-  if [ "$(id -u)" -eq 0 ] && [ -x "$HELPER" ]; then
+  if [ ! -f "$HELPER" ] || [ ! -x "$HELPER" ]; then
+    echo "Privileged helper not found: $HELPER" >&2
+    exit 4
+  fi
+  if [ "$(id -u)" -eq 0 ]; then
     exec "$HELPER" "$@"
   fi
   if command -v sudo >/dev/null 2>&1 && sudo -n -l "$HELPER" >/dev/null 2>&1; then
@@ -44,7 +59,7 @@ run_privileged() {
 }
 
 cmd="${1:-list}"
-[ "$#" -gt 0 ] && shift
+if [ "$#" -gt 0 ]; then shift; fi
 
 case "$cmd" in
   list)
@@ -54,28 +69,51 @@ case "$cmd" in
     fi
     names=$(for d in "$SNAP_DIR"/*; do
       [ -d "$d" ] || continue
-      basename "$d"
+      if [ -L "$d" ]; then continue; fi
+      base="${d##*/}"
+      valid_name "$base" || continue
+      printf '%s\n' "$base"
     done | sort -r)
     if [ -n "$names" ]; then printf '%s\n' "$names"; else echo "No snapshots yet."; fi ;;
   create)
-    need_btrfs_root
     name="${1:-$(date +%Y%m%d-%H%M%S)}"
-    case "$name" in
-      ""|.*|*[!A-Za-z0-9._-]*) echo "Invalid snapshot name: $name" >&2; exit 2 ;;
-    esac
+    if ! valid_name "$name"; then
+      printf 'Invalid snapshot name: %s\n' "$name" >&2
+      exit 2
+    fi
+    need_btrfs_root
     run_privileged snapshot-create "$name" ;;
   delete)
     name="${1:-}"
     [ -n "$name" ] || { usage; exit 2; }
-    case "$name" in
-      .*|*[!A-Za-z0-9._-]*) echo "Invalid snapshot name: $name" >&2; exit 2 ;;
-    esac
+    if ! valid_name "$name"; then
+      printf 'Invalid snapshot name: %s\n' "$name" >&2
+      exit 2
+    fi
     need_btrfs_root
     run_privileged snapshot-delete "$name" ;;
   status)
-    printf 'filesystem=%s\n' "$(root_fs)"
-    if command -v btrfs >/dev/null 2>&1; then echo "btrfs=yes"; else echo "btrfs=no"; fi
-    if [ -d "$SNAP_DIR" ]; then echo "snapshot_dir=$SNAP_DIR"; else echo "snapshot_dir=missing"; fi ;;
+    fs="$(root_fs)"
+    printf 'filesystem=%s\n' "$fs"
+    if command -v btrfs >/dev/null 2>&1; then
+      echo "btrfs=yes"
+      if [ "$fs" = "btrfs" ] && btrfs subvolume show / >/dev/null 2>&1; then
+        echo "root_subvolume=yes"
+      else
+        echo "root_subvolume=no"
+      fi
+      if [ -d "$SNAP_DIR" ] && btrfs subvolume show "$SNAP_DIR" >/dev/null 2>&1; then
+        echo "snapshot_dir_subvolume=yes"
+      else
+        echo "snapshot_dir_subvolume=no"
+      fi
+    else
+      echo "btrfs=no"
+      echo "root_subvolume=no"
+      echo "snapshot_dir_subvolume=no"
+    fi
+    if [ -d "$SNAP_DIR" ]; then echo "snapshot_dir=$SNAP_DIR"; else echo "snapshot_dir=missing"; fi
+    if [ -x "$HELPER" ]; then echo "helper=yes"; else echo "helper=no"; fi ;;
   -h|--help|help)
     usage ;;
   *)
