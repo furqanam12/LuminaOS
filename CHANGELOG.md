@@ -38,9 +38,17 @@
   `lumina-android` refuses the live session and checks all binder nodes.
 - **Android display profile.** Settings → Windows programs & Android and the
   Compatibility Wizard offer an Android display profile selector. The
-  "Samsung Galaxy S24 Ultra (phone)" profile runs Android apps in a
+  "Samsung Galaxy S25 Ultra (phone)" profile runs Android apps in a
   phone-shaped window (19.5:9, sized to the screen) by setting Waydroid's
-  `persist.waydroid.width`/`height` and the nested Weston window size.
+  `persist.waydroid.width`/`height` and the nested Weston window size; the
+  window title becomes "Samsung Galaxy S25 Ultra".
+- **Nested Weston runs without its panel.** `lumina-android` starts Weston
+  with `[shell] panel-position=none`. Waydroid maximizes its window and sets
+  the surface to the full output size; with Weston's 32px panel the maximized
+  area was 32px shorter, Weston rejected the geometry (`xdg_wm_base` error 4),
+  the Android composer crashed and the window stayed empty grey. A stale
+  Waydroid session bound to an old Wayland display is now stopped and
+  restarted instead of being reused.
 - **Tests:** `tools/test-features.py` (+2), `tools/test-stage5.py`,
   `tools/test-cli-tools.py` (+1), `tools/test-updates-security.py` (+1).
 

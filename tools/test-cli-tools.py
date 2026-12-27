@@ -345,7 +345,7 @@ class AndroidTests(CliCase):
         src = (BIN / "lumina-android").read_text(encoding="utf-8")
         self.assertIn('PROFILE="default"', src)
         self.assertIn('androidProfile', src)
-        self.assertIn('s24ultra', src)
+        self.assertIn('s25ultra', src)
         self.assertNotIn('iphone18promax', src)
         self.assertIn('WESTON_W=1280', src)
         self.assertIn('WESTON_H=800', src)
@@ -356,6 +356,13 @@ class AndroidTests(CliCase):
         self.assertIn('persist.waydroid.height_padding 0', src)
         self.assertIn('waydroid session stop', src)
         self.assertIn('wait_session', src)
+        # No Weston panel: the maximized Waydroid window must match the full
+        # output size or Weston rejects the geometry and Android crashes.
+        self.assertIn('panel-position=none', src)
+        self.assertIn('--config="$WESTON_INI"', src)
+        self.assertIn('session_display', src)
+        self.assertIn('WINDOW_TITLE="Samsung Galaxy S25 Ultra"', src)
+        self.assertIn('_NET_WM_NAME', src)
 
 
 class TerminalTests(CliCase):

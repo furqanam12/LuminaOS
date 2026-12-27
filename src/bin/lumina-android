@@ -64,7 +64,7 @@ if [ ! -f /var/lib/waydroid/waydroid.cfg ] && [ ! -f "${HOME:-/nonexistent}/.loc
 fi
 
 # Android display profile (Settings -> Windows programs & Android).
-# "s24ultra" runs Android apps in a phone-shaped window (19.5:9).
+# "s25ultra" runs Android apps in a phone-shaped window (19.5:9).
 PROFILE="default"
 SETTINGS="${HOME:-/nonexistent}/.config/lumina/settings.json"
 if [ -f "$SETTINGS" ] && command -v python3 >/dev/null 2>&1; then
@@ -72,18 +72,22 @@ if [ -f "$SETTINGS" ] && command -v python3 >/dev/null 2>&1; then
 try:
     d = json.load(open(sys.argv[1], encoding="utf-8"))
     p = d.get("androidProfile", "default")
-    print(p if p in ("default", "s24ultra") else "default")
+    print(p if p in ("default", "s25ultra") else "default")
 except Exception:
     print("default")' "$SETTINGS" 2>/dev/null || echo default)
 fi
 WESTON_W=1280
 WESTON_H=800
+WINDOW_TITLE="Android"
 if [ "$PROFILE" != "default" ]; then
-  SCREEN_H=1080
+  WINDOW_TITLE="Samsung Galaxy S25 Ultra"
+  SCREEN_H=720
   if command -v xdpyinfo >/dev/null 2>&1; then
     SCREEN_H=$(xdpyinfo 2>/dev/null | awk '/dimensions:/ { split($2, a, "x"); print a[2]; exit }')
+  elif command -v xrandr >/dev/null 2>&1; then
+    SCREEN_H=$(xrandr --current 2>/dev/null | awk '/\*/ { split($1, a, "x"); print a[2]; exit }')
   fi
-  case "$SCREEN_H" in ""|*[!0-9]*) SCREEN_H=1080 ;; esac
+  case "$SCREEN_H" in ""|*[!0-9]*) SCREEN_H=720 ;; esac
   WESTON_H=$((SCREEN_H - 80))
   [ "$WESTON_H" -gt 1040 ] && WESTON_H=1040
   [ "$WESTON_H" -lt 480 ] && WESTON_H=480
@@ -92,9 +96,13 @@ fi
 
 RUNTIME="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 NESTED_PID=""
+WESTON_INI=""
 cleanup() {
   if [ -n "$NESTED_PID" ]; then
     kill "$NESTED_PID" 2>/dev/null || true
+  fi
+  if [ -n "$WESTON_INI" ]; then
+    rm -f "$WESTON_INI" 2>/dev/null || true
   fi
 }
 trap cleanup EXIT
@@ -112,8 +120,14 @@ if [ -z "${WAYLAND_DISPLAY:-}" ]; then
   fi
   SOCK="wayland-lumina-android-$$"
   WESTON_LOG="$RUNTIME/lumina-android-weston.log"
+  # No Weston panel: Waydroid maximizes its window and sets the surface to the
+  # full output size; a panel would shrink the maximized area by 32px and
+  # Weston would reject the mismatched geometry (xdg_wm_base error 4), which
+  # crashes the Android composer and leaves an empty grey window.
+  WESTON_INI="$RUNTIME/lumina-android-weston.ini"
+  printf '[shell]\npanel-position=none\nlocking=false\n' >"$WESTON_INI"
   rm -f "$RUNTIME/$SOCK"
-  weston --backend=x11-backend.so --socket="$SOCK" --width="$WESTON_W" --height="$WESTON_H" >"$WESTON_LOG" 2>&1 &
+  weston --config="$WESTON_INI" --backend=x11-backend.so --socket="$SOCK" --width="$WESTON_W" --height="$WESTON_H" >"$WESTON_LOG" 2>&1 &
   NESTED_PID=$!
   i=0
   while [ "$i" -lt 50 ] && [ ! -S "$RUNTIME/$SOCK" ]; do
@@ -128,10 +142,20 @@ if [ -z "${WAYLAND_DISPLAY:-}" ]; then
     fi
     exit 1
   fi
+  if command -v xprop >/dev/null 2>&1 && command -v xwininfo >/dev/null 2>&1 && [ -n "${DISPLAY:-}" ]; then
+    (
+      sleep 1
+      for wid in $(xwininfo -root -tree 2>/dev/null | grep 'Weston Compositor' | grep "${WESTON_W}x${WESTON_H}" | awk '{print $1}'); do
+        xprop -id "$wid" -f WM_NAME 8s -set WM_NAME "$WINDOW_TITLE" 2>/dev/null || true
+        xprop -id "$wid" -f _NET_WM_NAME 8u -set _NET_WM_NAME "$WINDOW_TITLE" 2>/dev/null || true
+      done
+    ) &
+  fi
   export WAYLAND_DISPLAY="$SOCK"
 fi
 
-# A Waydroid session is per user; start one if it is not already running.
+# A Waydroid session is per user; start one if it is not already running, and
+# replace a stale session bound to a different (dead) Wayland display.
 SESSION_LOG="$RUNTIME/lumina-android-session.log"
 wait_session() {
   i=0
@@ -146,7 +170,17 @@ start_session() {
   waydroid session start >"$SESSION_LOG" 2>&1 &
   wait_session || true
 }
-if ! pgrep -u "$(id -u)" -f 'waydroid session' >/dev/null 2>&1; then
+session_display() {
+  waydroid status 2>/dev/null | awk -F'\t' '/Wayland display:/ { print $2; exit }' | tr -d '\r\n'
+}
+if pgrep -u "$(id -u)" -f 'waydroid session' >/dev/null 2>&1; then
+  cur_display=$(session_display || true)
+  if [ -n "$cur_display" ] && [ "$cur_display" != "$WAYLAND_DISPLAY" ]; then
+    waydroid session stop >/dev/null 2>&1 || true
+    sleep 1
+    start_session
+  fi
+else
   start_session
 fi
 
