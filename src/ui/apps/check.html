@@ -63,13 +63,13 @@ function draw() {
   if (!data) return;
   const checks = data.checks || [];
   const cats = ['All'].concat(data.categories || []);
-  $('#tabs').innerHTML = cats.map(c => `<div class="tab ${c === cat ? 'active' : ''}" data-c="${L.esc(c)}">${L.esc(c === 'All' ? tr('check.all', 'All') : c)}</div>`).join('');
+  $('#tabs').innerHTML = cats.map(c => `<div class="tab ${c === cat ? 'active' : ''}" data-c="${L.esc(c)}">${c === 'All' ? L.esc(tr('check.all', 'All')) : L.bdi(c)}</div>`).join('');
   document.querySelectorAll('.tab').forEach(t => t.onclick = () => { cat = t.dataset.c; draw(); });
   const list = checks.filter(c => cat === 'All' || c.cat === cat);
   const groups = [];
   list.forEach(c => { let g = groups.find(x => x.cat === c.cat); if (!g) { g = { cat: c.cat, items: [] }; groups.push(g); } g.items.push(c); });
-  $('#list').innerHTML = groups.map(g => `<div class="grp"><h2>${L.esc(g.cat)}</h2>` + g.items.map(c =>
-    `<div class="item ${c.ok ? '' : 'warn'}"><div class="dot">${c.ok ? '✓' : '!'}</div><div><b>${L.esc(c.name)}</b><small>${L.esc(c.detail || '')}</small></div>${!c.ok && c.hint ? `<div class="hint">${L.esc(c.hint)}</div>` : ''}</div>`).join('') + '</div>').join('')
+  $('#list').innerHTML = groups.map(g => `<div class="grp"><h2>${L.bdi(g.cat)}</h2>` + g.items.map(c =>
+    `<div class="item ${c.ok ? '' : 'warn'}"><div class="dot">${c.ok ? '✓' : '!'}</div><div><b>${L.bdi(c.name)}</b><small>${L.bdi(c.detail || '')}</small></div>${!c.ok && c.hint ? `<div class="hint">${L.bdi(c.hint)}</div>` : ''}</div>`).join('') + '</div>').join('')
     || `<div class="card empty">${L.esc(tr('check.empty_cat', 'Nothing to show in this category.'))}</div>`;
   const ok = checks.filter(c => c.ok).length;
   const pct = checks.length ? Math.round(ok / checks.length * 100) : 0;

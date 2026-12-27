@@ -189,21 +189,49 @@
   const L = window.Lumina = {
     icon, icons: P, qs, settings: null, sys: null, geom: null, listeners: {}, ready: false,
     win: qs.get('win') || '',
-    /** Translation helper. Usage: L.t('welcome') or L.t('files.items', {n: 3}) */
+    /** One catalogue lookup; blank or non-string entries count as missing. */
+    _lookup(lang, key) {
+      const cat = TRANSLATIONS[lang];
+      if (!cat) return null;
+      const v = cat[key];
+      return typeof v === 'string' && v.trim() !== '' ? v : null;
+    },
+    /** Fill {placeholders}; unknown placeholders stay visible. */
+    _fill(s, vars) {
+      if (!vars) return String(s);
+      return String(s).replace(/\{(\w+)\}/g, (m, k) => (vars[k] != null ? vars[k] : m));
+    },
+    /** Plural key for a numeric vars.n: key.one for ±1, key.other otherwise. */
+    _pluralKey(key, vars) {
+      if (!vars || vars.n == null) return key;
+      const n = Number(vars.n);
+      if (!isFinite(n)) return key;
+      return key + (Math.abs(n) === 1 ? '.one' : '.other');
+    },
+    /** Translation helper. Usage: L.t('welcome') or L.t('files.items', {n: 3})
+        Fallback chain: active language -> English -> the key itself. */
     t(key, vars) {
       const lang = (this.settings && this.settings.language) || 'en';
-      const cat = TRANSLATIONS[lang] || {};
-      let s = cat[key];
-      if (s == null) s = (TRANSLATIONS.en || {})[key];
+      const pkey = this._pluralKey(key, vars);
+      let s = this._lookup(lang, pkey);
+      if (s == null) s = this._lookup('en', pkey);
+      if (s == null && pkey !== key) {
+        s = this._lookup(lang, key);
+        if (s == null) s = this._lookup('en', key);
+      }
       if (s == null) s = key;
-      if (vars) s = String(s).replace(/\{(\w+)\}/g, (m, k) => (vars[k] != null ? vars[k] : m));
-      return s;
+      return this._fill(s, vars);
     },
-    /** Translate with an English fallback for keys the catalogue does not have yet. */
+    /** Translate with an English fallback for keys the catalogue does not have yet.
+        Fallback chain: active language -> English -> fallback (vars filled) -> key. */
     tr(key, fallback, vars) {
       const v = this.t(key, vars);
-      return v && v !== key ? v : (fallback != null ? fallback : key);
+      if (v && v !== key) return v;
+      if (fallback != null) return this._fill(fallback, vars);
+      return key;
     },
+    /** Escape a dynamic value and isolate it for bidi (mixed Urdu/Latin text). */
+    bdi(s) { return '<bdi dir="auto">' + this.esc(s) + '</bdi>'; },
     lang() { return (this.settings && this.settings.language) || 'en'; },
     isRTL() { return this.lang() === 'ur'; },
     /** Localised app name for an /api/apps entry (or an app id). */
@@ -742,7 +770,7 @@
         d.className = 'mi' + (it.danger ? ' danger' : '') + (it.disabled ? ' dis' : '');
         d.setAttribute('role', 'menuitem');
         d.tabIndex = -1;
-        d.innerHTML = (it.img ? `<img class="mi-img" src="${L.esc(it.img)}" alt="" onerror="Lumina.imgFail(this,'/ui/img/apps/launchpad.svg')">` : it.icon ? icon(it.icon) : '<span style="width:15px"></span>') + `<span>${L.esc(it.label)}</span>` + (it.kbd ? `<kbd>${it.kbd}</kbd>` : '');
+        d.innerHTML = (it.img ? `<img class="mi-img" src="${L.esc(it.img)}" alt="" onerror="Lumina.imgFail(this,'/ui/img/apps/launchpad.svg')">` : it.icon ? icon(it.icon) : '<span style="width:15px"></span>') + `<span>${L.bdi(it.label)}</span>` + (it.kbd ? `<kbd>${it.kbd}</kbd>` : '');
         d.onclick = (e) => { e.stopPropagation(); L.closeMenu(); it.action && it.action(); };
         m.appendChild(d);
       });
@@ -799,7 +827,7 @@
         bg.className = 'modal-bg';
         const titleId = 'dlg-title-' + (++dialogSeq);
         bg.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="${titleId}"><h3 id="${titleId}">${L.esc(title || '')}</h3>${text ? `<p>${L.esc(text)}</p>` : ''}
-          ${input ? `<input class="input" style="width:100%" value="${L.esc(value || '')}" type="${input === 'password' ? 'password' : 'text'}" aria-label="${L.esc(title || '')}">` : ''}
+          ${input ? `<input class="input" dir="auto" style="width:100%" value="${L.esc(value || '')}" type="${input === 'password' ? 'password' : 'text'}" aria-label="${L.esc(title || '')}">` : ''}
           <div class="acts"></div></div>`;
         const acts = bg.querySelector('.acts');
         const inp = bg.querySelector('input');

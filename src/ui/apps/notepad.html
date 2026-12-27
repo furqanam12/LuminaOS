@@ -35,7 +35,7 @@ textarea#ed.wrap { white-space: pre-wrap; }
     <div style="flex:1"></div><button class="icon-btn" id="mdb" title="Markdown preview" aria-label="Markdown preview" style="display:none" data-i18n-title="notepad.markdown_preview_title" data-i18n-aria="notepad.markdown_preview_title"></button>
   </div>
   <div class="findbar" id="fb"><input class="input selectable" id="fq" placeholder="Find" aria-label="Find" data-i18n-placeholder="notepad.find_ph" data-i18n-aria="notepad.find_ph"><input class="input selectable" id="fr" placeholder="Replace" aria-label="Replace" data-i18n-placeholder="notepad.replace" data-i18n-aria="notepad.replace"><button class="btn small" id="fn" data-i18n="notepad.next">Next</button><button class="btn small" id="frp" data-i18n="notepad.replace">Replace</button><button class="btn small" id="fra" data-i18n="notepad.replace_all">Replace all</button><span class="muted" id="fc" style="font-size:12px"></span><div style="flex:1"></div><button class="icon-btn" id="fx" aria-label="Close find bar" title="Close find bar" data-i18n-aria="notepad.close_find" data-i18n-title="notepad.close_find"></button></div>
-  <textarea id="ed" spellcheck="false" class="selectable" aria-label="Document" data-i18n-aria="notepad.document"></textarea><div id="md"></div>
+  <textarea id="ed" dir="auto" spellcheck="false" class="selectable" aria-label="Document" data-i18n-aria="notepad.document"></textarea><div id="md" dir="auto"></div>
   <div class="statusbar"><span id="pos">Ln 1, Col 1</span><span id="cnt"></span><span id="draft" role="status" aria-live="polite"></span><span style="margin-left:auto" id="zm">100%</span><span data-i18n="notepad.utf8">UTF-8</span><span data-i18n="notepad.unix_lf">Unix (LF)</span></div>
 </div>
 <script src="/ui/js/lumina.js"></script><script src="/ui/js/window.js"></script>
@@ -54,7 +54,7 @@ function show() {
   if (preview) renderMd();
 }
 function renderTabs() {
-  $('#tabs').innerHTML = docs.map((d, i) => `<div class="tab ${i === cur ? 'on' : ''} ${d.text !== d.saved ? 'dirty' : ''}" data-i="${i}"><span>${L.esc(base(d.path))}</span><div class="tx" data-x="${i}">${L.icon('x')}</div></div>`).join('')
+  $('#tabs').innerHTML = docs.map((d, i) => `<div class="tab ${i === cur ? 'on' : ''} ${d.text !== d.saved ? 'dirty' : ''}" data-i="${i}"><span>${L.bdi(base(d.path))}</span><div class="tx" data-x="${i}">${L.icon('x')}</div></div>`).join('')
     + `<button class="icon-btn" id="nt" style="width:26px;height:26px" aria-label="${L.esc(tr('notepad.new_document', 'New document'))}" title="${L.esc(tr('notepad.new_document', 'New document'))}">${L.icon('plus')}</button>`;
   document.querySelectorAll('.tab').forEach(t => t.onmousedown = e => { if (e.target.closest('.tx')) return; syncIn(); cur = +t.dataset.i; show(); });
   document.querySelectorAll('.tx').forEach(x => x.onclick = e => { e.stopPropagation(); closeDoc(+x.dataset.x); });

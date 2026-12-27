@@ -156,7 +156,7 @@ function build() {
         const name = it.name || (it.app ? L.appName(it.app) : '') || '';
         const img = it.app ? `<div class="ic"><img alt="" src="${L.appIcon(it.app)}" onerror="Lumina.imgFail(this,'img/app-generic.svg')"></div>`
                   : it.xwin ? `<div class="ic"><img alt="" src="/api/winicon?xid=${it.xwin.xid}" onerror="Lumina.imgFail(this,'img/app-generic.svg')"></div>` : it.html;
-        el.innerHTML = img + `<div class="dot"></div><div class="tip">${L.esc(name)}</div>`;
+        el.innerHTML = img + `<div class="dot"></div><div class="tip" dir="auto">${L.bdi(name)}</div>`;
         el.setAttribute('role', 'button');
         el.setAttribute('tabindex', '0');
         el.setAttribute('aria-label', name);

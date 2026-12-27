@@ -52,7 +52,7 @@
         <button class="btn" id="rst" type="button" data-i18n="maintenance.restore_from_file">Restore from file…</button>
       </div>
       <div class="prog" id="prog" aria-live="polite">
-        <div class="top"><b id="prog-title" data-i18n="maintenance.working">Working…</b><button class="btn small" id="prog-cancel" type="button" style="display:none" data-i18n="cancel">Cancel</button></div>
+        <div class="top"><b id="prog-title" dir="auto" data-i18n="maintenance.working">Working…</b><button class="btn small" id="prog-cancel" type="button" style="display:none" data-i18n="cancel">Cancel</button></div>
         <div class="bar" id="prog-bar"><i id="prog-fill"></i></div>
         <div class="meta"><span id="prog-detail"></span><span id="prog-eta"></span></div>
       </div>
@@ -168,7 +168,7 @@ async function loadBackups() {
     $('#backups').innerHTML = items.length ? items.map(b => {
       const scopes = Array.isArray(b.scopes) ? b.scopes.map(scopeLabel).join(', ') : scopeLabel('settings');
       return `<div class="item">
-        <span><b>${esc(b.name)}</b><div class="d">${fmtSize(b.size)} · ${fmtDate(b.mtime)} · ${esc(scopes)}</div></span>
+        <span><b>${L.bdi(b.name)}</b><div class="d">${fmtSize(b.size)} · ${fmtDate(b.mtime)} · ${esc(scopes)}</div></span>
         <span class="rowbtns">
           <button class="btn small" type="button" data-verify="${esc(b.path)}">${esc(tr('maint.verify', 'Verify'))}</button>
           <button class="btn small" type="button" data-rest="${esc(b.path)}">${esc(tr('rescue.restore_ellipsis', 'Restore…'))}</button>
@@ -193,7 +193,7 @@ async function loadSnapshots() {
     const head = r.supported
       ? `<div class="item"><span><b>${esc(tr('maint.create_snapshot', 'Create a system snapshot'))}</b><div class="d">${esc(tr('maint.snapshot_desc', 'Read-only btrfs snapshot in {dir}', { dir: r.dir || '/.snapshots' }))}</div></span><button class="btn small primary" id="mksnap" type="button">${esc(tr('maint.create_snapshot_btn', 'Create snapshot'))}</button></div>`
       : `<div class="item"><span><b>${esc(tr('maint.snapshots_unavailable', 'System snapshots unavailable'))}</b><div class="d">${esc(tr('maint.snapshots_reason', 'Root filesystem is {fs}{sub}. Snapshots require btrfs.', { fs: r.filesystem || tr('updates.unknown', 'unknown'), sub: r.filesystem === 'btrfs' ? tr('maint.not_subvol', ' (not a btrfs subvolume)') : '' }))}</div></span></div>`;
-    $('#snapshots').innerHTML = head + (list.length ? list.map(s => `<div class="item"><span><b>${esc(s.name)}</b><div class="d">${s.created ? fmtDate(s.created) : ''}</div></span></div>`).join('') : `<div class="item"><span class="d">${esc(r.supported ? tr('maint.no_snapshots_yet', 'No system snapshots yet.') : tr('maint.no_snapshots_found', 'No system snapshots found.'))}</span></div>`);
+    $('#snapshots').innerHTML = head + (list.length ? list.map(s => `<div class="item"><span><b>${L.bdi(s.name)}</b><div class="d">${s.created ? fmtDate(s.created) : ''}</div></span></div>`).join('') : `<div class="item"><span class="d">${esc(r.supported ? tr('maint.no_snapshots_yet', 'No system snapshots yet.') : tr('maint.no_snapshots_found', 'No system snapshots found.'))}</span></div>`);
     const mk = $('#mksnap');
     if (mk) mk.onclick = async () => {
       setMsg(tr('maint.creating_snapshot', 'Creating system snapshot…'));

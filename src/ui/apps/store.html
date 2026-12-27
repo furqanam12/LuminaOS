@@ -120,7 +120,7 @@ function btnFor(a) {
   return a.installed ? `<button class="btn" data-open="${a.id}">${L.esc(tr('open', 'Open'))}</button>` : `<button class="btn primary" data-get="${a.id}">${L.esc(tr('store.get', 'Get'))}</button>`;
 }
 function card(a, k) {
-  return `<div class="ac" data-id="${a.id}" style="animation-delay:${Math.min(k, 8) * 14}ms"><img src="${ico(a)}" alt=""><div class="t"><b>${L.esc(a.name)}</b><small>${L.esc(a.desc)}</small>
+  return `<div class="ac" data-id="${a.id}" style="animation-delay:${Math.min(k, 8) * 14}ms"><img src="${ico(a)}" alt=""><div class="t"><b>${L.bdi(a.name)}</b><small>${L.esc(a.desc)}</small>
     <div class="tag">${a.installed ? `<span class="ok">${L.icon('check')}</span>${L.esc(tr('compat.installed', 'Installed'))}` : (a.kind === 'flatpak' ? 'Flathub' : a.kind === 'android' ? L.esc(tr('compat.experimental', 'Experimental')) : 'Debian')}</div></div><div class="ib">${btnFor(a)}</div></div>`;
 }
 function bindCards(root) {
@@ -240,14 +240,14 @@ function detail(id) {
   page = 'detail'; drawRail();
   const a = cur, c = CAT.categories.find(x => x.id === a.category), v = a.verification || {};
   $('#pane').innerHTML = `<div class="page"><button class="btn ghost small" id="back" style="margin-bottom:10px">${L.icon('left')} ${L.esc(tr('store.back', 'Back'))}</button>
-    <div class="det"><img src="${ico(a)}" alt=""><div style="flex:1;min-width:0"><h1>${L.esc(a.name)}</h1><p>${L.esc(a.desc)}</p><div class="acts" id="dacts"></div><div class="prog" id="dprog"><i></i></div><div class="last" id="dlast"></div></div></div>
+    <div class="det"><img src="${ico(a)}" alt=""><div style="flex:1;min-width:0"><h1>${L.bdi(a.name)}</h1><p>${L.esc(a.desc)}</p><div class="acts" id="dacts"></div><div class="prog" id="dprog"><i></i></div><div class="last" id="dlast"></div></div></div>
     <div class="facts">${[
       [tr('store.f_category', 'Category'), c ? tr('store.cat_' + c.id, c.name) : null], [tr('store.f_publisher', 'Publisher'), v.publisher], [tr('store.f_source', 'Source'), v.source],
       [tr('store.f_pkgtype', 'Package type'), v.packageType], [tr('store.f_arch', 'Architecture'), v.architecture], [tr('store.f_pkgid', 'Package ID'), a.pkg],
       [tr('store.f_size', 'Installed size'), v.installedSize], [tr('store.f_license', 'Licence'), v.license], [tr('store.f_compat', 'Compatibility'), v.compatibility],
       [tr('store.f_verified', 'Verified on LuminaOS'), v.verificationDate || tr('store.not_tested', 'Not tested yet')]
-    ].map(([k, x]) => `<div class="card"><small>${L.esc(k)}</small><b>${L.esc(x == null || x === '' ? tr('store.not_recorded', 'Not recorded') : x)}</b></div>`).join('')}</div>
-    ${v.knownLimitations ? `<div class="note">${L.esc(v.knownLimitations)}</div>` : ''}
+    ].map(([k, x]) => `<div class="card"><small>${L.esc(k)}</small><b>${L.bdi(x == null || x === '' ? tr('store.not_recorded', 'Not recorded') : x)}</b></div>`).join('')}</div>
+    ${v.knownLimitations ? `<div class="note">${L.bdi(v.knownLimitations)}</div>` : ''}
     ${a.kind === 'android' ? `<div class="note">${tr('store.android_note', 'Android support is experimental. Waydroid runs a full Android system in a container and needs the <b>binder</b> kernel module and a Wayland session (Lumina starts one for Android apps). It is not available in the live ISO session.')}</div>` : ''}
     ${a.id === 'wine' ? `<div class="note">${L.esc(tr('store.wine_note', 'Wine runs many, but not all, Windows programs. Check compatibility at appdb.winehq.org. After installing, double-click any .exe or .msi in Files.'))}</div>` : ''}
     <h3>${L.esc(tr('store.also_like', 'You may also like'))}</h3><div class="grid">${CAT.apps.filter(x => x.category === a.category && x.id !== a.id).slice(0, 6).map(card).join('')}</div></div>`;
@@ -270,7 +270,7 @@ function drawDetailActs() {
 function drawEssentials() {
   const list = CAT.apps.filter(a => !a.installed && a.kind !== 'android');
   $('#pane').innerHTML = `<div class="page"><h2>${L.esc(tr('store.ess_pack', 'Essentials pack'))}</h2><p style="color:var(--fg-2);margin:-6px 0 16px">${L.esc(tr('store.ess_desc', 'Pick the apps you want and install them all in one go.'))}</p>
-    <div class="ess">${list.map(a => `<label><input type="checkbox" value="${a.id}" ${a.essential ? 'checked' : ''}><img src="${ico(a)}" alt=""><span>${L.esc(a.name)}</span></label>`).join('') || `<div class="empty">${L.esc(tr('store.ess_all_installed', 'Everything is already installed.'))}</div>`}</div>
+    <div class="ess">${list.map(a => `<label><input type="checkbox" value="${a.id}" ${a.essential ? 'checked' : ''}><img src="${ico(a)}" alt=""><span>${L.bdi(a.name)}</span></label>`).join('') || `<div class="empty">${L.esc(tr('store.ess_all_installed', 'Everything is already installed.'))}</div>`}</div>
     <div style="display:flex;gap:8px;margin-top:18px;align-items:center"><button class="btn primary" id="essGo">${L.icon('download')} ${L.esc(tr('store.install_selected', 'Install selected'))}</button><span id="essN" style="color:var(--fg-3)"></span></div></div>`;
   const upd = () => { const n = $('#pane').querySelectorAll('input:checked').length; $('#essN').textContent = tr('store.selected_n', '{n} selected', { n }); $('#essGo').disabled = !n; };
   $('#pane').querySelectorAll('input').forEach(i => i.onchange = upd); upd();
@@ -282,7 +282,7 @@ function drawLibrary() {
   const pane = $('#pane'), st = pane.scrollTop;
   pane.innerHTML = `<div class="page" style="animation:none"><h2>${L.esc(tr('store.library', 'Library'))}</h2>
     <h3 style="margin-top:0">${L.esc(tr('store.downloads_updates', 'Downloads and updates'))} <a id="upd">${L.esc(tr('store.get_updates', 'Get updates ›'))}</a></h3><div class="joblist">${jobs.map(j => `<div class="row">${j.state === 'running' ? '<div class="spinner"></div>' : j.state === 'done' ? `<span class="job-ok">${L.icon('check')}</span>` : `<span class="job-err">${L.icon('x')}</span>`}
-      <div class="t"><b>${L.esc(j.names.join(', ') || tr('store.package', 'Package'))}</b><small>${j.state === 'running' ? L.esc(j.remove ? tr('store.removing', 'Removing') : tr('store.installing', 'Installing')) + (j.progress ? ' · ' + Math.round(j.progress) + '%' : '') + ' · ' + L.esc(j.last || tr('act.preparing', 'Preparing…')) : j.state === 'done' ? L.esc(j.remove ? tr('store.removed', 'Removed') : tr('compat.installed', 'Installed')) : L.esc(tr('store.failed_prefix', 'Failed: {err}', { err: j.last || '' }))}</small></div></div>`).join('') || `<div class="empty" style="padding:16px">${L.esc(tr('store.no_activity', 'No recent activity.'))}</div>`}</div>
+      <div class="t"><b>${L.bdi(j.names.join(', ') || tr('store.package', 'Package'))}</b><small>${j.state === 'running' ? L.esc(j.remove ? tr('store.removing', 'Removing') : tr('store.installing', 'Installing')) + (j.progress ? ' · ' + Math.round(j.progress) + '%' : '') + ' · ' + L.esc(j.last || tr('act.preparing', 'Preparing…')) : j.state === 'done' ? L.esc(j.remove ? tr('store.removed', 'Removed') : tr('compat.installed', 'Installed')) : L.esc(tr('store.failed_prefix', 'Failed: {err}', { err: j.last || '' }))}</small></div></div>`).join('') || `<div class="empty" style="padding:16px">${L.esc(tr('store.no_activity', 'No recent activity.'))}</div>`}</div>
     <h3>${L.esc(tr('store.installed_from_store', 'Installed from the Store'))}</h3><div class="grid">${inst.map(card).join('') || `<div class="empty">${L.esc(tr('store.nothing_yet', 'Nothing yet.'))}</div>`}</div>
     <h3>${L.esc(tr('store.install_any', 'Install any app package'))}</h3><button class="btn" id="pick">${L.icon('folder')} ${L.esc(tr('store.open_files_hint', 'Open Files and double-click any .exe, .deb, .AppImage, .flatpak, or .rpm'))}</button></div>`;
   pane.scrollTop = st; bindCards(pane);
@@ -292,9 +292,9 @@ function drawLibrary() {
 async function filePage(f) {
   page = 'file'; drawRail();
   const n = f.split('/').pop();
-  $('#pane').innerHTML = `<div class="page filepg"><img alt="" src="/ui/img/apps/store.svg"><h2 style="margin-top:14px">${L.esc(tr('store.install_file_title', 'Install {name}?', { name: n }))}</h2><p style="color:var(--fg-2)">${L.esc(f)}</p>
+  $('#pane').innerHTML = `<div class="page filepg"><img alt="" src="/ui/img/apps/store.svg"><h2 style="margin-top:14px">${L.esc(tr('store.install_file_title', 'Install {name}?', { name: n }))}</h2><p style="color:var(--fg-2)">${L.bdi(f)}</p>
     <p style="color:var(--fg-3);font-size:12px;max-width:440px;margin:0 auto 16px">${L.esc(tr('store.file_support', 'Lumina Universal App Installer supports .exe, .msi, .deb, .AppImage, .flatpak, .snap, and .rpm.'))}</p>
-    <button class="btn primary" id="fgo">${L.icon('download')} ${L.esc(tr('install', 'Install'))}</button> <button class="btn" id="fno">${L.esc(tr('cancel', 'Cancel'))}</button><div id="fst" style="margin-top:14px;color:var(--fg-3)"></div></div>`;
+    <button class="btn primary" id="fgo">${L.icon('download')} ${L.esc(tr('install', 'Install'))}</button> <button class="btn" id="fno">${L.esc(tr('cancel', 'Cancel'))}</button><div id="fst" dir="auto" style="margin-top:14px;color:var(--fg-3)"></div></div>`;
   $('#fno').onclick = () => go('home');
   $('#fgo').onclick = async () => {
     try {

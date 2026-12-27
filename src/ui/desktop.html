@@ -196,7 +196,7 @@
 <div id="icons" role="group" aria-label="Desktop icons" data-i18n-aria="desktop.desktop_icons_aria"></div>
 <div id="widgets" role="region" aria-label="Desktop widgets" data-i18n-aria="desktop.desktop_widgets_aria">
   <section class="wg glass" id="wg-clock">
-    <div class="wg-top"><span class="wg-k" data-i18n="desktop.clock">Clock</span><span class="wg-sub" id="cl-greet"></span></div>
+    <div class="wg-top"><span class="wg-k" data-i18n="desktop.clock">Clock</span><span class="wg-sub" id="cl-greet" dir="auto"></span></div>
     <div class="cl-time"><b id="cl-t">--:--</b><i id="cl-ap"></i></div>
     <div class="cl-date" id="cl-d"></div>
     <div class="cl-bar"><i id="cl-prog" style="width:0%"></i></div>
@@ -219,7 +219,7 @@
   </section>
   <section class="wg glass" id="wg-notes">
     <div class="wg-top"><span class="wg-k" data-i18n="desktop.quick_notes">Quick notes</span><span class="wg-sub" id="nt-state"></span></div>
-    <textarea id="nt" placeholder="Write a note…" aria-label="Quick notes" spellcheck="false" data-i18n-placeholder="desktop.write_a_note_ph" data-i18n-aria="desktop.quick_notes"></textarea>
+    <textarea id="nt" dir="auto" placeholder="Write a note…" aria-label="Quick notes" spellcheck="false" data-i18n-placeholder="desktop.write_a_note_ph" data-i18n-aria="desktop.quick_notes"></textarea>
   </section>
 </div>
 <div id="rubber"></div>
@@ -402,7 +402,7 @@ async function loadIcons(force = false) {
       el.setAttribute('role', 'button');
       el.setAttribute('tabindex', '0');
       el.setAttribute('aria-label', it.name);
-      el.innerHTML = `<img alt="" src="${L.esc(it.icon)}" onerror="Lumina.imgFail(this,'/ui/img/apps/files.svg')"><span>${L.esc(it.name)}</span>`;
+      el.innerHTML = `<img alt="" src="${L.esc(it.icon)}" onerror="Lumina.imgFail(this,'/ui/img/apps/files.svg')"><span>${L.bdi(it.name)}</span>`;
       el.onmousedown = (e) => { e.stopPropagation(); if (!e.ctrlKey) { document.querySelectorAll('.di.sel').forEach(x => x.classList.remove('sel')); } el.classList.add('sel'); };
       el.addEventListener('pointerdown', (e) => {
         if (e.button !== 0) return;

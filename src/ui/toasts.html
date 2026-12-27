@@ -92,8 +92,8 @@ function show(n) {
   t.className = 'toast';
   t.tabIndex = 0;
   t.setAttribute('role', 'status');
-  t.innerHTML = `<img alt="" src="${iconUrl(n)}" onerror="Lumina.imgFail(this,'/ui/img/apps/logo.svg')"><div class="b"><div class="a"><span>${L.esc(n.app)}</span><span>${L.esc(tr('common.now', 'now'))}</span></div>
-    <b>${L.esc(n.title)}</b>${n.body ? `<p>${L.esc(n.body)}</p>` : ''}</div><button class="x" type="button" aria-label="${L.esc(tr('notif.dismiss', 'Dismiss notification'))}">${L.icon('x')}</button><div class="bar"></div>`;
+  t.innerHTML = `<img alt="" src="${iconUrl(n)}" onerror="Lumina.imgFail(this,'/ui/img/apps/logo.svg')"><div class="b"><div class="a"><span>${L.bdi(n.app)}</span><span>${L.esc(tr('common.now', 'now'))}</span></div>
+    <b>${L.bdi(n.title)}</b>${n.body ? `<p>${L.bdi(n.body)}</p>` : ''}</div><button class="x" type="button" aria-label="${L.esc(tr('notif.dismiss', 'Dismiss notification'))}">${L.icon('x')}</button><div class="bar"></div>`;
   let timer = null, left = 6000, started = Date.now(), done = false;
   let dragging = false, moved = false, startX = 0, startY = 0, lastX = 0, lastT = 0;
 

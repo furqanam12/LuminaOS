@@ -90,7 +90,7 @@ function tick() {
 }
 function setApp(name) {
   const el = $('app'); if (el.dataset.n === name) return;
-  el.dataset.n = name; el.innerHTML = `<span>${L.esc(name)}</span>`;
+  el.dataset.n = name; el.innerHTML = `<span>${L.bdi(name)}</span>`;
 }
 function appLabel(w) { return w ? L.appName(w.appId || w.app || '') : tr('topbar.desktop', 'Desktop'); }
 function onWindows(ws) {

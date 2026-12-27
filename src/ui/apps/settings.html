@@ -71,7 +71,7 @@
 </style></head>
 <body>
 <div class="side">
-  <div class="me"><div class="av" id="av">U</div><div><b id="uname" data-i18n="settings.user">User</b><small id="usub" data-i18n="settings.local_account_administrator">Local account · Administrator</small></div></div>
+  <div class="me"><div class="av" id="av">U</div><div><b id="uname" dir="auto" data-i18n="settings.user">User</b><small id="usub" data-i18n="settings.local_account_administrator">Local account · Administrator</small></div></div>
   <div class="search"><input id="find" placeholder="Find a setting" data-i18n-placeholder="settings.find_a_setting_ph"><span id="fic"></span></div>
   <div id="nav"></div>
 </div>
@@ -188,7 +188,7 @@ const PAGES = {
   async system(pg) {
     const d = await L.get('/api/stats');
     pg.innerHTML = head(tr('system', 'System')) + `<div class="hero"><div class="prev" style="background-image:var(--wall)"><u></u><s></s><i></i></div>
-      <div><h2>${L.esc(SYS.hostname)}</h2><div class="muted">${L.esc([SYS.vendor, SYS.product].filter(Boolean).join(' ') || SYS.os)}</div><a class="lnk" id="ren">${L.esc(tr('settings.rename', 'Rename'))}</a></div></div>
+      <div><h2>${L.bdi(SYS.hostname)}</h2><div class="muted">${L.bdi([SYS.vendor, SYS.product].filter(Boolean).join(' ') || SYS.os)}</div><a class="lnk" id="ren">${L.esc(tr('settings.rename', 'Rename'))}</a></div></div>
       <div class="quick"><div class="q" data-go="update"><div class="ri" style="background:var(--accent-solid, var(--accent));color:#fff;display:grid;place-items:center">${I('update')}</div><div><b style="font-weight:500">${L.esc(tr('settings.update', 'Update & drivers'))}</b><div class="muted" style="font-size:11.5px">${localStorage.lastCheck ? L.esc(tr('settings.last_checked', 'Last checked {date}', { date: new Date(+localStorage.lastCheck).toLocaleDateString(L.locale()) })) : L.esc(tr('settings.not_checked', 'Not checked yet'))}</div></div></div>
       <div class="q" data-go="personalisation"><div class="ri" style="background:var(--accent-solid, var(--accent));color:#fff;display:grid;place-items:center">${I('palette')}</div><div><b style="font-weight:500">${L.esc(tr('settings.personalisation', 'Personalisation'))}</b><div class="muted" style="font-size:11.5px">${L.esc(S().theme === 'light' ? tr('settings.light_theme', 'Light theme') : tr('settings.dark_theme', 'Dark theme'))}</div></div></div></div>
       ${link('monitor', tr('display', 'Display'), tr('settings.display_sub', 'Brightness, resolution, night light'), 'display')}${link('volume', tr('sound', 'Sound'), tr('settings.sound_sub', 'Volume, output devices'), 'sound')}
@@ -243,7 +243,7 @@ const PAGES = {
       + row('contrast', tr('settings.theme', 'Theme'), tr('settings.theme_desc', 'Choose between light and dark'), `<select class="input" id="thm" aria-label="${L.esc(tr('settings.theme', 'Theme'))}"><option value="dark">${L.esc(tr('settings.dark', 'Dark'))}</option><option value="light" ${s.theme === 'light' ? 'selected' : ''}>${L.esc(tr('settings.light', 'Light'))}</option></select>`)
       + `<div class="h2">${L.esc(tr('settings.displays', 'Displays'))}</div>`
       + (outs.length ? outs.map(o => `<div class="card" style="padding:16px;margin-bottom:12px">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><b style="font-weight:600">${L.esc(o.name)}${o.primary ? ` <span class="pill ok">${L.esc(tr('settings.primary', 'primary'))}</span>` : ''}</b><span class="muted">${L.esc(o.current)}</span></div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><b style="font-weight:600">${L.bdi(o.name)}${o.primary ? ` <span class="pill ok">${L.esc(tr('settings.primary', 'primary'))}</span>` : ''}</b><span class="muted">${L.bdi(o.current)}</span></div>
           <div class="h2" style="margin-top:6px">${L.esc(tr('settings.resolution', 'Resolution'))}</div>
           <select class="input" data-res="${L.esc(o.name)}" style="width:220px">${(o.modes || []).map(m => `<option ${m === o.current ? 'selected' : ''}>${L.esc(m)}</option>`).join('') || `<option>${L.esc(tr('settings.none', 'None'))}</option>`}</select>
           <div style="margin-top:8px"><button class="btn small primary" data-apply="${L.esc(o.name)}">${L.esc(tr('settings.apply', 'Apply'))}</button></div></div>`).join('')
@@ -392,7 +392,8 @@ const PAGES = {
   },
   async power(pg) {
     const s = S();
-    const cap = await L.get('/api/power/capabilities').catch(() => ({ hibernate: false, reason: 'Hibernation needs a swap area at least as large as RAM.' }));
+    const cap = await L.get('/api/power/capabilities').catch(() => ({ hibernate: false, reason: tr('settings.hibernate_needs_swap', 'Hibernation needs a swap area at least as large as RAM.') }));
+    if (cap.reason === 'Hibernation needs a swap area at least as large as RAM.') cap.reason = tr('settings.hibernate_needs_swap', cap.reason);
     const st = await L.get('/api/stats').catch(() => null);
     const bat = st && st.battery;
     const batPct = bat && typeof bat.percent === 'number' ? Math.max(0, Math.min(100, Math.round(bat.percent))) : null;
@@ -408,7 +409,7 @@ const PAGES = {
       + `<div class="h2">${L.esc(tr('settings.profiles', 'Profiles'))}</div>${row('power', tr('settings.current_profile', 'Current profile'), tr('settings.profile_desc', 'Balanced, Power Saver or Custom'), `<select class="input" id="prof" style="width:200px" aria-label="${L.esc(tr('settings.current_profile', 'Current profile'))}">${opt('balanced', tr('settings.preset_balanced', 'Balanced'))}${opt('low-power', tr('settings.power_saver', 'Power Saver'))}${opt('custom', tr('settings.preset_custom', 'Custom'))}</select>`)}`
       + `<div style="margin-top:6px"><button class="btn small primary" id="prof-apply">${L.esc(tr('settings.apply', 'Apply'))}</button></div>`
       + `<div class="h2">${L.esc(tr('settings.display_h', 'Display'))}</div>` + row('monitor', tr('settings.brightness', 'Brightness'), tr('settings.screen_brightness', 'Screen brightness'), slider('brt', s.brightness||100, 5, 100))
-      + `<div class="h2">${L.esc(tr('sound', 'Sound'))}</div>` + row('volume', tr('settings.input_mic', 'Input mic'), tr('settings.default_input', 'Default input device'), `<select class="input" id="in-dev" style="width:200px" aria-label="${L.esc(tr('settings.input_mic', 'Input mic'))}"></select>`);
+      + `<div class="h2">${L.esc(tr('sound', 'Sound'))}</div>` + row('volume', tr('settings.input_mic', 'Input mic'), tr('settings.default_input', 'Default input device'), `<select class="input" id="in-dev" dir="auto" style="width:200px" aria-label="${L.esc(tr('settings.input_mic', 'Input mic'))}"></select>`);
     if (batPct != null) {
       $('#bat-state').textContent = bat.plugged ? tr('battery.charging', 'Charging')
         : bat.remainingSeconds != null ? tr('battery.left', '{t} left', { t: fmtLeft(bat.remainingSeconds) })
@@ -489,21 +490,28 @@ const PAGES = {
   },
   async about(pg) {
     const s = SYS;
-    pg.innerHTML = head() + `<div class="hero"><img alt="" src="/ui/img/apps/logo.svg" style="width:64px;height:64px"><div><h2>${L.esc(s.hostname)}</h2><div class="muted">${L.esc(s.product || tr('settings.virtual_machine', 'Virtual machine'))}</div><a class="lnk" id="ren">${L.esc(tr('settings.rename_pc', 'Rename this PC'))}</a></div></div>
-      <div class="h2">${L.esc(tr('settings.device_specs', 'Device specifications'))}</div><div class="card"><dl class="kv"><dt>${L.esc(tr('settings.device_name', 'Device name'))}</dt><dd>${L.esc(s.hostname)}</dd><dt>${L.esc(tr('settings.processor', 'Processor'))}</dt><dd>${L.esc(s.cpu)} (${L.esc(tr('settings.cores', '{n} cores', { n: s.cores }))})</dd>
-      <dt>${L.esc(tr('settings.installed_ram', 'Installed RAM'))}</dt><dd>${L.bytes(s.mem)}</dd><dt>${L.esc(tr('settings.graphics', 'Graphics'))}</dt><dd>${L.esc(s.gpu || tr('settings.unknown', 'Unknown'))}</dd><dt>${L.esc(tr('settings.storage', 'Storage'))}</dt><dd>${L.bytes(s.disk)}</dd><dt>${L.esc(tr('settings.system_type', 'System type'))}</dt><dd>${L.esc(tr('settings.system_type_val', '64-bit operating system, {arch}', { arch: s.arch }))}</dd>
-      <dt>${L.esc(tr('settings.manufacturer', 'Manufacturer'))}</dt><dd>${L.esc(s.vendor || '-')}</dd></dl></div>
-      <div class="h2">${L.esc(tr('settings.lumina_specs', 'LuminaOS specifications'))}</div><div class="card"><dl class="kv"><dt>${L.esc(tr('settings.edition', 'Edition'))}</dt><dd>${L.esc(s.os)}</dd><dt>${L.esc(tr('settings.version', 'Version'))}</dt><dd>${L.esc(s.version)} ${L.esc(s.codename || '')}</dd>
-      <dt>${L.esc(tr('settings.kernel', 'Kernel'))}</dt><dd>Linux ${L.esc(s.kernel)}</dd><dt>${L.esc(tr('settings.desktop', 'Desktop'))}</dt><dd>Lumina Shell (WebKitGTK) on xfwm4</dd><dt>${L.esc(tr('settings.mode', 'Mode'))}</dt><dd>${L.esc(s.live ? tr('settings.live_session', 'Live session (not installed)') : tr('settings.installed', 'Installed'))}</dd></dl></div>
+    pg.innerHTML = head() + `<div class="hero"><img alt="" src="/ui/img/apps/logo.svg" style="width:64px;height:64px"><div><h2>${L.bdi(s.hostname)}</h2><div class="muted">${L.esc(s.product || tr('settings.virtual_machine', 'Virtual machine'))}</div><a class="lnk" id="ren">${L.esc(tr('settings.rename_pc', 'Rename this PC'))}</a></div></div>
+      <div class="h2">${L.esc(tr('settings.device_specs', 'Device specifications'))}</div><div class="card"><dl class="kv"><dt>${L.esc(tr('settings.device_name', 'Device name'))}</dt><dd>${L.bdi(s.hostname)}</dd><dt>${L.esc(tr('settings.processor', 'Processor'))}</dt><dd>${L.bdi(s.cpu)} (${L.esc(tr('settings.cores', '{n} cores', { n: s.cores }))})</dd>
+      <dt>${L.esc(tr('settings.installed_ram', 'Installed RAM'))}</dt><dd>${L.bytes(s.mem)}</dd><dt>${L.esc(tr('settings.graphics', 'Graphics'))}</dt><dd>${L.bdi(s.gpu || tr('settings.unknown', 'Unknown'))}</dd><dt>${L.esc(tr('settings.storage', 'Storage'))}</dt><dd>${L.bytes(s.disk)}</dd><dt>${L.esc(tr('settings.system_type', 'System type'))}</dt><dd>${L.esc(tr('settings.system_type_val', '64-bit operating system, {arch}', { arch: s.arch }))}</dd>
+      <dt>${L.esc(tr('settings.manufacturer', 'Manufacturer'))}</dt><dd>${L.bdi(s.vendor || '-')}</dd></dl></div>
+      <div class="h2">${L.esc(tr('settings.lumina_specs', 'LuminaOS specifications'))}</div><div class="card"><dl class="kv"><dt>${L.esc(tr('settings.edition', 'Edition'))}</dt><dd>${L.bdi(s.os)}</dd><dt>${L.esc(tr('settings.version', 'Version'))}</dt><dd>${L.bdi(s.version)} ${L.bdi(s.codename || '')}</dd>
+      <dt>${L.esc(tr('settings.kernel', 'Kernel'))}</dt><dd>Linux ${L.bdi(s.kernel)}</dd><dt>${L.esc(tr('settings.desktop', 'Desktop'))}</dt><dd>Lumina Shell (WebKitGTK) on xfwm4</dd><dt>${L.esc(tr('settings.mode', 'Mode'))}</dt><dd>${L.esc(s.live ? tr('settings.live_session', 'Live session (not installed)') : tr('settings.installed', 'Installed'))}</dd></dl></div>
       <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="cp">${I('copy')} ${L.esc(tr('settings.copy', 'Copy'))}</button><button class="btn" id="ab">${L.esc(tr('settings.about_luminaos', 'About LuminaOS'))}</button><button class="btn" id="guide">${I('info')} ${L.esc(tr('settings.help_guide', 'User guide'))}</button></div>`;
     on('ren', 'click', rename);
     on('cp', 'click', async () => {
       const spec = [
-        `Device name: ${s.hostname}`, `Processor: ${s.cpu} (${s.cores} cores)`, `Installed RAM: ${L.bytes(s.mem)}`,
-        `Graphics: ${s.gpu || 'Unknown'}`, `Storage: ${L.bytes(s.disk)}`, `System type: 64-bit operating system, ${s.arch}`,
-        `Manufacturer: ${s.vendor || '-'}`, `Edition: ${s.os}`, `Version: ${s.version} ${s.codename || ''}`.trim(),
-        `Kernel: Linux ${s.kernel}`, 'Desktop: Lumina Shell (WebKitGTK) on xfwm4',
-        `Mode: ${s.live ? 'Live session (not installed)' : 'Installed'}`
+        `${tr('settings.device_name', 'Device name')}: ${s.hostname}`,
+        `${tr('settings.processor', 'Processor')}: ${s.cpu} (${tr('settings.cores', '{n} cores', { n: s.cores })})`,
+        `${tr('settings.installed_ram', 'Installed RAM')}: ${L.bytes(s.mem)}`,
+        `${tr('settings.graphics', 'Graphics')}: ${s.gpu || tr('settings.unknown', 'Unknown')}`,
+        `${tr('settings.storage', 'Storage')}: ${L.bytes(s.disk)}`,
+        `${tr('settings.system_type', 'System type')}: ${tr('settings.system_type_val', '64-bit operating system, {arch}', { arch: s.arch })}`,
+        `${tr('settings.manufacturer', 'Manufacturer')}: ${s.vendor || '-'}`,
+        `${tr('settings.edition', 'Edition')}: ${s.os}`,
+        `${tr('settings.version', 'Version')}: ${s.version} ${s.codename || ''}`.trim(),
+        `${tr('settings.kernel', 'Kernel')}: Linux ${s.kernel}`,
+        `${tr('settings.desktop', 'Desktop')}: Lumina Shell (WebKitGTK) on xfwm4`,
+        `${tr('settings.mode', 'Mode')}: ${s.live ? tr('settings.live_session', 'Live session (not installed)') : tr('settings.installed', 'Installed')}`
       ].join('\n');
       try { await navigator.clipboard.writeText(spec); L.notify(tr('settings.copied', 'Copied'), tr('settings.specs_copied', 'Device specifications copied to the clipboard.'), 'lumina-settings', tr('settings', 'Settings')); }
       catch (e) { L.dialog({ title: tr('settings.could_not_copy', 'Could not copy'), text: tr('settings.clipboard_unavailable', 'The clipboard is not available in this window.') }); }
@@ -657,7 +665,7 @@ const PAGES = {
     on('wd', 'change', e => L.setSettings({ widgets: e.target.checked }));
     const apps = await L.get('/api/apps');
     const draw = () => { $('#pins').innerHTML = (S().pinned || []).map(id => { const a = apps.find(x => x.id === id) || { id, name: id };
-      return `<div class="row" style="border:0;margin:0;background:transparent"><img alt="" src="${L.appIcon(a)}"><div class="rt"><b>${L.esc(L.appName(a))}</b></div><button class="icon-btn" data-un="${L.esc(id)}" title="${L.esc(tr('settings.unpin', 'Unpin'))}" aria-label="${L.esc(tr('settings.unpin', 'Unpin'))}">${I('x')}</button></div>`; }).join('') || `<div class="card empty">${L.esc(tr('settings.no_pinned', 'No pinned apps'))}</div>`;
+      return `<div class="row" style="border:0;margin:0;background:transparent"><img alt="" src="${L.appIcon(a)}"><div class="rt"><b>${L.bdi(L.appName(a))}</b></div><button class="icon-btn" data-un="${L.esc(id)}" title="${L.esc(tr('settings.unpin', 'Unpin'))}" aria-label="${L.esc(tr('settings.unpin', 'Unpin'))}">${I('x')}</button></div>`; }).join('') || `<div class="card empty">${L.esc(tr('settings.no_pinned', 'No pinned apps'))}</div>`;
       $('#pins').querySelectorAll('[data-un]').forEach(b => b.onclick = () => { L.setSettings({ pinned: S().pinned.filter(x => x !== b.dataset.un) }); draw(); }); };
     draw();
   },
@@ -729,8 +737,8 @@ const PAGES = {
     pg.innerHTML = head(tr('settings.user_accounts', 'User accounts')) + `<div class="muted" style="margin-bottom:12px">${L.esc(tr('settings.users_intro', 'Create additional user accounts and manage who can sign into this computer. Accounts created here are administrators (sudo).'))}</div>`
       + (u.users.length ? u.users.map(x =>
           `<div class="card" style="padding:12px;margin-bottom:8px"><div style="display:flex;justify-content:space-between;align-items:center">
-            <b style="font-weight:600">${L.esc(x.fullname || x.name)}</b>
-            <span class="muted" style="font-size:11px">${L.esc(x.name)} • UID ${x.uid} • ${L.esc(x.shell)}</span>
+            <b style="font-weight:600">${L.bdi(x.fullname || x.name)}</b>
+            <span class="muted" style="font-size:11px">${L.bdi(x.name)} • UID ${x.uid} • ${L.bdi(x.shell)}</span>
           </div>
           <div style="margin-top:6px;display:flex;gap:6px"><button class="btn small" data-usrpw="${L.esc(x.name)}">${L.esc(tr('settings.change_password', 'Change password'))}</button><button class="btn small danger" data-usrdel="${L.esc(x.name)}" ${x.name === self || x.name === 'lumina' ? 'disabled' : ''}>${L.esc(tr('settings.delete', 'Delete'))}</button></div>
         </div>`).join('') : `<div class="card empty">${L.esc(tr('settings.no_users', 'No additional users found.'))}</div>`)
@@ -777,7 +785,7 @@ const PAGES = {
       <div class="h2" style="display:flex;align-items:center">${L.esc(tr('settings.installed_apps', 'Installed apps'))} <span style="flex:1"></span><div class="search" style="width:240px;height:30px"><span>${I('search')}</span><input id="af" placeholder="${L.esc(tr('settings.search_apps', 'Search apps'))}" aria-label="${L.esc(tr('settings.search_apps', 'Search apps'))}"></div></div><div id="al" class="applist"></div>`;
     on('open-store', 'click', () => L.app('store'));
     const apps = await L.get('/api/apps');
-    const draw = q => { $('#al').innerHTML = apps.filter(a => !q || a.name.toLowerCase().includes(q)).map(a => row('', `<span style="display:flex;align-items:center;gap:12px"><img alt="" src="${L.appIcon(a)}">${L.esc(L.appName(a))}</span>`,
+    const draw = q => { $('#al').innerHTML = apps.filter(a => !q || a.name.toLowerCase().includes(q)).map(a => row('', `<span style="display:flex;align-items:center;gap:12px"><img alt="" src="${L.appIcon(a)}">${L.bdi(L.appName(a))}</span>`,
       L.esc(a.comment || a.generic || a.id), `<span class="pill">${a.world === 'windows' ? L.esc(tr('settings.windows', 'Windows')) : a.world === 'android' ? L.esc(tr('settings.android', 'Android')) : a.lumina ? 'LuminaOS' : L.esc(tr('settings.linux', 'Linux'))}</span><button class="icon-btn" data-m="${L.esc(a.id)}" aria-label="${L.esc(tr('settings.more_actions_for', 'More actions for {name}', { name: L.appName(a) }))}" title="${L.esc(tr('settings.more_actions', 'More actions'))}">${I('more')}</button>`)).join('') || `<div class="card empty">${L.esc(tr('settings.no_apps', 'No apps match your search.'))}</div>`; 
       $('#al').querySelectorAll('[data-m]').forEach(b => b.onclick = e => { const id = b.dataset.m; L.menu(e.clientX, e.clientY, [{ label: tr('open', 'Open'), icon: 'external', action: () => L.launch(id) },
         { label: tr('settings.pin_to_dock', 'Pin to dock'), icon: 'pin', action: () => L.setSettings({ pinned: [...new Set([...(S().pinned || []), id])] }) },
@@ -827,7 +835,7 @@ const PAGES = {
         const r = await L.get('/api/clipboard/history');
         const items = r.items || [];
         pg.innerHTML += (items.length ? items.map((it, i) =>
-          `<div class="card" style="padding:8px 10px;margin-bottom:6px"><div style="display:flex;justify-content:space-between"><button class="btn small danger" id="del-${i}">${L.esc(tr('settings.delete', 'Delete'))}</button><span class="muted" style="font-size:10px">${L.esc(tr('settings.item_n', 'Item {n}', { n: i + 1 }))}</span></div><div style="word-break:break-all;color:var(--fg-2)">${L.esc(it.text.slice(0, 100))}${it.text.length > 100 ? '...' : ''}|length:${it.text.length}</div></div>`
+          `<div class="card" style="padding:8px 10px;margin-bottom:6px"><div style="display:flex;justify-content:space-between"><button class="btn small danger" id="del-${i}">${L.esc(tr('settings.delete', 'Delete'))}</button><span class="muted" style="font-size:10px">${L.esc(tr('settings.item_n', 'Item {n}', { n: i + 1 }))}</span></div><div style="word-break:break-all;color:var(--fg-2)" dir="auto">${L.esc(it.text.slice(0, 100))}${it.text.length > 100 ? '...' : ''}|length:${it.text.length}</div></div>`
         ).join('') : `<div class="card empty">${L.esc(tr('settings.clipboard_empty', 'No clipboard history yet. Select text in any app to save it.'))}</div>`);
         pg.querySelectorAll('[id^="del-"]').forEach(b => b.onclick = async () => {
           const i = b.id.split('-')[1];
@@ -1060,7 +1068,7 @@ const PAGES = {
     const items = (rep.items || []).map(it => {
       const size = it.size ? (L.bytes ? L.bytes(it.size) : it.size + ' B') : '';
       const state = it.exists ? `${tr('settings.items_n', '{n} item(s)', { n: it.count })}${size ? ' · ' + size : ''}` : (it.notStored ? tr('settings.not_stored', 'Not stored') : tr('settings.nothing_stored', 'Nothing stored'));
-      const where = it.where ? `<div class="muted" style="font-size:11.5px">${L.esc(it.where)}${it.note ? ' — ' + L.esc(it.note) : ''}</div>` : '';
+      const where = it.where ? `<div class="muted" style="font-size:11.5px">${L.bdi(it.where)}${it.note ? ' — ' + L.bdi(it.note) : ''}</div>` : '';
       const btn = it.clearable ? `<button class="btn small" data-clear="${L.esc(it.key)}">${L.esc(tr('settings.clear', 'Clear'))}</button>` : '';
       return `<div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--line)"><span><b style="font-weight:500">${L.esc(it.label)}</b><div class="muted" style="font-size:11.5px">${L.esc(state)} — ${L.esc(it.description)}</div>${where}</span><span style="display:flex;gap:8px;align-items:center">${it.enabled === false ? `<span class="pill warn">${L.esc(tr('settings.recording_off', 'Recording off'))}</span>` : ''}${btn}</span></div>`;
     }).join('');
@@ -1159,7 +1167,7 @@ const PAGES = {
       catch (e) { console.error('settings: lens search failed', e); $('#lens-res').innerHTML = L.ui.error(tr('settings.lens_search_failed', 'Search failed.') + ' ' + ((e && e.message) || tr('settings.try_again', 'Try again.'))); return; }
       const res = r.results || [];
       $('#lens-res').innerHTML = res.length ? res.map((x, i) =>
-        `<div class="row click" data-lens="${i}" style="cursor:pointer"><span><b>${L.esc(x.title)}</b><small>${L.esc(x.subtitle || x.kind)}</small></span><span class="pill">${L.esc(x.kind)}</span></div>`).join('')
+        `<div class="row click" data-lens="${i}" style="cursor:pointer"><span><b>${L.bdi(x.title)}</b><small>${L.bdi(x.subtitle || x.kind)}</small></span><span class="pill">${L.bdi(x.kind)}</span></div>`).join('')
         : `<div class="muted" style="padding:8px">${L.esc(tr('settings.no_local_results', 'No local results.'))}</div>`;
       $('#lens-res').querySelectorAll('[data-lens]').forEach(el => el.onclick = () => lensAction(res[+el.dataset.lens]));
     };
@@ -1266,7 +1274,7 @@ function syncPerformance() {
   $('#perf-dock').checked = s.dockMagnify !== false;
   $('#perf-dock').disabled = motion !== 'full';
   $('#perf-shadow').checked = s.perfShadows !== false;
-  const eff = $('#perf-eff'); if (eff) eff.textContent = s.effectiveMotionLevel || s.motionLevel || 'full';
+  const eff = $('#perf-eff'); if (eff) { const lv = s.effectiveMotionLevel || s.motionLevel || 'full'; eff.textContent = tr('performance.' + lv, lv); }
 }
 async function lensAction(x) {
   const p = (x && x.payload) || {};

@@ -587,8 +587,11 @@ html.high-contrast.light .wall, html.high-contrast.light .bgw { box-shadow: inse
 /* Urdu / Nastaliq typography and mixed-direction text (Master Plan 41.2) */
 html[lang="ur"] { font-family: 'Noto Nastaliq Urdu', 'Noto Sans Arabic', 'Segoe UI', sans-serif; line-height: 1.85; }
 html[lang="ur"] h1, html[lang="ur"] h2, html[lang="ur"] h3, html[lang="ur"] b { line-height: 1.7; }
-/* Technical paths, numbers, URLs, package names and code always stay LTR inside RTL */
-bdi, code, .ltr, input[type="text"][dir="ltr"], [data-ltr] { direction: ltr; unicode-bidi: isolate; }
+/* Technical paths, numbers, URLs, package names and code always stay LTR inside RTL.
+   <bdi> and [dir="auto"] isolate mixed-direction text without forcing a direction:
+   the first strong character decides (Latin stays LTR, Urdu stays RTL). */
+code, .ltr, input[type="text"][dir="ltr"], [data-ltr] { direction: ltr; unicode-bidi: isolate; }
+bdi, [dir="auto"] { unicode-bidi: isolate; }
 [dir="rtl"] .statusbar, [dir="rtl"] .kv, [dir="rtl"] .facts, [dir="rtl"] .op-bar { direction: ltr; }
 
 /* ---------- RTL shell surfaces (Urdu) ----------
