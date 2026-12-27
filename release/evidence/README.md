@@ -22,7 +22,7 @@ The file is a JSON object keyed by the **exact requirement string** from
 | `evidence` | yes | string | Non-empty summary of what was observed. Shown in the gate output. |
 | `artifact` | yes | string | Path to a log, screenshot or JSON report. Must exist on disk (absolute, relative to the repo root, or relative to `release/evidence/`). |
 | `recorded` | yes | string | ISO-8601 timestamp of the run (timezone recommended, e.g. `2026-12-24T18:30:00Z`). |
-| `iso_sha256` | yes | string | 64 hex characters (case-insensitive). Must match the SHA-256 of an ISO found in `E:\LuminaOS-Artifacts`, `release/`, or the repository root (or passed with `--iso PATH`). |
+| `iso_sha256` | yes | string | 64 hex characters (case-insensitive). Must match the SHA-256 of an ISO found in `E:\LuminaOS\Artifacts`, `release/`, or the repository root (or passed with `--iso PATH`). |
 
 An entry counts only when **all** of these hold: `status == "evidenced"`,
 `evidence` is non-empty, the `artifact` file exists, `recorded` is an ISO
@@ -76,7 +76,7 @@ freshness checks for records), `--strict` (exit 1 when not ready).
 
 ISO discovery order when `--iso` is not given: `LUMINA_ISO` (path list),
 `LUMINA_ARTIFACTS_DIR`, `release/*.iso`, repository root `*.iso`, and
-`E:\LuminaOS-Artifacts\*.iso` on Windows hosts.
+`E:\LuminaOS\Artifacts\*.iso` on Windows hosts.
 
 ## The 30 pending checks and who records them
 

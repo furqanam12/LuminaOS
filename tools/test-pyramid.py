@@ -177,7 +177,7 @@ class EvidenceTests(unittest.TestCase):
             "version": 1,
             "id": "test-record",
             "generated": "2026-12-24T18:30:00Z",
-            "source": {"gitRevision": self.head or "d19a201", "treeDirty": False},
+            "source": {"gitRevision": self.head or "05e78d5", "treeDirty": False},
             "results": [{"check": "A-01", "status": "pass", "detail": "built"}],
         }
         data.update(over)
@@ -197,7 +197,7 @@ class EvidenceTests(unittest.TestCase):
             self.base_record(id="Bad ID"),
             self.base_record(generated="2026-12-24 18:30:00"),
             self.base_record(source={"gitRevision": "xyz"}),
-            self.base_record(source={"gitRevision": "d19a201", "extra": 1}),
+            self.base_record(source={"gitRevision": "05e78d5", "extra": 1}),
             self.base_record(artifact={"path": "x", "sha256": "abc"}),
             self.base_record(artifact={"path": "x", "bytes": -1}),
             self.base_record(results=[]),

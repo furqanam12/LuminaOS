@@ -1,0 +1,2876 @@
+{
+ "format": "lumina-frame-probe",
+ "version": 1,
+ "generated": "2026-12-25T13:11:49-0500",
+ "display": ":0",
+ "screen": "1024x768",
+ "method": "XDamage (XDamageReportNonEmpty) on every mapped top-level window; frame timestamps are X server times in ms; a frame over 20 ms is counted as dropped (60 fps budget, same rule as the Performance overlay)",
+ "scenarios": {
+  "start_open_close": {
+   "all": {
+    "frames": 70,
+    "durationMs": 2373,
+    "fps": 29.1,
+    "intervals": {
+     "medianMs": 15,
+     "p95Ms": 111,
+     "maxMs": 602,
+     "minMs": 1,
+     "meanMs": 34.4
+    },
+    "droppedOver20ms": 20,
+    "droppedOver33ms": 10,
+    "droppedOver50ms": 7
+   },
+   "windows": {
+    "\"Terminal\"": {
+     "frames": 150,
+     "durationMs": 2548,
+     "fps": 58.5,
+     "intervals": {
+      "medianMs": 0,
+      "p95Ms": 20,
+      "maxMs": 1427,
+      "minMs": 0,
+      "meanMs": 17.1
+     },
+     "droppedOver20ms": 5,
+     "droppedOver33ms": 2,
+     "droppedOver50ms": 2
+    },
+    "Lumina dock": {
+     "frames": 64,
+     "durationMs": 2091,
+     "fps": 30.1,
+     "intervals": {
+      "medianMs": 0,
+      "p95Ms": 52,
+      "maxMs": 1309,
+      "minMs": 0,
+      "meanMs": 33.2
+     },
+     "droppedOver20ms": 12,
+     "droppedOver33ms": 5,
+     "droppedOver50ms": 4
+    },
+    "Lumina topbar": {
+     "frames": 50,
+     "durationMs": 2072,
+     "fps": 23.6,
+     "intervals": {
+      "medianMs": 1,
+      "p95Ms": 22,
+      "maxMs": 1687,
+      "minMs": 0,
+      "meanMs": 42.3
+     },
+     "droppedOver20ms": 4,
+     "droppedOver33ms": 1,
+     "droppedOver50ms": 1
+    },
+    "Lumina overlay": {
+     "frames": 19,
+     "durationMs": 1899,
+     "fps": 9.5,
+     "intervals": {
+      "medianMs": 19.5,
+      "p95Ms": 500,
+      "maxMs": 602,
+      "minMs": 0,
+      "meanMs": 105.5
+     },
+     "droppedOver20ms": 8,
+     "droppedOver33ms": 6,
+     "droppedOver50ms": 5
+    },
+    "Lumina desktop": {
+     "frames": 2,
+     "durationMs": 0,
+     "fps": null,
+     "intervals": {
+      "medianMs": 0,
+      "p95Ms": 0,
+      "maxMs": 0,
+      "minMs": 0,
+      "meanMs": 0.0
+     },
+     "droppedOver20ms": 0,
+     "droppedOver33ms": 0,
+     "droppedOver50ms": 0
+    }
+   },
+   "bursts": {
+    "Lumina dock": [
+     {
+      "frames": 22,
+      "durationMs": 383,
+      "fps": 54.8,
+      "intervals": {
+       "medianMs": 0,
+       "p95Ms": 56,
+       "maxMs": 139,
+       "minMs": 0,
+       "meanMs": 18.2
+      },
+      "droppedOver20ms": 8,
+      "droppedOver33ms": 2,
+      "droppedOver50ms": 2
+     },
+     {
+      "frames": 42,
+      "durationMs": 399,
+      "fps": 102.8,
+      "intervals": {
+       "medianMs": 0,
+       "p95Ms": 27,
+       "maxMs": 52,
+       "minMs": 0,
+       "meanMs": 9.7
+      },
+      "droppedOver20ms": 3,
+      "droppedOver33ms": 2,
+      "droppedOver50ms": 1
+     }
+    ],
+    "Lumina topbar": [
+     {
+      "frames": 22,
+      "durationMs": 169,
+      "fps": 124.3,
+      "intervals": {
+       "medianMs": 1,
+       "p95Ms": 22,
+       "maxMs": 24,
+       "minMs": 0,
+       "meanMs": 8.0
+      },
+      "droppedOver20ms": 3,
+      "droppedOver33ms": 0,
+      "droppedOver50ms": 0
+     },
+     {
+      "frames": 28,
+      "durationMs": 216,
+      "fps": 125.0,
+      "intervals": {
+       "medianMs": 0,
+       "p95Ms": 18,
+       "maxMs": 20,
+       "minMs": 0,
+       "meanMs": 8.0
+      },
+      "droppedOver20ms": 0,
+      "droppedOver33ms": 0,
+      "droppedOver50ms": 0
+     }
+    ],
+    "Lumina overlay": [
+     {
+      "frames": 4,
+      "durationMs": 94,
+      "fps": 31.9,
+      "intervals": {
+       "medianMs": 21,
+       "p95Ms": 55,
+       "maxMs": 55,
+       "minMs": 18,
+       "meanMs": 31.3
+      },
+      "droppedOver20ms": 2,
+      "droppedOver33ms": 1,
+      "droppedOver50ms": 1
+     },
+     {
+      "frames": 6,
+      "durationMs": 166,
+      "fps": 30.1,
+      "intervals": {
+       "medianMs": 0,
+       "p95Ms": 147,
+       "maxMs": 147,
+       "minMs": 0,
+       "meanMs": 33.2
+      },
+      "droppedOver20ms": 1,
+      "droppedOver33ms": 1,
+      "droppedOver50ms": 1
+     },
+     {
+      "frames": 7,
+      "durationMs": 77,
+      "fps": 77.9,
+      "intervals": {
+       "medianMs": 10.0,
+       "p95Ms": 35,
+       "maxMs": 35,
+       "minMs": 0,
+       "meanMs": 12.8
+      },
+      "droppedOver20ms": 2,
+      "droppedOver33ms": 1,
+      "droppedOver50ms": 0
+     }
+    ]
+   },
+   "elapsedMs": 3054.8,
+   "eventCount": 285,
+   "sampleEvents": [
+    {
+     "ts": 4274008,
+     "xid": 35655066,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 483
+    },
+    {
+     "ts": 4274008,
+     "xid": 27361695,
+     "name": "\"Terminal\"",
+     "w": 819,
+     "h": 516
+    },
+    {
+     "ts": 4274023,
+     "xid": 27361710,
+     "name": "\"Terminal\"",
+     "w": 46,
+     "h": 32
+    },
+    {
+     "ts": 4274023,
+     "xid": 27361695,
+     "name": "\"Terminal\"",
+     "w": 819,
+     "h": 516
+    },
+    {
+     "ts": 4274023,
+     "xid": 27361709,
+     "name": "\"Terminal\"",
+     "w": 46,
+     "h": 32
+    },
+    {
+     "ts": 4274023,
+     "xid": 27361708,
+     "name": "\"Terminal\"",
+     "w": 46,
+     "h": 32
+    },
+    {
+     "ts": 4274028,
+     "xid": 27361703,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 32
+    },
+    {
+     "ts": 4274028,
+     "xid": 27361696,
+     "name": "\"Terminal\"",
+     "w": 1,
+     "h": 483
+    },
+    {
+     "ts": 4274029,
+     "xid": 27361697,
+     "name": "\"Terminal\"",
+     "w": 1,
+     "h": 483
+    },
+    {
+     "ts": 4274029,
+     "xid": 27361698,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 1
+    },
+    {
+     "ts": 4274029,
+     "xid": 27361704,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 4
+    },
+    {
+     "ts": 4274029,
+     "xid": 27361701,
+     "name": "\"Terminal\"",
+     "w": 1,
+     "h": 32
+    },
+    {
+     "ts": 4274029,
+     "xid": 27361702,
+     "name": "\"Terminal\"",
+     "w": 1,
+     "h": 32
+    },
+    {
+     "ts": 4274029,
+     "xid": 27361699,
+     "name": "\"Terminal\"",
+     "w": 1,
+     "h": 1
+    },
+    {
+     "ts": 4274029,
+     "xid": 27361700,
+     "name": "\"Terminal\"",
+     "w": 1,
+     "h": 1
+    },
+    {
+     "ts": 4274034,
+     "xid": 35655066,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 483
+    },
+    {
+     "ts": 4274034,
+     "xid": 27361695,
+     "name": "\"Terminal\"",
+     "w": 819,
+     "h": 516
+    },
+    {
+     "ts": 4274043,
+     "xid": 33554889,
+     "name": "Lumina overlay",
+     "w": 1024,
+     "h": 738
+    },
+    {
+     "ts": 4274049,
+     "xid": 35655066,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 483
+    },
+    {
+     "ts": 4274049,
+     "xid": 27361695,
+     "name": "\"Terminal\"",
+     "w": 819,
+     "h": 516
+    },
+    {
+     "ts": 4274064,
+     "xid": 33554889,
+     "name": "Lumina overlay",
+     "w": 1024,
+     "h": 738
+    },
+    {
+     "ts": 4274074,
+     "xid": 35655066,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 483
+    },
+    {
+     "ts": 4274074,
+     "xid": 27361695,
+     "name": "\"Terminal\"",
+     "w": 819,
+     "h": 516
+    },
+    {
+     "ts": 4274086,
+     "xid": 35655066,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 483
+    },
+    {
+     "ts": 4274086,
+     "xid": 27361695,
+     "name": "\"Terminal\"",
+     "w": 819,
+     "h": 516
+    },
+    {
+     "ts": 4274105,
+     "xid": 35655066,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 483
+    },
+    {
+     "ts": 4274105,
+     "xid": 27361695,
+     "name": "\"Terminal\"",
+     "w": 819,
+     "h": 516
+    },
+    {
+     "ts": 4274119,
+     "xid": 33554889,
+     "name": "Lumina overlay",
+     "w": 1024,
+     "h": 738
+    },
+    {
+     "ts": 4274137,
+     "xid": 27398282,
+     "name": "Lumina overlay",
+     "w": 1024,
+     "h": 738
+    },
+    {
+     "ts": 4274196,
+     "xid": 35655066,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 483
+    },
+    {
+     "ts": 4274196,
+     "xid": 27361695,
+     "name": "\"Terminal\"",
+     "w": 819,
+     "h": 516
+    },
+    {
+     "ts": 4274212,
+     "xid": 35655066,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 483
+    },
+    {
+     "ts": 4274212,
+     "xid": 27361695,
+     "name": "\"Terminal\"",
+     "w": 819,
+     "h": 516
+    },
+    {
+     "ts": 4274230,
+     "xid": 35655066,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 483
+    },
+    {
+     "ts": 4274230,
+     "xid": 27361695,
+     "name": "\"Terminal\"",
+     "w": 819,
+     "h": 516
+    },
+    {
+     "ts": 4274250,
+     "xid": 35655066,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 483
+    },
+    {
+     "ts": 4274250,
+     "xid": 27361695,
+     "name": "\"Terminal\"",
+     "w": 819,
+     "h": 516
+    },
+    {
+     "ts": 4274251,
+     "xid": 33554648,
+     "name": "Lumina topbar",
+     "w": 1024,
+     "h": 30
+    },
+    {
+     "ts": 4274251,
+     "xid": 27265673,
+     "name": "Lumina topbar",
+     "w": 1024,
+     "h": 30
+    },
+    {
+     "ts": 4274268,
+     "xid": 35655066,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 483
+    }
+   ]
+  },
+  "control_centre_open_close": {
+   "all": {
+    "frames": 77,
+    "durationMs": 2479,
+    "fps": 30.7,
+    "intervals": {
+     "medianMs": 13.0,
+     "p95Ms": 101,
+     "maxMs": 812,
+     "minMs": 1,
+     "meanMs": 32.6
+    },
+    "droppedOver20ms": 19,
+    "droppedOver33ms": 13,
+    "droppedOver50ms": 9
+   },
+   "windows": {
+    "\"Terminal\"": {
+     "frames": 145,
+     "durationMs": 2653,
+     "fps": 54.3,
+     "intervals": {
+      "medianMs": 0.0,
+      "p95Ms": 26,
+      "maxMs": 1436,
+      "minMs": 0,
+      "meanMs": 18.4
+     },
+     "droppedOver20ms": 13,
+     "droppedOver33ms": 5,
+     "droppedOver50ms": 3
+    },
+    "Lumina topbar": {
+     "frames": 58,
+     "durationMs": 2269,
+     "fps": 25.1,
+     "intervals": {
+      "medianMs": 3,
+      "p95Ms": 70,
+      "maxMs": 1365,
+      "minMs": 0,
+      "meanMs": 39.8
+     },
+     "droppedOver20ms": 11,
+     "droppedOver33ms": 7,
+     "droppedOver50ms": 5
+    },
+    "Lumina dock": {
+     "frames": 40,
+     "durationMs": 2071,
+     "fps": 18.8,
+     "intervals": {
+      "medianMs": 2,
+      "p95Ms": 27,
+      "maxMs": 1707,
+      "minMs": 0,
+      "meanMs": 53.1
+     },
+     "droppedOver20ms": 6,
+     "droppedOver33ms": 2,
+     "droppedOver50ms": 1
+    },
+    "Lumina desktop": {
+     "frames": 32,
+     "durationMs": 1864,
+     "fps": 16.6,
+     "intervals": {
+      "medianMs": 2,
+      "p95Ms": 274,
+      "maxMs": 930,
+      "minMs": 0,
+      "meanMs": 60.1
+     },
+     "droppedOver20ms": 9,
+     "droppedOver33ms": 6,
+     "droppedOver50ms": 4
+    },
+    "Lumina overlay": {
+     "frames": 14,
+     "durationMs": 1913,
+     "fps": 6.8,
+     "intervals": {
+      "medianMs": 29,
+      "p95Ms": 468,
+      "maxMs": 1042,
+      "minMs": 0,
+      "meanMs": 147.2
+     },
+     "droppedOver20ms": 7,
+     "droppedOver33ms": 6,
+     "droppedOver50ms": 6
+    }
+   },
+   "bursts": {
+    "Lumina topbar": [
+     {
+      "frames": 28,
+      "durationMs": 336,
+      "fps": 80.4,
+      "intervals": {
+       "medianMs": 3,
+       "p95Ms": 67,
+       "maxMs": 70,
+       "minMs": 0,
+       "meanMs": 12.4
+      },
+      "droppedOver20ms": 4,
+      "droppedOver33ms": 2,
+      "droppedOver50ms": 2
+     },
+     {
+      "frames": 6,
+      "durationMs": 187,
+      "fps": 26.7,
+      "intervals": {
+       "medianMs": 0,
+       "p95Ms": 144,
+       "maxMs": 144,
+       "minMs": 0,
+       "meanMs": 37.4
+      },
+      "droppedOver20ms": 2,
+      "droppedOver33ms": 2,
+      "droppedOver50ms": 1
+     },
+     {
+      "frames": 24,
+      "durationMs": 220,
+      "fps": 104.5,
+      "intervals": {
+       "medianMs": 0,
+       "p95Ms": 28,
+       "maxMs": 36,
+       "minMs": 0,
+       "meanMs": 9.6
+      },
+      "droppedOver20ms": 3,
+      "droppedOver33ms": 1,
+      "droppedOver50ms": 0
+     }
+    ],
+    "Lumina dock": [
+     {
+      "frames": 18,
+      "durationMs": 149,
+      "fps": 114.1,
+      "intervals": {
+       "medianMs": 2,
+       "p95Ms": 20,
+       "maxMs": 25,
+       "minMs": 0,
+       "meanMs": 8.8
+      },
+      "droppedOver20ms": 1,
+      "droppedOver33ms": 0,
+      "droppedOver50ms": 0
+     },
+     {
+      "frames": 22,
+      "durationMs": 215,
+      "fps": 97.7,
+      "intervals": {
+       "medianMs": 2,
+       "p95Ms": 27,
+       "maxMs": 34,
+       "minMs": 0,
+       "meanMs": 10.2
+      },
+      "droppedOver20ms": 4,
+      "droppedOver33ms": 1,
+      "droppedOver50ms": 0
+     }
+    ],
+    "Lumina desktop": [
+     {
+      "frames": 4,
+      "durationMs": 35,
+      "fps": 85.7,
+      "intervals": {
+       "medianMs": 0,
+       "p95Ms": 35,
+       "maxMs": 35,
+       "minMs": 0,
+       "meanMs": 11.7
+      },
+      "droppedOver20ms": 1,
+      "droppedOver33ms": 1,
+      "droppedOver50ms": 0
+     },
+     {
+      "frames": 24,
+      "durationMs": 319,
+      "fps": 72.1,
+      "intervals": {
+       "medianMs": 2,
+       "p95Ms": 50,
+       "maxMs": 78,
+       "minMs": 0,
+       "meanMs": 13.9
+      },
+      "droppedOver20ms": 5,
+      "droppedOver33ms": 2,
+      "droppedOver50ms": 1
+     }
+    ],
+    "Lumina overlay": [
+     {
+      "frames": 7,
+      "durationMs": 271,
+      "fps": 22.1,
+      "intervals": {
+       "medianMs": 32.5,
+       "p95Ms": 105,
+       "maxMs": 105,
+       "minMs": 0,
+       "meanMs": 45.2
+      },
+      "droppedOver20ms": 3,
+      "droppedOver33ms": 3,
+      "droppedOver50ms": 3
+     },
+     {
+      "frames": 6,
+      "durationMs": 132,
+      "fps": 37.9,
+      "intervals": {
+       "medianMs": 0,
+       "p95Ms": 103,
+       "maxMs": 103,
+       "minMs": 0,
+       "meanMs": 26.4
+      },
+      "droppedOver20ms": 2,
+      "droppedOver33ms": 1,
+      "droppedOver50ms": 1
+     }
+    ]
+   },
+   "elapsedMs": 3167.8,
+   "eventCount": 289,
+   "sampleEvents": [
+    {
+     "ts": 4278192,
+     "xid": 35655066,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 483
+    },
+    {
+     "ts": 4278192,
+     "xid": 27361695,
+     "name": "\"Terminal\"",
+     "w": 819,
+     "h": 516
+    },
+    {
+     "ts": 4278208,
+     "xid": 27361710,
+     "name": "\"Terminal\"",
+     "w": 46,
+     "h": 32
+    },
+    {
+     "ts": 4278208,
+     "xid": 27361695,
+     "name": "\"Terminal\"",
+     "w": 819,
+     "h": 516
+    },
+    {
+     "ts": 4278208,
+     "xid": 27361709,
+     "name": "\"Terminal\"",
+     "w": 46,
+     "h": 32
+    },
+    {
+     "ts": 4278208,
+     "xid": 27361708,
+     "name": "\"Terminal\"",
+     "w": 46,
+     "h": 32
+    },
+    {
+     "ts": 4278221,
+     "xid": 27361703,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 32
+    },
+    {
+     "ts": 4278222,
+     "xid": 27361696,
+     "name": "\"Terminal\"",
+     "w": 1,
+     "h": 483
+    },
+    {
+     "ts": 4278222,
+     "xid": 27361697,
+     "name": "\"Terminal\"",
+     "w": 1,
+     "h": 483
+    },
+    {
+     "ts": 4278222,
+     "xid": 27361698,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 1
+    },
+    {
+     "ts": 4278222,
+     "xid": 27361704,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 4
+    },
+    {
+     "ts": 4278222,
+     "xid": 27361701,
+     "name": "\"Terminal\"",
+     "w": 1,
+     "h": 32
+    },
+    {
+     "ts": 4278222,
+     "xid": 27361702,
+     "name": "\"Terminal\"",
+     "w": 1,
+     "h": 32
+    },
+    {
+     "ts": 4278222,
+     "xid": 27361699,
+     "name": "\"Terminal\"",
+     "w": 1,
+     "h": 1
+    },
+    {
+     "ts": 4278222,
+     "xid": 27361700,
+     "name": "\"Terminal\"",
+     "w": 1,
+     "h": 1
+    },
+    {
+     "ts": 4278266,
+     "xid": 35655066,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 483
+    },
+    {
+     "ts": 4278266,
+     "xid": 27361695,
+     "name": "\"Terminal\"",
+     "w": 819,
+     "h": 516
+    },
+    {
+     "ts": 4278269,
+     "xid": 33554889,
+     "name": "Lumina overlay",
+     "w": 400,
+     "h": 738
+    },
+    {
+     "ts": 4278273,
+     "xid": 35655066,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 483
+    },
+    {
+     "ts": 4278273,
+     "xid": 27361695,
+     "name": "\"Terminal\"",
+     "w": 819,
+     "h": 516
+    },
+    {
+     "ts": 4278332,
+     "xid": 35655066,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 483
+    },
+    {
+     "ts": 4278332,
+     "xid": 27361695,
+     "name": "\"Terminal\"",
+     "w": 819,
+     "h": 516
+    },
+    {
+     "ts": 4278336,
+     "xid": 33554648,
+     "name": "Lumina topbar",
+     "w": 1024,
+     "h": 30
+    },
+    {
+     "ts": 4278336,
+     "xid": 27265673,
+     "name": "Lumina topbar",
+     "w": 1024,
+     "h": 30
+    },
+    {
+     "ts": 4278374,
+     "xid": 27399608,
+     "name": "Lumina overlay",
+     "w": 400,
+     "h": 738
+    },
+    {
+     "ts": 4278386,
+     "xid": 33554889,
+     "name": "Lumina overlay",
+     "w": 400,
+     "h": 738
+    },
+    {
+     "ts": 4278405,
+     "xid": 35655066,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 483
+    },
+    {
+     "ts": 4278405,
+     "xid": 27361695,
+     "name": "\"Terminal\"",
+     "w": 819,
+     "h": 516
+    },
+    {
+     "ts": 4278406,
+     "xid": 33554648,
+     "name": "Lumina topbar",
+     "w": 1024,
+     "h": 30
+    },
+    {
+     "ts": 4278406,
+     "xid": 27265673,
+     "name": "Lumina topbar",
+     "w": 1024,
+     "h": 30
+    },
+    {
+     "ts": 4278434,
+     "xid": 35655066,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 483
+    },
+    {
+     "ts": 4278435,
+     "xid": 27361695,
+     "name": "\"Terminal\"",
+     "w": 819,
+     "h": 516
+    },
+    {
+     "ts": 4278452,
+     "xid": 35655066,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 483
+    },
+    {
+     "ts": 4278452,
+     "xid": 27361695,
+     "name": "\"Terminal\"",
+     "w": 819,
+     "h": 516
+    },
+    {
+     "ts": 4278465,
+     "xid": 35655066,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 483
+    },
+    {
+     "ts": 4278465,
+     "xid": 27361695,
+     "name": "\"Terminal\"",
+     "w": 819,
+     "h": 516
+    },
+    {
+     "ts": 4278473,
+     "xid": 33554648,
+     "name": "Lumina topbar",
+     "w": 1024,
+     "h": 30
+    },
+    {
+     "ts": 4278473,
+     "xid": 27265673,
+     "name": "Lumina topbar",
+     "w": 1024,
+     "h": 30
+    },
+    {
+     "ts": 4278482,
+     "xid": 35655066,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 483
+    },
+    {
+     "ts": 4278482,
+     "xid": 27361695,
+     "name": "\"Terminal\"",
+     "w": 819,
+     "h": 516
+    }
+   ]
+  },
+  "notifications_open_close": {
+   "all": {
+    "frames": 89,
+    "durationMs": 2477,
+    "fps": 35.5,
+    "intervals": {
+     "medianMs": 16.0,
+     "p95Ms": 85,
+     "maxMs": 470,
+     "minMs": 1,
+     "meanMs": 28.1
+    },
+    "droppedOver20ms": 23,
+    "droppedOver33ms": 11,
+    "droppedOver50ms": 6
+   },
+   "windows": {
+    "\"Terminal\"": {
+     "frames": 135,
+     "durationMs": 2565,
+     "fps": 52.2,
+     "intervals": {
+      "medianMs": 0.0,
+      "p95Ms": 24,
+      "maxMs": 1415,
+      "minMs": 0,
+      "meanMs": 19.1
+     },
+     "droppedOver20ms": 16,
+     "droppedOver33ms": 3,
+     "droppedOver50ms": 3
+    },
+    "Lumina topbar": {
+     "frames": 86,
+     "durationMs": 2288,
+     "fps": 37.2,
+     "intervals": {
+      "medianMs": 1,
+      "p95Ms": 43,
+      "maxMs": 836,
+      "minMs": 0,
+      "meanMs": 26.9
+     },
+     "droppedOver20ms": 12,
+     "droppedOver33ms": 6,
+     "droppedOver50ms": 4
+    },
+    "Lumina dock": {
+     "frames": 38,
+     "durationMs": 2135,
+     "fps": 17.3,
+     "intervals": {
+      "medianMs": 1,
+      "p95Ms": 45,
+      "maxMs": 1731,
+      "minMs": 0,
+      "meanMs": 57.7
+     },
+     "droppedOver20ms": 8,
+     "droppedOver33ms": 3,
+     "droppedOver50ms": 2
+    },
+    "Lumina desktop": {
+     "frames": 34,
+     "durationMs": 1848,
+     "fps": 17.9,
+     "intervals": {
+      "medianMs": 1,
+      "p95Ms": 248,
+      "maxMs": 751,
+      "minMs": 0,
+      "meanMs": 56.0
+     },
+     "droppedOver20ms": 13,
+     "droppedOver33ms": 9,
+     "droppedOver50ms": 4
+    },
+    "Lumina overlay": {
+     "frames": 8,
+     "durationMs": 1895,
+     "fps": 3.7,
+     "intervals": {
+      "medianMs": 61,
+      "p95Ms": 1085,
+      "maxMs": 1085,
+      "minMs": 0,
+      "meanMs": 270.7
+     },
+     "droppedOver20ms": 5,
+     "droppedOver33ms": 4,
+     "droppedOver50ms": 4
+    }
+   },
+   "bursts": {
+    "Lumina topbar": [
+     {
+      "frames": 28,
+      "durationMs": 354,
+      "fps": 76.3,
+      "intervals": {
+       "medianMs": 1,
+       "p95Ms": 34,
+       "maxMs": 136,
+       "minMs": 0,
+       "meanMs": 13.1
+      },
+      "droppedOver20ms": 3,
+      "droppedOver33ms": 2,
+      "droppedOver50ms": 1
+     },
+     {
+      "frames": 26,
+      "durationMs": 199,
+      "fps": 125.6,
+      "intervals": {
+       "medianMs": 1,
+       "p95Ms": 17,
+       "maxMs": 18,
+       "minMs": 0,
+       "meanMs": 8.0
+      },
+      "droppedOver20ms": 0,
+      "droppedOver33ms": 0,
+      "droppedOver50ms": 0
+     },
+     {
+      "frames": 14,
+      "durationMs": 112,
+      "fps": 116.1,
+      "intervals": {
+       "medianMs": 0,
+       "p95Ms": 20,
+       "maxMs": 24,
+       "minMs": 0,
+       "meanMs": 8.6
+      },
+      "droppedOver20ms": 1,
+      "droppedOver33ms": 0,
+      "droppedOver50ms": 0
+     },
+     {
+      "frames": 18,
+      "durationMs": 188,
+      "fps": 90.4,
+      "intervals": {
+       "medianMs": 0,
+       "p95Ms": 31,
+       "maxMs": 43,
+       "minMs": 0,
+       "meanMs": 11.1
+      },
+      "droppedOver20ms": 5,
+      "droppedOver33ms": 1,
+      "droppedOver50ms": 0
+     }
+    ],
+    "Lumina dock": [
+     {
+      "frames": 20,
+      "durationMs": 235,
+      "fps": 80.9,
+      "intervals": {
+       "medianMs": 1,
+       "p95Ms": 45,
+       "maxMs": 51,
+       "minMs": 0,
+       "meanMs": 12.4
+      },
+      "droppedOver20ms": 4,
+      "droppedOver33ms": 2,
+      "droppedOver50ms": 1
+     },
+     {
+      "frames": 18,
+      "durationMs": 169,
+      "fps": 100.6,
+      "intervals": {
+       "medianMs": 0,
+       "p95Ms": 25,
+       "maxMs": 27,
+       "minMs": 0,
+       "meanMs": 9.9
+      },
+      "droppedOver20ms": 3,
+      "droppedOver33ms": 0,
+      "droppedOver50ms": 0
+     }
+    ],
+    "Lumina desktop": [
+     {
+      "frames": 4,
+      "durationMs": 37,
+      "fps": 81.1,
+      "intervals": {
+       "medianMs": 1,
+       "p95Ms": 36,
+       "maxMs": 36,
+       "minMs": 0,
+       "meanMs": 12.3
+      },
+      "droppedOver20ms": 1,
+      "droppedOver33ms": 1,
+      "droppedOver50ms": 0
+     },
+     {
+      "frames": 26,
+      "durationMs": 402,
+      "fps": 62.2,
+      "intervals": {
+       "medianMs": 1,
+       "p95Ms": 50,
+       "maxMs": 76,
+       "minMs": 0,
+       "meanMs": 16.1
+      },
+      "droppedOver20ms": 9,
+      "droppedOver33ms": 5,
+      "droppedOver50ms": 1
+     }
+    ],
+    "Lumina overlay": [
+     {
+      "frames": 3,
+      "durationMs": 92,
+      "fps": 21.7,
+      "intervals": {
+       "medianMs": 46.0,
+       "p95Ms": 61,
+       "maxMs": 61,
+       "minMs": 31,
+       "meanMs": 46.0
+      },
+      "droppedOver20ms": 2,
+      "droppedOver33ms": 1,
+      "droppedOver50ms": 1
+     }
+    ]
+   },
+   "elapsedMs": 3056.5,
+   "eventCount": 301,
+   "sampleEvents": [
+    {
+     "ts": 4282300,
+     "xid": 27361710,
+     "name": "\"Terminal\"",
+     "w": 46,
+     "h": 32
+    },
+    {
+     "ts": 4282301,
+     "xid": 27361695,
+     "name": "\"Terminal\"",
+     "w": 819,
+     "h": 516
+    },
+    {
+     "ts": 4282301,
+     "xid": 27361709,
+     "name": "\"Terminal\"",
+     "w": 46,
+     "h": 32
+    },
+    {
+     "ts": 4282301,
+     "xid": 27361708,
+     "name": "\"Terminal\"",
+     "w": 46,
+     "h": 32
+    },
+    {
+     "ts": 4282306,
+     "xid": 27361703,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 32
+    },
+    {
+     "ts": 4282307,
+     "xid": 27361696,
+     "name": "\"Terminal\"",
+     "w": 1,
+     "h": 483
+    },
+    {
+     "ts": 4282307,
+     "xid": 27361697,
+     "name": "\"Terminal\"",
+     "w": 1,
+     "h": 483
+    },
+    {
+     "ts": 4282307,
+     "xid": 27361698,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 1
+    },
+    {
+     "ts": 4282307,
+     "xid": 27361704,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 4
+    },
+    {
+     "ts": 4282307,
+     "xid": 27361701,
+     "name": "\"Terminal\"",
+     "w": 1,
+     "h": 32
+    },
+    {
+     "ts": 4282307,
+     "xid": 27361702,
+     "name": "\"Terminal\"",
+     "w": 1,
+     "h": 32
+    },
+    {
+     "ts": 4282307,
+     "xid": 27361699,
+     "name": "\"Terminal\"",
+     "w": 1,
+     "h": 1
+    },
+    {
+     "ts": 4282307,
+     "xid": 27361700,
+     "name": "\"Terminal\"",
+     "w": 1,
+     "h": 1
+    },
+    {
+     "ts": 4282316,
+     "xid": 35655066,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 483
+    },
+    {
+     "ts": 4282341,
+     "xid": 35655066,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 483
+    },
+    {
+     "ts": 4282341,
+     "xid": 27361695,
+     "name": "\"Terminal\"",
+     "w": 819,
+     "h": 516
+    },
+    {
+     "ts": 4282342,
+     "xid": 33554889,
+     "name": "Lumina overlay",
+     "w": 400,
+     "h": 738
+    },
+    {
+     "ts": 4282371,
+     "xid": 35655066,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 483
+    },
+    {
+     "ts": 4282371,
+     "xid": 27361695,
+     "name": "\"Terminal\"",
+     "w": 819,
+     "h": 516
+    },
+    {
+     "ts": 4282383,
+     "xid": 33554648,
+     "name": "Lumina topbar",
+     "w": 1024,
+     "h": 30
+    },
+    {
+     "ts": 4282383,
+     "xid": 27265673,
+     "name": "Lumina topbar",
+     "w": 1024,
+     "h": 30
+    },
+    {
+     "ts": 4282390,
+     "xid": 35655066,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 483
+    },
+    {
+     "ts": 4282390,
+     "xid": 27361695,
+     "name": "\"Terminal\"",
+     "w": 819,
+     "h": 516
+    },
+    {
+     "ts": 4282403,
+     "xid": 33554889,
+     "name": "Lumina overlay",
+     "w": 400,
+     "h": 738
+    },
+    {
+     "ts": 4282434,
+     "xid": 27400857,
+     "name": "Lumina overlay",
+     "w": 400,
+     "h": 738
+    },
+    {
+     "ts": 4282503,
+     "xid": 35655066,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 483
+    },
+    {
+     "ts": 4282503,
+     "xid": 27361695,
+     "name": "\"Terminal\"",
+     "w": 819,
+     "h": 516
+    },
+    {
+     "ts": 4282507,
+     "xid": 35655066,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 483
+    },
+    {
+     "ts": 4282507,
+     "xid": 27361695,
+     "name": "\"Terminal\"",
+     "w": 819,
+     "h": 516
+    },
+    {
+     "ts": 4282519,
+     "xid": 33554648,
+     "name": "Lumina topbar",
+     "w": 1024,
+     "h": 30
+    },
+    {
+     "ts": 4282519,
+     "xid": 27265673,
+     "name": "Lumina topbar",
+     "w": 1024,
+     "h": 30
+    },
+    {
+     "ts": 4282524,
+     "xid": 35655066,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 483
+    },
+    {
+     "ts": 4282525,
+     "xid": 27361695,
+     "name": "\"Terminal\"",
+     "w": 819,
+     "h": 516
+    },
+    {
+     "ts": 4282538,
+     "xid": 33554648,
+     "name": "Lumina topbar",
+     "w": 1024,
+     "h": 30
+    },
+    {
+     "ts": 4282538,
+     "xid": 27265673,
+     "name": "Lumina topbar",
+     "w": 1024,
+     "h": 30
+    },
+    {
+     "ts": 4282540,
+     "xid": 35655066,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 483
+    },
+    {
+     "ts": 4282540,
+     "xid": 27361695,
+     "name": "\"Terminal\"",
+     "w": 819,
+     "h": 516
+    },
+    {
+     "ts": 4282556,
+     "xid": 33554648,
+     "name": "Lumina topbar",
+     "w": 1024,
+     "h": 30
+    },
+    {
+     "ts": 4282556,
+     "xid": 27265673,
+     "name": "Lumina topbar",
+     "w": 1024,
+     "h": 30
+    },
+    {
+     "ts": 4282558,
+     "xid": 35655066,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 483
+    }
+   ]
+  },
+  "launchpad_open_close": {
+   "all": {
+    "frames": 61,
+    "durationMs": 2761,
+    "fps": 21.7,
+    "intervals": {
+     "medianMs": 10.0,
+     "p95Ms": 156,
+     "maxMs": 836,
+     "minMs": 1,
+     "meanMs": 46.0
+    },
+    "droppedOver20ms": 13,
+    "droppedOver33ms": 10,
+    "droppedOver50ms": 8
+   },
+   "windows": {
+    "\"Terminal\"": {
+     "frames": 143,
+     "durationMs": 2926,
+     "fps": 48.5,
+     "intervals": {
+      "medianMs": 0.0,
+      "p95Ms": 22,
+      "maxMs": 1776,
+      "minMs": 0,
+      "meanMs": 20.6
+     },
+     "droppedOver20ms": 11,
+     "droppedOver33ms": 3,
+     "droppedOver50ms": 2
+    },
+    "Lumina dock": {
+     "frames": 50,
+     "durationMs": 2600,
+     "fps": 18.8,
+     "intervals": {
+      "medianMs": 1,
+      "p95Ms": 171,
+      "maxMs": 1360,
+      "minMs": 0,
+      "meanMs": 53.1
+     },
+     "droppedOver20ms": 9,
+     "droppedOver33ms": 5,
+     "droppedOver50ms": 3
+    },
+    "Lumina topbar": {
+     "frames": 50,
+     "durationMs": 2408,
+     "fps": 20.3,
+     "intervals": {
+      "medianMs": 0,
+      "p95Ms": 27,
+      "maxMs": 2016,
+      "minMs": 0,
+      "meanMs": 49.1
+     },
+     "droppedOver20ms": 6,
+     "droppedOver33ms": 1,
+     "droppedOver50ms": 1
+    },
+    "Lumina overlay": {
+     "frames": 12,
+     "durationMs": 2227,
+     "fps": 4.9,
+     "intervals": {
+      "medianMs": 34,
+      "p95Ms": 836,
+      "maxMs": 836,
+      "minMs": 0,
+      "meanMs": 202.5
+     },
+     "droppedOver20ms": 7,
+     "droppedOver33ms": 6,
+     "droppedOver50ms": 5
+    },
+    "Lumina desktop": {
+     "frames": 2,
+     "durationMs": 0,
+     "fps": null,
+     "intervals": {
+      "medianMs": 0,
+      "p95Ms": 0,
+      "maxMs": 0,
+      "minMs": 0,
+      "meanMs": 0.0
+     },
+     "droppedOver20ms": 0,
+     "droppedOver33ms": 0,
+     "droppedOver50ms": 0
+    }
+   },
+   "bursts": {
+    "Lumina dock": [
+     {
+      "frames": 18,
+      "durationMs": 178,
+      "fps": 95.5,
+      "intervals": {
+       "medianMs": 1,
+       "p95Ms": 29,
+       "maxMs": 37,
+       "minMs": 0,
+       "meanMs": 10.5
+      },
+      "droppedOver20ms": 5,
+      "droppedOver33ms": 1,
+      "droppedOver50ms": 0
+     },
+     {
+      "frames": 28,
+      "durationMs": 237,
+      "fps": 113.9,
+      "intervals": {
+       "medianMs": 1,
+       "p95Ms": 20,
+       "maxMs": 34,
+       "minMs": 0,
+       "meanMs": 8.8
+      },
+      "droppedOver20ms": 1,
+      "droppedOver33ms": 1,
+      "droppedOver50ms": 0
+     }
+    ],
+    "Lumina topbar": [
+     {
+      "frames": 24,
+      "durationMs": 192,
+      "fps": 119.8,
+      "intervals": {
+       "medianMs": 0,
+       "p95Ms": 27,
+       "maxMs": 31,
+       "minMs": 0,
+       "meanMs": 8.3
+      },
+      "droppedOver20ms": 4,
+      "droppedOver33ms": 0,
+      "droppedOver50ms": 0
+     },
+     {
+      "frames": 26,
+      "durationMs": 200,
+      "fps": 125.0,
+      "intervals": {
+       "medianMs": 0,
+       "p95Ms": 19,
+       "maxMs": 26,
+       "minMs": 0,
+       "meanMs": 8.0
+      },
+      "droppedOver20ms": 1,
+      "droppedOver33ms": 0,
+      "droppedOver50ms": 0
+     }
+    ],
+    "Lumina overlay": [
+     {
+      "frames": 5,
+      "durationMs": 185,
+      "fps": 21.6,
+      "intervals": {
+       "medianMs": 30.0,
+       "p95Ms": 125,
+       "maxMs": 125,
+       "minMs": 0,
+       "meanMs": 46.2
+      },
+      "droppedOver20ms": 3,
+      "droppedOver33ms": 2,
+      "droppedOver50ms": 1
+     }
+    ]
+   },
+   "elapsedMs": 3064.8,
+   "eventCount": 257,
+   "sampleEvents": [
+    {
+     "ts": 4286392,
+     "xid": 35655066,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 483
+    },
+    {
+     "ts": 4286392,
+     "xid": 27361695,
+     "name": "\"Terminal\"",
+     "w": 819,
+     "h": 516
+    },
+    {
+     "ts": 4286415,
+     "xid": 27361710,
+     "name": "\"Terminal\"",
+     "w": 46,
+     "h": 32
+    },
+    {
+     "ts": 4286415,
+     "xid": 27361695,
+     "name": "\"Terminal\"",
+     "w": 819,
+     "h": 516
+    },
+    {
+     "ts": 4286420,
+     "xid": 27361709,
+     "name": "\"Terminal\"",
+     "w": 46,
+     "h": 32
+    },
+    {
+     "ts": 4286420,
+     "xid": 27361708,
+     "name": "\"Terminal\"",
+     "w": 46,
+     "h": 32
+    },
+    {
+     "ts": 4286426,
+     "xid": 27361703,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 32
+    },
+    {
+     "ts": 4286435,
+     "xid": 27361696,
+     "name": "\"Terminal\"",
+     "w": 1,
+     "h": 483
+    },
+    {
+     "ts": 4286436,
+     "xid": 27361697,
+     "name": "\"Terminal\"",
+     "w": 1,
+     "h": 483
+    },
+    {
+     "ts": 4286436,
+     "xid": 27361698,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 1
+    },
+    {
+     "ts": 4286436,
+     "xid": 27361704,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 4
+    },
+    {
+     "ts": 4286436,
+     "xid": 27361701,
+     "name": "\"Terminal\"",
+     "w": 1,
+     "h": 32
+    },
+    {
+     "ts": 4286436,
+     "xid": 27361702,
+     "name": "\"Terminal\"",
+     "w": 1,
+     "h": 32
+    },
+    {
+     "ts": 4286436,
+     "xid": 27361699,
+     "name": "\"Terminal\"",
+     "w": 1,
+     "h": 1
+    },
+    {
+     "ts": 4286437,
+     "xid": 27361700,
+     "name": "\"Terminal\"",
+     "w": 1,
+     "h": 1
+    },
+    {
+     "ts": 4286456,
+     "xid": 35655066,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 483
+    },
+    {
+     "ts": 4286456,
+     "xid": 27361695,
+     "name": "\"Terminal\"",
+     "w": 819,
+     "h": 516
+    },
+    {
+     "ts": 4286471,
+     "xid": 33554889,
+     "name": "Lumina overlay",
+     "w": 1024,
+     "h": 738
+    },
+    {
+     "ts": 4286475,
+     "xid": 35655066,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 483
+    },
+    {
+     "ts": 4286475,
+     "xid": 27361695,
+     "name": "\"Terminal\"",
+     "w": 819,
+     "h": 516
+    },
+    {
+     "ts": 4286497,
+     "xid": 33554889,
+     "name": "Lumina overlay",
+     "w": 1024,
+     "h": 738
+    },
+    {
+     "ts": 4286531,
+     "xid": 27402229,
+     "name": "Lumina overlay",
+     "w": 1024,
+     "h": 738
+    },
+    {
+     "ts": 4286532,
+     "xid": 33554652,
+     "name": "Lumina dock",
+     "w": 1024,
+     "h": 340
+    },
+    {
+     "ts": 4286532,
+     "xid": 27265742,
+     "name": "Lumina dock",
+     "w": 1024,
+     "h": 340
+    },
+    {
+     "ts": 4286587,
+     "xid": 35655066,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 483
+    },
+    {
+     "ts": 4286587,
+     "xid": 27361695,
+     "name": "\"Terminal\"",
+     "w": 819,
+     "h": 516
+    },
+    {
+     "ts": 4286604,
+     "xid": 35655066,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 483
+    },
+    {
+     "ts": 4286604,
+     "xid": 27361695,
+     "name": "\"Terminal\"",
+     "w": 819,
+     "h": 516
+    },
+    {
+     "ts": 4286621,
+     "xid": 35655066,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 483
+    },
+    {
+     "ts": 4286622,
+     "xid": 27361695,
+     "name": "\"Terminal\"",
+     "w": 819,
+     "h": 516
+    },
+    {
+     "ts": 4286636,
+     "xid": 35655066,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 483
+    },
+    {
+     "ts": 4286636,
+     "xid": 27361695,
+     "name": "\"Terminal\"",
+     "w": 819,
+     "h": 516
+    },
+    {
+     "ts": 4286646,
+     "xid": 33554648,
+     "name": "Lumina topbar",
+     "w": 1024,
+     "h": 30
+    },
+    {
+     "ts": 4286646,
+     "xid": 27265673,
+     "name": "Lumina topbar",
+     "w": 1024,
+     "h": 30
+    },
+    {
+     "ts": 4286653,
+     "xid": 35655066,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 483
+    },
+    {
+     "ts": 4286653,
+     "xid": 27361695,
+     "name": "\"Terminal\"",
+     "w": 819,
+     "h": 516
+    },
+    {
+     "ts": 4286656,
+     "xid": 27402229,
+     "name": "Lumina overlay",
+     "w": 1024,
+     "h": 738
+    },
+    {
+     "ts": 4286656,
+     "xid": 33554889,
+     "name": "Lumina overlay",
+     "w": 1024,
+     "h": 738
+    },
+    {
+     "ts": 4286668,
+     "xid": 33554648,
+     "name": "Lumina topbar",
+     "w": 1024,
+     "h": 30
+    },
+    {
+     "ts": 4286668,
+     "xid": 27265673,
+     "name": "Lumina topbar",
+     "w": 1024,
+     "h": 30
+    }
+   ]
+  },
+  "dock_hover_sweep": {
+   "all": {
+    "frames": 71,
+    "durationMs": 3450,
+    "fps": 20.3,
+    "intervals": {
+     "medianMs": 17.0,
+     "p95Ms": 141,
+     "maxMs": 297,
+     "minMs": 1,
+     "meanMs": 49.3
+    },
+    "droppedOver20ms": 24,
+    "droppedOver33ms": 24,
+    "droppedOver50ms": 24
+   },
+   "windows": {
+    "Lumina topbar": {
+     "frames": 77,
+     "durationMs": 3450,
+     "fps": 22.0,
+     "intervals": {
+      "medianMs": 7.0,
+      "p95Ms": 18,
+      "maxMs": 2833,
+      "minMs": 0,
+      "meanMs": 45.4
+     },
+     "droppedOver20ms": 1,
+     "droppedOver33ms": 1,
+     "droppedOver50ms": 1
+    },
+    "Lumina dock": {
+     "frames": 46,
+     "durationMs": 2469,
+     "fps": 18.2,
+     "intervals": {
+      "medianMs": 1,
+      "p95Ms": 141,
+      "maxMs": 228,
+      "minMs": 0,
+      "meanMs": 54.9
+     },
+     "droppedOver20ms": 22,
+     "droppedOver33ms": 22,
+     "droppedOver50ms": 22
+    }
+   },
+   "bursts": {
+    "Lumina topbar": [
+     {
+      "frames": 38,
+      "durationMs": 299,
+      "fps": 123.7,
+      "intervals": {
+       "medianMs": 1,
+       "p95Ms": 18,
+       "maxMs": 19,
+       "minMs": 0,
+       "meanMs": 8.1
+      },
+      "droppedOver20ms": 0,
+      "droppedOver33ms": 0,
+      "droppedOver50ms": 0
+     },
+     {
+      "frames": 39,
+      "durationMs": 318,
+      "fps": 119.5,
+      "intervals": {
+       "medianMs": 7.0,
+       "p95Ms": 18,
+       "maxMs": 20,
+       "minMs": 0,
+       "meanMs": 8.4
+      },
+      "droppedOver20ms": 0,
+      "droppedOver33ms": 0,
+      "droppedOver50ms": 0
+     }
+    ],
+    "Lumina dock": [
+     {
+      "frames": 28,
+      "durationMs": 1286,
+      "fps": 21.0,
+      "intervals": {
+       "medianMs": 1,
+       "p95Ms": 134,
+       "maxMs": 141,
+       "minMs": 0,
+       "meanMs": 47.6
+      },
+      "droppedOver20ms": 13,
+      "droppedOver33ms": 13,
+      "droppedOver50ms": 13
+     },
+     {
+      "frames": 18,
+      "durationMs": 955,
+      "fps": 17.8,
+      "intervals": {
+       "medianMs": 1,
+       "p95Ms": 135,
+       "maxMs": 146,
+       "minMs": 0,
+       "meanMs": 56.2
+      },
+      "droppedOver20ms": 8,
+      "droppedOver33ms": 8,
+      "droppedOver50ms": 8
+     }
+    ]
+   },
+   "elapsedMs": 3701.7,
+   "eventCount": 123,
+   "sampleEvents": [
+    {
+     "ts": 4290506,
+     "xid": 33554648,
+     "name": "Lumina topbar",
+     "w": 1024,
+     "h": 30
+    },
+    {
+     "ts": 4290506,
+     "xid": 27265673,
+     "name": "Lumina topbar",
+     "w": 1024,
+     "h": 30
+    },
+    {
+     "ts": 4290521,
+     "xid": 33554648,
+     "name": "Lumina topbar",
+     "w": 1024,
+     "h": 30
+    },
+    {
+     "ts": 4290521,
+     "xid": 27265673,
+     "name": "Lumina topbar",
+     "w": 1024,
+     "h": 30
+    },
+    {
+     "ts": 4290538,
+     "xid": 33554648,
+     "name": "Lumina topbar",
+     "w": 1024,
+     "h": 30
+    },
+    {
+     "ts": 4290538,
+     "xid": 27265673,
+     "name": "Lumina topbar",
+     "w": 1024,
+     "h": 30
+    },
+    {
+     "ts": 4290555,
+     "xid": 33554648,
+     "name": "Lumina topbar",
+     "w": 1024,
+     "h": 30
+    },
+    {
+     "ts": 4290555,
+     "xid": 27265673,
+     "name": "Lumina topbar",
+     "w": 1024,
+     "h": 30
+    },
+    {
+     "ts": 4290572,
+     "xid": 33554648,
+     "name": "Lumina topbar",
+     "w": 1024,
+     "h": 30
+    },
+    {
+     "ts": 4290572,
+     "xid": 27265673,
+     "name": "Lumina topbar",
+     "w": 1024,
+     "h": 30
+    },
+    {
+     "ts": 4290589,
+     "xid": 33554648,
+     "name": "Lumina topbar",
+     "w": 1024,
+     "h": 30
+    },
+    {
+     "ts": 4290589,
+     "xid": 27265673,
+     "name": "Lumina topbar",
+     "w": 1024,
+     "h": 30
+    },
+    {
+     "ts": 4290605,
+     "xid": 33554648,
+     "name": "Lumina topbar",
+     "w": 1024,
+     "h": 30
+    },
+    {
+     "ts": 4290605,
+     "xid": 27265673,
+     "name": "Lumina topbar",
+     "w": 1024,
+     "h": 30
+    },
+    {
+     "ts": 4290623,
+     "xid": 33554648,
+     "name": "Lumina topbar",
+     "w": 1024,
+     "h": 30
+    },
+    {
+     "ts": 4290624,
+     "xid": 27265673,
+     "name": "Lumina topbar",
+     "w": 1024,
+     "h": 30
+    },
+    {
+     "ts": 4290638,
+     "xid": 33554648,
+     "name": "Lumina topbar",
+     "w": 1024,
+     "h": 30
+    },
+    {
+     "ts": 4290638,
+     "xid": 27265673,
+     "name": "Lumina topbar",
+     "w": 1024,
+     "h": 30
+    },
+    {
+     "ts": 4290657,
+     "xid": 33554648,
+     "name": "Lumina topbar",
+     "w": 1024,
+     "h": 30
+    },
+    {
+     "ts": 4290657,
+     "xid": 27265673,
+     "name": "Lumina topbar",
+     "w": 1024,
+     "h": 30
+    },
+    {
+     "ts": 4290672,
+     "xid": 33554648,
+     "name": "Lumina topbar",
+     "w": 1024,
+     "h": 30
+    },
+    {
+     "ts": 4290672,
+     "xid": 27265673,
+     "name": "Lumina topbar",
+     "w": 1024,
+     "h": 30
+    },
+    {
+     "ts": 4290689,
+     "xid": 33554648,
+     "name": "Lumina topbar",
+     "w": 1024,
+     "h": 30
+    },
+    {
+     "ts": 4290689,
+     "xid": 27265673,
+     "name": "Lumina topbar",
+     "w": 1024,
+     "h": 30
+    },
+    {
+     "ts": 4290706,
+     "xid": 33554648,
+     "name": "Lumina topbar",
+     "w": 1024,
+     "h": 30
+    },
+    {
+     "ts": 4290706,
+     "xid": 27265673,
+     "name": "Lumina topbar",
+     "w": 1024,
+     "h": 30
+    },
+    {
+     "ts": 4290722,
+     "xid": 33554648,
+     "name": "Lumina topbar",
+     "w": 1024,
+     "h": 30
+    },
+    {
+     "ts": 4290722,
+     "xid": 27265673,
+     "name": "Lumina topbar",
+     "w": 1024,
+     "h": 30
+    },
+    {
+     "ts": 4290737,
+     "xid": 33554648,
+     "name": "Lumina topbar",
+     "w": 1024,
+     "h": 30
+    },
+    {
+     "ts": 4290737,
+     "xid": 27265673,
+     "name": "Lumina topbar",
+     "w": 1024,
+     "h": 30
+    },
+    {
+     "ts": 4290755,
+     "xid": 33554648,
+     "name": "Lumina topbar",
+     "w": 1024,
+     "h": 30
+    },
+    {
+     "ts": 4290755,
+     "xid": 27265673,
+     "name": "Lumina topbar",
+     "w": 1024,
+     "h": 30
+    },
+    {
+     "ts": 4290772,
+     "xid": 33554648,
+     "name": "Lumina topbar",
+     "w": 1024,
+     "h": 30
+    },
+    {
+     "ts": 4290772,
+     "xid": 27265673,
+     "name": "Lumina topbar",
+     "w": 1024,
+     "h": 30
+    },
+    {
+     "ts": 4290788,
+     "xid": 33554648,
+     "name": "Lumina topbar",
+     "w": 1024,
+     "h": 30
+    },
+    {
+     "ts": 4290788,
+     "xid": 27265673,
+     "name": "Lumina topbar",
+     "w": 1024,
+     "h": 30
+    },
+    {
+     "ts": 4290805,
+     "xid": 33554648,
+     "name": "Lumina topbar",
+     "w": 1024,
+     "h": 30
+    },
+    {
+     "ts": 4290805,
+     "xid": 27265673,
+     "name": "Lumina topbar",
+     "w": 1024,
+     "h": 30
+    },
+    {
+     "ts": 4291102,
+     "xid": 33554652,
+     "name": "Lumina dock",
+     "w": 1024,
+     "h": 340
+    },
+    {
+     "ts": 4291102,
+     "xid": 27265742,
+     "name": "Lumina dock",
+     "w": 1024,
+     "h": 340
+    }
+   ]
+  },
+  "files_window_open_close": {
+   "all": {
+    "frames": 59,
+    "durationMs": 3295,
+    "fps": 17.6,
+    "intervals": {
+     "medianMs": 15.0,
+     "p95Ms": 231,
+     "maxMs": 568,
+     "minMs": 1,
+     "meanMs": 56.8
+    },
+    "droppedOver20ms": 15,
+    "droppedOver33ms": 12,
+    "droppedOver50ms": 10
+   },
+   "windows": {
+    "\"Terminal\"": {
+     "frames": 157,
+     "durationMs": 2847,
+     "fps": 54.8,
+     "intervals": {
+      "medianMs": 1.0,
+      "p95Ms": 20,
+      "maxMs": 1657,
+      "minMs": 0,
+      "meanMs": 18.2
+     },
+     "droppedOver20ms": 8,
+     "droppedOver33ms": 2,
+     "droppedOver50ms": 1
+    },
+    "Lumina topbar": {
+     "frames": 54,
+     "durationMs": 2370,
+     "fps": 22.4,
+     "intervals": {
+      "medianMs": 0,
+      "p95Ms": 20,
+      "maxMs": 1950,
+      "minMs": 0,
+      "meanMs": 44.7
+     },
+     "droppedOver20ms": 3,
+     "droppedOver33ms": 1,
+     "droppedOver50ms": 1
+    },
+    "Lumina dock": {
+     "frames": 36,
+     "durationMs": 2293,
+     "fps": 15.3,
+     "intervals": {
+      "medianMs": 1,
+      "p95Ms": 36,
+      "maxMs": 1876,
+      "minMs": 0,
+      "meanMs": 65.5
+     },
+     "droppedOver20ms": 8,
+     "droppedOver33ms": 3,
+     "droppedOver50ms": 2
+    },
+    "File Explorer": {
+     "frames": 15,
+     "durationMs": 2159,
+     "fps": 6.5,
+     "intervals": {
+      "medianMs": 14.5,
+      "p95Ms": 551,
+      "maxMs": 558,
+      "minMs": 0,
+      "meanMs": 154.2
+     },
+     "droppedOver20ms": 6,
+     "droppedOver33ms": 6,
+     "droppedOver50ms": 6
+    },
+    "Lumina desktop": {
+     "frames": 2,
+     "durationMs": 0,
+     "fps": null,
+     "intervals": {
+      "medianMs": 0,
+      "p95Ms": 0,
+      "maxMs": 0,
+      "minMs": 0,
+      "meanMs": 0.0
+     },
+     "droppedOver20ms": 0,
+     "droppedOver33ms": 0,
+     "droppedOver50ms": 0
+    },
+    "?": {
+     "frames": 1,
+     "durationMs": 0,
+     "fps": null,
+     "intervals": null,
+     "droppedOver20ms": null,
+     "droppedOver33ms": null
+    }
+   },
+   "bursts": {
+    "Lumina topbar": [
+     {
+      "frames": 26,
+      "durationMs": 205,
+      "fps": 122.0,
+      "intervals": {
+       "medianMs": 0,
+       "p95Ms": 20,
+       "maxMs": 24,
+       "minMs": 0,
+       "meanMs": 8.2
+      },
+      "droppedOver20ms": 1,
+      "droppedOver33ms": 0,
+      "droppedOver50ms": 0
+     },
+     {
+      "frames": 28,
+      "durationMs": 215,
+      "fps": 125.6,
+      "intervals": {
+       "medianMs": 0,
+       "p95Ms": 19,
+       "maxMs": 27,
+       "minMs": 0,
+       "meanMs": 8.0
+      },
+      "droppedOver20ms": 1,
+      "droppedOver33ms": 0,
+      "droppedOver50ms": 0
+     }
+    ],
+    "Lumina dock": [
+     {
+      "frames": 14,
+      "durationMs": 224,
+      "fps": 58.0,
+      "intervals": {
+       "medianMs": 0,
+       "p95Ms": 28,
+       "maxMs": 107,
+       "minMs": 0,
+       "meanMs": 17.2
+      },
+      "droppedOver20ms": 5,
+      "droppedOver33ms": 1,
+      "droppedOver50ms": 1
+     },
+     {
+      "frames": 22,
+      "durationMs": 193,
+      "fps": 108.8,
+      "intervals": {
+       "medianMs": 1,
+       "p95Ms": 22,
+       "maxMs": 36,
+       "minMs": 0,
+       "meanMs": 9.2
+      },
+      "droppedOver20ms": 2,
+      "droppedOver33ms": 1,
+      "droppedOver50ms": 0
+     }
+    ],
+    "File Explorer": [
+     {
+      "frames": 8,
+      "durationMs": 270,
+      "fps": 25.9,
+      "intervals": {
+       "medianMs": 2,
+       "p95Ms": 129,
+       "maxMs": 129,
+       "minMs": 0,
+       "meanMs": 38.6
+      },
+      "droppedOver20ms": 2,
+      "droppedOver33ms": 2,
+      "droppedOver50ms": 2
+     }
+    ]
+   },
+   "elapsedMs": 4250.7,
+   "eventCount": 265,
+   "sampleEvents": [
+    {
+     "ts": 4295942,
+     "xid": 44040201,
+     "name": "",
+     "w": 1,
+     "h": 1
+    },
+    {
+     "ts": 4296035,
+     "xid": 35655066,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 483
+    },
+    {
+     "ts": 4296035,
+     "xid": 27361695,
+     "name": "\"Terminal\"",
+     "w": 819,
+     "h": 516
+    },
+    {
+     "ts": 4296050,
+     "xid": 27361710,
+     "name": "\"Terminal\"",
+     "w": 46,
+     "h": 32
+    },
+    {
+     "ts": 4296050,
+     "xid": 27361695,
+     "name": "\"Terminal\"",
+     "w": 819,
+     "h": 516
+    },
+    {
+     "ts": 4296051,
+     "xid": 27361709,
+     "name": "\"Terminal\"",
+     "w": 46,
+     "h": 32
+    },
+    {
+     "ts": 4296051,
+     "xid": 27361708,
+     "name": "\"Terminal\"",
+     "w": 46,
+     "h": 32
+    },
+    {
+     "ts": 4296055,
+     "xid": 27361703,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 32
+    },
+    {
+     "ts": 4296058,
+     "xid": 27361696,
+     "name": "\"Terminal\"",
+     "w": 1,
+     "h": 483
+    },
+    {
+     "ts": 4296059,
+     "xid": 27361697,
+     "name": "\"Terminal\"",
+     "w": 1,
+     "h": 483
+    },
+    {
+     "ts": 4296059,
+     "xid": 27361698,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 1
+    },
+    {
+     "ts": 4296059,
+     "xid": 27361704,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 4
+    },
+    {
+     "ts": 4296059,
+     "xid": 27361701,
+     "name": "\"Terminal\"",
+     "w": 1,
+     "h": 32
+    },
+    {
+     "ts": 4296059,
+     "xid": 27361702,
+     "name": "\"Terminal\"",
+     "w": 1,
+     "h": 32
+    },
+    {
+     "ts": 4296059,
+     "xid": 27361699,
+     "name": "\"Terminal\"",
+     "w": 1,
+     "h": 1
+    },
+    {
+     "ts": 4296059,
+     "xid": 27361700,
+     "name": "\"Terminal\"",
+     "w": 1,
+     "h": 1
+    },
+    {
+     "ts": 4296065,
+     "xid": 35655066,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 483
+    },
+    {
+     "ts": 4296074,
+     "xid": 27403940,
+     "name": "File Explorer",
+     "w": 1024,
+     "h": 662
+    },
+    {
+     "ts": 4296090,
+     "xid": 44040207,
+     "name": "File Explorer",
+     "w": 1024,
+     "h": 662
+    },
+    {
+     "ts": 4296103,
+     "xid": 35655066,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 483
+    },
+    {
+     "ts": 4296104,
+     "xid": 27361695,
+     "name": "\"Terminal\"",
+     "w": 819,
+     "h": 516
+    },
+    {
+     "ts": 4296119,
+     "xid": 35655066,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 483
+    },
+    {
+     "ts": 4296119,
+     "xid": 27361695,
+     "name": "\"Terminal\"",
+     "w": 819,
+     "h": 516
+    },
+    {
+     "ts": 4296137,
+     "xid": 35655066,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 483
+    },
+    {
+     "ts": 4296137,
+     "xid": 27361695,
+     "name": "\"Terminal\"",
+     "w": 819,
+     "h": 516
+    },
+    {
+     "ts": 4296155,
+     "xid": 35655066,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 483
+    },
+    {
+     "ts": 4296174,
+     "xid": 35655066,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 483
+    },
+    {
+     "ts": 4296174,
+     "xid": 27361695,
+     "name": "\"Terminal\"",
+     "w": 819,
+     "h": 516
+    },
+    {
+     "ts": 4296193,
+     "xid": 35655066,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 483
+    },
+    {
+     "ts": 4296193,
+     "xid": 27361695,
+     "name": "\"Terminal\"",
+     "w": 819,
+     "h": 516
+    },
+    {
+     "ts": 4296211,
+     "xid": 35655066,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 483
+    },
+    {
+     "ts": 4296211,
+     "xid": 27361695,
+     "name": "\"Terminal\"",
+     "w": 819,
+     "h": 516
+    },
+    {
+     "ts": 4296234,
+     "xid": 33554648,
+     "name": "Lumina topbar",
+     "w": 1024,
+     "h": 30
+    },
+    {
+     "ts": 4296234,
+     "xid": 27265673,
+     "name": "Lumina topbar",
+     "w": 1024,
+     "h": 30
+    },
+    {
+     "ts": 4296236,
+     "xid": 35655066,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 483
+    },
+    {
+     "ts": 4296236,
+     "xid": 27361695,
+     "name": "\"Terminal\"",
+     "w": 819,
+     "h": 516
+    },
+    {
+     "ts": 4296252,
+     "xid": 35655066,
+     "name": "\"Terminal\"",
+     "w": 817,
+     "h": 483
+    },
+    {
+     "ts": 4296252,
+     "xid": 27361695,
+     "name": "\"Terminal\"",
+     "w": 819,
+     "h": 516
+    },
+    {
+     "ts": 4296258,
+     "xid": 33554648,
+     "name": "Lumina topbar",
+     "w": 1024,
+     "h": 30
+    },
+    {
+     "ts": 4296258,
+     "xid": 27265673,
+     "name": "Lumina topbar",
+     "w": 1024,
+     "h": 30
+    }
+   ]
+  }
+ }
+}

@@ -1,0 +1,756 @@
+{
+ "format": "luminabench",
+ "version": 1,
+ "generated": "2026-12-25T08:48:53+0000",
+ "profile": "1.0-default",
+ "configuration": {
+  "id": "1.0-default",
+  "label": "1.0 Default",
+  "description": "Original 1.0 baseline with full visual effects",
+  "profile": "custom",
+  "settings": {
+   "performancePreset": "custom",
+   "transparency": true,
+   "perfShadows": true,
+   "dockMagnify": true,
+   "motionLevel": "full"
+  }
+ },
+ "quick": false,
+ "machine": {
+  "hostname": "luminaos",
+  "platform": "Linux-6.12.117+deb13-amd64-x86_64-with-glibc2.41",
+  "kernel": "6.12.117+deb13-amd64",
+  "machine": "x86_64",
+  "cpuModel": "Intel(R) Core(TM) i7-7500U CPU @ 2.70GHz",
+  "cores": 2,
+  "memoryBytes": 2069528576,
+  "powerProfile": null
+ },
+ "benchmarks": {
+  "idle": {
+   "status": "measured",
+   "samples": [
+    {
+     "t": 0.0,
+     "cpu": null,
+     "memPercent": 57.6,
+     "diskReadBps": null,
+     "diskWriteBps": null,
+     "netRxBps": null,
+     "netTxBps": null
+    },
+    {
+     "t": 0.537,
+     "cpu": 0.0,
+     "memPercent": 57.6,
+     "diskReadBps": 0,
+     "diskWriteBps": 0,
+     "netRxBps": 0,
+     "netTxBps": 0
+    },
+    {
+     "t": 1.038,
+     "cpu": 1.0,
+     "memPercent": 57.6,
+     "diskReadBps": 0,
+     "diskWriteBps": 0,
+     "netRxBps": 0,
+     "netTxBps": 0
+    },
+    {
+     "t": 1.539,
+     "cpu": 0.0,
+     "memPercent": 57.6,
+     "diskReadBps": 0,
+     "diskWriteBps": 0,
+     "netRxBps": 0,
+     "netTxBps": 0
+    },
+    {
+     "t": 2.069,
+     "cpu": 0.9,
+     "memPercent": 57.6,
+     "diskReadBps": 0,
+     "diskWriteBps": 0,
+     "netRxBps": 0,
+     "netTxBps": 0
+    },
+    {
+     "t": 2.588,
+     "cpu": 1.0,
+     "memPercent": 57.6,
+     "diskReadBps": 0,
+     "diskWriteBps": 0,
+     "netRxBps": 0,
+     "netTxBps": 0
+    },
+    {
+     "t": 3.091,
+     "cpu": 18.2,
+     "memPercent": 57.6,
+     "diskReadBps": 0,
+     "diskWriteBps": 0,
+     "netRxBps": 0,
+     "netTxBps": 0
+    },
+    {
+     "t": 3.592,
+     "cpu": 58.2,
+     "memPercent": 57.6,
+     "diskReadBps": 0,
+     "diskWriteBps": 0,
+     "netRxBps": 0,
+     "netTxBps": 0
+    },
+    {
+     "t": 4.093,
+     "cpu": 1.0,
+     "memPercent": 57.6,
+     "diskReadBps": 0,
+     "diskWriteBps": 0,
+     "netRxBps": 0,
+     "netTxBps": 0
+    },
+    {
+     "t": 4.614,
+     "cpu": 1.9,
+     "memPercent": 57.6,
+     "diskReadBps": 0,
+     "diskWriteBps": 0,
+     "netRxBps": 0,
+     "netTxBps": 0
+    },
+    {
+     "t": 5.117,
+     "cpu": 1.0,
+     "memPercent": 57.6,
+     "diskReadBps": 0,
+     "diskWriteBps": 0,
+     "netRxBps": 0,
+     "netTxBps": 0
+    },
+    {
+     "t": 5.618,
+     "cpu": 0.0,
+     "memPercent": 57.6,
+     "diskReadBps": 0,
+     "diskWriteBps": 0,
+     "netRxBps": 0,
+     "netTxBps": 0
+    },
+    {
+     "t": 6.121,
+     "cpu": 2.0,
+     "memPercent": 57.6,
+     "diskReadBps": 0,
+     "diskWriteBps": 0,
+     "netRxBps": 0,
+     "netTxBps": 0
+    },
+    {
+     "t": 6.621,
+     "cpu": 1.0,
+     "memPercent": 57.6,
+     "diskReadBps": 0,
+     "diskWriteBps": 0,
+     "netRxBps": 0,
+     "netTxBps": 0
+    },
+    {
+     "t": 7.127,
+     "cpu": 1.0,
+     "memPercent": 57.6,
+     "diskReadBps": 0,
+     "diskWriteBps": 0,
+     "netRxBps": 0,
+     "netTxBps": 0
+    },
+    {
+     "t": 7.628,
+     "cpu": 0.0,
+     "memPercent": 57.6,
+     "diskReadBps": 0,
+     "diskWriteBps": 0,
+     "netRxBps": 0,
+     "netTxBps": 0
+    },
+    {
+     "t": 8.129,
+     "cpu": 1.0,
+     "memPercent": 57.6,
+     "diskReadBps": 0,
+     "diskWriteBps": 0,
+     "netRxBps": 0,
+     "netTxBps": 0
+    },
+    {
+     "t": 8.634,
+     "cpu": 0.0,
+     "memPercent": 57.6,
+     "diskReadBps": 0,
+     "diskWriteBps": 0,
+     "netRxBps": 0,
+     "netTxBps": 0
+    },
+    {
+     "t": 9.163,
+     "cpu": 0.9,
+     "memPercent": 57.6,
+     "diskReadBps": 0,
+     "diskWriteBps": 0,
+     "netRxBps": 0,
+     "netTxBps": 0
+    },
+    {
+     "t": 9.667,
+     "cpu": 2.0,
+     "memPercent": 57.6,
+     "diskReadBps": 0,
+     "diskWriteBps": 0,
+     "netRxBps": 0,
+     "netTxBps": 0
+    },
+    {
+     "t": 10.168,
+     "cpu": 1.0,
+     "memPercent": 57.6,
+     "diskReadBps": 0,
+     "diskWriteBps": 0,
+     "netRxBps": 0,
+     "netTxBps": 0
+    },
+    {
+     "t": 10.669,
+     "cpu": 1.0,
+     "memPercent": 57.6,
+     "diskReadBps": 0,
+     "diskWriteBps": 0,
+     "netRxBps": 0,
+     "netTxBps": 0
+    },
+    {
+     "t": 11.188,
+     "cpu": 0.0,
+     "memPercent": 57.6,
+     "diskReadBps": 0,
+     "diskWriteBps": 0,
+     "netRxBps": 0,
+     "netTxBps": 0
+    },
+    {
+     "t": 11.7,
+     "cpu": 1.0,
+     "memPercent": 57.6,
+     "diskReadBps": 0,
+     "diskWriteBps": 0,
+     "netRxBps": 0,
+     "netTxBps": 0
+    },
+    {
+     "t": 12.201,
+     "cpu": 1.0,
+     "memPercent": 57.6,
+     "diskReadBps": 0,
+     "diskWriteBps": 0,
+     "netRxBps": 0,
+     "netTxBps": 0
+    },
+    {
+     "t": 12.702,
+     "cpu": 0.0,
+     "memPercent": 57.6,
+     "diskReadBps": 0,
+     "diskWriteBps": 0,
+     "netRxBps": 0,
+     "netTxBps": 0
+    },
+    {
+     "t": 13.22,
+     "cpu": 1.0,
+     "memPercent": 57.6,
+     "diskReadBps": 0,
+     "diskWriteBps": 0,
+     "netRxBps": 0,
+     "netTxBps": 0
+    },
+    {
+     "t": 13.728,
+     "cpu": 1.0,
+     "memPercent": 57.6,
+     "diskReadBps": 0,
+     "diskWriteBps": 0,
+     "netRxBps": 0,
+     "netTxBps": 0
+    },
+    {
+     "t": 14.229,
+     "cpu": 2.9,
+     "memPercent": 57.6,
+     "diskReadBps": 0,
+     "diskWriteBps": 0,
+     "netRxBps": 0,
+     "netTxBps": 0
+    },
+    {
+     "t": 14.742,
+     "cpu": 0.0,
+     "memPercent": 57.6,
+     "diskReadBps": 0,
+     "diskWriteBps": 0,
+     "netRxBps": 0,
+     "netTxBps": 0
+    },
+    {
+     "t": 15.244,
+     "cpu": 2.0,
+     "memPercent": 57.6,
+     "diskReadBps": 0,
+     "diskWriteBps": 0,
+     "netRxBps": 0,
+     "netTxBps": 0
+    },
+    {
+     "t": 15.755,
+     "cpu": 1.0,
+     "memPercent": 57.6,
+     "diskReadBps": 0,
+     "diskWriteBps": 0,
+     "netRxBps": 0,
+     "netTxBps": 0
+    },
+    {
+     "t": 16.256,
+     "cpu": 1.0,
+     "memPercent": 57.6,
+     "diskReadBps": 0,
+     "diskWriteBps": 0,
+     "netRxBps": 0,
+     "netTxBps": 0
+    },
+    {
+     "t": 16.775,
+     "cpu": 0.0,
+     "memPercent": 57.6,
+     "diskReadBps": 0,
+     "diskWriteBps": 0,
+     "netRxBps": 0,
+     "netTxBps": 0
+    },
+    {
+     "t": 17.321,
+     "cpu": 0.0,
+     "memPercent": 57.6,
+     "diskReadBps": 0,
+     "diskWriteBps": 0,
+     "netRxBps": 0,
+     "netTxBps": 0
+    },
+    {
+     "t": 17.822,
+     "cpu": 0.0,
+     "memPercent": 57.6,
+     "diskReadBps": 0,
+     "diskWriteBps": 0,
+     "netRxBps": 0,
+     "netTxBps": 0
+    },
+    {
+     "t": 18.323,
+     "cpu": 38.4,
+     "memPercent": 57.6,
+     "diskReadBps": 0,
+     "diskWriteBps": 0,
+     "netRxBps": 0,
+     "netTxBps": 0
+    },
+    {
+     "t": 18.828,
+     "cpu": 24.7,
+     "memPercent": 57.5,
+     "diskReadBps": 8118,
+     "diskWriteBps": 0,
+     "netRxBps": 0,
+     "netTxBps": 0
+    },
+    {
+     "t": 19.329,
+     "cpu": 0.0,
+     "memPercent": 57.5,
+     "diskReadBps": 0,
+     "diskWriteBps": 0,
+     "netRxBps": 0,
+     "netTxBps": 0
+    },
+    {
+     "t": 19.836,
+     "cpu": 1.0,
+     "memPercent": 57.5,
+     "diskReadBps": 0,
+     "diskWriteBps": 0,
+     "netRxBps": 0,
+     "netTxBps": 0
+    },
+    {
+     "t": 20.338,
+     "cpu": 1.0,
+     "memPercent": 57.5,
+     "diskReadBps": 0,
+     "diskWriteBps": 0,
+     "netRxBps": 0,
+     "netTxBps": 0
+    },
+    {
+     "t": 20.847,
+     "cpu": 2.9,
+     "memPercent": 57.5,
+     "diskReadBps": 0,
+     "diskWriteBps": 0,
+     "netRxBps": 0,
+     "netTxBps": 0
+    },
+    {
+     "t": 21.348,
+     "cpu": 1.0,
+     "memPercent": 57.5,
+     "diskReadBps": 0,
+     "diskWriteBps": 0,
+     "netRxBps": 0,
+     "netTxBps": 0
+    },
+    {
+     "t": 21.864,
+     "cpu": 0.0,
+     "memPercent": 57.5,
+     "diskReadBps": 0,
+     "diskWriteBps": 0,
+     "netRxBps": 0,
+     "netTxBps": 0
+    },
+    {
+     "t": 22.366,
+     "cpu": 1.0,
+     "memPercent": 57.5,
+     "diskReadBps": 0,
+     "diskWriteBps": 0,
+     "netRxBps": 0,
+     "netTxBps": 0
+    },
+    {
+     "t": 22.902,
+     "cpu": 0.9,
+     "memPercent": 57.5,
+     "diskReadBps": 0,
+     "diskWriteBps": 0,
+     "netRxBps": 0,
+     "netTxBps": 0
+    },
+    {
+     "t": 23.407,
+     "cpu": 1.0,
+     "memPercent": 57.5,
+     "diskReadBps": 0,
+     "diskWriteBps": 0,
+     "netRxBps": 0,
+     "netTxBps": 0
+    },
+    {
+     "t": 23.913,
+     "cpu": 0.0,
+     "memPercent": 57.5,
+     "diskReadBps": 0,
+     "diskWriteBps": 0,
+     "netRxBps": 0,
+     "netTxBps": 0
+    },
+    {
+     "t": 24.414,
+     "cpu": 2.0,
+     "memPercent": 57.5,
+     "diskReadBps": 0,
+     "diskWriteBps": 0,
+     "netRxBps": 0,
+     "netTxBps": 0
+    },
+    {
+     "t": 24.922,
+     "cpu": 0.0,
+     "memPercent": 57.5,
+     "diskReadBps": 0,
+     "diskWriteBps": 0,
+     "netRxBps": 0,
+     "netTxBps": 0
+    },
+    {
+     "t": 25.423,
+     "cpu": 0.0,
+     "memPercent": 57.5,
+     "diskReadBps": 0,
+     "diskWriteBps": 0,
+     "netRxBps": 0,
+     "netTxBps": 0
+    },
+    {
+     "t": 25.93,
+     "cpu": 0.0,
+     "memPercent": 57.5,
+     "diskReadBps": 0,
+     "diskWriteBps": 0,
+     "netRxBps": 0,
+     "netTxBps": 0
+    },
+    {
+     "t": 26.435,
+     "cpu": 2.0,
+     "memPercent": 57.5,
+     "diskReadBps": 0,
+     "diskWriteBps": 0,
+     "netRxBps": 0,
+     "netTxBps": 0
+    },
+    {
+     "t": 26.94,
+     "cpu": 0.0,
+     "memPercent": 57.5,
+     "diskReadBps": 0,
+     "diskWriteBps": 0,
+     "netRxBps": 0,
+     "netTxBps": 0
+    },
+    {
+     "t": 27.449,
+     "cpu": 0.0,
+     "memPercent": 57.5,
+     "diskReadBps": 0,
+     "diskWriteBps": 0,
+     "netRxBps": 0,
+     "netTxBps": 0
+    },
+    {
+     "t": 27.952,
+     "cpu": 1.0,
+     "memPercent": 57.5,
+     "diskReadBps": 0,
+     "diskWriteBps": 0,
+     "netRxBps": 0,
+     "netTxBps": 0
+    },
+    {
+     "t": 28.453,
+     "cpu": 1.0,
+     "memPercent": 57.5,
+     "diskReadBps": 0,
+     "diskWriteBps": 0,
+     "netRxBps": 0,
+     "netTxBps": 0
+    },
+    {
+     "t": 28.955,
+     "cpu": 1.0,
+     "memPercent": 57.5,
+     "diskReadBps": 0,
+     "diskWriteBps": 0,
+     "netRxBps": 0,
+     "netTxBps": 0
+    },
+    {
+     "t": 29.459,
+     "cpu": 0.0,
+     "memPercent": 57.5,
+     "diskReadBps": 0,
+     "diskWriteBps": 0,
+     "netRxBps": 0,
+     "netTxBps": 0
+    },
+    {
+     "t": 29.963,
+     "cpu": 1.0,
+     "memPercent": 57.5,
+     "diskReadBps": 0,
+     "diskWriteBps": 0,
+     "netRxBps": 0,
+     "netTxBps": 0
+    },
+    {
+     "t": 30.464,
+     "cpu": 0.0,
+     "memPercent": 57.5,
+     "diskReadBps": 0,
+     "diskWriteBps": 0,
+     "netRxBps": 0,
+     "netTxBps": 0
+    }
+   ],
+   "metrics": {
+    "cpuMedianPercent": 1.0,
+    "cpuP95Percent": 18.2,
+    "memPercentMedian": 57.6,
+    "diskWriteBpsMedian": 0.0,
+    "netTxBpsMedian": 0.0
+   },
+   "stats": {
+    "cpu": {
+     "n": 60,
+     "median": 1.0,
+     "mean": 3.065,
+     "min": 0.0,
+     "max": 58.2,
+     "p95": 18.2,
+     "iqr": 1.0,
+     "stdev": 9.484
+    },
+    "memPercent": {
+     "n": 61,
+     "median": 57.6,
+     "mean": 57.561,
+     "min": 57.5,
+     "max": 57.6,
+     "p95": 57.6,
+     "iqr": 0.1,
+     "stdev": 0.049
+    }
+   },
+   "note": "Measured from /proc/stat, meminfo, diskstats and net/dev."
+  },
+  "memory": {
+   "status": "measured",
+   "reason": null,
+   "metrics": {
+    "totalBytes": 2069528576,
+    "availableBytes": 879968256,
+    "usedPercent": 57.5,
+    "luminaPssBytes": 138763264,
+    "luminaProcessCount": 1,
+    "wallpaperBuffersMiB": [
+     {
+      "resolution": "1366x768",
+      "mib": 4.0
+     },
+     {
+      "resolution": "1920x1080",
+      "mib": 7.9
+     },
+     {
+      "resolution": "2560x1440",
+      "mib": 14.1
+     },
+     {
+      "resolution": "3840x2160",
+      "mib": 31.6
+     },
+     {
+      "resolution": "7680x4320",
+      "mib": 126.6
+     }
+    ]
+   },
+   "samples": [
+    {
+     "pid": 1375,
+     "name": "lumina-shell",
+     "pssBytes": 138763264,
+     "rssBytes": 275603456
+    }
+   ],
+   "stats": {},
+   "note": "PSS measured from /proc/<pid>/smaps_rollup for running Lumina processes."
+  },
+  "file": {
+   "status": "measured",
+   "metrics": {
+    "100": {
+     "createMs": 3.3,
+     "listMs": 0.06,
+     "statMs": 0.6,
+     "deleteMs": 1.9
+    },
+    "1000": {
+     "createMs": 30.7,
+     "listMs": 0.52,
+     "statMs": 5.0,
+     "deleteMs": 6.5
+    },
+    "5000": {
+     "createMs": 154.9,
+     "listMs": 3.17,
+     "statMs": 24.7,
+     "deleteMs": 39.9
+    }
+   },
+   "samples": [],
+   "stats": {},
+   "note": "Temporary directory created and removed by the benchmark."
+  },
+  "launch": {
+   "status": "pending",
+   "reason": "Requires a running LuminaOS desktop session (pass --api http://127.0.0.1:<port>)",
+   "metrics": {},
+   "samples": [],
+   "stats": {}
+  },
+  "search": {
+   "status": "pending",
+   "reason": "Requires a running LuminaOS desktop session",
+   "metrics": {},
+   "samples": [],
+   "stats": {}
+  },
+  "boot": {
+   "status": "pending",
+   "reason": "Requires a boot timing harness across a real reboot",
+   "metrics": {},
+   "samples": [],
+   "stats": {}
+  },
+  "login": {
+   "status": "pending",
+   "reason": "Requires a running LuminaOS desktop session",
+   "metrics": {},
+   "samples": [],
+   "stats": {}
+  },
+  "frame": {
+   "status": "pending",
+   "reason": "Requires a running LuminaOS desktop session",
+   "metrics": {},
+   "samples": [],
+   "stats": {}
+  },
+  "battery": {
+   "status": "pending",
+   "reason": "Requires a physical laptop battery measurement",
+   "metrics": {},
+   "samples": [],
+   "stats": {}
+  },
+  "suspend": {
+   "status": "pending",
+   "reason": "Requires physical hardware suspend/resume",
+   "metrics": {},
+   "samples": [],
+   "stats": {}
+  },
+  "store": {
+   "status": "pending",
+   "reason": "Requires a running LuminaOS desktop session",
+   "metrics": {},
+   "samples": [],
+   "stats": {}
+  },
+  "stability": {
+   "status": "pending",
+   "reason": "Requires an endurance run (see tools/endurance.py)",
+   "metrics": {},
+   "samples": [],
+   "stats": {}
+  },
+  "recovery": {
+   "status": "pending",
+   "reason": "Requires a running LuminaOS desktop session",
+   "metrics": {},
+   "samples": [],
+   "stats": {}
+  }
+ },
+ "note": "Only measured values are reported. Benchmarks requiring a reboot, physical laptop, desktop session or endurance run are marked pending and are never estimated."
+}

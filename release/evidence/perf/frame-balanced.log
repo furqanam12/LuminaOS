@@ -1,0 +1,7 @@
+start_open_close frames(all)=70 fps=29.1 windows={'"Terminal"': 150, 'Lumina dock': 64, 'Lumina topbar': 50, 'Lumina overlay': 19, 'Lumina desktop': 2}
+control_centre_open_close frames(all)=77 fps=30.7 windows={'"Terminal"': 145, 'Lumina topbar': 58, 'Lumina dock': 40, 'Lumina desktop': 32, 'Lumina overlay': 14}
+notifications_open_close frames(all)=89 fps=35.5 windows={'"Terminal"': 135, 'Lumina topbar': 86, 'Lumina dock': 38, 'Lumina desktop': 34, 'Lumina overlay': 8}
+launchpad_open_close frames(all)=61 fps=21.7 windows={'"Terminal"': 143, 'Lumina dock': 50, 'Lumina topbar': 50, 'Lumina overlay': 12, 'Lumina desktop': 2}
+dock_hover     frames(all)=71 fps=20.3 windows={'Lumina topbar': 77, 'Lumina dock': 46}
+window_open    frames(all)=59 fps=17.6 windows={'"Terminal"': 157, 'Lumina topbar': 54, 'Lumina dock': 36, 'File Explorer': 15, 'Lumina desktop': 2, '?': 1}
+written /tmp/lumi56/out/frame-balanced.json

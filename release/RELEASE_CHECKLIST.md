@@ -9,9 +9,9 @@ Use this file as the go/no-go record for the 1.1 “Aurora” release. Source-le
 | Source implementation            | **Complete** | Combined source tree under `src/`, `system/`, `tools/`         |
 | Automated Python/syntax tests    | **Pass**     | `bash tools/run-tests.sh` (653 checks / 23 suites at `226bf53`) |
 | Automated desktop behavior tests | **Pass**     | `test-performance.js` (30/30)                                  |
-| ISO build                        | **Done**     | `E:\LuminaOS-Artifacts\LuminaOS-1.1-amd64.iso` — `795b7ae8`, gitRevision `226bf53`, 2,653,388,800 bytes, `.sha256` + `.manifest.json` alongside; older builds in `E:\LuminaOS-Artifacts\archive\` |
+| ISO build                        | **Done**     | `E:\LuminaOS\Artifacts\LuminaOS-1.1-amd64.iso` — `795b7ae8`, gitRevision `226bf53`, 2,653,388,800 bytes, `.sha256` + `.manifest.json` alongside; older builds in `E:\LuminaOS\Artifacts\archive\` |
 | Guest VM acceptance              | **Partial**  | BIOS/UEFI live desktop, offline install, post-install boot, media removal, installed-system checks and UX/update checks pass on `795b7ae8`; see `QA_MATRIX.md` and `release/evidence/release-gate.md` |
-| Release gate                     | **Not ready** | 71 checks — 57 evidenced, 14 pending, 0 failed (`NOT READY FOR STABLE`) |
+| Release gate                     | **Not ready** | 71 checks — 69 evidenced, 2 pending, 0 failed (`NOT READY FOR STABLE`; pending: A-08, C-11) |
 | Release sign-off                 | **Pending**  | See `SIGNOFF_TEMPLATE.md`                                      |
 
 ## 1. Pre-build
@@ -80,8 +80,8 @@ Use this file as the go/no-go record for the 1.1 “Aurora” release. Source-le
 - [ ] Balanced restores effects; VM / low-power removes them.
 - [ ] Motion, transparency, magnification and shadow toggles persist after sign-out.
 - [ ] Compositing remains enabled; no black panels appear.
-- [ ] Run `tools/benchmark-performance.py` in Balanced and low-power modes and archive both JSON outputs.
-  (Runtime performance/reliability/endurance measurement is in progress on the installed VM; gate C-01, C-02, C-03, C-05, C-06, C-07, C-08, C-10, D-07, D-08, D-09, D-12 are pending.)
+- [x] Run `tools/benchmark-performance.py` in Balanced and low-power modes and archive both JSON outputs.
+  (Measured on the installed system from the final ISO; gate C-01, C-02, C-03, C-05, C-06, C-07, C-08, C-10, D-07, D-08, D-09, D-12 are evidenced — `release/evidence/perf/`, `release/evidence/reliability/`.)
 
 ## 7. Accessibility **[GUEST]**
 
@@ -137,4 +137,4 @@ Use this file as the go/no-go record for the 1.1 “Aurora” release. Source-le
 - [ ] Source archive published for reproducibility.
 - [ ] `python3 tools/evidence.py validate` passes and `python3 tools/release-gate.py` reports `READY FOR STABLE` (or every remaining pending check is explicitly accepted in `SIGNOFF_TEMPLATE.md`).
 
-Current gate: 71 checks — 57 evidenced, 14 pending, 0 failed (`NOT READY FOR STABLE`). Pending: A-08 (physical installation), C-01, C-02, C-03, C-05, C-06, C-07, C-08, C-10, C-11 (battery), D-07, D-08, D-09, D-12. A-08 and C-11 require real hardware; the other 12 are runtime performance/reliability/endurance checks whose measurement run on the installed VM is in progress.
+Current gate: 71 checks — 69 evidenced, 2 pending, 0 failed (`NOT READY FOR STABLE`). Pending: A-08 (physical installation) and C-11 (battery), which require real hardware. The 12 runtime performance/reliability/endurance checks (C-01, C-02, C-03, C-05, C-06, C-07, C-08, C-10, D-07, D-08, D-09, D-12) are evidenced from runs on the installed system from the final ISO. Branch `1.1.1` carries the post-ISO fixes for the next build, not in the 1.1 ISO: `e52045d` (surface swallowed backend error-handling failures), `ca6169d` (release test assertions for the final ISO docs), `713300d` (localize UI strings, fix accessibility gaps, surface UI errors), `3109216` (Task Manager Processes page blank fix), `1ab5885` (Kali Terminal first-run sudo journal noise; misplaced greeter `lightdm_greeter_set_resettable()` call that logged a CRITICAL on every greeter start), `de889e3` (separate desktop widget cards: tighter card shadow, wider gap), `9da96df` (redesigned This PC and Trash desktop icons), and `1327c82` (match widget glass to the taskbar: translucent blurred glass); `master` is the release state.

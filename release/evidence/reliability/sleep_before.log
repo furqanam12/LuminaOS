@@ -1,0 +1,2 @@
+phase=before bootId=be866f25 uptime=12227.2 shell=[7787] apiHealth=True windows=['Lumina desktop', '"Terminal"', 'Lumina topbar', 'Lumina dock', '', '', '', '', 'light-locker', 'xfwm4', 'lumina-shell']
+written /tmp/lumi56/out/sleep_before.json

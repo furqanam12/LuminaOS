@@ -16,24 +16,25 @@ The canonical source is this git repository (branch `master`); releases are git 
 
 ## Final 1.1 ISO
 
-Built on Debian 13 with `build.sh`; artifacts are in `E:\LuminaOS-Artifacts\`:
+Built on Debian 13 with `build.sh`; artifacts are in `E:\LuminaOS\Artifacts\`:
 
 | Artifact | Name | Status |
 |---|---|---|
-| ISO | `E:\LuminaOS-Artifacts\LuminaOS-1.1-amd64.iso` | Built — 2,653,388,800 bytes, SHA-256 `795b7ae8a3d0d2522d0d298500c66be047e2dddc68dc1acc414f4c3bf8160993`, manifest gitRevision `226bf531f3c5fbeed9d32e916b1178b696ef0e1c`, 2069 packages, built 2026-12-25T21:33:18+0500 |
-| ISO checksum | `E:\LuminaOS-Artifacts\LuminaOS-1.1-amd64.iso.sha256` | Present — `sha256sum -c` passes |
-| Build manifest | `E:\LuminaOS-Artifacts\LuminaOS-1.1-amd64.iso.manifest.json` | Present — ISO digest, source revision, SBOM summary (2069 packages) |
+| ISO | `E:\LuminaOS\Artifacts\LuminaOS-1.1-amd64.iso` | Built — 2,653,388,800 bytes, SHA-256 `795b7ae8a3d0d2522d0d298500c66be047e2dddc68dc1acc414f4c3bf8160993`, manifest gitRevision `226bf531f3c5fbeed9d32e916b1178b696ef0e1c`, 2069 packages, built 2026-12-25T21:33:18+0500 |
+| ISO checksum | `E:\LuminaOS\Artifacts\LuminaOS-1.1-amd64.iso.sha256` | Present — `sha256sum -c` passes |
+| Build manifest | `E:\LuminaOS\Artifacts\LuminaOS-1.1-amd64.iso.manifest.json` | Present — ISO digest, source revision, SBOM summary (2069 packages) |
 | Guest validation output | `release/evidence/boot/validate-guest-live.json` | Present — 38/38 on the live ISO (BIOS and UEFI) |
 | Installed-system check | `release/evidence/install/installed-check.json` | Present — `verify-installed-system.py` `ok: true` |
-| Balanced benchmark | `release/evidence/records/` | Pending — runtime measurement in progress |
-| Low-power benchmark | `release/evidence/records/` | Pending — runtime measurement in progress |
-| Completed sign-off | `release/SIGNOFF.md` | Pending — release gate is `NOT READY FOR STABLE` (57 evidenced, 14 pending, 0 failed) |
+| Balanced benchmark | `release/evidence/perf/luminabench-balanced.{json,md}` | Present — measured on the installed system from ISO `795b7ae8` |
+| Low-power benchmark | `release/evidence/perf/luminabench-lowpower.{json,md}` | Present — measured on the installed system from ISO `795b7ae8` |
+| Performance and reliability evidence | `release/evidence/perf/`, `release/evidence/reliability/` | Present — C-01, C-02, C-03, C-05, C-06, C-07, C-08, C-10, D-07, D-08, D-09, D-12 |
+| Completed sign-off | `release/SIGNOFF.md` | Pending — release gate is `NOT READY FOR STABLE` (69 evidenced, 2 pending, 0 failed; pending: A-08, C-11) |
 
 `release/build-manifest.json` is written by the `tools/build-release.sh` wrapper; the final ISO was built with `build.sh`, which writes the manifest alongside the ISO.
 
 ## Archived builds
 
-Older builds are kept in `E:\LuminaOS-Artifacts\archive\`:
+Older builds are kept in `E:\LuminaOS\Artifacts\archive\`:
 
 | Build | Artifact | SHA-256 |
 |---|---|---|
@@ -59,7 +60,7 @@ Older builds are kept in `E:\LuminaOS-Artifacts\archive\`:
 
 ## Verification commands
 
-On Linux (from `E:\LuminaOS-Artifacts` or wherever the ISO is):
+On Linux (from `E:\LuminaOS\Artifacts` or wherever the ISO is):
 
 ```bash
 sha256sum -c LuminaOS-1.1-amd64.iso.sha256

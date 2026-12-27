@@ -1,0 +1,621 @@
+{
+ "format": "lumina-idle-memory-probe",
+ "version": 1,
+ "generated": "2026-12-25T08:49:54+0000",
+ "hostname": "luminaos",
+ "kernel": "6.12.117+deb13-amd64",
+ "machine": "x86_64",
+ "cores": 2,
+ "cpuModel": "Intel(R) Core(TM) i7-7500U CPU @ 2.70GHz",
+ "uptimeSeconds": 1063.3,
+ "loadavg": "0.87 2.26 1.99 1/318 3791",
+ "settings": {
+  "performancePreset": null,
+  "transparency": true,
+  "perfShadows": null,
+  "dockMagnify": true,
+  "motionLevel": null,
+  "reduceMotion": false,
+  "theme": "dark",
+  "wallpaper": "aurora.jpg",
+  "language": null
+ },
+ "sysinfo": {
+  "hostname": "luminaos",
+  "kernel": "6.12.117+deb13-amd64",
+  "os": "LuminaOS 1.0",
+  "cpu": "Intel(R) Core(TM) i7-7500U CPU @ 2.70GHz",
+  "gpu": "",
+  "live": true
+ },
+ "sysinfoKeys": [
+  "arch",
+  "codename",
+  "cores",
+  "cpu",
+  "disk",
+  "diskFree",
+  "fullname",
+  "gpu",
+  "hostname",
+  "kernel",
+  "live",
+  "mem",
+  "os",
+  "product",
+  "uptime",
+  "user",
+  "vendor",
+  "version"
+ ],
+ "display": [
+  "Screen 0: minimum 320 x 200, current 1024 x 768, maximum 16384 x 16384",
+  "VGA-1 connected 1024x768+0+0 (normal left inverted right x axis y axis) 0mm x 0mm",
+  "   1024x768      59.95*+  60.00  "
+ ],
+ "renderer": "",
+ "idleCpu": {
+  "seconds": 60.9,
+  "intervalSeconds": 1.0,
+  "cores": 2,
+  "source": "/proc/stat (busy = user+nice+system+irq+softirq+steal; iowait counted idle)",
+  "summary": {
+   "n": 60,
+   "median": 0.5,
+   "mean": 3.38,
+   "min": 0.0,
+   "max": 39.49,
+   "p95": 30.1
+  },
+  "samples": [
+   {
+    "t": 1.01,
+    "cpuPercent": 0.0
+   },
+   {
+    "t": 2.07,
+    "cpuPercent": 30.1
+   },
+   {
+    "t": 3.1,
+    "cpuPercent": 12.38
+   },
+   {
+    "t": 4.1,
+    "cpuPercent": 0.5
+   },
+   {
+    "t": 5.11,
+    "cpuPercent": 0.0
+   },
+   {
+    "t": 6.11,
+    "cpuPercent": 1.0
+   },
+   {
+    "t": 7.15,
+    "cpuPercent": 0.49
+   },
+   {
+    "t": 8.17,
+    "cpuPercent": 0.98
+   },
+   {
+    "t": 9.19,
+    "cpuPercent": 0.0
+   },
+   {
+    "t": 10.19,
+    "cpuPercent": 1.5
+   },
+   {
+    "t": 11.19,
+    "cpuPercent": 0.5
+   },
+   {
+    "t": 12.2,
+    "cpuPercent": 0.5
+   },
+   {
+    "t": 13.2,
+    "cpuPercent": 1.0
+   },
+   {
+    "t": 14.2,
+    "cpuPercent": 0.5
+   },
+   {
+    "t": 15.21,
+    "cpuPercent": 0.5
+   },
+   {
+    "t": 16.21,
+    "cpuPercent": 0.0
+   },
+   {
+    "t": 17.21,
+    "cpuPercent": 39.49
+   },
+   {
+    "t": 18.21,
+    "cpuPercent": 8.08
+   },
+   {
+    "t": 19.22,
+    "cpuPercent": 0.5
+   },
+   {
+    "t": 20.22,
+    "cpuPercent": 0.0
+   },
+   {
+    "t": 21.22,
+    "cpuPercent": 1.0
+   },
+   {
+    "t": 22.23,
+    "cpuPercent": 0.5
+   },
+   {
+    "t": 23.23,
+    "cpuPercent": 0.5
+   },
+   {
+    "t": 24.23,
+    "cpuPercent": 0.0
+   },
+   {
+    "t": 25.24,
+    "cpuPercent": 0.5
+   },
+   {
+    "t": 26.24,
+    "cpuPercent": 1.0
+   },
+   {
+    "t": 27.25,
+    "cpuPercent": 0.5
+   },
+   {
+    "t": 28.25,
+    "cpuPercent": 1.0
+   },
+   {
+    "t": 29.26,
+    "cpuPercent": 0.5
+   },
+   {
+    "t": 30.27,
+    "cpuPercent": 0.5
+   },
+   {
+    "t": 31.28,
+    "cpuPercent": 0.99
+   },
+   {
+    "t": 32.29,
+    "cpuPercent": 31.98
+   },
+   {
+    "t": 33.3,
+    "cpuPercent": 0.5
+   },
+   {
+    "t": 34.3,
+    "cpuPercent": 1.49
+   },
+   {
+    "t": 35.32,
+    "cpuPercent": 0.5
+   },
+   {
+    "t": 36.35,
+    "cpuPercent": 0.97
+   },
+   {
+    "t": 37.35,
+    "cpuPercent": 5.53
+   },
+   {
+    "t": 38.37,
+    "cpuPercent": 0.0
+   },
+   {
+    "t": 39.45,
+    "cpuPercent": 1.38
+   },
+   {
+    "t": 40.46,
+    "cpuPercent": 0.0
+   },
+   {
+    "t": 41.47,
+    "cpuPercent": 0.99
+   },
+   {
+    "t": 42.48,
+    "cpuPercent": 0.5
+   },
+   {
+    "t": 43.48,
+    "cpuPercent": 0.5
+   },
+   {
+    "t": 44.49,
+    "cpuPercent": 0.5
+   },
+   {
+    "t": 45.58,
+    "cpuPercent": 1.38
+   },
+   {
+    "t": 46.59,
+    "cpuPercent": 0.5
+   },
+   {
+    "t": 47.6,
+    "cpuPercent": 35.86
+   },
+   {
+    "t": 48.61,
+    "cpuPercent": 1.0
+   },
+   {
+    "t": 49.7,
+    "cpuPercent": 0.92
+   },
+   {
+    "t": 50.71,
+    "cpuPercent": 0.5
+   },
+   {
+    "t": 51.71,
+    "cpuPercent": 0.5
+   },
+   {
+    "t": 52.72,
+    "cpuPercent": 1.49
+   },
+   {
+    "t": 53.73,
+    "cpuPercent": 0.5
+   },
+   {
+    "t": 54.74,
+    "cpuPercent": 1.49
+   },
+   {
+    "t": 55.76,
+    "cpuPercent": 0.98
+   },
+   {
+    "t": 56.8,
+    "cpuPercent": 0.48
+   },
+   {
+    "t": 57.82,
+    "cpuPercent": 4.98
+   },
+   {
+    "t": 58.83,
+    "cpuPercent": 0.5
+   },
+   {
+    "t": 59.83,
+    "cpuPercent": 1.49
+   },
+   {
+    "t": 60.85,
+    "cpuPercent": 0.49
+   }
+  ],
+  "topProcesses": [
+   {
+    "pid": 1480,
+    "comm": "WebKitWebProces",
+    "cpuSeconds": 1.91,
+    "percentOfOneCore": 3.14,
+    "percentOfMachine": 1.57,
+    "rssMiB": 351.2,
+    "cmd": "/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/WebKitWebProcess 4 21"
+   },
+   {
+    "pid": 1228,
+    "comm": "Xorg",
+    "cpuSeconds": 0.94,
+    "percentOfOneCore": 1.54,
+    "percentOfMachine": 0.77,
+    "rssMiB": 122.4,
+    "cmd": "/usr/lib/xorg/Xorg :0 -seat seat0 -auth /var/run/lightdm/root/:0 -nolisten tcp vt7 -novtswitch"
+   },
+   {
+    "pid": 1375,
+    "comm": "lumina-shell",
+    "cpuSeconds": 0.64,
+    "percentOfOneCore": 1.05,
+    "percentOfMachine": 0.53,
+    "rssMiB": 262.6,
+    "cmd": "/usr/bin/python3 /usr/bin/lumina-shell"
+   },
+   {
+    "pid": 1485,
+    "comm": "WebKitWebProces",
+    "cpuSeconds": 0.34,
+    "percentOfOneCore": 0.56,
+    "percentOfMachine": 0.28,
+    "rssMiB": 275.3,
+    "cmd": "/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/WebKitWebProcess 6 21"
+   },
+   {
+    "pid": 1330,
+    "comm": "xfwm4",
+    "cpuSeconds": 0.06,
+    "percentOfOneCore": 0.1,
+    "percentOfMachine": 0.05,
+    "rssMiB": 91.5,
+    "cmd": "xfwm4 --compositor=on --replace"
+   },
+   {
+    "pid": 3791,
+    "comm": "python3",
+    "cpuSeconds": 0.05,
+    "percentOfOneCore": 0.08,
+    "percentOfMachine": 0.04,
+    "rssMiB": 25.7,
+    "cmd": "python3 /tmp/lumi10/idle_mem_probe.py --seconds 60 --out /tmp/lumi10/out/idle_mem_1.0.json"
+   },
+   {
+    "pid": 1168,
+    "comm": "dbus-daemon",
+    "cpuSeconds": 0.04,
+    "percentOfOneCore": 0.07,
+    "percentOfMachine": 0.03,
+    "rssMiB": 5.2,
+    "cmd": "/usr/bin/dbus-daemon --system --address=systemd: --nofork --nopidfile --systemd-activation --syslog-only"
+   },
+   {
+    "pid": 1478,
+    "comm": "WebKitNetworkPr",
+    "cpuSeconds": 0.04,
+    "percentOfOneCore": 0.07,
+    "percentOfMachine": 0.03,
+    "rssMiB": 84.3,
+    "cmd": "/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/WebKitNetworkProcess 2 22"
+   },
+   {
+    "pid": 1494,
+    "comm": "WebKitWebProces",
+    "cpuSeconds": 0.04,
+    "percentOfOneCore": 0.07,
+    "percentOfMachine": 0.03,
+    "rssMiB": 227.4,
+    "cmd": "/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/WebKitWebProcess 12 21"
+   },
+   {
+    "pid": 1178,
+    "comm": "NetworkManager",
+    "cpuSeconds": 0.02,
+    "percentOfOneCore": 0.03,
+    "percentOfMachine": 0.02,
+    "rssMiB": 19.3,
+    "cmd": "/usr/sbin/NetworkManager --no-daemon"
+   },
+   {
+    "pid": 1183,
+    "comm": "polkitd",
+    "cpuSeconds": 0.02,
+    "percentOfOneCore": 0.03,
+    "percentOfMachine": 0.02,
+    "rssMiB": 8.9,
+    "cmd": "/usr/lib/polkit-1/polkitd --no-debug --log-level=notice"
+   },
+   {
+    "pid": 2348,
+    "comm": "kworker/0:1-events",
+    "cpuSeconds": 0.02,
+    "percentOfOneCore": 0.03,
+    "percentOfMachine": 0.02,
+    "rssMiB": 0.0,
+    "cmd": ""
+   },
+   {
+    "pid": 17,
+    "comm": "ksoftirqd/0",
+    "cpuSeconds": 0.01,
+    "percentOfOneCore": 0.02,
+    "percentOfMachine": 0.01,
+    "rssMiB": 0.0,
+    "cmd": ""
+   },
+   {
+    "pid": 18,
+    "comm": "rcu_preempt",
+    "cpuSeconds": 0.01,
+    "percentOfOneCore": 0.02,
+    "percentOfMachine": 0.01,
+    "rssMiB": 0.0,
+    "cmd": ""
+   },
+   {
+    "pid": 26,
+    "comm": "migration/1",
+    "cpuSeconds": 0.01,
+    "percentOfOneCore": 0.02,
+    "percentOfMachine": 0.01,
+    "rssMiB": 0.0,
+    "cmd": ""
+   }
+  ],
+  "processCount": 114
+ },
+ "apiStats": {
+  "samples": 31,
+  "cpuPercent": {
+   "n": 31,
+   "median": 0.7,
+   "mean": 3.76,
+   "min": 0.0,
+   "max": 30.7,
+   "p95": 18.5
+  },
+  "ramUsedMiB": {
+   "n": 31,
+   "median": 1121.42,
+   "mean": 1122.65,
+   "min": 1119.73,
+   "max": 1128.06,
+   "p95": 1125.11
+  },
+  "latencyMs": {
+   "n": 31,
+   "median": 4.06,
+   "mean": 4.44,
+   "min": 2.43,
+   "max": 15.92,
+   "p95": 5.96
+  }
+ },
+ "memory": {
+  "memTotalBytes": 2069528576,
+  "memAvailableBytes": 886669312,
+  "memUsedBytes": 1182859264,
+  "usedPercent": 57.2,
+  "memFreeBytes": 391385088,
+  "buffersBytes": 53248,
+  "cachedBytes": 673927168,
+  "sReclaimableBytes": 19619840,
+  "shmemBytes": 53850112,
+  "swapTotalBytes": 0,
+  "swapFreeBytes": 0,
+  "luminaProcesses": [
+   {
+    "pid": 1375,
+    "comm": "lumina-shell",
+    "pssMiB": 131.8,
+    "rssMiB": 262.6,
+    "swapPssMiB": 0.0,
+    "cmd": "/usr/bin/python3 /usr/bin/lumina-shell"
+   },
+   {
+    "pid": 1330,
+    "comm": "xfwm4",
+    "pssMiB": 27.4,
+    "rssMiB": 91.5,
+    "swapPssMiB": 0.0,
+    "cmd": "xfwm4 --compositor=on --replace"
+   },
+   {
+    "pid": 1279,
+    "comm": "lumina-session",
+    "pssMiB": 0.3,
+    "rssMiB": 1.7,
+    "swapPssMiB": 0.0,
+    "cmd": "/bin/sh /usr/bin/lumina-session"
+   },
+   {
+    "pid": 1218,
+    "comm": "lightdm",
+    "pssMiB": 0.0,
+    "rssMiB": 7.1,
+    "swapPssMiB": 0.0,
+    "cmd": "/usr/sbin/lightdm"
+   },
+   {
+    "pid": 1228,
+    "comm": "Xorg",
+    "pssMiB": 0.0,
+    "rssMiB": 122.4,
+    "swapPssMiB": 0.0,
+    "cmd": "/usr/lib/xorg/Xorg :0 -seat seat0 -auth /var/run/lightdm/root/:0 -nolisten tcp vt7 -novtswitch"
+   },
+   {
+    "pid": 1273,
+    "comm": "lightdm",
+    "pssMiB": 0.0,
+    "rssMiB": 8.0,
+    "swapPssMiB": 0.0,
+    "cmd": "lightdm --session-child 13 16"
+   }
+  ],
+  "luminaPssTotalMiB": 159.5,
+  "topRss": [
+   {
+    "pid": 1480,
+    "comm": "WebKitWebProces",
+    "rssMiB": 351.2,
+    "cmd": "/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/WebKitWebProcess 4 21"
+   },
+   {
+    "pid": 1491,
+    "comm": "WebKitWebProces",
+    "rssMiB": 317.3,
+    "cmd": "/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/WebKitWebProcess 8 21"
+   },
+   {
+    "pid": 1485,
+    "comm": "WebKitWebProces",
+    "rssMiB": 275.3,
+    "cmd": "/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/WebKitWebProcess 6 21"
+   },
+   {
+    "pid": 1375,
+    "comm": "lumina-shell",
+    "rssMiB": 262.6,
+    "cmd": "/usr/bin/python3 /usr/bin/lumina-shell"
+   },
+   {
+    "pid": 1493,
+    "comm": "WebKitWebProces",
+    "rssMiB": 249.5,
+    "cmd": "/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/WebKitWebProcess 10 21"
+   },
+   {
+    "pid": 1494,
+    "comm": "WebKitWebProces",
+    "rssMiB": 227.4,
+    "cmd": "/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/WebKitWebProcess 12 21"
+   },
+   {
+    "pid": 1228,
+    "comm": "Xorg",
+    "rssMiB": 122.4,
+    "cmd": "/usr/lib/xorg/Xorg :0 -seat seat0 -auth /var/run/lightdm/root/:0 -nolisten tcp vt7 -novtswitch"
+   },
+   {
+    "pid": 1330,
+    "comm": "xfwm4",
+    "rssMiB": 91.5,
+    "cmd": "xfwm4 --compositor=on --replace"
+   },
+   {
+    "pid": 1478,
+    "comm": "WebKitNetworkPr",
+    "rssMiB": 84.3,
+    "cmd": "/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/WebKitNetworkProcess 2 22"
+   },
+   {
+    "pid": 1332,
+    "comm": "xfsettingsd",
+    "rssMiB": 72.8,
+    "cmd": "xfsettingsd --replace --daemon"
+   },
+   {
+    "pid": 1823,
+    "comm": "xfce4-terminal",
+    "rssMiB": 45.1,
+    "cmd": "xfce4-terminal"
+   },
+   {
+    "pid": 1400,
+    "comm": "nm-applet",
+    "rssMiB": 44.7,
+    "cmd": "nm-applet"
+   }
+  ],
+  "freeCommand": [
+   "total        used        free      shared  buff/cache   available",
+   "Mem:            1973        1128         373          51         661         845",
+   "Swap:              0           0           0"
+  ]
+ }
+}

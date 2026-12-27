@@ -9,6 +9,10 @@ installer, and a one-click VirtualBox experience.
 This repository is the **single canonical tree**. Releases are git tags; the
 CI pipeline builds the ISO from a tag. No more patch zips.
 
+The 1.1 release briefing — a 15-slide interactive deck, a 40-slide master deck,
+reports and the evidence pack — lives in
+[LuminaOS-Presentation](https://github.com/furqanam12/LuminaOS-Presentation).
+
 ## Layout
 
 ```
@@ -187,7 +191,7 @@ asking them to install basics first:
   the UX/update checks listed below; the flows in this bullet were not
   exercised yet)
 
-## Current status (25 December 2026)
+## Current status (27 December 2026)
 
 ```
 Implementation:               In progress (all 7 implementation stages complete in source)
@@ -202,14 +206,40 @@ VM validation:                BIOS + UEFI live desktop (validate-guest.py 38/38,
                               at 1024x768 and desktop; media removal; verify-installed-system.py
                               ok; UX checks F-02, F-08, F-09, F-10, F-11 and E-02, F-05 pass
 Physical hardware validation: Pending (A-08 physical installation, C-11 battery)
-Release approval:             Pending (71-check gate: 57 evidenced, 14 pending, 0 failed; 43 runtimePending)
+Release approval:             Pending (71-check gate: 40 closed, 29 implemented but untested,
+                              2 pending hardware; 69 of 71 have some recorded evidence, 97.18%)
 ```
 
-Final ISO: `E:\LuminaOS-Artifacts\LuminaOS-1.1-amd64.iso` — 2,653,388,800 bytes,
+Final ISO: `E:\LuminaOS\Artifacts\LuminaOS-1.1-amd64.iso` — 2,653,388,800 bytes,
 SHA-256 `795b7ae8a3d0d2522d0d298500c66be047e2dddc68dc1acc414f4c3bf8160993`,
 manifest gitRevision `226bf531f3c5fbeed9d32e916b1178b696ef0e1c`, 2069 packages,
 built 2026-12-25T21:33:18+0500. `.sha256` and `.manifest.json` sit alongside it;
-older builds are archived in `E:\LuminaOS-Artifacts\archive\`.
+older builds are archived in `E:\LuminaOS\Artifacts\archive\`.
+
+The release gate's honest headline is three numbers: **40 closed** (a recorded
+passing result exists), **29 implemented but untested** (code/spec exists,
+runtime test pending) and **2 pending hardware** (A-08 physical installation,
+C-11 battery behavior). 69 of 71 checks have some recorded evidence (97.18%);
+of those, 40 are closed with a passing result and 29 are implemented but still
+waiting on a runtime test; 2 need physical hardware. In the gate's
+compatibility fields, `evidenced` means some recorded evidence exists —
+source-level or runtime — not that every check has a passing runtime result
+(the gate reads 69 evidenced, 2 pending, 0 failed, 31 runtimePending). The 12
+runtime performance/reliability/endurance checks are closed with passing
+results from runs on the installed system from the final ISO
+(`release/evidence/perf/`, `release/evidence/reliability/`). Branch `1.1.1`
+carries the post-ISO fixes for the next build, which are **not** in the 1.1
+ISO: `e52045d` (surface swallowed backend error-handling failures), `ca6169d`
+(release test assertions for the final ISO docs), `713300d` (localize UI
+strings, fix
+accessibility gaps, surface UI errors), `3109216` (Task Manager Processes
+page blank fix), `1ab5885` (Kali Terminal first-run sudo journal noise;
+misplaced greeter `lightdm_greeter_set_resettable()` call that logged a
+CRITICAL on every greeter start), `de889e3` (separate desktop widget cards:
+tighter card shadow, wider gap), `9da96df` (redesigned This PC and Trash
+desktop icons), and `1327c82` (match widget glass to the taskbar: translucent
+blurred glass); `master` is the release state (`226bf53` plus evidence, docs
+and tests only).
 
 See `KNOWN-ISSUES.md` for honest disclosure of every open gate.
 
@@ -243,7 +273,7 @@ See `KNOWN-ISSUES.md` for honest disclosure of every open gate.
 
 ```sh
 bash tools/run-tests.sh                       # full local test pyramid (Windows or Linux)
-python3 tools/release-gate.py                 # 71-check release gate with honest Pending status
+python3 tools/release-gate.py                 # 71-check release gate: closed / implemented-untested / pending-hardware
 python3 tools/evidence.py validate            # validate release evidence records (release/EVIDENCE_SCHEMA.md)
 python3 tools/endurance.py --duration 5       # short endurance smoke (Linux)
 python3 tools/luminabench.py --quick          # LuminaBench independent /proc measurement

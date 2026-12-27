@@ -2,7 +2,7 @@
 param(
   [string]$DistroName = "LuminaBuild",
   [string]$Source = "C:\Users\Muhammad Furqan Amin\Downloads\New folder\LuminaOS-performance",
-  [string]$Artifacts = "E:\LuminaOS-Artifacts"
+  [string]$Artifacts = "E:\LuminaOS\Artifacts"
 )
 $ErrorActionPreference = "Stop"
 $wsl = Get-Command wsl.exe -ErrorAction SilentlyContinue

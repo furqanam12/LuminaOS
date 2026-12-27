@@ -23,9 +23,9 @@ Status legend: **Source-pass** = automated source validation passed. **Guest-pas
 | SETUP-01 | First run | Setup opens on first installed login | Opens exactly once | Partial — first-run setup wizard opened on first installed login; exactly-once behavior not re-verified |
 | SETUP-02 | First run | Account and system setup | Password, hostname, timezone and appearance apply | Guest-pending |
 | SETUP-03 | First run | Completion marker | `setup-complete` exists; wizard does not reopen | Guest-pending |
-| PERF-01 | Performance | Balanced preset | Effects restored | Guest-pending — runtime measurement in progress (gate C-02 pending) |
-| PERF-02 | Performance | VM / low-power preset | Effects reduced, compositor remains on | Guest-pending — runtime measurement in progress (gate C-03 pending) |
-| PERF-03 | Performance | Idle benchmark | Baseline and low-power JSON archived | Guest-pending — runtime measurement in progress (gate C-01/C-02/C-03 pending) |
+| PERF-01 | Performance | Balanced preset | Effects restored | Guest-pass — balanced preset restored and measured on the installed system (gate C-02 evidenced; `release/evidence/perf/luminabench-balanced.md`) |
+| PERF-02 | Performance | VM / low-power preset | Effects reduced, compositor remains on | Guest-pass — low-power preset applied and measured on the installed system (gate C-03 evidenced; `release/evidence/perf/luminabench-lowpower.md`) |
+| PERF-03 | Performance | Idle benchmark | Baseline and low-power JSON archived | Guest-pass — 1.0 baseline and 1.1 balanced/low-power JSON archived (gate C-01/C-02/C-03 evidenced; `release/evidence/perf/`) |
 | A11Y-01 | Accessibility | UI scale | Built-in apps scale; shell input regions remain correct | Guest-pending |
 | A11Y-02 | Accessibility | High contrast | Text and borders readable | Guest-pending |
 | A11Y-03 | Accessibility | Strong focus | Keyboard focus clearly visible | Guest-pending |
@@ -46,7 +46,7 @@ Status legend: **Source-pass** = automated source validation passed. **Guest-pas
 | COMPAT-02 | Compatibility | Wine setup | Wine initializes and settings open | Guest-pending |
 | COMPAT-03 | Compatibility | Flatpak / Store | Store opens from wizard | Guest-pending |
 | COMPAT-04 | Compatibility | Waydroid guard | Live session reports unsupported | Guest-pending |
-| REL-01 | Release | Sign-off | All blocking items resolved or accepted | Pending — gate `NOT READY FOR STABLE` (57 evidenced, 14 pending, 0 failed) |
+| REL-01 | Release | Sign-off | All blocking items resolved or accepted | Pending — gate `NOT READY FOR STABLE` (69 evidenced, 2 pending, 0 failed; pending: A-08, C-11) |
 
 ## Verified on the final ISO (`795b7ae8`)
 
@@ -64,8 +64,20 @@ These release-gate checks are evidenced with artifacts from runs on the final IS
 | A-11 | Live-session defaults absent from installed system | Evidenced — `verify-installed-system.py` `ok: true` |
 | A-12 | Correct personal account created | Evidenced — `furqan` uid 1000, no `lumina` user |
 | A-13 | Installation media removal verified | Evidenced — ISO detached, boots from disk |
+| C-01 | 1.0 baseline recorded | Evidenced — 1.0 ISO `16a8802f` live VM baseline archived |
+| C-02 | 1.1 Balanced benchmark recorded | Evidenced — LuminaBench balanced on the installed system |
+| C-03 | 1.1 Low-power benchmark recorded | Evidenced — LuminaBench low-power on the installed system |
+| C-05 | Idle CPU documented | Evidenced — 60 s `/proc/stat` idle probe |
+| C-06 | Memory documented | Evidenced — memory/PSS snapshot on the installed system |
+| C-07 | Application launch times measured | Evidenced — 8 apps, cold/warm |
+| C-08 | Frame consistency measured | Evidenced — 6 animations × 2 profiles |
+| C-10 | Long-duration memory behavior evaluated | Evidenced — 2 h endurance run |
+| D-07 | Low memory tested | Evidenced — memhog to MemAvailable < 200 MiB, shell survived |
+| D-08 | Sleep and resume tested | Evidenced — suspend/resume, same boot id |
+| D-09 | Network disconnection tested | Evidenced — NIC link off/on, graceful offline |
+| D-12 | Extended endurance test passed | Evidenced — 2 h endurance run (241 samples) |
 | E-02 | Upgrade workflow tested | Evidenced — Update Centre upgraded 3 packages on the installed system |
-| E-06 | Previous release artifacts archived | Evidenced — `2025-11-20`, `1fe92a0`, `42ed9f86`, `ea06af85` in `E:\LuminaOS-Artifacts\archive\` |
+| E-06 | Previous release artifacts archived | Evidenced — `2025-11-20`, `1fe92a0`, `42ed9f86`, `ea06af85` in `E:\LuminaOS\Artifacts\archive\` |
 | F-02 | Desktop shortcuts function correctly | Evidenced — Calculator shortcut launched from the desktop |
 | F-05 | Store installation and removal verified | Evidenced — Store install/remove/restore on the installed system |
 | F-08 | Keyboard navigation verified | Evidenced — keyboard-only traversal on the installed system |
@@ -73,4 +85,10 @@ These release-gate checks are evidenced with artifacts from runs on the final IS
 | F-10 | Small-screen layouts verified | Evidenced — 1366x768 |
 | F-11 | High-resolution display behavior verified | Evidenced — 1920x1080, 2560x1600, 150% scale |
 
-Pending gate checks (not yet verified): A-08 (physical installation), C-01, C-02, C-03, C-05, C-06, C-07, C-08, C-10, C-11 (battery), D-07, D-08, D-09, D-12.
+C-01 records the 1.0 baseline measured on the published 1.0 ISO (`16a8802f`);
+C-02, C-03, C-05, C-06, C-07, C-08, C-10, D-07, D-08, D-09 and D-12 were
+measured on the installed system from the final ISO `795b7ae8`
+(`release/evidence/perf/`, `release/evidence/reliability/`).
+
+Pending gate checks (not yet verified): A-08 (physical installation) and C-11
+(battery behavior) — both require real hardware.

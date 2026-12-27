@@ -1,0 +1,1549 @@
+{
+ "format": "lumina-lowmem-probe",
+ "version": 1,
+ "generated": "2026-12-25T14:42:16-0500",
+ "method": "separate memhog process allocates and touches 16 MiB chunks until MemAvailable < 200 MiB; desktop/API/app-launch checked while pressure is held; hog stopped and recovery verified",
+ "steps": [
+  {
+   "memAvailableMiB": 1170.9,
+   "memUsedPercent": 40.7,
+   "api": {
+    "ok": true,
+    "latencyMs": [
+     78.2,
+     11.3,
+     2.0
+    ],
+    "errors": []
+   },
+   "shellPids": [
+    7787
+   ],
+   "desktopWindows": [
+    "Lumina desktop",
+    "\"Terminal\"",
+    "Lumina topbar",
+    "Lumina dock",
+    "",
+    "",
+    "",
+    "",
+    "light-locker",
+    "xfwm4",
+    "lumina-shell"
+   ],
+   "step": "baseline",
+   "t": "14:42:17"
+  },
+  {
+   "calculator": {
+    "ok": true,
+    "apiMs": 4.5,
+    "windowMappedMs": 1256.5
+   },
+   "step": "baseline_launch",
+   "t": "14:42:18"
+  },
+  {
+   "allocatedMiB": 1056,
+   "memAvailableMiB": 196.7,
+   "memUsedPercent": 90.0,
+   "swapUsedMiB": 906.9,
+   "step": "pressure_reached",
+   "t": "14:42:38"
+  },
+  {
+   "memAvailableMiB": 299.7,
+   "api": {
+    "ok": true,
+    "latencyMs": [
+     2.1,
+     2.0,
+     3.5
+    ],
+    "errors": []
+   },
+   "shellPids": [
+    7787
+   ],
+   "shellAlive": true,
+   "desktopWindows": [
+    "Lumina desktop",
+    "\"Terminal\"",
+    "Lumina topbar",
+    "Lumina dock",
+    "",
+    "",
+    "",
+    "",
+    "light-locker",
+    "xfwm4",
+    "lumina-shell"
+   ],
+   "step": "under_pressure",
+   "t": "14:42:40"
+  },
+  {
+   "calculator": {
+    "ok": true,
+    "apiMs": 15.7,
+    "windowMappedMs": 880.5
+   },
+   "step": "under_pressure_launch",
+   "t": "14:42:41"
+  },
+  {
+   "shellPids": [
+    7787
+   ],
+   "api": {
+    "ok": true,
+    "latencyMs": [
+     117.0,
+     193.7
+    ],
+    "errors": []
+   },
+   "oom": [],
+   "step": "under_pressure_after_launch",
+   "t": "14:42:42"
+  },
+  {
+   "memAvailableMiB": 1364.0,
+   "memUsedPercent": 30.9,
+   "swapUsedMiB": 1009.5,
+   "api": {
+    "ok": true,
+    "latencyMs": [
+     16.7,
+     3.1,
+     1.9
+    ],
+    "errors": []
+   },
+   "shellPids": [
+    7787
+   ],
+   "shellAlive": true,
+   "desktopWindows": [
+    "Lumina desktop",
+    "\"Terminal\"",
+    "Lumina topbar",
+    "Lumina dock",
+    "",
+    "",
+    "",
+    "",
+    "light-locker",
+    "xfwm4",
+    "lumina-shell"
+   ],
+   "oom": [],
+   "step": "after_release",
+   "t": "14:42:47"
+  },
+  {
+   "calculator": {
+    "ok": true,
+    "apiMs": 4.1,
+    "windowMappedMs": 1518.2
+   },
+   "step": "recovery_launch",
+   "t": "14:42:49"
+  }
+ ],
+ "memoryTotalMiB": 1973.6,
+ "swapTotalMiB": 1974.0,
+ "shellPidsBefore": [
+  7787
+ ],
+ "hogPid": 40781,
+ "pressureSamples": [
+  {
+   "t": 0.1,
+   "allocatedMiB": 16,
+   "memAvailableMiB": 915.1,
+   "memUsedPercent": 53.6,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 0.2,
+   "allocatedMiB": 16,
+   "memAvailableMiB": 1010.4,
+   "memUsedPercent": 48.8,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 0.3,
+   "allocatedMiB": 16,
+   "memAvailableMiB": 1010.4,
+   "memUsedPercent": 48.8,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 0.3,
+   "allocatedMiB": 32,
+   "memAvailableMiB": 998.4,
+   "memUsedPercent": 49.4,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 0.4,
+   "allocatedMiB": 32,
+   "memAvailableMiB": 998.4,
+   "memUsedPercent": 49.4,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 0.5,
+   "allocatedMiB": 32,
+   "memAvailableMiB": 998.4,
+   "memUsedPercent": 49.4,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 0.6,
+   "allocatedMiB": 48,
+   "memAvailableMiB": 986.4,
+   "memUsedPercent": 50.0,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 0.7,
+   "allocatedMiB": 48,
+   "memAvailableMiB": 986.4,
+   "memUsedPercent": 50.0,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 0.8,
+   "allocatedMiB": 48,
+   "memAvailableMiB": 986.4,
+   "memUsedPercent": 50.0,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 0.8,
+   "allocatedMiB": 64,
+   "memAvailableMiB": 970.4,
+   "memUsedPercent": 50.8,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 0.9,
+   "allocatedMiB": 64,
+   "memAvailableMiB": 970.4,
+   "memUsedPercent": 50.8,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 1.0,
+   "allocatedMiB": 64,
+   "memAvailableMiB": 970.4,
+   "memUsedPercent": 50.8,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 1.1,
+   "allocatedMiB": 80,
+   "memAvailableMiB": 958.4,
+   "memUsedPercent": 51.4,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 1.2,
+   "allocatedMiB": 80,
+   "memAvailableMiB": 958.4,
+   "memUsedPercent": 51.4,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 1.3,
+   "allocatedMiB": 80,
+   "memAvailableMiB": 958.4,
+   "memUsedPercent": 51.4,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 1.3,
+   "allocatedMiB": 96,
+   "memAvailableMiB": 942.4,
+   "memUsedPercent": 52.3,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 1.4,
+   "allocatedMiB": 96,
+   "memAvailableMiB": 942.4,
+   "memUsedPercent": 52.3,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 1.5,
+   "allocatedMiB": 96,
+   "memAvailableMiB": 942.4,
+   "memUsedPercent": 52.3,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 1.6,
+   "allocatedMiB": 112,
+   "memAvailableMiB": 930.4,
+   "memUsedPercent": 52.9,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 1.7,
+   "allocatedMiB": 112,
+   "memAvailableMiB": 930.4,
+   "memUsedPercent": 52.9,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 1.8,
+   "allocatedMiB": 112,
+   "memAvailableMiB": 930.4,
+   "memUsedPercent": 52.9,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 1.9,
+   "allocatedMiB": 128,
+   "memAvailableMiB": 914.4,
+   "memUsedPercent": 53.7,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 2.0,
+   "allocatedMiB": 128,
+   "memAvailableMiB": 914.4,
+   "memUsedPercent": 53.7,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 2.1,
+   "allocatedMiB": 128,
+   "memAvailableMiB": 914.4,
+   "memUsedPercent": 53.7,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 2.1,
+   "allocatedMiB": 144,
+   "memAvailableMiB": 902.4,
+   "memUsedPercent": 54.3,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 2.2,
+   "allocatedMiB": 144,
+   "memAvailableMiB": 902.4,
+   "memUsedPercent": 54.3,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 2.3,
+   "allocatedMiB": 144,
+   "memAvailableMiB": 902.4,
+   "memUsedPercent": 54.3,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 2.4,
+   "allocatedMiB": 160,
+   "memAvailableMiB": 886.4,
+   "memUsedPercent": 55.1,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 2.5,
+   "allocatedMiB": 160,
+   "memAvailableMiB": 886.4,
+   "memUsedPercent": 55.1,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 2.6,
+   "allocatedMiB": 160,
+   "memAvailableMiB": 886.4,
+   "memUsedPercent": 55.1,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 2.6,
+   "allocatedMiB": 176,
+   "memAvailableMiB": 874.4,
+   "memUsedPercent": 55.7,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 2.7,
+   "allocatedMiB": 176,
+   "memAvailableMiB": 874.4,
+   "memUsedPercent": 55.7,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 2.8,
+   "allocatedMiB": 176,
+   "memAvailableMiB": 874.4,
+   "memUsedPercent": 55.7,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 2.9,
+   "allocatedMiB": 192,
+   "memAvailableMiB": 858.4,
+   "memUsedPercent": 56.5,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 3.0,
+   "allocatedMiB": 192,
+   "memAvailableMiB": 858.4,
+   "memUsedPercent": 56.5,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 3.1,
+   "allocatedMiB": 192,
+   "memAvailableMiB": 858.4,
+   "memUsedPercent": 56.5,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 3.1,
+   "allocatedMiB": 208,
+   "memAvailableMiB": 846.4,
+   "memUsedPercent": 57.1,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 3.2,
+   "allocatedMiB": 208,
+   "memAvailableMiB": 846.4,
+   "memUsedPercent": 57.1,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 3.3,
+   "allocatedMiB": 208,
+   "memAvailableMiB": 846.4,
+   "memUsedPercent": 57.1,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 3.4,
+   "allocatedMiB": 224,
+   "memAvailableMiB": 830.4,
+   "memUsedPercent": 57.9,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 3.5,
+   "allocatedMiB": 224,
+   "memAvailableMiB": 830.4,
+   "memUsedPercent": 57.9,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 3.6,
+   "allocatedMiB": 224,
+   "memAvailableMiB": 830.4,
+   "memUsedPercent": 57.9,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 3.6,
+   "allocatedMiB": 240,
+   "memAvailableMiB": 818.4,
+   "memUsedPercent": 58.5,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 3.7,
+   "allocatedMiB": 240,
+   "memAvailableMiB": 818.4,
+   "memUsedPercent": 58.5,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 3.8,
+   "allocatedMiB": 240,
+   "memAvailableMiB": 818.4,
+   "memUsedPercent": 58.5,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 3.9,
+   "allocatedMiB": 256,
+   "memAvailableMiB": 802.4,
+   "memUsedPercent": 59.3,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 4.0,
+   "allocatedMiB": 256,
+   "memAvailableMiB": 802.4,
+   "memUsedPercent": 59.3,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 4.1,
+   "allocatedMiB": 256,
+   "memAvailableMiB": 802.4,
+   "memUsedPercent": 59.3,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 4.2,
+   "allocatedMiB": 272,
+   "memAvailableMiB": 790.4,
+   "memUsedPercent": 60.0,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 4.3,
+   "allocatedMiB": 272,
+   "memAvailableMiB": 790.4,
+   "memUsedPercent": 60.0,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 4.4,
+   "allocatedMiB": 272,
+   "memAvailableMiB": 790.4,
+   "memUsedPercent": 60.0,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 4.4,
+   "allocatedMiB": 288,
+   "memAvailableMiB": 774.4,
+   "memUsedPercent": 60.8,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 4.5,
+   "allocatedMiB": 288,
+   "memAvailableMiB": 774.4,
+   "memUsedPercent": 60.8,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 4.6,
+   "allocatedMiB": 288,
+   "memAvailableMiB": 774.4,
+   "memUsedPercent": 60.8,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 4.7,
+   "allocatedMiB": 304,
+   "memAvailableMiB": 762.4,
+   "memUsedPercent": 61.4,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 4.8,
+   "allocatedMiB": 304,
+   "memAvailableMiB": 762.4,
+   "memUsedPercent": 61.4,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 4.9,
+   "allocatedMiB": 304,
+   "memAvailableMiB": 762.4,
+   "memUsedPercent": 61.4,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 4.9,
+   "allocatedMiB": 320,
+   "memAvailableMiB": 746.4,
+   "memUsedPercent": 62.2,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 5.0,
+   "allocatedMiB": 320,
+   "memAvailableMiB": 746.4,
+   "memUsedPercent": 62.2,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 5.1,
+   "allocatedMiB": 320,
+   "memAvailableMiB": 746.4,
+   "memUsedPercent": 62.2,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 5.2,
+   "allocatedMiB": 336,
+   "memAvailableMiB": 734.4,
+   "memUsedPercent": 62.8,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 5.3,
+   "allocatedMiB": 336,
+   "memAvailableMiB": 734.4,
+   "memUsedPercent": 62.8,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 5.4,
+   "allocatedMiB": 336,
+   "memAvailableMiB": 734.4,
+   "memUsedPercent": 62.8,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 5.4,
+   "allocatedMiB": 352,
+   "memAvailableMiB": 718.4,
+   "memUsedPercent": 63.6,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 5.5,
+   "allocatedMiB": 352,
+   "memAvailableMiB": 718.4,
+   "memUsedPercent": 63.6,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 5.6,
+   "allocatedMiB": 352,
+   "memAvailableMiB": 718.4,
+   "memUsedPercent": 63.6,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 5.7,
+   "allocatedMiB": 368,
+   "memAvailableMiB": 706.4,
+   "memUsedPercent": 64.2,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 5.8,
+   "allocatedMiB": 368,
+   "memAvailableMiB": 706.4,
+   "memUsedPercent": 64.2,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 5.9,
+   "allocatedMiB": 368,
+   "memAvailableMiB": 706.4,
+   "memUsedPercent": 64.2,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 6.0,
+   "allocatedMiB": 384,
+   "memAvailableMiB": 690.4,
+   "memUsedPercent": 65.0,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 6.1,
+   "allocatedMiB": 384,
+   "memAvailableMiB": 690.4,
+   "memUsedPercent": 65.0,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 6.2,
+   "allocatedMiB": 384,
+   "memAvailableMiB": 690.4,
+   "memUsedPercent": 65.0,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 6.2,
+   "allocatedMiB": 400,
+   "memAvailableMiB": 678.4,
+   "memUsedPercent": 65.6,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 6.3,
+   "allocatedMiB": 400,
+   "memAvailableMiB": 678.4,
+   "memUsedPercent": 65.6,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 6.4,
+   "allocatedMiB": 400,
+   "memAvailableMiB": 678.4,
+   "memUsedPercent": 65.6,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 6.5,
+   "allocatedMiB": 416,
+   "memAvailableMiB": 662.4,
+   "memUsedPercent": 66.4,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 6.6,
+   "allocatedMiB": 416,
+   "memAvailableMiB": 662.4,
+   "memUsedPercent": 66.4,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 6.7,
+   "allocatedMiB": 416,
+   "memAvailableMiB": 662.4,
+   "memUsedPercent": 66.4,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 6.7,
+   "allocatedMiB": 432,
+   "memAvailableMiB": 650.4,
+   "memUsedPercent": 67.0,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 6.8,
+   "allocatedMiB": 432,
+   "memAvailableMiB": 650.4,
+   "memUsedPercent": 67.0,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 6.9,
+   "allocatedMiB": 432,
+   "memAvailableMiB": 650.4,
+   "memUsedPercent": 67.0,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 7.0,
+   "allocatedMiB": 448,
+   "memAvailableMiB": 634.4,
+   "memUsedPercent": 67.9,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 7.1,
+   "allocatedMiB": 448,
+   "memAvailableMiB": 634.4,
+   "memUsedPercent": 67.9,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 7.2,
+   "allocatedMiB": 448,
+   "memAvailableMiB": 634.4,
+   "memUsedPercent": 67.9,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 7.2,
+   "allocatedMiB": 464,
+   "memAvailableMiB": 622.4,
+   "memUsedPercent": 68.5,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 7.3,
+   "allocatedMiB": 464,
+   "memAvailableMiB": 622.4,
+   "memUsedPercent": 68.5,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 7.4,
+   "allocatedMiB": 464,
+   "memAvailableMiB": 622.4,
+   "memUsedPercent": 68.5,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 7.5,
+   "allocatedMiB": 480,
+   "memAvailableMiB": 606.4,
+   "memUsedPercent": 69.3,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 7.6,
+   "allocatedMiB": 480,
+   "memAvailableMiB": 606.4,
+   "memUsedPercent": 69.3,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 7.7,
+   "allocatedMiB": 480,
+   "memAvailableMiB": 606.4,
+   "memUsedPercent": 69.3,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 7.8,
+   "allocatedMiB": 496,
+   "memAvailableMiB": 594.4,
+   "memUsedPercent": 69.9,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 7.9,
+   "allocatedMiB": 496,
+   "memAvailableMiB": 594.4,
+   "memUsedPercent": 69.9,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 8.0,
+   "allocatedMiB": 496,
+   "memAvailableMiB": 594.4,
+   "memUsedPercent": 69.9,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 8.0,
+   "allocatedMiB": 512,
+   "memAvailableMiB": 578.4,
+   "memUsedPercent": 70.7,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 8.1,
+   "allocatedMiB": 512,
+   "memAvailableMiB": 578.4,
+   "memUsedPercent": 70.7,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 8.2,
+   "allocatedMiB": 512,
+   "memAvailableMiB": 578.4,
+   "memUsedPercent": 70.7,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 8.3,
+   "allocatedMiB": 528,
+   "memAvailableMiB": 566.4,
+   "memUsedPercent": 71.3,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 8.4,
+   "allocatedMiB": 528,
+   "memAvailableMiB": 566.4,
+   "memUsedPercent": 71.3,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 8.5,
+   "allocatedMiB": 528,
+   "memAvailableMiB": 572.1,
+   "memUsedPercent": 71.0,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 8.5,
+   "allocatedMiB": 544,
+   "memAvailableMiB": 556.4,
+   "memUsedPercent": 71.8,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 8.6,
+   "allocatedMiB": 544,
+   "memAvailableMiB": 556.4,
+   "memUsedPercent": 71.8,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 8.7,
+   "allocatedMiB": 544,
+   "memAvailableMiB": 556.4,
+   "memUsedPercent": 71.8,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 8.8,
+   "allocatedMiB": 560,
+   "memAvailableMiB": 544.4,
+   "memUsedPercent": 72.4,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 8.9,
+   "allocatedMiB": 560,
+   "memAvailableMiB": 544.4,
+   "memUsedPercent": 72.4,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 9.0,
+   "allocatedMiB": 560,
+   "memAvailableMiB": 544.4,
+   "memUsedPercent": 72.4,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 9.0,
+   "allocatedMiB": 576,
+   "memAvailableMiB": 532.4,
+   "memUsedPercent": 73.0,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 9.1,
+   "allocatedMiB": 576,
+   "memAvailableMiB": 532.4,
+   "memUsedPercent": 73.0,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 9.3,
+   "allocatedMiB": 576,
+   "memAvailableMiB": 532.4,
+   "memUsedPercent": 73.0,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 9.3,
+   "allocatedMiB": 592,
+   "memAvailableMiB": 520.4,
+   "memUsedPercent": 73.6,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 9.4,
+   "allocatedMiB": 592,
+   "memAvailableMiB": 520.4,
+   "memUsedPercent": 73.6,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 9.5,
+   "allocatedMiB": 592,
+   "memAvailableMiB": 520.4,
+   "memUsedPercent": 73.6,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 9.6,
+   "allocatedMiB": 608,
+   "memAvailableMiB": 504.4,
+   "memUsedPercent": 74.4,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 9.7,
+   "allocatedMiB": 608,
+   "memAvailableMiB": 504.4,
+   "memUsedPercent": 74.4,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 9.8,
+   "allocatedMiB": 608,
+   "memAvailableMiB": 504.4,
+   "memUsedPercent": 74.4,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 9.8,
+   "allocatedMiB": 624,
+   "memAvailableMiB": 492.4,
+   "memUsedPercent": 75.1,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 9.9,
+   "allocatedMiB": 624,
+   "memAvailableMiB": 492.4,
+   "memUsedPercent": 75.1,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 10.0,
+   "allocatedMiB": 624,
+   "memAvailableMiB": 479.5,
+   "memUsedPercent": 75.7,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 10.1,
+   "allocatedMiB": 640,
+   "memAvailableMiB": 458.3,
+   "memUsedPercent": 76.8,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 10.2,
+   "allocatedMiB": 640,
+   "memAvailableMiB": 452.6,
+   "memUsedPercent": 77.1,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 10.3,
+   "allocatedMiB": 640,
+   "memAvailableMiB": 452.6,
+   "memUsedPercent": 77.1,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 10.3,
+   "allocatedMiB": 656,
+   "memAvailableMiB": 440.6,
+   "memUsedPercent": 77.7,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 10.4,
+   "allocatedMiB": 656,
+   "memAvailableMiB": 440.6,
+   "memUsedPercent": 77.7,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 10.5,
+   "allocatedMiB": 656,
+   "memAvailableMiB": 440.6,
+   "memUsedPercent": 77.7,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 10.6,
+   "allocatedMiB": 672,
+   "memAvailableMiB": 424.6,
+   "memUsedPercent": 78.5,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 10.7,
+   "allocatedMiB": 672,
+   "memAvailableMiB": 424.6,
+   "memUsedPercent": 78.5,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 10.8,
+   "allocatedMiB": 672,
+   "memAvailableMiB": 424.7,
+   "memUsedPercent": 78.5,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 10.9,
+   "allocatedMiB": 688,
+   "memAvailableMiB": 412.7,
+   "memUsedPercent": 79.1,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 11.0,
+   "allocatedMiB": 688,
+   "memAvailableMiB": 412.7,
+   "memUsedPercent": 79.1,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 11.1,
+   "allocatedMiB": 688,
+   "memAvailableMiB": 412.7,
+   "memUsedPercent": 79.1,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 11.1,
+   "allocatedMiB": 704,
+   "memAvailableMiB": 396.7,
+   "memUsedPercent": 79.9,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 11.2,
+   "allocatedMiB": 704,
+   "memAvailableMiB": 396.7,
+   "memUsedPercent": 79.9,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 11.3,
+   "allocatedMiB": 704,
+   "memAvailableMiB": 396.7,
+   "memUsedPercent": 79.9,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 11.4,
+   "allocatedMiB": 720,
+   "memAvailableMiB": 384.7,
+   "memUsedPercent": 80.5,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 11.5,
+   "allocatedMiB": 720,
+   "memAvailableMiB": 384.7,
+   "memUsedPercent": 80.5,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 11.6,
+   "allocatedMiB": 720,
+   "memAvailableMiB": 384.7,
+   "memUsedPercent": 80.5,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 11.6,
+   "allocatedMiB": 736,
+   "memAvailableMiB": 368.7,
+   "memUsedPercent": 81.3,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 11.7,
+   "allocatedMiB": 736,
+   "memAvailableMiB": 373.2,
+   "memUsedPercent": 81.1,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 11.8,
+   "allocatedMiB": 736,
+   "memAvailableMiB": 373.3,
+   "memUsedPercent": 81.1,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 11.9,
+   "allocatedMiB": 752,
+   "memAvailableMiB": 361.3,
+   "memUsedPercent": 81.7,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 12.0,
+   "allocatedMiB": 752,
+   "memAvailableMiB": 361.3,
+   "memUsedPercent": 81.7,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 12.1,
+   "allocatedMiB": 752,
+   "memAvailableMiB": 361.3,
+   "memUsedPercent": 81.7,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 12.1,
+   "allocatedMiB": 768,
+   "memAvailableMiB": 345.3,
+   "memUsedPercent": 82.5,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 12.2,
+   "allocatedMiB": 768,
+   "memAvailableMiB": 345.3,
+   "memUsedPercent": 82.5,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 12.3,
+   "allocatedMiB": 768,
+   "memAvailableMiB": 345.3,
+   "memUsedPercent": 82.5,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 12.4,
+   "allocatedMiB": 784,
+   "memAvailableMiB": 331.6,
+   "memUsedPercent": 83.2,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 12.5,
+   "allocatedMiB": 784,
+   "memAvailableMiB": 331.6,
+   "memUsedPercent": 83.2,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 12.6,
+   "allocatedMiB": 784,
+   "memAvailableMiB": 331.6,
+   "memUsedPercent": 83.2,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 12.7,
+   "allocatedMiB": 800,
+   "memAvailableMiB": 315.7,
+   "memUsedPercent": 84.0,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 12.8,
+   "allocatedMiB": 800,
+   "memAvailableMiB": 316.2,
+   "memUsedPercent": 84.0,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 12.9,
+   "allocatedMiB": 800,
+   "memAvailableMiB": 323.2,
+   "memUsedPercent": 83.6,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 12.9,
+   "allocatedMiB": 816,
+   "memAvailableMiB": 304.4,
+   "memUsedPercent": 84.6,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 13.0,
+   "allocatedMiB": 816,
+   "memAvailableMiB": 304.4,
+   "memUsedPercent": 84.6,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 13.1,
+   "allocatedMiB": 816,
+   "memAvailableMiB": 304.4,
+   "memUsedPercent": 84.6,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 13.2,
+   "allocatedMiB": 832,
+   "memAvailableMiB": 288.8,
+   "memUsedPercent": 85.4,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 13.3,
+   "allocatedMiB": 832,
+   "memAvailableMiB": 288.8,
+   "memUsedPercent": 85.4,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 13.4,
+   "allocatedMiB": 832,
+   "memAvailableMiB": 291.0,
+   "memUsedPercent": 85.3,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 13.4,
+   "allocatedMiB": 848,
+   "memAvailableMiB": 268.4,
+   "memUsedPercent": 86.4,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 13.5,
+   "allocatedMiB": 848,
+   "memAvailableMiB": 268.4,
+   "memUsedPercent": 86.4,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 13.6,
+   "allocatedMiB": 848,
+   "memAvailableMiB": 268.4,
+   "memUsedPercent": 86.4,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 13.7,
+   "allocatedMiB": 864,
+   "memAvailableMiB": 253.1,
+   "memUsedPercent": 87.2,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 13.8,
+   "allocatedMiB": 864,
+   "memAvailableMiB": 253.1,
+   "memUsedPercent": 87.2,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 13.9,
+   "allocatedMiB": 864,
+   "memAvailableMiB": 253.1,
+   "memUsedPercent": 87.2,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 14.0,
+   "allocatedMiB": 880,
+   "memAvailableMiB": 237.9,
+   "memUsedPercent": 87.9,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 14.1,
+   "allocatedMiB": 880,
+   "memAvailableMiB": 237.9,
+   "memUsedPercent": 87.9,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 14.2,
+   "allocatedMiB": 880,
+   "memAvailableMiB": 237.9,
+   "memUsedPercent": 87.9,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 14.2,
+   "allocatedMiB": 896,
+   "memAvailableMiB": 222.1,
+   "memUsedPercent": 88.7,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 14.3,
+   "allocatedMiB": 896,
+   "memAvailableMiB": 222.1,
+   "memUsedPercent": 88.7,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 14.4,
+   "allocatedMiB": 896,
+   "memAvailableMiB": 222.1,
+   "memUsedPercent": 88.7,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 14.5,
+   "allocatedMiB": 912,
+   "memAvailableMiB": 211.3,
+   "memUsedPercent": 89.3,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 14.6,
+   "allocatedMiB": 912,
+   "memAvailableMiB": 231.2,
+   "memUsedPercent": 88.3,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 14.7,
+   "allocatedMiB": 912,
+   "memAvailableMiB": 231.2,
+   "memUsedPercent": 88.3,
+   "swapUsedMiB": 801.4
+  },
+  {
+   "t": 14.8,
+   "allocatedMiB": 928,
+   "memAvailableMiB": 216.4,
+   "memUsedPercent": 89.0,
+   "swapUsedMiB": 802.7
+  },
+  {
+   "t": 14.9,
+   "allocatedMiB": 928,
+   "memAvailableMiB": 239.6,
+   "memUsedPercent": 87.9,
+   "swapUsedMiB": 816.2
+  },
+  {
+   "t": 15.0,
+   "allocatedMiB": 928,
+   "memAvailableMiB": 239.6,
+   "memUsedPercent": 87.9,
+   "swapUsedMiB": 816.2
+  },
+  {
+   "t": 15.0,
+   "allocatedMiB": 944,
+   "memAvailableMiB": 220.4,
+   "memUsedPercent": 88.8,
+   "swapUsedMiB": 816.2
+  },
+  {
+   "t": 15.1,
+   "allocatedMiB": 944,
+   "memAvailableMiB": 220.4,
+   "memUsedPercent": 88.8,
+   "swapUsedMiB": 816.2
+  },
+  {
+   "t": 15.2,
+   "allocatedMiB": 944,
+   "memAvailableMiB": 220.4,
+   "memUsedPercent": 88.8,
+   "swapUsedMiB": 816.2
+  },
+  {
+   "t": 15.3,
+   "allocatedMiB": 960,
+   "memAvailableMiB": 209.8,
+   "memUsedPercent": 89.4,
+   "swapUsedMiB": 818.7
+  },
+  {
+   "t": 15.4,
+   "allocatedMiB": 960,
+   "memAvailableMiB": 234.0,
+   "memUsedPercent": 88.1,
+   "swapUsedMiB": 837.9
+  },
+  {
+   "t": 15.5,
+   "allocatedMiB": 960,
+   "memAvailableMiB": 242.4,
+   "memUsedPercent": 87.7,
+   "swapUsedMiB": 844.4
+  },
+  {
+   "t": 15.6,
+   "allocatedMiB": 976,
+   "memAvailableMiB": 224.9,
+   "memUsedPercent": 88.6,
+   "swapUsedMiB": 844.4
+  },
+  {
+   "t": 15.7,
+   "allocatedMiB": 976,
+   "memAvailableMiB": 224.9,
+   "memUsedPercent": 88.6,
+   "swapUsedMiB": 844.4
+  },
+  {
+   "t": 15.8,
+   "allocatedMiB": 976,
+   "memAvailableMiB": 224.9,
+   "memUsedPercent": 88.6,
+   "swapUsedMiB": 844.4
+  },
+  {
+   "t": 15.8,
+   "allocatedMiB": 992,
+   "memAvailableMiB": 212.1,
+   "memUsedPercent": 89.3,
+   "swapUsedMiB": 846.2
+  },
+  {
+   "t": 15.9,
+   "allocatedMiB": 992,
+   "memAvailableMiB": 224.1,
+   "memUsedPercent": 88.6,
+   "swapUsedMiB": 855.7
+  },
+  {
+   "t": 16.0,
+   "allocatedMiB": 992,
+   "memAvailableMiB": 224.1,
+   "memUsedPercent": 88.6,
+   "swapUsedMiB": 855.7
+  },
+  {
+   "t": 16.1,
+   "allocatedMiB": 1008,
+   "memAvailableMiB": 209.6,
+   "memUsedPercent": 89.4,
+   "swapUsedMiB": 857.7
+  },
+  {
+   "t": 16.2,
+   "allocatedMiB": 1008,
+   "memAvailableMiB": 229.4,
+   "memUsedPercent": 88.4,
+   "swapUsedMiB": 878.2
+  },
+  {
+   "t": 16.3,
+   "allocatedMiB": 1008,
+   "memAvailableMiB": 229.4,
+   "memUsedPercent": 88.4,
+   "swapUsedMiB": 878.2
+  },
+  {
+   "t": 16.4,
+   "allocatedMiB": 1024,
+   "memAvailableMiB": 213.9,
+   "memUsedPercent": 89.2,
+   "swapUsedMiB": 878.2
+  },
+  {
+   "t": 16.5,
+   "allocatedMiB": 1024,
+   "memAvailableMiB": 213.9,
+   "memUsedPercent": 89.2,
+   "swapUsedMiB": 878.2
+  },
+  {
+   "t": 16.6,
+   "allocatedMiB": 1024,
+   "memAvailableMiB": 213.9,
+   "memUsedPercent": 89.2,
+   "swapUsedMiB": 878.2
+  },
+  {
+   "t": 16.7,
+   "allocatedMiB": 1024,
+   "memAvailableMiB": 201.9,
+   "memUsedPercent": 89.8,
+   "swapUsedMiB": 900.2
+  },
+  {
+   "t": 16.7,
+   "allocatedMiB": 1040,
+   "memAvailableMiB": 201.9,
+   "memUsedPercent": 89.8,
+   "swapUsedMiB": 900.2
+  },
+  {
+   "t": 16.8,
+   "allocatedMiB": 1040,
+   "memAvailableMiB": 215.4,
+   "memUsedPercent": 89.1,
+   "swapUsedMiB": 904.7
+  },
+  {
+   "t": 16.9,
+   "allocatedMiB": 1040,
+   "memAvailableMiB": 214.9,
+   "memUsedPercent": 89.1,
+   "swapUsedMiB": 904.7
+  },
+  {
+   "t": 16.9,
+   "allocatedMiB": 1056,
+   "memAvailableMiB": 196.7,
+   "memUsedPercent": 90.0,
+   "swapUsedMiB": 906.9
+  }
+ ],
+ "hogHolding": true,
+ "allocatedMiB": 1056,
+ "verdict": {
+  "shellSurvived": true,
+  "apiAnsweredUnderPressure": true,
+  "recovered": true
+ }
+}

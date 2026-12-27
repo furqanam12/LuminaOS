@@ -1,0 +1,24 @@
+Linux luminaos 6.12.117+deb13-amd64 #1 SMP PREEMPT_DYNAMIC Debian 6.12.117-1 (2026-11-12) x86_64 GNU/Linux
+1124.27 895.41
+               total        used        free      shared  buff/cache   available
+Mem:            1973        1120         381          51         661         853
+Swap:              0           0           0
+Screen 0: minimum 320 x 200, current 1024 x 768, maximum 16384 x 16384
+VGA-1 connected 1024x768+0+0 (normal left inverted right x axis y axis) 0mm x 0mm
+   1024x768      59.95*+  60.00  
+    PID COMMAND           RSS %CPU
+   1480 WebKitWebProces 359652 3.1
+   1491 WebKitWebProces 325128 0.8
+   1485 WebKitWebProces 281916 0.9
+   1375 lumina-shell    269152 1.6
+   1493 WebKitWebProces 255592 0.1
+   1494 WebKitWebProces 232972 0.2
+   1228 Xorg            125536 23.4
+   1330 xfwm4           94044  2.1
+   1478 WebKitNetworkPr 86460  0.1
+   1332 xfsettingsd     74772  0.1
+   1823 xfce4-terminal  46380  0.1
+   1400 nm-applet       45900  0.1
+   1178 NetworkManager  19904  0.0
+   1343 polkit-mate-aut 16064  0.0
+1375 /usr/bin/python3 /usr/bin/lumina-shell

@@ -1,0 +1,241 @@
+{
+ "format": "lumina-launch-probe",
+ "version": 2,
+ "generated": "2026-12-25T12:55:53-0500",
+ "method": "POST /api/app/open -> first app window reported by /api/windows (polled every 20 ms) whose X window is IsViewable (XGetWindowAttributes); process time = first /proc/<pid>/cmdline containing lumina-app <id>; round 1 = first launch by the probe in this session (cold), round 2 = relaunch after close (warm)",
+ "rounds": 2,
+ "apps": {
+  "files": {
+   "title": "File Explorer",
+   "rounds": [
+    {
+     "round": 1,
+     "kind": "cold",
+     "apiOk": true,
+     "apiError": null,
+     "apiMs": 13.4,
+     "windowMappedMs": 2617.1,
+     "processVisibleMs": 39.5,
+     "windowTitle": "File Explorer",
+     "windowXid": 44040207,
+     "closed": true
+    },
+    {
+     "round": 2,
+     "kind": "warm",
+     "apiOk": true,
+     "apiError": null,
+     "apiMs": 5.2,
+     "windowMappedMs": 3561.8,
+     "processVisibleMs": 33.7,
+     "windowTitle": "File Explorer",
+     "windowXid": 44040207,
+     "closed": true
+    }
+   ]
+  },
+  "settings": {
+   "title": "Settings",
+   "rounds": [
+    {
+     "round": 1,
+     "kind": "cold",
+     "apiOk": true,
+     "apiError": null,
+     "apiMs": 9.9,
+     "windowMappedMs": 1383.4,
+     "processVisibleMs": 26.3,
+     "windowTitle": "Settings",
+     "windowXid": 44040207,
+     "closed": true
+    },
+    {
+     "round": 2,
+     "kind": "warm",
+     "apiOk": true,
+     "apiError": null,
+     "apiMs": 17.9,
+     "windowMappedMs": 4217.2,
+     "processVisibleMs": 45.9,
+     "windowTitle": "Settings",
+     "windowXid": 44040207,
+     "closed": true
+    }
+   ]
+  },
+  "store": {
+   "title": "Lumina Store",
+   "rounds": [
+    {
+     "round": 1,
+     "kind": "cold",
+     "apiOk": true,
+     "apiError": null,
+     "apiMs": 68.1,
+     "windowMappedMs": 1212.7,
+     "processVisibleMs": 138.9,
+     "windowTitle": "Lumina Store",
+     "windowXid": 44040207,
+     "closed": true
+    },
+    {
+     "round": 2,
+     "kind": "warm",
+     "apiOk": true,
+     "apiError": null,
+     "apiMs": 16.2,
+     "windowMappedMs": 4085.9,
+     "processVisibleMs": 20.4,
+     "windowTitle": "Lumina Store",
+     "windowXid": 44040207,
+     "closed": true
+    }
+   ]
+  },
+  "notepad": {
+   "title": "Notepad",
+   "rounds": [
+    {
+     "round": 1,
+     "kind": "cold",
+     "apiOk": true,
+     "apiError": null,
+     "apiMs": 4.6,
+     "windowMappedMs": 2053.5,
+     "processVisibleMs": 105.6,
+     "windowTitle": "Notepad",
+     "windowXid": 44040207,
+     "closed": true
+    },
+    {
+     "round": 2,
+     "kind": "warm",
+     "apiOk": true,
+     "apiError": null,
+     "apiMs": 48.4,
+     "windowMappedMs": 3858.9,
+     "processVisibleMs": 50.2,
+     "windowTitle": "Untitled - Notepad",
+     "windowXid": 44040207,
+     "closed": true
+    }
+   ]
+  },
+  "calculator": {
+   "title": "Calculator",
+   "rounds": [
+    {
+     "round": 1,
+     "kind": "cold",
+     "apiOk": true,
+     "apiError": null,
+     "apiMs": 13.6,
+     "windowMappedMs": 1336.4,
+     "processVisibleMs": 31.7,
+     "windowTitle": "Calculator",
+     "windowXid": 44040207,
+     "closed": true
+    },
+    {
+     "round": 2,
+     "kind": "warm",
+     "apiOk": true,
+     "apiError": null,
+     "apiMs": 42.0,
+     "windowMappedMs": 46.1,
+     "processVisibleMs": 52.5,
+     "windowTitle": "Calculator",
+     "windowXid": 44040207,
+     "closed": true
+    }
+   ]
+  },
+  "taskmgr": {
+   "title": "Task Manager",
+   "rounds": [
+    {
+     "round": 1,
+     "kind": "cold",
+     "apiOk": true,
+     "apiError": null,
+     "apiMs": 16.9,
+     "windowMappedMs": 4054.4,
+     "processVisibleMs": 28.0,
+     "windowTitle": "Task Manager",
+     "windowXid": 44040207,
+     "closed": true
+    },
+    {
+     "round": 2,
+     "kind": "warm",
+     "apiOk": true,
+     "apiError": null,
+     "apiMs": 7.9,
+     "windowMappedMs": 11.7,
+     "processVisibleMs": 24.1,
+     "windowTitle": "Task Manager",
+     "windowXid": 44040207,
+     "closed": true
+    }
+   ]
+  },
+  "photos": {
+   "title": "Photos",
+   "rounds": [
+    {
+     "round": 1,
+     "kind": "cold",
+     "apiOk": true,
+     "apiError": null,
+     "apiMs": 5.2,
+     "windowMappedMs": 992.1,
+     "processVisibleMs": 25.7,
+     "windowTitle": "Photos",
+     "windowXid": 48234511,
+     "closed": true
+    },
+    {
+     "round": 2,
+     "kind": "warm",
+     "apiOk": true,
+     "apiError": null,
+     "apiMs": 12.6,
+     "windowMappedMs": 77.4,
+     "processVisibleMs": 32.4,
+     "windowTitle": "Photos",
+     "windowXid": 48234511,
+     "closed": true
+    }
+   ]
+  },
+  "updates": {
+   "title": "Update Centre",
+   "rounds": [
+    {
+     "round": 1,
+     "kind": "cold",
+     "apiOk": true,
+     "apiError": null,
+     "apiMs": 62.4,
+     "windowMappedMs": 4616.6,
+     "processVisibleMs": 151.7,
+     "windowTitle": "Update Centre",
+     "windowXid": 48234511,
+     "closed": true
+    },
+    {
+     "round": 2,
+     "kind": "warm",
+     "apiOk": true,
+     "apiError": null,
+     "apiMs": 4.3,
+     "windowMappedMs": 34.8,
+     "processVisibleMs": 35.9,
+     "windowTitle": "Update Centre",
+     "windowXid": 48234511,
+     "closed": true
+    }
+   ]
+  }
+ }
+}

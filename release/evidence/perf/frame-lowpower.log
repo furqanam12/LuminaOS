@@ -1,0 +1,7 @@
+start_open_close frames(all)=34 fps=14.3 windows={'"Terminal"': 136, 'Lumina dock': 26, 'Lumina overlay': 20, 'Lumina topbar': 8}
+control_centre_open_close frames(all)=28 fps=11.3 windows={'"Terminal"': 127, 'Lumina topbar': 22, 'Lumina overlay': 16, 'Lumina dock': 6, 'Lumina desktop': 4}
+notifications_open_close frames(all)=30 fps=13.0 windows={'"Terminal"': 142, 'Lumina topbar': 22, 'Lumina overlay': 16, 'Lumina dock': 10, 'Lumina desktop': 4}
+launchpad_open_close frames(all)=24 fps=9.7 windows={'"Terminal"': 150, 'Lumina dock': 20, 'Lumina overlay': 15, 'Lumina topbar': 6, 'Lumina desktop': 2}
+dock_hover     frames(all)=104 fps=28.7 windows={'Lumina dock': 162, 'Lumina topbar': 27}
+window_open    frames(all)=18 fps=7.8 windows={'"Terminal"': 132, 'File Explorer': 11, 'Lumina topbar': 8, 'Lumina dock': 8, 'Lumina desktop': 2, '?': 1}
+written /tmp/lumi56/out/frame-lowpower.json

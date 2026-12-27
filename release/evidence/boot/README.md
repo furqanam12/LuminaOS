@@ -1,6 +1,6 @@
 # Boot validation evidence — final ISO 795b7ae8
 
-Real runs of the final LuminaOS 1.1 ISO (`E:\LuminaOS-Artifacts\LuminaOS-1.1-amd64.iso`,
+Real runs of the final LuminaOS 1.1 ISO (`E:\LuminaOS\Artifacts\LuminaOS-1.1-amd64.iso`,
 2,653,388,800 bytes, sha256 `795b7ae8a3d0d2522d0d298500c66be047e2dddc68dc1acc414f4c3bf8160993`,
 manifest `gitRevision 226bf531f3c5fbeed9d32e916b1178b696ef0e1c`, manifest built `2026-12-25T21:33:18+0500`;
 guest `build-info.json` built `2026-12-25T14:10:11Z`)
@@ -56,4 +56,4 @@ the runs were driven from the host with `VBoxManage guestcontrol` and
   (no audio device in the VM); no LuminaOS service errors.
 - Both VMs were powered off after their runs; no hard disk was attached, so nothing was installed or modified.
 - Earlier runs on ISO `42ed9f86` and `ea06af85` were superseded; those ISOs are archived under
-  `E:\LuminaOS-Artifacts\archive\`.
+  `E:\LuminaOS\Artifacts\archive\`.

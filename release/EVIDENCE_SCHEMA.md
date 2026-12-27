@@ -42,7 +42,7 @@ runtime check; `fail` always wins over `pass`.
   "id": "iso-build-2026-12-24",
   "generated": "2026-12-24T18:30:00Z",
   "source": {
-    "gitRevision": "d19a201ecc57e5816eeedbeb8cd6da9a68eb18fa",
+    "gitRevision": "05e78d57300ea303f7f7927a144f04c45d133663",
     "treeDirty": false,
     "host": "build-host",
     "platform": "Linux-6.12.117+deb13-amd64-x86_64-with-glibc2.41",
