@@ -414,7 +414,12 @@ _AUDIT_LAST = 0.0
 
 
 def _audit_flush():
-    """Write buffered audit lines to disk (rotating past AUDIT_MAX_BYTES)."""
+    """Write buffered audit lines to disk (rotating past AUDIT_MAX_BYTES).
+
+    The lock is held for the write as well as the buffer swap so clearing the
+    audit log (which empties the buffer and truncates the file under the same
+    lock) cannot be undone by a flush that was already in flight.
+    """
     try:
         buf = globals().get("_AUDIT_BUF")
         lock = globals().get("_AUDIT_LOCK")
@@ -426,21 +431,21 @@ def _audit_flush():
             data = "".join(buf)
             buf.clear()
             globals()["_AUDIT_LAST"] = time.time()
-        try:
-            if os.path.getsize(AUDIT_FILE) > AUDIT_MAX_BYTES:
-                os.replace(AUDIT_FILE, AUDIT_FILE + ".1")
-                if os.name == "posix":
-                    os.chmod(AUDIT_FILE + ".1", 0o600)
-        except OSError:
-            pass  # first write or missing file
-        fd = os.open(AUDIT_FILE, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
-        if os.name == "posix":
             try:
-                os.chmod(AUDIT_FILE, 0o600)
+                if os.path.getsize(AUDIT_FILE) > AUDIT_MAX_BYTES:
+                    os.replace(AUDIT_FILE, AUDIT_FILE + ".1")
+                    if os.name == "posix":
+                        os.chmod(AUDIT_FILE + ".1", 0o600)
             except OSError:
-                pass
-        with os.fdopen(fd, "a", encoding="utf-8") as f:
-            f.write(data)
+                pass  # first write or missing file
+            fd = os.open(AUDIT_FILE, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+            if os.name == "posix":
+                try:
+                    os.chmod(AUDIT_FILE, 0o600)
+                except OSError:
+                    pass
+            with os.fdopen(fd, "a", encoding="utf-8") as f:
+                f.write(data)
     except Exception:
         pass  # Best-effort; logging failure shouldn't break the API
 
@@ -3245,7 +3250,7 @@ def localize_store_catalog(cat, lang=None):
 
 
 def localize_privacy_report(rep, lang=None):
-    """Translate the Privacy Centre report labels, notes and policy text."""
+    """Translate the Privacy Centre report labels, notes and text."""
     lang = lang or current_language()
     if not isinstance(rep, dict):
         return rep
@@ -3278,18 +3283,8 @@ def localize_privacy_report(rep, lang=None):
         e["description"] = _i18n.translate(lang, "privacy.control.%s.description" % key, e.get("description", ""))
         controls.append(e)
     out["controls"] = controls
-    ne = []
-    for i, x in enumerate(rep.get("notEnforceable") or []):
-        if not isinstance(x, dict):
-            ne.append(x)
-            continue
-        e = dict(x)
-        for field in ("feature", "reason", "alternative"):
-            e[field] = _i18n.translate(lang, "privacy.not_enforceable.%d.%s" % (i, field), e.get(field, ""))
-        ne.append(e)
-    out["notEnforceable"] = ne
-    if isinstance(out.get("policy"), str):
-        out["policy"] = _i18n.translate(lang, "privacy.policy", out["policy"])
+    if isinstance(out.get("notAvailable"), str):
+        out["notAvailable"] = _i18n.translate(lang, "privacy.not_available", out["notAvailable"])
     return out
 
 
@@ -4800,6 +4795,8 @@ class Handler(BaseHTTPRequestHandler):
             src = wallpaper_file(name)
             if not src or not os.path.isfile(src):
                 return self._send(404, {"error": "not found"})
+            if not get_settings().get("privacyThumbnails", True):
+                return self._file(src, cache=True)
             key = re.sub(r"[^A-Za-z0-9]", "_", name)[-100:] + "_%d" % int(os.path.getmtime(src))
             dst = os.path.join(CACHE, "wallpreviews", key + ".jpg")
             if not os.path.exists(dst):
@@ -6122,8 +6119,15 @@ class Handler(BaseHTTPRequestHandler):
                 with _notif_lock:
                     _notifs.clear()
                 HUB.emit("notifications-changed", None)
+            def _clear_audit():
+                with _AUDIT_LOCK:
+                    _AUDIT_BUF.clear()
+                    globals()["_AUDIT_LAST"] = time.time()
+            def _clear_recent():
+                _RECENT_CACHE["items"] = None
             r = _privacy.clear_trace(key, HOME, CACHE, CONF_DIR,
-                                     callbacks={"clipboard": _clear_clip, "notifications": _clear_notifs})
+                                     callbacks={"clipboard": _clear_clip, "notifications": _clear_notifs,
+                                                "audit_log": _clear_audit, "recent_files": _clear_recent})
             r = localize_privacy_clear_result(r)
             return self._send(200 if r.get("ok") else 400, r)
         return self._send(404, {"error": "unknown endpoint " + p})

@@ -331,6 +331,7 @@ class PrivacyCentreTests(unittest.TestCase):
         self._write(os.path.join(self.cache, "audit.log"), "line1\nline2\n")
         self._write(os.path.join(self.home, "lumina-diagnostics-1.json"), "{}")
         self._write(os.path.join(self.home, ".cache", "lumina-shell.log"), "log")
+        self._write(os.path.join(self.home, ".cache", "lumina-shell.log.1"), "old log")
         self._write(os.path.join(self.home, "Pictures", "Screenshots", "shot.png"), "png")
 
     def _write(self, path, text):
@@ -351,11 +352,12 @@ class PrivacyCentreTests(unittest.TestCase):
         self.assertFalse(by["search_history"]["exists"])
         self.assertIn("Not stored", by["search_history"]["note"])
         self.assertTrue(by["clipboard"]["enabled"])
-        self.assertGreaterEqual(len(rep["notEnforceable"]), 3)
+        self.assertIn("camera", rep["notAvailable"])
+        self.assertNotIn("notEnforceable", rep)
+        self.assertNotIn("policy", rep)
         self.assertEqual(len(rep["controls"]), 3)
         self.assertNotIn("score", rep)
         self.assertNotIn("percentage", json.dumps(rep).lower())
-        self.assertIn("never faked", rep["policy"])
 
     def test_clear_removes_selected_trace_only(self):
         called = []
@@ -371,14 +373,23 @@ class PrivacyCentreTests(unittest.TestCase):
         self.assertTrue(by["recent_files"]["exists"])  # untouched
 
     def test_clear_all_clearable_traces(self):
+        called = []
         for key in ("recent_files", "clipboard", "notifications", "drafts", "thumbnails",
                     "store_history", "update_history", "diagnostics_exports", "audit_log", "crash_logs"):
-            r = self.privacy.clear_trace(key, self.home, self.cache, self.conf)
+            r = self.privacy.clear_trace(key, self.home, self.cache, self.conf,
+                                         callbacks={"audit_log": lambda: called.append("audit"),
+                                                    "recent_files": lambda: called.append("recent")})
             self.assertTrue(r["ok"], (key, r))
+        self.assertEqual(called, ["recent", "audit"])
         rep = self.privacy.build_report(self.home, self.cache, self.conf, {})
         for item in rep["items"]:
             if item["clearable"]:
                 self.assertFalse(item["exists"], item["key"])
+        # Drafts stay a JSON list so Notepad and /api/drafts keep reading them.
+        with open(os.path.join(self.conf, "drafts.json"), encoding="utf-8") as f:
+            self.assertEqual(json.load(f), [])
+        # The rotated shell log is cleared with the rest.
+        self.assertFalse(os.path.exists(os.path.join(self.home, ".cache", "lumina-shell.log.1")))
         # Screenshots are personal files and must remain
         self.assertTrue(os.path.exists(os.path.join(self.home, "Pictures", "Screenshots", "shot.png")))
 
@@ -426,6 +437,15 @@ class SecurityStatusContractTests(unittest.TestCase):
         m = API_SRC.split("def diagnostics_export():", 1)[1].split("\ndef ", 1)[0]
         self.assertIn('s.get("privacyDiagnostics", False)', m)
         self.assertIn("tail_text(AUDIT_FILE) if include_logs else None", m)
+        # Both preview caches honour the thumbnails switch.
+        thumb = API_SRC.split('if p == "/api/fs/thumb":', 1)[1].split('if p == "/api/fs/read":', 1)[0]
+        self.assertIn('get_settings().get("privacyThumbnails", True)', thumb)
+        prev = API_SRC.split('if p == "/api/wallpaper/preview":', 1)[1].split('if p == "/api/wallpaper/blur":', 1)[0]
+        self.assertIn('get_settings().get("privacyThumbnails", True)', prev)
+        # Clearing the audit log drops buffered lines too, so old entries cannot reappear.
+        clear = API_SRC.split('if p == "/api/privacy/clear":', 1)[1].split("return self._send(404", 1)[0]
+        self.assertIn('"audit_log": _clear_audit', clear)
+        self.assertIn("_AUDIT_BUF.clear()", clear)
 
     def test_real_lock_does_not_depend_on_shell(self):
         m = API_SRC.split("def real_session_lock():", 1)[1].split("\ndef pam_auth", 1)[0]
