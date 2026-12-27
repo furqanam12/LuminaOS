@@ -6,12 +6,29 @@ is passed as the first argument. The checked-in SVGs are the source of truth:
 the generator reproduces them byte-for-byte, including the Aurora logo and the
 icons embedded verbatim in RAW.
 """
+import os
 import sys
+import tempfile
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 OUT = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "src/ui/img/apps"
 OUT.mkdir(parents=True, exist_ok=True)
 SQ = "M20 4h24c11 0 16 5 16 16v24c0 11-5 16-16 16H20C9 60 4 55 4 44V20C4 9 9 4 20 4z"
+
+
+def write_atomic(path, text):
+    fd, tmp = tempfile.mkstemp(prefix="." + path.name + ".", suffix=".tmp", dir=str(path.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
+            f.write(text)
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
 
 DEFS = """<defs>
 <linearGradient id="dk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3a44"/><stop offset="1" stop-color="#16161c"/></linearGradient>
@@ -136,9 +153,7 @@ RAW = {
 for name, body in ICONS.items():
     svg = ('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">'
            + DEFS + body + "</svg>")
-    with open(OUT / (name + ".svg"), "w", encoding="utf-8", newline="\n") as f:
-        f.write(svg)
+    write_atomic(OUT / (name + ".svg"), svg)
 for name, svg in RAW.items():
-    with open(OUT / (name + ".svg"), "w", encoding="utf-8", newline="\n") as f:
-        f.write(svg)
+    write_atomic(OUT / (name + ".svg"), svg)
 print("wrote", len(ICONS) + len(RAW), "icons to", OUT)

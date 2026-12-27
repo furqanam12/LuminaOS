@@ -20,6 +20,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 def load_policy():
     path = os.path.join(ROOT, "src", "lib", "lumina", "live_policy.py")
     spec = importlib.util.spec_from_file_location("lumina_live_policy", path)
+    if spec is None or spec.loader is None:
+        raise SystemExit("verify-installed-system: policy module not found: %s" % path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod

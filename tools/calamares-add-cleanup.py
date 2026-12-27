@@ -19,8 +19,11 @@ calamares-settings-debian (`- exec:` with `  - partition` items). Idempotent;
 exits non-zero when no exec sequence can be found instead of writing a broken
 file.
 """
+import os
 import re
+import shutil
 import sys
+import tempfile
 
 INSTANCE_ID = "lumina-cleanup"
 INSTANCE_KEY = "shellprocess@" + INSTANCE_ID
@@ -163,6 +166,25 @@ def patch_settings(text):
     return "".join(lines), True
 
 
+def _write_atomic(path, text):
+    directory = os.path.dirname(os.path.abspath(path))
+    fd, tmp = tempfile.mkstemp(prefix=".settings-", suffix=".tmp", dir=directory)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+        try:
+            shutil.copymode(path, tmp)
+        except OSError:
+            pass
+        os.replace(tmp, path)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
 def main():
     path = sys.argv[1] if len(sys.argv) > 1 else "/etc/calamares/settings.conf"
     try:
@@ -173,8 +195,11 @@ def main():
         return 1
     new_text, changed = patch_settings(text)
     if changed:
-        with open(path, "w", encoding="utf-8") as f:
-            f.write(new_text)
+        try:
+            _write_atomic(path, new_text)
+        except OSError as e:
+            print("calamares-add-cleanup: cannot write %s (%s)" % (path, e), file=sys.stderr)
+            return 1
         print("calamares-add-cleanup: added lumina-cleanup to %s" % path)
     else:
         print("calamares-add-cleanup: already present in %s" % path)

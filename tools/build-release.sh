@@ -6,6 +6,10 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
 VERSION="$(sed -n 's/^VERSION="\([^"]*\)".*/\1/p' build.sh | head -1)"
+if [ -z "$VERSION" ]; then
+  echo "ERROR: could not read VERSION from build.sh" >&2
+  exit 1
+fi
 ISO="$ROOT/LuminaOS-${VERSION}-amd64.iso"
 SUM="$ISO.sha256"
 MANIFEST="$ROOT/release/build-manifest.json"
@@ -35,6 +39,10 @@ if [ "${#missing[@]}" -gt 0 ]; then
 fi
 
 available=$(df -PB1 "$ROOT" | tail -1 | awk '{print $4}')
+if ! [[ "$available" =~ ^[0-9]+$ ]]; then
+  echo "ERROR: could not determine free space on $ROOT" >&2
+  exit 1
+fi
 required=$((8 * 1024 * 1024 * 1024))
 if [ "$available" -lt "$required" ]; then
   echo "ERROR: at least 8 GiB free is required on $ROOT; found $((available / 1024 / 1024 / 1024)) GiB." >&2
@@ -57,6 +65,7 @@ sha256sum -c "$SUM"
 SIG="$ISO.asc"
 if [ -n "${LUMINA_GPG_KEY:-}" ]; then
   echo "==> Verifying GPG signature"
+  command -v gpg >/dev/null 2>&1 || { echo "ERROR: gpg is required to verify $SIG" >&2; exit 1; }
   [ -f "$SIG" ] || { echo "ERROR: signature file not found: $SIG" >&2; exit 1; }
   gpg --batch --verify "$SIG" "$ISO"
 fi
@@ -88,7 +97,17 @@ data = {
     },
     "guest_validation": "pending",
 }
-manifest.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+manifest.parent.mkdir(parents=True, exist_ok=True)
+tmp = manifest.with_name(manifest.name + ".tmp")
+try:
+    tmp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    os.replace(tmp, manifest)
+except BaseException:
+    try:
+        tmp.unlink()
+    except OSError:
+        pass
+    raise
 print("Wrote " + str(manifest))
 PY
 

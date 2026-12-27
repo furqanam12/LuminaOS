@@ -10,16 +10,23 @@ Usage: python3 tools/mk-lock-backdrop.py   (needs Pillow)
 """
 
 import os
+import sys
+import tempfile
 
-from PIL import Image, ImageEnhance, ImageFilter
+try:
+    from PIL import Image, ImageEnhance, ImageFilter
+except ImportError:
+    sys.stderr.write("mk-lock-backdrop: Pillow (python3-pil) is required\n")
+    sys.exit(2)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "src", "ui", "img", "wallpapers", "aurora.jpg")
 OUT = os.path.join(ROOT, "system", "usr", "share", "lumina", "lock", "aurora-lock.jpg")
 
 
-def main():
-    im = Image.open(SRC).convert("RGB")
+def render(src=SRC, out=OUT):
+    with Image.open(src) as source:
+        im = source.convert("RGB")
     tw, th = 1920, 1080
     sw, sh = im.size
     sc = max(tw / sw, th / sh)
@@ -32,9 +39,25 @@ def main():
     im = ImageEnhance.Brightness(im).enhance(0.80)
     im = ImageEnhance.Color(im).enhance(1.06)
     im = ImageEnhance.Contrast(im).enhance(1.04)
-    os.makedirs(os.path.dirname(OUT), exist_ok=True)
-    im.save(OUT, "JPEG", quality=86, optimize=True, progressive=True)
-    print("wrote %s (%d bytes)" % (OUT, os.path.getsize(OUT)))
+    directory = os.path.dirname(os.path.abspath(out))
+    os.makedirs(directory, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=".lock-", suffix=".jpg", dir=directory)
+    os.close(fd)
+    try:
+        im.save(tmp, "JPEG", quality=86, optimize=True, progressive=True)
+        os.replace(tmp, out)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+    return out
+
+
+def main():
+    out = render()
+    print("wrote %s (%d bytes)" % (out, os.path.getsize(out)))
 
 
 if __name__ == "__main__":
