@@ -29,13 +29,14 @@ Protected operating system resources
    attacks; the same headers are forgeable by local processes (see below).
 2. **Which session owns it?** Each `lumina-shell` rotates a per-session token
    (mode `0600`), binds its own loopback port (free-port fallback if another
-   user owns 7700), and publishes it to `~/.cache/lumina/api-port`. Another
-   local user cannot read the token file (mode `0600`), but today the token
-   bootstrap (`/api/auth/token`) is not a boundary against a local process —
-   including another local user's — that forges the same-origin headers (see
-   `KNOWN-ISSUES.md`). — **partially enforced**; target model (LUMI-81, branch
-   `fix/api-auth`): endpoint removed, token injected into the shell's own
-   WebKit pages, native clients read the `0600` file.
+   user owns 7700), and publishes it to `~/.cache/lumina/api-port`. The token
+   is injected into the shell's own WebKit pages by `lumina-shell`/`lumina-app`
+   at document start (`window.__LUMINA_TOKEN__`, origin-restricted); there is
+   no HTTP token bootstrap endpoint (`/api/auth/token` returns `404`). Another
+   local user cannot read the token file (mode `0600`) or obtain the token;
+   processes of the same user can read the file by design (see
+   `KNOWN-ISSUES.md`). — **enforced** for the token (pixel routes remain
+   forgeable; see below).
 3. **What exact operation?** Every state-changing route is an explicit
    `/api/...` endpoint; unknown endpoints return 404; POST is default-deny.
    — **enforced**.
@@ -43,8 +44,7 @@ Protected operating system resources
    session token (constant-time compare; header, or `?token=` for GET/SSE).
    Privileged package/service actions require polkit `auth_admin` (password
    prompt via mate-polkit). Live sessions use a temporary passwordless rule
-   that is removed at installation. — **enforced** (token gate and privilege
-   boundary; the bootstrap gap is covered in question 2).
+   that is removed at installation. — **enforced**.
 5. **Which trusted component performs it?** `lumina-pkg` (fixed subcommands,
    validated arguments) is the only privileged package helper. AI diagnostics
    run read-only with `shell=False` as the user; AI never runs as root.
@@ -59,7 +59,7 @@ Protected operating system resources
 
 | Weakness found | Current design | Status |
 |---|---|---|
-| `/api/auth/token` and asset GETs open to any local process | Tokenless GETs require browser same-origin proof (`Sec-Fetch-Site`/`Referer`); `/api/health` is the only open endpoint. The headers are forgeable by local processes, so the bootstrap is still a gap; target LUMI-81 removes `/api/auth/token` and injects the token into the shell's WebKit pages | **partially fixed** (target: **enforced**) |
+| `/api/auth/token` and asset GETs open to any local process | `/api/auth/token` removed (404); `lumina-shell`/`lumina-app` inject the token into their own WebKit pages. Tokenless GETs are limited to `/api/health` and confined pixel routes gated by browser same-origin proof (`Sec-Fetch-Site`/`Referer`), which local processes can forge but which never expose the token; see `KNOWN-ISSUES.md` | **enforced** (token) / **partially enforced** (pixel routes) |
 | Fixed port 7700 shared by all sessions | Per-session port selection + `LUMINA_PORT` export + `api-port` file | **enforced** |
 | Token never rotated, stale file persisted | `ensure_token(rotate=True)` on every session start, atomic `0600` write | **enforced** |
 | CSP only on dead `_send` branch | CSP + `Referrer-Policy: same-origin` sent on all HTML files (CSP allows `'unsafe-inline'` for script/style) | **enforced** |
@@ -74,12 +74,11 @@ Protected operating system resources
   enforceable and are listed honestly in the Privacy Centre.
 - Secure Boot is not yet claimed as tested; the Security Centre reports the
   firmware state.
-- **Token bootstrap gap (current 1.1.1):** `GET /api/auth/token` is gated by
-  forgeable browser same-origin headers; it is not a boundary against other
-  local processes — including another local user's process — that forge the
-  header. The token file is `0600`, so other OS users cannot read it from disk.
-  Target model (LUMI-81): endpoint removed; token injected into the shell's own
-  WebKit pages; native clients read the `0600` file. See `KNOWN-ISSUES.md`.
+- **Token boundary is the user account, not the process:** there is no HTTP
+  token bootstrap (`/api/auth/token` returns `404`), so other local users and
+  cross-site pages cannot obtain the token. Processes of the same user can read
+  the `0600` token file (or inspect the shell's WebKit processes) by design.
+  See `KNOWN-ISSUES.md`.
 - **Tokenless pixel routes:** `/api/icon`, `/api/fs/thumb`, `/api/winicon` and
   `/api/wallpaper/*` are gated by the same forgeable headers. They expose only
   confined pixel data, but `/api/fs/thumb` can render 256 px thumbnails of image
@@ -89,8 +88,9 @@ Protected operating system resources
   no signed ISO has been published. `tools/check-policies.py` (LUMI-86) is the
   target mechanism that requires signing for tagged builds. — **partially
   enforced** / **policy only** today.
-- **Verification is source-level today:** `test-security.py` and
-  `test-security-policy.py` are AST/source-contract suites; LUMI-86 adds a
-  pytest API integration suite. Runtime checks B-02, B-04, B-06 and B-07 are
-  still pending in the release gate.
+- **Verification is mostly source-level today:** `test-security.py` and
+  `test-security-policy.py` are AST/source-contract suites plus a loopback HTTP
+  regression for the removed token bootstrap (`TokenBootstrapHttpTests`);
+  LUMI-86 adds a pytest API integration suite. Runtime checks B-02, B-04, B-06
+  and B-07 are still pending in the release gate.
 - The kernel, Debian packages and Flatpak carry their own security maintenance.

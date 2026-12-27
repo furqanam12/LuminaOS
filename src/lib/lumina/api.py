@@ -194,9 +194,10 @@ def _effective_motion(s):
     return s
 
 # ----------------------------------------------------------------- simple API auth
-# A per-boot token is written to ~/.cache/lumina/api-token on first shell start.
-# Local UI pages read it from /api/auth/token and send it as X-Lumina-Token on
-# mutating (POST) requests.  Read-only GETs remain open for local tools.
+# A per-session token is written to ~/.cache/lumina/api-token (mode 0600) at
+# shell start.  lumina-shell and lumina-app inject it into their own WebKit
+# pages as window.__LUMINA_TOKEN__; native clients (lumina-ctl, tools) read the
+# 0600 file.  There is no HTTP token bootstrap endpoint.
 TOKEN_FILE = os.path.join(CACHE, "api-token")
 
 
@@ -4360,9 +4361,10 @@ class Handler(BaseHTTPRequestHandler):
     def _browser_same_origin(self):
         """True only for browser requests coming from our own WebKit pages.
 
-        Prevents another local user (or a non-browser local process) from curling
-        /api/auth/token or /api/fs/thumb over loopback to steal a session token
-        or view thumbnails of another user's files.
+        Used for the tokenless pixel routes (icons, wallpapers, thumbnails)
+        that <img>/CSS consumers load without headers.  The headers are
+        forgeable by a local process, so those routes expose only confined
+        pixel data; data GETs and all POSTs require the session token.
         """
         if (self.headers.get("Sec-Fetch-Site") or "").strip().lower() == "same-origin":
             return True
@@ -4478,8 +4480,11 @@ class Handler(BaseHTTPRequestHandler):
     # Every open asset route resolves only inside its own asset roots:
     # wallpapers -> bundled + user: wallpapers, icon -> theme icons,
     # fs/thumb -> image files under the user's home.  winthumb needs the token.
+    # There is no token bootstrap endpoint: the shell injects the token into
+    # its own WebKit pages, so a process that cannot read the 0600 token file
+    # cannot obtain it.
     OPEN_GET = frozenset((
-        "/api/health", "/api/auth/token",
+        "/api/health",
         "/api/icon", "/api/fs/thumb", "/api/winicon",
         "/api/wallpaper/blur", "/api/wallpaper/file", "/api/wallpaper/preview", "/api/wallpaper/sized",
     ))
@@ -4493,6 +4498,12 @@ class Handler(BaseHTTPRequestHandler):
         q = {k: v[0] for k, v in urllib.parse.parse_qs(u.query).items()}
         p = u.path
         ip = self.client_address[0]
+        # The old token bootstrap is gone: the token is injected into the
+        # shell's own WebKit pages by lumina-shell/lumina-app, never served
+        # over HTTP.  Keep an explicit 404 so no request can obtain it.
+        if p == "/api/auth/token":
+            audit_log(ip, "GET", p, False, "removed endpoint")
+            return self._send(404, {"error": "not found"})
         if p == "/" or p == "":
             p = "/ui/desktop.html"
         # The shell's own HTML/CSS/JS is not data: serving it is bounded by the
@@ -4515,11 +4526,12 @@ class Handler(BaseHTTPRequestHandler):
         # clients cannot 429 the desktop UI.
         authed = self._token_ok(q)
         bucket = rate_bucket(p)
-        if p != "/api/auth/token" and not rate_check(self._rate_key(q), bucket):
+        if not rate_check(self._rate_key(q), bucket):
             audit_log(ip, "GET", p, False, "rate limited")
             return self._send(429, {"error": "rate limited"})
-        # Every data endpoint requires the per-boot token (headers or ?token=).
-        # The shell UI fetches it from /api/auth/token on start.
+        # Every data endpoint requires the per-session token (headers or
+        # ?token=).  The shell and app hosts inject it into their WebKit pages
+        # at load; there is no HTTP token bootstrap.
         if not authed:
             if p not in self.OPEN_GET or (p != "/api/health" and not self._browser_same_origin()):
                 audit_log(ip, "GET", p, False, "unauthorized")
@@ -4583,8 +4595,6 @@ class Handler(BaseHTTPRequestHandler):
         S = Handler.shell
         if p == "/api/health":
             return self._send(200, {"ok": True, "service": "lumina-api", "version": "1.0"})
-        if p == "/api/auth/token":
-            return self._send(200, {"token": ensure_token()})
         if p == "/api/events":
             # Token comes as ?token= because EventSource cannot set headers;
             # the generic do_GET gate already validated it before routing.
@@ -5046,10 +5056,11 @@ class Handler(BaseHTTPRequestHandler):
     # ---- POST routes
     def route_post(self, p, b):
         S = Handler.shell
-        # Default-deny: every mutating endpoint requires a valid per-boot API
-        # token (X-Lumina-Token header).  The shell UI and every app fetch it
-        # from /api/auth/token on startup; lumina-ctl passes it from the token
-        # file.  Unlike the old allowlist, new endpoints are safe by default.
+        # Default-deny: every mutating endpoint requires a valid per-session
+        # API token (X-Lumina-Token header).  lumina-shell and lumina-app
+        # inject it into their own WebKit pages; lumina-ctl and other native
+        # clients read it from the 0600 token file.  Unlike the old allowlist,
+        # new endpoints are safe by default.
         if not token_ok(self.headers):
             return self._send(401, {"error": "authentication required"})
         if p == "/api/settings":

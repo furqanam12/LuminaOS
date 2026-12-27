@@ -17,12 +17,13 @@ All JSON endpoints return `application/json`. HTML UI pages are served under `/u
 - **Data GETs require the token** via `X-Lumina-Token` or `?token=` (the query form exists for `EventSource` and `<img>` consumers).
 - **Tokenless GETs** are limited to:
   - `/api/health` — always open.
-  - `/api/auth/token` and the image/asset routes (`/api/icon`, `/api/fs/thumb`, `/api/winicon`, `/api/wallpaper/blur`, `/api/wallpaper/file`, `/api/wallpaper/preview`, `/api/wallpaper/sized`) — allowed without a token only when the request carries browser same-origin headers (`Sec-Fetch-Site: same-origin` or a `Referer` from an allowed origin). `/api/winthumb` requires the token.
-- **Honest boundary.** The token bootstrap is gated by those browser same-origin headers, which stops cross-site pages and DNS rebinding. The token file is `0600`, so other OS users cannot read it from disk. It is **not** a boundary against other local processes of the same user, or any local process that forges the header (for example `curl -H 'Sec-Fetch-Site: same-origin'`). See `KNOWN-ISSUES.md` for the planned per-user Unix-socket / `SO_PEERCRED` fix.
+  - The pixel/asset routes (`/api/icon`, `/api/fs/thumb`, `/api/winicon`, `/api/wallpaper/blur`, `/api/wallpaper/file`, `/api/wallpaper/preview`, `/api/wallpaper/sized`) — allowed without a token only when the request carries browser same-origin headers (`Sec-Fetch-Site: same-origin` or a `Referer` from an allowed origin). `/api/winthumb` requires the token.
+- **No token bootstrap endpoint.** `GET /api/auth/token` was removed and returns `404`. `lumina-shell` and `lumina-app` inject the per-session token into their own WebKit pages at document start as `window.__LUMINA_TOKEN__` (restricted to the loopback origin); native clients read the `0600` token file.
+- **Honest boundary.** This protects against other local users, cross-site pages and DNS rebinding. The token file is `0600`, so other OS users cannot read it from disk, and no HTTP request can obtain the token without already holding it. It is **not** a boundary against processes of the same user that can read the `0600` token file (or inspect the shell's WebKit processes). The tokenless pixel routes accept forgeable same-origin headers from local processes, but are confined to pixel data and never expose the token. See `KNOWN-ISSUES.md`.
 - **Origin/Host gate** (before routing): `Host` must be a loopback name with the session port; a present `Origin` must be an allowed loopback origin; `Sec-Fetch-Site: cross-site` is refused; `POST` requests that send a `Content-Type` must use `application/json`.
-- **Rate limits** (sliding window; keyed by a digest of the session token when authenticated, otherwise by client IP): 60/10 s for data GETs, 1200/10 s for asset GETs and `/api/events`, 30/10 s for mutating POSTs, 10/60 s for the auth bucket (`/api/password`, `/api/users/password`, `/api/users/add`, `/api/users/remove`). `/api/auth/token` is exempt from rate limiting.
+- **Rate limits** (sliding window; keyed by a digest of the session token when authenticated, otherwise by client IP): 60/10 s for data GETs, 1200/10 s for asset GETs and `/api/events`, 30/10 s for mutating POSTs, 10/60 s for the auth bucket (`/api/password`, `/api/users/password`, `/api/users/add`, `/api/users/remove`).
 - **Audit log:** every `/api/` request is logged (path only, never query strings) to `~/.cache/lumina/audit.log` (rotated to `audit.log.1` past 512 KB); `/ui/` static files and `OPTIONS` are not logged.
-- **Client helper:** `lumina.js` `L.get()` and `L.post()` send `X-Lumina-Token` from `localStorage.lumina-token`; on `401` they fetch a fresh token from `/api/auth/token` and retry. `L.tokenUrl()` appends `?token=` for `<img>`/binary consumers.
+- **Client helper:** `lumina.js` `L.get()` and `L.post()` send `X-Lumina-Token` from the host-injected `window.__LUMINA_TOKEN__` (never fetched over HTTP or persisted in `localStorage`); `L.tokenUrl()` appends `?token=` for `<img>`/binary consumers.
 
 ## Events (SSE)
 
@@ -50,7 +51,7 @@ There is **no wildcard CORS**. `Access-Control-Allow-Origin` is echoed only when
 | Endpoint | Method | Description |
 |----------|--------|-------------|
 | `/api/health` | GET | Liveness check: `{"ok":true,"service":"lumina-api","version":"1.0"}`. Always open. |
-| `/api/auth/token` | GET | Returns `{"token":"..."}`. Requires the token or browser same-origin headers (see above). |
+| `/api/auth/token` | GET | Removed in 1.1.1; always returns `404` (`{"error":"not found"}`). The token is injected into the shell's own WebKit pages by `lumina-shell`/`lumina-app`. |
 
 ## System and session
 

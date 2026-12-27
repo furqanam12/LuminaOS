@@ -87,11 +87,12 @@ The shell UI and every app talk to a local API on `127.0.0.1` (default port 7700
   non-JSON POST body are refused with 403 before routing.
 - **Per-session token** — every mutating request and every data GET requires
   `X-Lumina-Token` (or `?token=` for the SSE stream and `<img>` endpoints).
-  The token is rotated at shell start, stored 0600 in `~/.cache/lumina`.
-  The token bootstrap (`/api/auth/token`) is gated by browser same-origin
-  headers, which stops cross-site pages and DNS rebinding but is not a
-  boundary against other local processes of the same user or a local process
-  that forges the header (see `KNOWN-ISSUES.md`).
+  The token is rotated at shell start and stored 0600 in `~/.cache/lumina`.
+  `lumina-shell` and `lumina-app` inject it into their own WebKit pages at
+  document start; there is no HTTP token bootstrap endpoint (`/api/auth/token`
+  is removed and returns 404). This protects against other local users,
+  cross-site pages and DNS rebinding, but not against processes of the same
+  user that can read the 0600 token file (see `KNOWN-ISSUES.md`).
 - **Default-deny POST** — new endpoints require the token automatically.
 - **Privileged helper** — `lumina-pkg` is the only sudo-granted binary;
   package names are validated, archives are member-checked before

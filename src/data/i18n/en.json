@@ -2017,7 +2017,7 @@
   "security.check.api_token.detail.ok": "Per-session token is present",
   "security.check.api_token.detail.missing": "Token has not been created yet",
   "security.check.api_token.meaning": "A random per-session token authenticates every data request and state-changing action.",
-  "security.check.api_token.why": "Stops other local processes and other logged-in users from controlling your desktop session.",
+  "security.check.api_token.why": "Stops other logged-in users and cross-site pages from controlling your desktop session.",
   "security.check.api_token.how": "Read from ~/.cache/lumina/api-token (mode 0600), rotated each session.",
   "security.check.api_token.action": "Restart the desktop session if the token is missing.",
   "security.check.token_perms.name": "Token file permissions",

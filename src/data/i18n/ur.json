@@ -2017,7 +2017,7 @@
   "security.check.api_token.detail.ok": "ہر سیشن کا ٹوکن موجود ہے",
   "security.check.api_token.detail.missing": "ٹوکن ابھی بنایا نہیں گیا",
   "security.check.api_token.meaning": "ہر سیشن کا بے ترتیب ٹوکن ہر ڈیٹا درخواست اور حالت بدلنے والے عمل کی تصدیق کرتا ہے۔",
-  "security.check.api_token.why": "دوسرے مقامی پروسیسز اور دیگر لاگ ان صارفین کو آپ کا ڈیسک ٹاپ سیشن کنٹرول کرنے سے روکتا ہے۔",
+  "security.check.api_token.why": "دوسرے لاگ ان صارفین اور کراس سائٹ صفحات کو آپ کا ڈیسک ٹاپ سیشن کنٹرول کرنے سے روکتا ہے۔",
   "security.check.api_token.how": "~/.cache/lumina/api-token (موڈ 0600) سے پڑھا جاتا ہے، ہر سیشن میں تبدیل ہوتا ہے۔",
   "security.check.api_token.action": "ٹوکن غائب ہو تو ڈیسک ٹاپ سیشن دوبارہ شروع کریں۔",
   "security.check.token_perms.name": "ٹوکن فائل کی اجازتیں",

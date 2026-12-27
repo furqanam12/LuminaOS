@@ -18,6 +18,8 @@ extracted from source via AST, mirroring tools/test-features.py.
 """
 import ast
 import hmac
+import http.client
+import json
 import os
 import queue
 import re
@@ -235,6 +237,118 @@ class OriginPolicyTests(BaseApiTests):
         self.assertTrue(anon.startswith("ip:"))
         self.assertNotEqual(authed, anon)
         self.assertNotIn(tok, authed)  # key is a digest, not the raw token
+
+
+class TokenBootstrapHttpTests(unittest.TestCase):
+    """End-to-end HTTP regression for the removed token bootstrap.
+
+    A local process that cannot read the 0600 token file can forge any header
+    (Sec-Fetch-Site: same-origin, Referer, Origin) but must never receive the
+    session token.  Requests that carry the real token keep working.
+    """
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory(prefix="lumina-http-")
+        env = {"HOME": cls.tmp.name, "USERPROFILE": cls.tmp.name}
+        fake_ps = types.ModuleType("psutil")
+        fake_ps.cpu_count = lambda: 1
+        fake_ps.virtual_memory = lambda: types.SimpleNamespace(total=1)
+        fake_ps.boot_time = lambda: 0
+        fake_ps.net_io_counters = lambda: None
+        fake_pwd = types.ModuleType("pwd")
+        fake_pwd.getpwuid = lambda uid: types.SimpleNamespace(
+            pw_name="lumina", pw_gecos="Lumina", pw_dir=cls.tmp.name)
+        saved_mods = {k: sys.modules.get(k) for k in ("psutil", "pwd")}
+        saved_path = list(sys.path)
+        sys.modules["psutil"] = fake_ps
+        sys.modules["pwd"] = fake_pwd
+        try:
+            with patch.dict(os.environ, env):
+                ns = {"__name__": "lumina.api_http_test", "__file__": str(API)}
+                exec(compile(API_SRC, str(API), "exec"), ns)
+        finally:
+            sys.path[:] = saved_path
+            for k, v in saved_mods.items():
+                if v is None:
+                    sys.modules.pop(k, None)
+                else:
+                    sys.modules[k] = v
+        cls.api = ns
+        cls.token = ns["ensure_token"](rotate=True)
+        cls.srv = ns["ThreadingHTTPServer"](("127.0.0.1", 0), ns["Handler"])
+        cls.srv.daemon_threads = True
+        port = cls.srv.server_address[1]
+        cls.port = port
+        ns["ALLOWED_HOSTS"] = {"127.0.0.1:%d" % port, "localhost:%d" % port,
+                               "[::1]:%d" % port}
+        ns["ALLOWED_ORIGINS"] = {"http://127.0.0.1:%d" % port,
+                                 "http://localhost:%d" % port,
+                                 "http://[::1]:%d" % port}
+        cls.thread = threading.Thread(target=cls.srv.serve_forever, daemon=True)
+        cls.thread.start()
+
+    @classmethod
+    def tearDownClass(cls):
+        try:
+            cls.srv.shutdown()
+            cls.srv.server_close()
+        except Exception:
+            pass
+        cls.tmp.cleanup()
+
+    def _request(self, method, path, headers=None, body=None):
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        h = {"Host": "127.0.0.1:%d" % self.port}
+        h.update(headers or {})
+        data = None
+        if body is not None:
+            data = json.dumps(body).encode("utf-8")
+            h.setdefault("Content-Type", "application/json")
+        try:
+            conn.request(method, path, body=data, headers=h)
+            resp = conn.getresponse()
+            return resp.status, resp.read()
+        finally:
+            conn.close()
+
+    def test_forged_same_origin_header_cannot_fetch_token(self):
+        for hdrs in (
+            {"Sec-Fetch-Site": "same-origin"},
+            {"Referer": "http://127.0.0.1:%d/ui/desktop.html" % self.port},
+            {"Sec-Fetch-Site": "same-origin",
+             "Origin": "http://127.0.0.1:%d" % self.port},
+        ):
+            status, raw = self._request("GET", "/api/auth/token", hdrs)
+            self.assertIn(status, (403, 404), (hdrs, status, raw))
+            self.assertNotIn(self.token.encode(), raw)
+            self.assertNotIn(b'"token"', raw)
+
+    def test_token_endpoint_returns_404_even_with_valid_token(self):
+        status, raw = self._request("GET", "/api/auth/token",
+                                    {"X-Lumina-Token": self.token})
+        self.assertEqual(status, 404)
+        self.assertNotIn(self.token.encode(), raw)
+
+    def test_data_get_with_forged_header_and_no_token_is_refused(self):
+        status, raw = self._request("GET", "/api/settings",
+                                    {"Sec-Fetch-Site": "same-origin"})
+        self.assertEqual(status, 401)
+        self.assertNotIn(self.token.encode(), raw)
+
+    def test_data_get_with_real_token_works(self):
+        status, raw = self._request("GET", "/api/settings",
+                                    {"X-Lumina-Token": self.token})
+        self.assertEqual(status, 200, raw)
+        self.assertIn("theme", json.loads(raw.decode("utf-8")))
+
+    def test_post_without_token_refused_and_with_token_works(self):
+        status, _raw = self._request("POST", "/api/settings", body={})
+        self.assertEqual(status, 401)
+        status, raw = self._request("POST", "/api/settings",
+                                    {"X-Lumina-Token": self.token}, body={})
+        self.assertEqual(status, 200, raw)
+        self.assertIn("theme", json.loads(raw.decode("utf-8")))
 
 
 class RateLimitTests(BaseApiTests):
@@ -614,7 +728,8 @@ class SourceContractTests(unittest.TestCase):
         self.assertTrue(m, "OPEN_GET missing")
         items = re.findall(r'"(/[^"]+)"', m.group(1))
         self.assertIn("/api/health", items)
-        self.assertIn("/api/auth/token", items)
+        # The token bootstrap endpoint must never be open (it is removed).
+        self.assertNotIn("/api/auth/token", items)
         # data endpoints must NOT be in the open set
         for forbidden in ("/api/fs/list", "/api/fs/raw", "/api/settings",
                           "/api/procs", "/api/sys", "/api/fs/read"):
@@ -659,6 +774,12 @@ class SourceContractTests(unittest.TestCase):
         self.assertIn("'X-Lumina-Token'", JS)
         self.assertIn("?token='", JS)
         self.assertIn("/api/app/open", JS)
+        # The UI takes the token from the host-injected global, never from an
+        # HTTP bootstrap endpoint or localStorage.
+        self.assertIn("window.__LUMINA_TOKEN__", JS)
+        self.assertNotIn("/api/auth/token", JS)
+        self.assertNotIn("localStorage.getItem('lumina-token')", JS)
+        self.assertNotIn("localStorage.setItem('lumina-token'", JS)
 
     def test_pkg_safe_extract(self):
         self.assertIn("safe_extract()", PKG)
@@ -686,15 +807,43 @@ class SourceContractTests(unittest.TestCase):
         self.assertIn("CSP_VALUE", m.group(0))
         self.assertIn("Referrer-Policy", m.group(0))
 
-    def test_token_bootstrap_requires_browser_same_origin(self):
+    def test_token_bootstrap_removed(self):
+        # The old /api/auth/token endpoint handed the session token to any
+        # request carrying forgeable browser same-origin headers.  It is gone:
+        # lumina-shell and lumina-app inject the token into their own WebKit
+        # pages at document start, and the 0600 file serves native clients.
+        m = re.search(r"OPEN_GET = frozenset\(\((.*?)\)\)", API_SRC, re.S)
+        self.assertTrue(m, "OPEN_GET missing")
+        self.assertNotIn("/api/auth/token", re.findall(r'"(/[^"]+)"', m.group(1)))
+        self.assertNotIn('return self._send(200, {"token": ensure_token()})', API_SRC)
+        tomb = re.search(
+            r'if p == "/api/auth/token":\s*\n\s*audit_log\([^\n]+\)\s*\n'
+            r'\s*return self\._send\(404, \{"error": "not found"\}\)', API_SRC)
+        self.assertTrue(tomb, "removed token endpoint must return 404")
+        # Tokenless asset routes still require browser same-origin headers;
+        # data GETs and POSTs still require the token.
         self.assertIn("def _browser_same_origin(self):", API_SRC)
         self.assertIn("Sec-Fetch-Site", API_SRC)
         self.assertIn("Referer", API_SRC)
-        m = re.search(r"if not authed:(.*?)return self\._send\(401", API_SRC, re.S)
-        self.assertTrue(m, "do_GET token gate not found")
-        self.assertIn("_browser_same_origin()", m.group(1))
-        self.assertIn('p != "/api/health"', m.group(1))
+        m2 = re.search(r"if not authed:(.*?)return self\._send\(401", API_SRC, re.S)
+        self.assertTrue(m2, "do_GET token gate not found")
+        self.assertIn("_browser_same_origin()", m2.group(1))
+        self.assertIn('p != "/api/health"', m2.group(1))
         self.assertIn("authed = self._token_ok(q)", API_SRC)
+        # The shell and app hosts inject the token into their own pages.
+        shell = (ROOT / "src/bin/lumina-shell").read_text(encoding="utf-8")
+        app = (ROOT / "src/bin/lumina-app").read_text(encoding="utf-8")
+        for src in (shell, app):
+            self.assertIn("window.__LUMINA_TOKEN__", src)
+            self.assertIn("UserScript.new", src)
+            self.assertIn("UserScriptInjectionTime.START", src)
+            self.assertIn("UserContentInjectedFrames.TOP_FRAME", src)
+            self.assertIn("location.origin===", src)
+            # WebKit URI patterns reject a port; the origin check pins it.
+            self.assertIn('["http://127.0.0.1/*"]', src)
+        # lumina-ctl and native clients keep reading the 0600 token file.
+        self.assertIn("api-token", CTL)
+        self.assertIn("X-Lumina-Token", CTL)
 
     def test_serve_rotates_token_and_avoids_port_collision(self):
         m = re.search(r"def serve\(shell, port=None\):(.*?)(?=\n\ndef |\Z)", API_SRC, re.S)

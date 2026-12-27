@@ -277,41 +277,36 @@
       const done = () => { if (timer) clearTimeout(timer); };
       return fetch(url, o).then(r => { done(); return r; }, e => { done(); throw e; });
     },
+    _token() {
+      // The shell/app host injects the per-session token at document start
+      // (window.__LUMINA_TOKEN__); it is never fetched over HTTP or persisted.
+      try { return (typeof window !== 'undefined' && window.__LUMINA_TOKEN__) ? String(window.__LUMINA_TOKEN__) : ''; } catch (_) { return ''; }
+    },
     async get(path, params, opts) {
       const u = new URL(path, location.origin);
       if (params) Object.entries(params).forEach(([k, v]) => v != null && u.searchParams.set(k, v));
       const h = {};
-      let tok = null;
-      try { tok = localStorage.getItem('lumina-token'); } catch (_) {}
+      const tok = this._token();
       if (tok) h['X-Lumina-Token'] = tok;
       const sig = opts && opts.signal;
       const ms = opts && opts.timeoutMs;
       let r = await this._fetch(u, { headers: h, signal: sig }, ms);
-      if (r.status === 401) {
-        // Data endpoints need the per-boot token; fetch it once and retry.
-        try { const j = await r.json(); if (j.error === 'authentication required') { const t = await this.get('/api/auth/token'); if (t.token) { localStorage.setItem('lumina-token', t.token); r = await this._fetch(u, { headers: { 'X-Lumina-Token': t.token }, signal: sig }, ms); } } } catch (_) {}
-      }
       const ct = r.headers.get('content-type') || '';
       return ct.includes('json') ? r.json() : r.text();
     },
-    async post(path, body, opts, _retried) {
+    async post(path, body, opts) {
       const h = { 'Content-Type': 'application/json' };
-      let tok = null;
-      try { tok = localStorage.getItem('lumina-token'); } catch (_) {}
+      const tok = this._token();
       if (tok) h['X-Lumina-Token'] = tok;
       const r = await this._fetch(path, { method: 'POST', headers: h, body: JSON.stringify(body || {}) }, opts && opts.timeoutMs);
-      if (r.status === 401 && !_retried) {
-        try { const j = await r.json(); if (j.error === 'authentication required') { const t = await this.get('/api/auth/token'); if (t.token) { localStorage.setItem('lumina-token', t.token); h['X-Lumina-Token'] = t.token; return this.post(path, body, opts, true); } } } catch (_) {}
-      }
       return r.json().catch(() => ({}));
     },
     on(ev, fn) { (this.listeners[ev] = this.listeners[ev] || []).push(fn); },
     emit(ev, data) { (this.listeners[ev] || []).forEach(f => { try { f(data); } catch (e) { L.log('listener error (' + ev + '): ' + ((e && (e.stack || e.message)) || e)); } }); },
     tokenUrl(url) {
-      // Append the per-boot token for binary endpoints consumed from <img>
+      // Append the per-session token for binary endpoints consumed from <img>
       // tags (fs/raw), which cannot set HTTP headers.
-      let tok = null;
-      try { tok = localStorage.getItem('lumina-token'); } catch (_) {}
+      const tok = this._token();
       if (!tok) return url;
       return url + (url.includes('?') ? '&' : '?') + 'token=' + encodeURIComponent(tok);
     },
@@ -624,10 +619,9 @@
         this.emit('connected');
         return;
       }
-      // EventSource cannot set headers, so the per-boot token goes in the
+      // EventSource cannot set headers, so the per-session token goes in the
       // query string; the server never logs query strings.
-      let tok = '';
-      try { tok = encodeURIComponent(localStorage.getItem('lumina-token') || ''); } catch (_) { }
+      const tok = encodeURIComponent(this._token());
       const es = new EventSource('/api/events' + (tok ? '?token=' + tok : ''));
       es.onmessage = (e) => {
         let m; try { m = JSON.parse(e.data); } catch (_) { return; }

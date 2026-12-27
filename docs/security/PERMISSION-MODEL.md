@@ -11,18 +11,16 @@
    They never run as root. — **enforced** (apps are launched by `lumina-shell`
    as the user; AI actions refuse `euid == 0`).
 2. Built-in apps talk to `lumina-shell` over `http://127.0.0.1:<session-port>`
-   with the per-session token (`X-Lumina-Token`). Today the token bootstrap
-   (`/api/auth/token`) is gated by browser same-origin headers
-   (`Sec-Fetch-Site: same-origin` or a matching `Referer`), which stops
-   cross-site pages and DNS rebinding; the token file is `0600` so other OS
-   users cannot read it from disk. It is **not** a boundary against other local
-   processes — including another local user's process — that forge the header.
-   — **partially enforced**.
-   **Target model (LUMI-81, branch `fix/api-auth`):** the bootstrap endpoint is
-   removed; `lumina-shell`/`lumina-app` inject the token into their own WebKit
-   pages as `window.__LUMINA_TOKEN__`; native clients read the `0600` file.
-   — target **enforced** for the token (pixel routes remain forgeable; see
-   `SECURITY.md`).
+   with the per-session token (`X-Lumina-Token`). `lumina-shell` and
+   `lumina-app` inject the token into their own WebKit pages at document start
+   as `window.__LUMINA_TOKEN__`; there is no HTTP token bootstrap endpoint
+   (`/api/auth/token` returns `404`). The token file is `0600`, so other OS
+   users cannot read it from disk, and no HTTP request can obtain the token
+   without already holding it. This protects against other local users,
+   cross-site pages and DNS rebinding; it is **not** a boundary against
+   processes of the same user that can read the `0600` token file (see
+   `KNOWN-ISSUES.md`). — **enforced** for the token (pixel routes remain
+   forgeable; see `SECURITY.md`).
 3. **Privileged operations** (install/remove packages, update, firewall,
    automatic-update timer, users, printers, Bluetooth, snapshots, snapshot
    restore) go through `/usr/libexec/lumina/lumina-pkg` using `pkexec` (polkit
@@ -61,9 +59,9 @@
 - WebKitGTK pages are confined by CSP (`default-src 'self'`; `script-src` and
   `style-src` also allow `'unsafe-inline'`), disabled `file://` access, disabled
   universal access and `frame-ancestors 'none'`. — **enforced**.
-- The API token bootstrap is not a local-process boundary today: a local
-  process that forges the browser same-origin headers can fetch the session
-  token (see `KNOWN-ISSUES.md`). LUMI-81 removes the endpoint (target model).
+- The API token boundary is the user account, not the process: there is no
+  HTTP token bootstrap (`/api/auth/token` returns `404`), but processes of the
+  same user can read the `0600` token file (see `KNOWN-ISSUES.md`).
 - Tokenless pixel routes (`/api/icon`, `/api/fs/thumb`, `/api/winicon`,
   `/api/wallpaper/*`) are gated by the same forgeable headers; they expose
   confined pixel data, and `/api/fs/thumb` can render thumbnails of images under

@@ -166,14 +166,20 @@ and the Android apps process not staying alive) are investigated in
   (`release/evidence/perf/`, `release/evidence/reliability/`), and application
   launch and frame consistency were measured by the separate launch/frame
   probes (C-07, C-08).
-- **API token bootstrap is not a local-process boundary.** `GET /api/auth/token`
-  is gated only by browser same-origin headers (`Sec-Fetch-Site: same-origin` or
-  a matching `Referer`), which stops cross-site pages and DNS rebinding, and the
-  token file is `0600` so other OS users cannot read it from disk. However, any
-  local process of the same user — or any local process that forges the header
-  (for example `curl -H 'Sec-Fetch-Site: same-origin'`) — can fetch the session
-  token. Planned fix: a per-user Unix socket with `SO_PEERCRED` (or equivalent)
-  for token bootstrap and native clients.
+- **API token boundary is the user account, not the process.** The old
+  `GET /api/auth/token` bootstrap (which handed the token to any request with
+  forgeable browser same-origin headers) has been removed and now returns
+  `404`. `lumina-shell` and `lumina-app` inject the per-session token into
+  their own WebKit pages as `window.__LUMINA_TOKEN__` (restricted to the
+  loopback origin), and native clients (`lumina-ctl`, tools) read the `0600`
+  token file. This protects against other local users, cross-site pages and
+  DNS rebinding. It is **not** a boundary against processes of the same user:
+  they can read the `0600` token file (or inspect the shell's WebKit
+  processes) by design. Tokenless pixel routes (`/api/icon`, `/api/fs/thumb`,
+  wallpapers, window icons) still accept forgeable same-origin headers for
+  `<img>`/CSS consumers; they are confined to pixel data and never expose the
+  token. Future hardening: a per-user Unix socket with `SO_PEERCRED` for
+  native clients.
 - **Native GTK/X11 applications stay English.** The shell, all 26 Lumina pages,
   notifications, Store/Security/Privacy backend strings and the 23 desktop
   entries are localized through the 2,300+ key `en.json`/`ur.json` catalogue
