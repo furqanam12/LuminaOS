@@ -329,6 +329,79 @@ def test_audit_log_never_contains_the_token(api):
     assert "/api/settings" in log
 
 
+def test_lens_controls_are_wired_end_to_end(api):
+    home = api.tmp
+    docs = os.path.join(home, "Documents")
+    private = os.path.join(docs, "Private")
+    os.makedirs(private, exist_ok=True)
+    with open(os.path.join(docs, "report-final.txt"), "w", encoding="utf-8") as f:
+        f.write("quarterly report\n")
+    with open(os.path.join(docs, "notes.txt"), "w", encoding="utf-8") as f:
+        f.write("buy saffron and cardamom\n")
+    with open(os.path.join(private, "diary.txt"), "w", encoding="utf-8") as f:
+        f.write("saffron secret\n")
+    cache = os.path.join(home, ".cache", "lumina")
+    history = os.path.join(cache, "lens-history.json")
+    defaults = ["~/.cache", "~/.local/share/Trash", ".git", "node_modules", "__pycache__"]
+
+    status = api.request("GET", "/api/lens/status", headers=api.auth())
+    assert status.status == 200, status.text
+    assert status.json["historyCount"] == 0
+    assert "onlineSearch" not in status.json and "privacyNote" not in status.json
+
+    # Search history: off by default, saved only when switched on.
+    api.request("GET", "/api/lens/search?q=report", headers=api.auth())
+    assert not os.path.exists(history)
+    assert api.request("POST", "/api/settings", {"lensHistory": True}, headers=api.auth()).status == 200
+    found = api.request("GET", "/api/lens/search?q=report", headers=api.auth())
+    assert any(r["kind"] == "file" and r["title"] == "report-final.txt" for r in found.json["results"])
+    with open(history, encoding="utf-8") as f:
+        assert json.load(f) == ["report"]
+    assert found.json["privacy"]["historyCount"] == 1
+    api.request("POST", "/api/settings", {"lensHistory": False}, headers=api.auth())
+    api.request("GET", "/api/lens/search?q=notes", headers=api.auth())
+    with open(history, encoding="utf-8") as f:
+        assert json.load(f) == ["report"]
+
+    # Content indexing: off by default, finds text when switched on.
+    off = api.request("GET", "/api/lens/search?q=saffron", headers=api.auth())
+    assert not any(r["kind"] == "content" for r in off.json["results"])
+    api.request("POST", "/api/settings", {"lensContentIndexing": True}, headers=api.auth())
+    on = api.request("GET", "/api/lens/search?q=saffron", headers=api.auth())
+    hits = [r for r in on.json["results"] if r["kind"] == "content"]
+    assert sorted(r["title"] for r in hits) == ["diary.txt", "notes.txt"], hits
+    assert on.json["indexedFiles"] >= 2
+
+    # Excluded directories: adding a folder hides its files and content.
+    api.request("POST", "/api/settings", {"lensExcludedDirs": defaults + ["~/Documents/Private"]}, headers=api.auth())
+    excl = api.request("GET", "/api/lens/search?q=saffron", headers=api.auth())
+    assert [r["title"] for r in excl.json["results"] if r["kind"] == "content"] == ["notes.txt"]
+
+    # Filename search switch changes results.
+    api.request("POST", "/api/settings", {"lensFileSearch": False}, headers=api.auth())
+    nofiles = api.request("GET", "/api/lens/search?q=report", headers=api.auth())
+    assert not any(r["kind"] == "file" for r in nofiles.json["results"])
+    api.request("POST", "/api/settings", {"lensFileSearch": True}, headers=api.auth())
+    files = api.request("GET", "/api/lens/search?q=report", headers=api.auth())
+    assert any(r["kind"] == "file" for r in files.json["results"])
+
+    # Clear history empties the store.
+    cleared = api.request("POST", "/api/lens/clear-history", {}, headers=api.auth())
+    assert cleared.status == 200 and cleared.json["removed"] is True
+    assert not os.path.exists(history)
+    assert api.request("GET", "/api/lens/status", headers=api.auth()).json["historyCount"] == 0
+
+    # Invalid values are rejected instead of saved.
+    bad = api.request("POST", "/api/settings", {"lensExcludedDirs": "not-a-list"}, headers=api.auth())
+    assert bad.status == 400
+    bad2 = api.request("POST", "/api/settings", {"lensHistory": "yes"}, headers=api.auth())
+    assert bad2.status == 400
+
+    # Restore defaults for later tests.
+    api.request("POST", "/api/settings", {"lensContentIndexing": False, "lensFileSearch": True,
+                                          "lensExcludedDirs": defaults}, headers=api.auth())
+
+
 def _run_standalone():
     harness = ApiHarness()
     harness.start()
