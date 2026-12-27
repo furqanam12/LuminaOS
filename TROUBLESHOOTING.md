@@ -60,8 +60,8 @@ or set `LUMINA_GPU=never` in the session environment. `LUMINA_GPU=always` is the
 **Fix:** Check connectivity with `nmcli networking`. If offline, connect to Wi-Fi from Settings → Network first.
 
 ### Waydroid / Android setup fails
-**Cause:** Waydroid is installed from its signed Debian repository and needs a Wayland session (the `lumina-android` launcher starts a nested Weston window on X11), kernel binder support (`CONFIG_ANDROID_BINDERFS`) and an installed system — setup refuses the live session.
-**Fix:** Run `lumina-pkg android-setup` (or Settings → Windows programs & Android → Android setup) on an installed system with a binder-capable kernel and network access to `repo.waydro.id`; check the job log under `~/.cache/lumina/job-*.log` if it fails. On the live session or a kernel without binder, Android support is reported as unavailable by design.
+**Cause:** Waydroid is preinstalled from Debian `trixie-backports` (a signed Debian repository) and needs the kernel `binder_linux` module (`/dev/binder`, `/dev/vndbinder`, `/dev/hwbinder`; loaded at boot by `/etc/modules-load.d/lumina-binder.conf`), a Wayland compositor (the `lumina-android` launcher starts a nested Weston window on X11) and an installed system — setup refuses the live session. The first setup also downloads the Android system image (about 1 GB) and needs internet.
+**Fix:** Run `lumina-pkg android-setup` (or Settings → Windows programs & Android → Android setup) on an installed system with network access; check the job log under `~/.cache/lumina/job-*.log` if it fails. If `/dev/binder` exists but `/dev/vndbinder`/`/dev/hwbinder` are missing, reboot so the module loads with the configured device list. On the live session or a kernel without binder, Android support is reported as unavailable by design.
 
 ## Building
 

@@ -7,6 +7,38 @@
 > `231211d`, `36175a2` and `ef5f365`. Branch `1.1.1` commit hashes in the docs have been updated to
 > the rewritten hashes.
 
+## Android support integrated (27 December 2026)
+
+- **Kernel binder loads at boot.** Debian's kernel ships `binder_linux`
+  (`CONFIG_ANDROID_BINDER_IPC=m`, `CONFIG_ANDROID_BINDERFS` disabled,
+  `CONFIG_ANDROID_BINDER_DEVICES="binder"`), but nothing loaded it.
+  `system/etc/modprobe.d/lumina-binder.conf` passes
+  `devices="binder,hwbinder,vndbinder"` and
+  `system/etc/modules-load.d/lumina-binder.conf` loads the module at boot, so
+  `/dev/binder`, `/dev/vndbinder` and `/dev/hwbinder` exist on every boot.
+- **Waydroid is preinstalled.** `packages.list` adds `waydroid`; `build.sh`
+  enables Debian `trixie-backports` and installs `waydroid` (1.6.3 +
+  `python3-gbinder` + `libgbinder1` + `libglibutil1`, built for trixie's
+  Python 3.13) from there with `-t trixie-backports`, and enables
+  `waydroid-container`. Android remains unavailable in the live session by
+  design (runtime checks in `api.py`, `catalog.py`, `lumina-pkg android-setup`
+  and `lumina-android`).
+- **`android-setup` works end to end.** It loads `binder_linux` with all
+  three device nodes when needed, prefers Debian backports (falling back to
+  the signed `repo.waydro.id` repository with the existing key validation),
+  runs `waydroid init -f` to download the Android system image and starts
+  `waydroid-container`.
+- **Compatibility status is honest and complete.** `/api/compat` reports
+  `binder` only when binderfs is available or all three binder nodes exist,
+  plus `binderfs`/`binderDevices`; `waydroidImage` requires the config and
+  rootfs. `/api/readiness` and the Compatibility Centre report Android Ready
+  only when Waydroid, the Android image and binder are present on an installed
+  system. The Compatibility Wizard and Settings → Windows programs & Android
+  show an overall Android support row and the Android system image state.
+  `lumina-android` refuses the live session and checks all binder nodes.
+- **Tests:** `tools/test-features.py` (+2), `tools/test-stage5.py`,
+  `tools/test-cli-tools.py` (+1), `tools/test-updates-security.py` (+1).
+
 ## Final 1.1.1 docs sync and evidence redaction (27 December 2026)
 
 - **Docs synced to the merged 1.1.1 numbers.** All 41 `fix/*` branches are

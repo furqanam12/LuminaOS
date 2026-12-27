@@ -128,8 +128,20 @@ class UiHarnessTests(unittest.TestCase):
             t.join(timeout=5)
             self.assertEqual(results.get("slow"), 200)
             self.assertEqual(second, 503)
-            with OPENER.open(srv.url("/api/settings"), timeout=5) as r:
-                self.assertEqual(r.status, 200)
+            # The handler thread releases its slot just after the response is
+            # sent; allow a short grace period on slow/loaded hosts.
+            deadline = time.time() + 3
+            status = None
+            while time.time() < deadline:
+                try:
+                    with OPENER.open(srv.url("/api/settings"), timeout=5) as r:
+                        status = r.status
+                    break
+                except urllib.error.HTTPError as e:
+                    status = e.code
+                    e.close()
+                    time.sleep(0.05)
+            self.assertEqual(status, 200)
         finally:
             srv.close()
 

@@ -82,7 +82,14 @@ orca
 at-spi2-core
 speech-dispatcher
 espeak-ng
-# Waydroid needs a Wayland compositor; weston provides a nested fallback on X11
+# Android apps (Waydroid): Waydroid is packaged in Debian trixie-backports
+# (not trixie main), so build.sh enables trixie-backports and installs
+# waydroid from there; weston provides the nested Wayland compositor on X11.
+# The kernel binder driver is loaded at boot by
+# system/etc/modules-load.d/lumina-binder.conf + modprobe.d/lumina-binder.conf.
+# Android stays unavailable in the live session by design (runtime checks in
+# api.py, catalog.py, lumina-pkg android-setup and lumina-android).
+waydroid
 weston
 # --- Daily-driver workstation suite (preinstalled so work files open offline) ---
 # Office, documents, email, media, images, scanning

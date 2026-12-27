@@ -122,7 +122,7 @@
     <!-- Section 6: Android applications -->
     <div class="card tab-sec" data-cat="android">
       <h2 data-i18n="compat.6_android_applications_waydroid">6. Android applications (Waydroid)</h2>
-      <p data-i18n="compat.waydroid_runs_android_apps_in_a_container_it">Waydroid runs Android apps in a container. It needs binder kernel support and works on an installed system. On an X11 desktop LuminaOS opens a nested Weston window automatically through the Android apps launcher. It is not available in the live session.</p>
+      <p data-i18n="compat.waydroid_runs_android_apps_in_a_container_it">Waydroid is preinstalled and runs Android apps in a container. The first setup downloads the Android system image (about 1 GB). It needs binder kernel support (loaded automatically) and works on an installed system. On an X11 desktop LuminaOS opens a nested Weston window automatically through the Android apps launcher. It is not available in the live session.</p>
       <div id="android"></div>
       <div class="acts">
         <button class="btn primary" id="androidset" data-i18n="compat.set_up_android_support">Set up Android support</button>
@@ -175,13 +175,15 @@ async function refresh() {
       + row(tr('compat.row_darling', 'Darling Darwin Emulation'), c.darling, c.darling ? tr('compat.installed', 'Installed') : tr('compat.not_installed', 'Not installed'))
       + row(tr('compat.row_mac_alt', 'Mac Native Alternatives'), true, tr('compat.mac_alt_detail', '1-click Linux ports available in Store'));
 
-    $('#android').innerHTML = row(tr('compat.row_waydroid', 'Waydroid Container'), c.waydroid, c.waydroid ? tr('compat.installed', 'Installed') : tr('compat.not_installed', 'Not installed'))
+    const androidReady = !!(c.waydroid && c.waydroidImage && c.binder && !sys.live);
+    $('#android').innerHTML = row(tr('compat.row_android_support', 'Android support'), androidReady, androidReady ? tr('compat.android_ready', 'Waydroid, Android image and binder are ready') : (sys.live ? tr('compat.android_live_unavailable', 'Android is unavailable here') : tr('compat.android_not_ready', 'Run "Set up Android support" to finish')))
+      + row(tr('compat.row_waydroid', 'Waydroid Container'), c.waydroid, c.waydroid ? tr('compat.installed', 'Installed') : tr('compat.not_installed', 'Not installed'))
       + row(tr('compat.row_android_image', 'Android system image'), c.waydroidImage, c.waydroidImage ? tr('compat.initialised', 'Initialised') : tr('compat.android_image_hint', 'Run "Set up Android support" on an installed system'))
       + row(tr('compat.row_binder', 'Kernel binder'), c.binder, c.binder ? tr('tm.available', 'Available') : tr('compat.missing', 'Missing'))
       + row(tr('compat.row_wayland', 'Wayland session'), c.wayland || c.weston, c.wayland ? tr('compat.wayland_active', 'Wayland active') : (c.weston ? tr('compat.weston_ready', 'Running {s}; nested Weston fallback ready', { s: c.sessionType || 'x11' }) : tr('compat.weston_needed', 'Running {s}; nested Weston needed', { s: c.sessionType || 'x11' })))
       + row(tr('compat.row_live', 'Live session'), !sys.live, sys.live ? tr('compat.android_live_unavailable', 'Android is unavailable here') : tr('compat.supported_session', 'Supported session'));
 
-    $('#summary').textContent = (c.wine ? tr('compat.sum_windows', 'Windows ready. ') : '') + (c.kali ? tr('compat.sum_kali', 'Kali suite ready. ') : '') + (c.flatpak ? tr('compat.sum_flatpak', 'Flatpak ready.') : tr('compat.sum_ready', 'Ready to configure.'));
+    $('#summary').textContent = (c.wine ? tr('compat.sum_windows', 'Windows ready. ') : '') + (c.kali ? tr('compat.sum_kali', 'Kali suite ready. ') : '') + (c.flatpak ? tr('compat.sum_flatpak', 'Flatpak ready.') : tr('compat.sum_ready', 'Ready to configure.')) + (androidReady ? ' ' + tr('compat.sum_android', 'Android ready.') : '');
     loadCentre();
   } catch (e) { error(e); }
 }

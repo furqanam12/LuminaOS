@@ -97,10 +97,19 @@ class CatalogTests(unittest.TestCase):
             self.assertEqual(no_apt["statuses"]["linux"], "Unknown")
             missing_apt = self.cat.compat_overview({}, tmp, live=False)
             self.assertEqual(missing_apt["statuses"]["linux"], "Unknown")
-            ok = self.cat.compat_overview({"apt": True, "binder": True, "waydroid": True, "weston": True}, tmp, live=False)
+            ok = self.cat.compat_overview({"apt": True, "binder": True, "waydroid": True,
+                                           "waydroidImage": True, "weston": True}, tmp, live=False)
             self.assertTrue(ok["androidGate"]["supported"])
             self.assertTrue(ok["androidGate"]["ready"])
             self.assertEqual(ok["statuses"]["android"], "Experimental")
+            # Waydroid + Weston + binder without the Android image is not ready yet.
+            no_image = self.cat.compat_overview({"apt": True, "binder": True, "waydroid": True,
+                                                 "waydroidImage": False, "weston": True}, tmp, live=False)
+            self.assertTrue(no_image["androidGate"]["supported"])
+            self.assertTrue(no_image["androidGate"]["canSetup"])
+            self.assertFalse(no_image["androidGate"]["ready"])
+            self.assertTrue(any("image" in r.lower() for r in no_image["androidGate"]["pending"]))
+            self.assertEqual(no_image["statuses"]["android"], "Unknown")
             # Setup is enabled when binder is present and not live, even before
             # Waydroid/Weston are installed (the wizard installs them).
             setup = self.cat.compat_overview({"apt": True, "binder": True, "waydroid": False,
@@ -113,7 +122,7 @@ class CatalogTests(unittest.TestCase):
             self.assertTrue(any("Weston" in r for r in setup["androidGate"]["pending"]))
             self.assertEqual(setup["statuses"]["android"], "Unknown")
             live = self.cat.compat_overview({"apt": True, "binder": True, "waydroid": True,
-                                             "weston": True}, tmp, live=True)
+                                             "waydroidImage": True, "weston": True}, tmp, live=True)
             self.assertFalse(live["androidGate"]["supported"])
             self.assertTrue(any("live" in r.lower() for r in live["androidGate"]["reasons"]))
             bad = self.cat.add_compat_profile({"name": "App", "status": "Guaranteed"}, tmp)

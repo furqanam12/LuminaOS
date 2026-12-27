@@ -333,6 +333,14 @@ class AndroidTests(CliCase):
         self.assertIn("APK installed, but Android did not start", src)
         self.assertIn('waydroid app list || { say "Could not list Android apps"', src)
 
+    def test_live_session_and_binder_nodes_are_checked(self):
+        src = (BIN / "lumina-android").read_text(encoding="utf-8")
+        self.assertIn("/run/live/medium", src)
+        self.assertIn("Android is unavailable in the live session", src)
+        self.assertIn("/dev/vndbinder", src)
+        self.assertIn("/dev/hwbinder", src)
+        self.assertIn("grep -qw binder /proc/filesystems", src)
+
 
 class TerminalTests(CliCase):
     def test_help_prints_usage(self):

@@ -118,8 +118,8 @@ See [SECURITY.md](SECURITY.md) for the full model and reporting policy.
   installed and `NO_AT_BRIDGE=1` is no longer forced in the session.
 - **Compatibility layers** — Flatpak uses a system-wide Flathub remote, Wine
   installation reports failures instead of claiming success, and Waydroid is
-  installed from its signed Debian repository with a documented Wayland /
-  nested-Weston requirement.
+  preinstalled from Debian `trixie-backports` with the kernel binder module
+  loaded at boot and a documented Wayland / nested-Weston requirement.
 
 ## Daily-driver work suite
 
@@ -159,10 +159,12 @@ asking them to install basics first:
   with a full name and password, changes passwords and deletes accounts via
   `user-add`, `user-remove`, `user-passwd` (never raw `useradd`/`userdel` in
   the API).
-- **Android on X11** — the `lumina-android` launcher starts Waydroid with a
-  nested Weston window on an X11 desktop, can install `.apk` files and lists
-  installed Android apps.  `lumina-pkg android-setup` downloads the Android
-  image during setup; it refuses the live session and kernels without binder.
+- **Android on X11** — Waydroid and Weston are preinstalled (Debian
+  `trixie-backports`) and the kernel binder module loads at boot. The
+  `lumina-android` launcher starts Waydroid with a nested Weston window on an
+  X11 desktop, can install `.apk` files and lists installed Android apps.
+  `lumina-pkg android-setup` downloads the Android system image during setup;
+  it refuses the live session and kernels without binder.
 - **System Check** — a built-in app (Start → System Check, `lumina-app check`)
   and `GET /api/readiness` report, grouped by System / Work / Media /
   Compatibility / Hardware / Security, what this PC can do today and what to
