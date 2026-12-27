@@ -379,18 +379,20 @@ class OpsTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory(prefix="lumina-ops-")
         self.addCleanup(self.tmp.cleanup)
         self.mgr = self.ops_mod.OperationManager(state_file=os.path.join(self.tmp.name, "ops.json"))
+        self.addCleanup(self.mgr.close)
 
     def tearDown(self):
         time.sleep(0.08)
 
-    def wait(self, oid, timeout=5):
+    def wait(self, oid, timeout=5, mgr=None):
+        mgr = mgr or self.mgr
         end = time.time() + timeout
         while time.time() < end:
-            rec = self.mgr.get(oid)
+            rec = mgr.get(oid)
             if rec and rec["status"] in ("completed", "failed", "cancelled"):
                 return rec
             time.sleep(0.02)
-        return self.mgr.get(oid)
+        return mgr.get(oid)
 
     def test_progress_eta_and_completion(self):
         release = threading.Event()
@@ -531,6 +533,221 @@ class OpsTests(unittest.TestCase):
         gate.set()
         self.wait(op["id"])
         self.assertEqual(self.mgr.list()["active"], 0)
+
+    def test_scrubber_matches_whole_secret_words_only(self):
+        params = {
+            "keyboard_layout": "us",
+            "tokenizer_version": "2.1",
+            "monkey": "banana",
+            "secretary": "ada",
+            "src": "/a",
+            "api_key": "sk-123",
+            "access_token": "tok",
+            "password": "pw",
+            "clientSecret": "cs",
+            "credentials": "cred",
+            "API-KEY": "upper",
+            "passwd": "p",
+        }
+        cleaned = self.ops_mod._clean_params(params)
+        for kept in ("keyboard_layout", "tokenizer_version", "monkey", "secretary", "src"):
+            self.assertIn(kept, cleaned)
+            self.assertEqual(cleaned[kept], params[kept])
+        for dropped in ("api_key", "access_token", "password", "clientSecret",
+                        "credentials", "API-KEY", "passwd"):
+            self.assertNotIn(dropped, cleaned)
+        # Retries still receive the non-secret parameters end to end.
+        seen = {}
+
+        def handler(oid, p, ctx):
+            seen.update(p)
+            return {"ok": True}
+
+        self.mgr.register_handler("files", "copy", handler)
+        op = self.mgr.start("files", "copy", "Copy", params=params)
+        done = self.wait(op["id"])
+        self.assertEqual(done["status"], "completed")
+        self.assertEqual(seen.get("keyboard_layout"), "us")
+        self.assertEqual(seen.get("tokenizer_version"), "2.1")
+        self.assertNotIn("api_key", seen)
+
+    def test_save_failure_is_retried_and_reported(self):
+        mgr = self.ops_mod.OperationManager(
+            state_file=os.path.join(self.tmp.name, "fail.json"),
+            save_retries=3, save_backoff=0.01)
+        self.addCleanup(mgr.close)
+        with patch.object(self.ops_mod, "_write_atomic",
+                          side_effect=OSError("disk full")) as mocked:
+            with self.assertLogs("lumina.ops", level="ERROR") as logs:
+                with mgr.lock:
+                    ok = mgr._save_locked()
+                self.assertFalse(ok)
+                self.assertEqual(mocked.call_count, 3)
+                self.assertIn("disk full", mgr.last_save_error)
+                self.assertTrue(any("disk full" in line for line in logs.output))
+                self.assertIn("disk full", mgr.summary()["saveError"])
+                op = mgr.start("files", "copy", "Copy",
+                               runner=lambda oid, params, ctx: {"ok": True})
+                done = self.wait(op["id"], mgr=mgr)
+                self.assertEqual(done["status"], "completed")
+                self.assertIn("disk full", mgr.last_save_error)
+        # A later successful save clears the surfaced error.
+        op2 = mgr.start("files", "copy", "Copy 2",
+                        runner=lambda oid, params, ctx: {"ok": True})
+        self.wait(op2["id"], mgr=mgr)
+        self.assertIsNone(mgr.last_save_error)
+        self.assertIsNone(mgr.summary()["saveError"])
+
+    def test_pool_caps_concurrency_and_queues_rest(self):
+        mgr = self.ops_mod.OperationManager(
+            state_file=os.path.join(self.tmp.name, "pool.json"),
+            max_workers=2, op_timeout=60)
+        self.addCleanup(mgr.close)
+        release = threading.Event()
+        self.addCleanup(release.set)
+        state = {"active": 0, "max": 0, "started": []}
+        guard = threading.Lock()
+
+        def runner(oid, params, ctx):
+            with guard:
+                state["active"] += 1
+                state["max"] = max(state["max"], state["active"])
+                state["started"].append(oid)
+            release.wait(5)
+            with guard:
+                state["active"] -= 1
+            return {"ok": True}
+
+        ops = [mgr.start("files", "copy", "Copy %d" % i, runner=runner) for i in range(5)]
+        deadline = time.time() + 3
+        while time.time() < deadline:
+            running = [o for o in ops if mgr.get(o["id"])["status"] == "running"]
+            if len(running) == 2:
+                break
+            time.sleep(0.01)
+        time.sleep(0.1)
+        statuses = [mgr.get(o["id"])["status"] for o in ops]
+        self.assertEqual(statuses.count("running"), 2)
+        self.assertEqual(statuses.count("queued"), 3)
+        self.assertEqual(state["max"], 2)
+        release.set()
+        for o in ops:
+            self.assertEqual(self.wait(o["id"], mgr=mgr)["status"], "completed")
+        self.assertEqual(state["max"], 2)
+        self.assertEqual(len(state["started"]), 5)
+
+    def test_watchdog_fails_stalled_operation(self):
+        mgr = self.ops_mod.OperationManager(
+            state_file=os.path.join(self.tmp.name, "watchdog.json"),
+            op_timeout=0.15, watchdog_interval=0.02)
+        self.addCleanup(mgr.close)
+        release = threading.Event()
+        self.addCleanup(release.set)
+        started = threading.Event()
+
+        def runner(oid, params, ctx):
+            started.set()
+            release.wait(5)
+            return {"ok": True}
+
+        mgr.register_handler("files", "copy", runner)
+        op = mgr.start("files", "copy", "Stalled copy", runner=runner)
+        self.assertTrue(started.wait(2))
+        done = self.wait(op["id"], timeout=3, mgr=mgr)
+        self.assertEqual(done["status"], "failed")
+        self.assertIn("timed out", done["error"].lower())
+        self.assertFalse(done["canCancel"])
+        self.assertEqual(done["recovery"]["action"], "retry")
+        self.assertTrue(done["preserved"])
+        # A late return from the hung runner must not overwrite the verdict.
+        release.set()
+        time.sleep(0.15)
+        self.assertEqual(mgr.get(op["id"])["status"], "failed")
+
+    def test_watchdog_resets_on_progress(self):
+        mgr = self.ops_mod.OperationManager(
+            state_file=os.path.join(self.tmp.name, "progress.json"),
+            op_timeout=1.2, watchdog_interval=0.05)
+        self.addCleanup(mgr.close)
+
+        def runner(oid, params, ctx):
+            end = time.time() + 1.6
+            i = 0
+            while time.time() < end:
+                time.sleep(0.05)
+                i += 1
+                ctx.progress(pct=min(99, i * 5))
+            return {"ok": True}
+
+        op = mgr.start("files", "copy", "Slow but alive", runner=runner)
+        done = self.wait(op["id"], timeout=5, mgr=mgr)
+        self.assertEqual(done["status"], "completed")
+
+    def test_archive_keeps_old_terminal_ops(self):
+        state_path = os.path.join(self.tmp.name, "rot.json")
+        mgr = self.ops_mod.OperationManager(state_file=state_path, max_keep=2)
+        self.addCleanup(mgr.close)
+        ids = []
+        for i in range(4):
+            op = mgr.start("files", "copy", "Copy %d" % i,
+                           runner=lambda oid, params, ctx: {"ok": True})
+            self.assertEqual(self.wait(op["id"], mgr=mgr)["status"], "completed")
+            ids.append(op["id"])
+        with open(state_path, encoding="utf-8") as f:
+            state = json.load(f)
+        self.assertEqual(state["schema"], 1)
+        self.assertEqual([r["id"] for r in state["operations"]], ids[2:])
+        archive_path = os.path.join(self.tmp.name, "rot-archive.jsonl")
+        self.assertTrue(os.path.isfile(archive_path))
+        with open(archive_path, encoding="utf-8") as f:
+            archived = [json.loads(line) for line in f if line.strip()]
+        self.assertEqual([r["id"] for r in archived], ids[:2])
+        self.assertTrue(all(r["status"] == "completed" for r in archived))
+        self.assertNotIn(ids[0], mgr.ops)
+        self.assertNotIn(ids[1], mgr.ops)
+
+    def test_schema_version_and_loader_tolerates_missing_fields(self):
+        state_path = os.path.join(self.tmp.name, "schema.json")
+        mgr = self.ops_mod.OperationManager(state_file=state_path)
+        self.addCleanup(mgr.close)
+        op = mgr.start("files", "copy", "Copy",
+                       runner=lambda oid, params, ctx: {"ok": True})
+        self.wait(op["id"], mgr=mgr)
+        with open(state_path, encoding="utf-8") as f:
+            state = json.load(f)
+        self.assertIsInstance(state, dict)
+        self.assertEqual(state["schema"], 1)
+        self.assertEqual(state["operations"][0]["id"], op["id"])
+        # Legacy bare-list file with missing fields still loads.
+        legacy = os.path.join(self.tmp.name, "legacy.json")
+        with open(legacy, "w", encoding="utf-8") as f:
+            json.dump([{"id": "op_legacy", "status": "completed"}], f)
+        m2 = self.ops_mod.OperationManager(state_file=legacy)
+        self.addCleanup(m2.close)
+        res = m2.load()
+        self.assertTrue(res["ok"])
+        rec = m2.get("op_legacy")
+        self.assertEqual(rec["status"], "completed")
+        self.assertEqual(rec["owner"], "system")
+        self.assertEqual(rec["type"], "task")
+        self.assertEqual(rec["params"], {})
+        self.assertFalse(rec["canCancel"])
+        self.assertIsNone(rec["progress"])
+        self.assertIsNone(rec["result"])
+        # Object format tolerates missing schema/operations and incomplete records.
+        obj = os.path.join(self.tmp.name, "obj.json")
+        with open(obj, "w", encoding="utf-8") as f:
+            json.dump({"operations": [{"id": "op_partial"}]}, f)
+        m3 = self.ops_mod.OperationManager(state_file=obj)
+        self.addCleanup(m3.close)
+        m3.load()
+        rec3 = m3.get("op_partial")
+        self.assertEqual(rec3["status"], "failed")
+        self.assertIn("incomplete", rec3["error"].lower())
+        with open(obj, "w", encoding="utf-8") as f:
+            json.dump({"schema": 1}, f)
+        m3.load()
+        self.assertEqual(m3.list()["operations"], [])
 
 
 class BackupTests(unittest.TestCase):
