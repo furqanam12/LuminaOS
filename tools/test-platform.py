@@ -43,6 +43,7 @@ class AITests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.ai = load_module("ai_service")
+        cls._real_run_secret_tool = staticmethod(cls.ai._run_secret_tool)
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(prefix="lumina-ai-")
@@ -368,6 +369,124 @@ class AITests(unittest.TestCase):
         self.assertFalse(h._authorized())  # DNS rebinding blocked
         h.headers = {"Host": "127.0.0.1:7701", "X-Lumina-Token": "wrong"}
         self.assertFalse(h._authorized())
+
+    # ---------------------------------------------------------------- hard timeout / worker isolation
+    def test_chat_hard_timeout_runs_off_caller_thread(self):
+        self.ai.save_api_key("sk-test-key-1234567890", verify=False)
+        started = threading.Event()
+        release = threading.Event()
+        seen = {}
+
+        class FakeResp(io.BytesIO):
+            status = 200
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+        def slow_urlopen(req, timeout=0):
+            seen["thread"] = threading.current_thread()
+            seen["timeout"] = timeout
+            started.set()
+            release.wait(5)
+            return FakeResp(json.dumps({"choices": [{"message": {"content": "late"}}]}).encode())
+
+        caller = threading.current_thread()
+        try:
+            with patch.object(self.ai, "AI_CHAT_TIMEOUT", 0.25), \
+                 patch.object(self.ai, "urlopen", side_effect=slow_urlopen):
+                t0 = time.monotonic()
+                code, out = self.ai.chat({"model": "nousresearch/hermes-3",
+                                          "messages": [{"role": "user", "content": "hi"}]})
+                elapsed = time.monotonic() - t0
+        finally:
+            release.set()
+        self.assertEqual(code, 200)
+        self.assertFalse(out["ok"])
+        self.assertTrue(out.get("timeout"))
+        self.assertIn("timed out", out["error"].lower())
+        self.assertLess(elapsed, 1.5, "hard timeout did not bound the caller wait")
+        self.assertTrue(started.is_set(), "upstream call never started")
+        self.assertIsNot(seen["thread"], caller, "upstream call must run off the API request thread")
+        self.assertEqual(seen["timeout"], 0.25)
+
+    def test_worker_pool_bounds_queue_and_enforces_deadline(self):
+        pool = self.ai._AIWorkerPool(workers=1, max_queue=1)
+        gate = threading.Event()
+        started = threading.Event()
+
+        def block():
+            started.set()
+            gate.wait(5)
+            return "first"
+
+        box1, done1 = pool.submit(block)
+        self.assertTrue(started.wait(2), "worker did not start")
+        with self.assertRaises(self.ai.AIRequestTimeout):
+            pool.run(lambda: "queued", 0.05)
+        with self.assertRaises(self.ai.AIRequestBusy):
+            pool.submit(lambda: "overflow")
+        gate.set()
+        self.assertTrue(done1.wait(2))
+        self.assertEqual(box1.get("value"), "first")
+
+    def test_list_models_and_key_probe_have_hard_timeouts(self):
+        self.ai.save_api_key("sk-test-key-1234567890", verify=False)
+        self.ai._models_cache["data"] = None
+        release = threading.Event()
+
+        def slow_urlopen(req, timeout=0):
+            release.wait(5)
+            raise AssertionError("released after timeout")
+
+        try:
+            with patch.object(self.ai, "AI_MODELS_TIMEOUT", 0.2), \
+                 patch.object(self.ai, "urlopen", side_effect=slow_urlopen):
+                t0 = time.monotonic()
+                res = self.ai.list_models(force=True)
+                elapsed = time.monotonic() - t0
+            self.assertFalse(res["ok"])
+            self.assertEqual(res.get("status"), 504)
+            self.assertLess(elapsed, 1.5)
+            with patch.object(self.ai, "AI_VERIFY_TIMEOUT", 0.2), \
+                 patch.object(self.ai, "urlopen", side_effect=slow_urlopen):
+                t0 = time.monotonic()
+                ok = self.ai._test_api_key("sk-test-key-1234567890")
+                elapsed = time.monotonic() - t0
+            self.assertFalse(ok)
+            self.assertLess(elapsed, 1.5)
+        finally:
+            release.set()
+
+    def test_secret_tool_failure_is_logged_without_secret(self):
+        logs = []
+        calls = []
+        fake = types.SimpleNamespace(returncode=1, stdout="", stderr="no keyring available")
+
+        def fake_run(argv, **kw):
+            calls.append((argv, kw))
+            return fake
+
+        with patch.object(self.ai, "_log", side_effect=logs.append), \
+             patch.object(self.ai.shutil, "which", return_value="/usr/bin/secret-tool"), \
+             patch.object(self.ai.os, "name", "posix"), \
+             patch.object(self.ai.subprocess, "run", side_effect=fake_run):
+            out = self._real_run_secret_tool(["store", "service", "lumina-ai"], input_text="sk-secret-value-123")
+        self.assertIsNone(out)
+        self.assertTrue(any("secret-tool store exited 1" in m for m in logs), logs)
+        self.assertFalse(any("sk-secret-value-123" in m for m in logs), logs)
+        self.assertNotIn("sk-secret-value-123", " ".join(calls[0][0]))
+        self.assertEqual(calls[0][1].get("input"), "sk-secret-value-123")
+        ok = types.SimpleNamespace(returncode=0, stdout="stored-value\n", stderr="")
+        with patch.object(self.ai, "_log", side_effect=logs.append), \
+             patch.object(self.ai.shutil, "which", return_value="/usr/bin/secret-tool"), \
+             patch.object(self.ai.os, "name", "posix"), \
+             patch.object(self.ai.subprocess, "run", return_value=ok):
+            out = self._real_run_secret_tool(["lookup", "service", "lumina-ai"])
+        self.assertEqual(out, "stored-value")
+        self.assertEqual(len(logs), 1)
 
 
 class OpsTests(unittest.TestCase):

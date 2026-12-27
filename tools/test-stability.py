@@ -7,11 +7,14 @@ chrome creation), API error paths (power, launch, missing files, bad settings),
 the minimal-session exit, and UI failure surfacing.
 """
 import ast
+import contextlib
 import importlib.util
+import io
 import json
 import os
 import sys
 import tempfile
+import threading
 import time
 import types
 import unittest
@@ -22,6 +25,7 @@ LIB = ROOT / "src/lib/lumina"
 API = (LIB / "api.py").read_text(encoding="utf-8")
 RESCUE = (LIB / "rescue.py").read_text(encoding="utf-8")
 SHELL = (ROOT / "src/bin/lumina-shell").read_text(encoding="utf-8")
+GREETER = (ROOT / "system/usr/libexec/lumina/lumina-greeter.py").read_text(encoding="utf-8")
 APP = (ROOT / "src/bin/lumina-app").read_text(encoding="utf-8")
 SESSION = (ROOT / "src/bin/lumina-session").read_text(encoding="utf-8")
 JS = (ROOT / "src/ui/js/lumina.js").read_text(encoding="utf-8")
@@ -119,6 +123,260 @@ class ShellResilienceTests(unittest.TestCase):
     def test_lock_request_does_not_block_main_thread(self):
         self.assertIn("Runs in a worker thread", SHELL)
         self.assertIn("threading.Thread(target=_do, daemon=True).start()", SHELL)
+
+
+class ShellApiSupervisionTests(unittest.TestCase):
+    """LUMI-87: the shell supervises the API server thread and names its timeout."""
+
+    @classmethod
+    def setUpClass(cls):
+        tree = ast.parse(SHELL, filename="lumina-shell")
+        wanted = {"api_server_thread_alive", "ApiSupervisor"}
+        nodes = [n for n in tree.body if isinstance(n, (ast.FunctionDef, ast.ClassDef)) and n.name in wanted]
+        cls.ns = {"threading": threading, "time": time,
+                  "API_SUPERVISOR_POLL": 0.01, "API_RESTART_BACKOFF": (0.01, 0.02)}
+        exec(compile(ast.Module(body=nodes, type_ignores=[]), "lumina-shell", "exec"), cls.ns)
+
+    def test_named_timeout_replaces_magic_five_seconds(self):
+        self.assertIn("RUN_MAIN_TIMEOUT = 5.0", SHELL)
+        self.assertIn("def run_main(fn, *a, timeout=RUN_MAIN_TIMEOUT):", SHELL)
+        self.assertIn("SAFE_MODE_CMD_TIMEOUT = 5", SHELL)
+        self.assertNotIn("timeout=5)", SHELL)
+        self.assertNotIn("timeout=5,", SHELL)
+        self.assertIn("run_main callers time out at\n        RUN_MAIN_TIMEOUT", SHELL)
+
+    def test_run_main_logs_when_the_main_thread_does_not_answer(self):
+        tree = ast.parse(SHELL, filename="lumina-shell")
+        fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "run_main")
+        self.assertEqual(fn.args.kwonlyargs[0].arg, "timeout")
+        self.assertEqual(fn.args.kw_defaults[0].id, "RUN_MAIN_TIMEOUT")
+        ns = {"threading": threading, "RUN_MAIN_TIMEOUT": 5.0,
+              "GLib": types.SimpleNamespace(idle_add=lambda cb: None)}
+        exec(compile(ast.Module(body=[fn], type_ignores=[]), "lumina-shell", "exec"), ns)
+        out = io.StringIO()
+        result = {}
+
+        def call():
+            with contextlib.redirect_stdout(out):
+                result["r"] = ns["run_main"](lambda: 42, timeout=0.05)
+
+        t = threading.Thread(target=call)
+        t.start()
+        t.join(2)
+        self.assertIsNone(result.get("r"))
+        self.assertIn("run_main timed out", out.getvalue())
+
+    def test_api_server_thread_alive_detects_dead_and_live_threads(self):
+        alive = self.ns["api_server_thread_alive"]
+
+        class FakeThread:
+            def __init__(self, up):
+                self.up = up
+
+            def is_alive(self):
+                return self.up
+
+        srv = types.SimpleNamespace(thread=FakeThread(True))
+        self.assertTrue(alive(srv))
+        srv.thread = FakeThread(False)
+        self.assertFalse(alive(srv))
+
+        stop = threading.Event()
+        srv2 = types.SimpleNamespace()
+        srv2.serve_forever = lambda: stop.wait(5)
+        self.assertFalse(alive(srv2))
+        t = threading.Thread(target=srv2.serve_forever, daemon=True)
+        t.start()
+        try:
+            self.assertTrue(alive(srv2))
+        finally:
+            stop.set()
+            t.join(2)
+        self.assertFalse(alive(srv2))
+
+    def test_supervisor_restarts_dead_server_thread_with_backoff(self):
+        ApiSupervisor = self.ns["ApiSupervisor"]
+        logs = []
+
+        class FakeSrv:
+            def __init__(self):
+                self.server_address = ("127.0.0.1", 7700)
+                self.starts = 0
+                self._stop = threading.Event()
+
+            def serve_forever(self):
+                self.starts += 1
+                self._stop.wait(5)
+
+        srv = FakeSrv()
+        sup = ApiSupervisor(None, srv, poll=0.01, backoff=(0.01, 0.02), log=logs.append)
+        self.assertFalse(self.ns["api_server_thread_alive"](srv))
+        self.assertTrue(sup.check_once())
+        self.assertEqual(srv.starts, 1)
+        self.assertTrue(self.ns["api_server_thread_alive"](srv))
+        self.assertEqual(sup.restarts, 1)
+        sup.restarts = 1
+        self.assertEqual(sup._delay(), 0.01)
+        sup.restarts = 2
+        self.assertEqual(sup._delay(), 0.02)
+        sup.restarts = 50
+        self.assertEqual(sup._delay(), 0.02)
+        self.assertTrue(any("API server thread died (restart #1)" in m for m in logs), logs)
+        self.assertTrue(any("restarted on port 7700" in m for m in logs), logs)
+        sup.restarts = 1
+        self.assertFalse(sup.check_once())
+        self.assertEqual(sup.restarts, 0)
+        self.assertTrue(any("healthy again after 1 restart" in m for m in logs), logs)
+        srv._stop.set()
+
+    def test_supervisor_falls_back_to_fresh_server_when_in_place_restart_fails(self):
+        ApiSupervisor = self.ns["ApiSupervisor"]
+        logs = []
+
+        class BrokenSrv:
+            def __init__(self):
+                self.server_address = ("127.0.0.1", 7700)
+
+            def serve_forever(self):
+                return
+
+        class FakeThread:
+            def is_alive(self):
+                return True
+
+        new_srv = types.SimpleNamespace(server_address=("127.0.0.1", 7701), thread=FakeThread())
+        calls = []
+
+        def serve_fn(shell, port):
+            calls.append((shell, port))
+            return new_srv
+
+        sup = ApiSupervisor("shell", BrokenSrv(), serve_fn=serve_fn, poll=0.01,
+                            backoff=(0.01,), log=logs.append)
+        self.assertTrue(sup.check_once())
+        self.assertEqual(calls, [("shell", 7700)])
+        self.assertIs(sup.srv, new_srv)
+        self.assertTrue(any("in-place API server restart failed" in m for m in logs), logs)
+        self.assertTrue(any("re-created on port 7701" in m for m in logs), logs)
+
+    def test_supervisor_thread_detects_death_and_restarts(self):
+        ApiSupervisor = self.ns["ApiSupervisor"]
+        logs = []
+        stop = threading.Event()
+
+        class FakeSrv:
+            def __init__(self):
+                self.server_address = ("127.0.0.1", 7700)
+                self.starts = 0
+
+            def serve_forever(self):
+                self.starts += 1
+                stop.wait(5)
+
+        srv = FakeSrv()
+        sup = ApiSupervisor(None, srv, poll=0.01, backoff=(0.01,), log=logs.append).start()
+        try:
+            deadline = time.time() + 2
+            while time.time() < deadline and srv.starts < 1:
+                time.sleep(0.01)
+            self.assertEqual(srv.starts, 1)
+            self.assertTrue(any("API server thread died" in m for m in logs), logs)
+        finally:
+            sup.stop()
+            stop.set()
+
+
+class GreeterHardeningTests(unittest.TestCase):
+    """LUMI-87: greeter errors are logged and the window exposes accessible names."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tree = ast.parse(GREETER, filename="lumina-greeter.py")
+
+    def test_no_silent_exception_handlers(self):
+        silent = []
+        for node in ast.walk(self.tree):
+            if isinstance(node, ast.ExceptHandler):
+                if len(node.body) == 1 and isinstance(node.body[0], ast.Pass):
+                    silent.append(node.lineno)
+        self.assertEqual(silent, [], "bare except: pass remains at lines %s" % silent)
+        for marker in ("backdrop draw failed", "logo load failed", "avatar load failed",
+                       "session list failed", "layout switch failed", "passwd user scan failed",
+                       "focus failed", "cursor setup failed", "cursor blank failed",
+                       "cursor set failed", "clipboard paste failed", "signal setup failed",
+                       "GError read failed", "g_error_free failed", "string decode failed"):
+            self.assertIn(marker, GREETER, marker)
+
+    def test_log_falls_back_to_stdout_when_file_unwritable(self):
+        fn = next(n for n in self.tree.body if isinstance(n, ast.FunctionDef) and n.name == "log")
+        with tempfile.TemporaryDirectory(prefix="lumina-greeter-") as tmp:
+            log_path = os.path.join(tmp, "greeter.log")
+            ns = {"time": time, "sys": sys, "LOG_PATH": log_path}
+            exec(compile(ast.Module(body=[fn], type_ignores=[]), "lumina-greeter.py", "exec"), ns)
+            ns["log"]("hello greeter")
+            with open(log_path, encoding="utf-8") as f:
+                self.assertIn("hello greeter", f.read())
+            ns["LOG_PATH"] = tmp
+            out, err = io.StringIO(), io.StringIO()
+            with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                ns["log"]("fallback line")
+            self.assertIn("greeter log write failed", out.getvalue())
+            self.assertIn("fallback line", out.getvalue())
+
+    def test_accessible_names_and_state_updates(self):
+        cls = next(n for n in self.tree.body if isinstance(n, ast.ClassDef) and n.name == "GreeterWindow")
+        names = {"_focus_label", "_accessible_state", "_sync_accessible"}
+        methods = [n for n in cls.body if isinstance(n, ast.FunctionDef) and n.name in names]
+        self.assertEqual({m.name for m in methods}, names)
+        logs = []
+        ns = {"log": logs.append}
+        exec(compile(ast.Module(body=methods, type_ignores=[]), "lumina-greeter.py", "exec"), ns)
+
+        class Acc:
+            def __init__(self):
+                self.name = None
+                self.desc = None
+
+            def set_name(self, v):
+                self.name = v
+
+            def set_description(self, v):
+                self.desc = v
+
+        class FakeWin:
+            def __init__(self):
+                self.ui = types.SimpleNamespace(
+                    modal=None, display_name=lambda: "Muhammad Furqan",
+                    prompt_text="Enter password", status_kind=None, status_text="",
+                    auth_state="ready", kb_focus=None, users=[{"name": "furqan"}])
+                self.acc = Acc()
+
+            def get_accessible(self):
+                return self.acc
+
+        for name in names:
+            setattr(FakeWin, name, ns[name])
+        win = FakeWin()
+        win._sync_accessible()
+        self.assertEqual(win.acc.name, "LuminaOS sign-in for Muhammad Furqan")
+        self.assertIn("Enter password", win.acc.desc)
+        win.ui.status_kind = "error"
+        win.ui.status_text = "Incorrect password. Try again."
+        win._sync_accessible()
+        self.assertIn("Incorrect password. Try again.", win.acc.desc)
+        win.ui.kb_focus = "submit"
+        win._sync_accessible()
+        self.assertIn("Selected control: sign in", win.acc.desc)
+        win.ui.modal = "restart"
+        win._sync_accessible()
+        self.assertEqual(win.acc.name, "LuminaOS power confirmation")
+        self.assertIn("Restart", win.acc.desc)
+        self.assertEqual(logs, [])
+
+    def test_window_sets_accessible_name_and_syncs_on_tick(self):
+        self.assertIn('acc.set_name("LuminaOS sign-in")', GREETER)
+        self.assertIn("self._sync_accessible()", GREETER)
+        self.assertIn('acc.set_name("LuminaOS power confirmation")', GREETER)
 
 
 class AppResilienceTests(unittest.TestCase):

@@ -17,10 +17,14 @@ from __future__ import annotations
 import hmac
 import json
 import os
+import queue
 import re
 import secrets
 import shutil
+import socket
 import subprocess
+import sys
+import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.error import HTTPError, URLError
@@ -150,7 +154,102 @@ MAX_CHAT_MESSAGES = 60
 MAX_CHAT_CHARS = 60000
 MAX_BODY_BYTES = 256 * 1024
 
+# Hard wall-clock deadlines (seconds) for upstream AI requests.  A socket
+# timeout only bounds one read/write; a hung or slow-dripping model could
+# otherwise hold an API request thread far longer than the user expects.
+AI_CHAT_TIMEOUT = 60.0
+AI_MODELS_TIMEOUT = 15.0
+AI_VERIFY_TIMEOUT = 10.0
+AI_WORKERS = 4
+AI_MAX_QUEUE = 8
+
 _MODEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$")
+
+
+def _log(msg):
+    """Write a diagnostic line to stderr (captured in ~/.cache/lumina-shell.log)."""
+    try:
+        sys.stderr.write("[ai] %s\n" % msg)
+        sys.stderr.flush()
+    except Exception:
+        pass
+
+
+class AIRequestTimeout(Exception):
+    """An upstream AI request exceeded its hard wall-clock deadline."""
+
+
+class AIRequestBusy(Exception):
+    """The AI worker queue is full; the request was not started."""
+
+
+class _AIWorkerPool:
+    """Small bounded daemon-thread pool for upstream AI calls.
+
+    The network call runs on a worker thread, never on the API request
+    thread, and the caller waits at most the hard deadline.  A hung model
+    therefore cannot pin an API request thread indefinitely or spawn
+    unbounded threads: at most ``workers`` calls run at once and at most
+    ``max_queue`` more wait for a worker.
+    """
+
+    def __init__(self, workers=AI_WORKERS, max_queue=AI_MAX_QUEUE):
+        self._workers = max(1, int(workers))
+        self._max_queue = max(0, int(max_queue))
+        self._queue = queue.Queue(maxsize=self._max_queue)
+        self._threads = []
+        self._lock = threading.Lock()
+
+    def _ensure_workers(self):
+        with self._lock:
+            self._threads = [t for t in self._threads if t.is_alive()]
+            while len(self._threads) < self._workers:
+                t = threading.Thread(target=self._work, name="lumina-ai-worker-%d" % (len(self._threads) + 1),
+                                     daemon=True)
+                t.start()
+                self._threads.append(t)
+
+    def _work(self):
+        while True:
+            item = self._queue.get()
+            if item is None:
+                return
+            fn, box, done = item
+            try:
+                if not box.get("cancelled"):
+                    box["value"] = fn()
+            except BaseException as e:  # noqa: BLE001 - re-raised on the caller thread
+                box["error"] = e
+            finally:
+                done.set()
+                self._queue.task_done()
+
+    def submit(self, fn):
+        self._ensure_workers()
+        box = {}
+        done = threading.Event()
+        try:
+            self._queue.put_nowait((fn, box, done))
+        except queue.Full:
+            raise AIRequestBusy("AI request queue is full")
+        return box, done
+
+    def run(self, fn, timeout):
+        box, done = self.submit(fn)
+        if not done.wait(timeout):
+            box["cancelled"] = True
+            raise AIRequestTimeout("AI request exceeded %.1fs" % timeout)
+        if "error" in box:
+            raise box["error"]
+        return box.get("value")
+
+
+_AI_POOL = _AIWorkerPool()
+
+
+def _run_ai_request(fn, timeout):
+    """Run an upstream AI call off the caller thread with a hard deadline."""
+    return _AI_POOL.run(fn, float(timeout))
 
 
 def _config_dir():
@@ -206,13 +305,15 @@ def _run_secret_tool(args, input_text=None, timeout=4):
     tool = shutil.which("secret-tool")
     if not tool or os.name != "posix":
         return None
+    action = args[0] if args else "?"
     try:
         r = subprocess.run([tool] + args, input=input_text, capture_output=True,
                            text=True, timeout=timeout)
         if r.returncode == 0:
             return r.stdout.rstrip("\n")
-    except Exception:
-        pass
+        _log("secret-tool %s exited %d: %s" % (action, r.returncode, (r.stderr or "").strip()[:200]))
+    except Exception as e:
+        _log("secret-tool %s failed: %s: %s" % (action, type(e).__name__, str(e)[:200]))
     return None
 
 
@@ -402,11 +503,13 @@ def set_config(data):
 
 
 def _test_api_key(api_key):
-    try:
+    def _probe():
         req = Request("%s/models" % NOUS_API_BASE,
                       headers={"Authorization": "Bearer %s" % api_key, "User-Agent": "LuminaOS-AI/1.1"})
         with urlopen(req, timeout=8) as resp:
             return resp.status == 200
+    try:
+        return bool(_run_ai_request(_probe, AI_VERIFY_TIMEOUT))
     except Exception:
         return False
 
@@ -428,11 +531,15 @@ def list_models(force=False):
     now = time.time()
     if not force and _models_cache["data"] is not None and now - _models_cache["t"] < 300:
         return dict(_models_cache["data"], cached=True)
-    try:
+
+    def _fetch():
         req = Request("%s/models" % NOUS_API_BASE,
                       headers={"Authorization": "Bearer %s" % key, "User-Agent": "LuminaOS-AI/1.1"})
         with urlopen(req, timeout=10) as resp:
-            data = json.loads(resp.read(4 * 1024 * 1024).decode("utf-8", "replace"))
+            return json.loads(resp.read(4 * 1024 * 1024).decode("utf-8", "replace"))
+
+    try:
+        data = _run_ai_request(_fetch, AI_MODELS_TIMEOUT)
         models = []
         for m in (data.get("data") or [])[:200]:
             mid = str(m.get("id") or "")
@@ -458,6 +565,14 @@ def list_models(force=False):
             res["warning"] = "The provider returned no models for this account."
         _models_cache.update(t=now, data=res)
         return res
+    except AIRequestTimeout:
+        return {"ok": False, "models": [], "requires_api_key": False,
+                "error": "Nous Portal did not answer in time while listing models. Try again.",
+                "status": 504}
+    except AIRequestBusy:
+        return {"ok": False, "models": [], "requires_api_key": False,
+                "error": "The AI service is busy with other requests. Wait a moment and try again.",
+                "status": 503}
     except HTTPError as e:
         return {"ok": False, "models": [], "requires_api_key": False,
                 "error": "Nous Portal rejected the API key (HTTP %d)" % e.code if e.code in (401, 403)
@@ -707,7 +822,8 @@ def chat(data):
         if models:
             model = models[0]["id"]
         else:
-            return 200, {"ok": False, "error": "Could not determine a model for your account. Check your API key and connection, then refresh models.",
+            err = lm.get("error") or "Could not determine a model for your account. Check your API key and connection, then refresh models."
+            return 200, {"ok": False, "error": err,
                          "message": {"role": "assistant", "content": ""}, "actions": []}
 
     # Always use the server-side system prompt: a client-supplied "system"
@@ -722,16 +838,20 @@ def chat(data):
         "max_tokens": 2048,
         "stream": False,
     }
-    try:
+
+    def _complete():
         req = Request("%s/chat/completions" % NOUS_API_BASE,
                       data=json.dumps(payload).encode("utf-8"),
                       headers={"Content-Type": "application/json",
                                "Authorization": "Bearer %s" % key,
                                "User-Agent": "LuminaOS-AI/1.1"},
                       method="POST")
-        with urlopen(req, timeout=90) as resp:
+        with urlopen(req, timeout=AI_CHAT_TIMEOUT) as resp:
             raw = resp.read(4 * 1024 * 1024)
-        result = json.loads(raw.decode("utf-8", "replace"))
+        return json.loads(raw.decode("utf-8", "replace"))
+
+    try:
+        result = _run_ai_request(_complete, AI_CHAT_TIMEOUT)
         choices = result.get("choices") or []
         content = ""
         if choices and isinstance(choices[0], dict):
@@ -749,6 +869,15 @@ def chat(data):
             "model": model,
             "actions": extract_actions(content),
         }
+    except AIRequestTimeout:
+        msg = ("The AI request timed out after %g seconds. The model did not respond in time; "
+               "try again or pick another model." % AI_CHAT_TIMEOUT)
+        return 200, {"ok": False, "timeout": True, "error": msg,
+                     "message": {"role": "assistant", "content": msg}, "actions": []}
+    except AIRequestBusy:
+        msg = "The AI service is busy with other requests. Wait a moment and try again."
+        return 200, {"ok": False, "busy": True, "error": msg,
+                     "message": {"role": "assistant", "content": msg}, "actions": []}
     except HTTPError as e:
         body = ""
         try:
@@ -765,7 +894,15 @@ def chat(data):
             msg = "Nous Portal returned an error (HTTP %d)." % e.code
         return 200, {"ok": False, "upstream_status": e.code, "error": msg,
                      "detail": body[:400], "message": {"role": "assistant", "content": msg}, "actions": []}
+    except (TimeoutError, socket.timeout):
+        msg = "The AI request timed out. The model did not respond in time; try again or pick another model."
+        return 200, {"ok": False, "timeout": True, "error": msg,
+                     "message": {"role": "assistant", "content": msg}, "actions": []}
     except Exception as e:
+        if isinstance(e, URLError) and isinstance(getattr(e, "reason", None), (TimeoutError, socket.timeout)):
+            msg = "The AI request timed out. The model did not respond in time; try again or pick another model."
+            return 200, {"ok": False, "timeout": True, "error": msg,
+                         "message": {"role": "assistant", "content": msg}, "actions": []}
         return 200, {"ok": False, "error": "Could not reach Nous Portal: %s. Check your internet connection." % str(e)[:160],
                      "message": {"role": "assistant", "content": ""}, "actions": []}
 

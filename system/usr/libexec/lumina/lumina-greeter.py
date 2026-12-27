@@ -56,13 +56,16 @@ def log(msg):
     try:
         with open(LOG_PATH, "a") as f:
             f.write(line)
-    except Exception:
-        pass
+    except Exception as e:
+        line = "greeter log write failed: %s | %s" % (e, line)
     try:
         sys.stdout.write(line)
         sys.stdout.flush()
     except Exception:
-        pass
+        try:
+            sys.stderr.write(line)
+        except Exception:
+            return
 
 
 def clamp01(x):
@@ -548,7 +551,7 @@ class LockUI:
             cr.paint()
             cr.restore()
         except Exception:
-            pass
+            log("backdrop draw failed: " + traceback.format_exc().replace("\n", " | "))
         g = cairo.LinearGradient(0, 0, 0, H)
         g.add_color_stop_rgba(0.0, 0.02, 0.025, 0.05, 0.50)
         g.add_color_stop_rgba(0.28, 0.02, 0.025, 0.05, 0.12)
@@ -679,6 +682,7 @@ class LockUI:
             self._logo = surf
         except Exception:
             self._logo = None
+            log("logo load failed: " + traceback.format_exc().replace("\n", " | "))
 
     def _build_glow(self, fw, fh, col):
         key = (int(fw), int(fh), col)
@@ -744,6 +748,7 @@ class LockUI:
             self._avatar_img = surf
         except Exception:
             self._avatar_img = None
+            log("avatar load failed: " + traceback.format_exc().replace("\n", " | "))
 
     # ------------------------------------------------------------ text
     def _make_text(self, text, px, weight, rgba, tracking=0.0, shadow=False):
@@ -1542,7 +1547,8 @@ class LightDMBridge:
             return ""
         try:
             return ptr.decode("utf-8", "replace")
-        except Exception:
+        except Exception as e:
+            log("string decode failed: %s" % e)
             return ""
 
     def _err(self, err):
@@ -1551,12 +1557,13 @@ class LightDMBridge:
         try:
             e = ctypes.cast(err, ctypes.POINTER(self._GError)).contents
             msg = self._s(e.message)
-        except Exception:
+        except Exception as e:
+            log("GError read failed: %s" % e)
             msg = ""
         try:
             self.gobj.g_error_free(err)
-        except Exception:
-            pass
+        except Exception as e:
+            log("g_error_free failed: %s" % e)
         return msg
 
     def _connect_signal(self, name, cb):
@@ -1684,6 +1691,7 @@ class LightDMBridge:
                     sessions.append({"key": key, "name": name})
                 node = node.contents.next
         except Exception:
+            log("session list failed: " + traceback.format_exc().replace("\n", " | "))
             sessions = []
         idx = 0
         for i, s in enumerate(sessions):
@@ -1700,8 +1708,8 @@ class LightDMBridge:
         self.layout_index = (self.layout_index + 1) % len(self.layouts)
         try:
             self.lib.lightdm_set_layout(self.layouts[self.layout_index]["ptr"])
-        except Exception:
-            pass
+        except Exception as e:
+            log("layout switch failed: %s" % e)
         self.ui.set_layouts(self.layouts, self.layout_index)
 
     def _passwd_users(self):
@@ -1724,7 +1732,7 @@ class LightDMBridge:
                     disp = p[4].split(",")[0].strip() or p[0]
                     users.append({"name": p[0], "display": disp, "logged_in": False, "image": ""})
         except Exception:
-            pass
+            log("passwd user scan failed: " + traceback.format_exc().replace("\n", " | "))
         return users
 
     def _pick_user(self, users):
@@ -1856,6 +1864,12 @@ class GreeterWindow(Gtk.Window):
         self.set_focus_on_map(True)
         self.set_keep_above(True)
         self.set_title("LuminaOS Lock Screen")
+        try:
+            acc = self.get_accessible()
+            acc.set_name("LuminaOS sign-in")
+            acc.set_description("Lock screen. Enter your password to sign in.")
+        except Exception as e:
+            log("accessible setup failed: %s" % e)
         self.stick()
         scr = self.get_screen()
         vis = scr.get_rgba_visual() if scr else None
@@ -1898,7 +1912,8 @@ class GreeterWindow(Gtk.Window):
                            lambda: scr.get_monitor(0)):
                 try:
                     mon = getter()
-                except Exception:
+                except Exception as e:
+                    log("monitor probe failed: %s" % e)
                     mon = None
                 if mon is not None:
                     break
@@ -1944,8 +1959,8 @@ class GreeterWindow(Gtk.Window):
             win = self.get_window()
             if win is not None:
                 win.focus(Gdk.CURRENT_TIME)
-        except Exception:
-            pass
+        except Exception as e:
+            log("focus failed: %s" % e)
         return False
 
     def _on_realize(self, *_a):
@@ -1954,18 +1969,22 @@ class GreeterWindow(Gtk.Window):
             self._cursor_arrow = Gdk.Cursor.new_for_display(disp, Gdk.CursorType.LEFT_PTR)
             self._cursor_hand = Gdk.Cursor.new_for_display(disp, Gdk.CursorType.HAND2)
             self._cursor_blank = Gdk.Cursor.new_for_display(disp, Gdk.CursorType.BLANK_CURSOR)
-        except Exception:
-            pass
+        except Exception as e:
+            log("cursor setup failed: %s" % e)
 
     def _tick(self):
         now = time.monotonic()
+        self._sync_accessible()
         self._apply_geometry()
         if self._cursor_blank is not None and not self._blank and (now - self._last_motion) > 2.6:
             try:
                 self.get_window().set_cursor(self._cursor_blank)
                 self._blank = True
-            except Exception:
-                pass
+            except Exception as e:
+                self._blank = True
+                if not getattr(self, "_cursor_blank_warned", False):
+                    self._cursor_blank_warned = True
+                    log("cursor blank failed: %s" % e)
         rects = self.ui.dirty_rects(now)
         if rects is None:
             self.queue_draw()
@@ -1989,8 +2008,61 @@ class GreeterWindow(Gtk.Window):
             if self._blank or self._cursor_arrow is None:
                 self._blank = False
             self.get_window().set_cursor(self._cursor_hand if hand else self._cursor_arrow)
-        except Exception:
-            pass
+        except Exception as e:
+            if not getattr(self, "_cursor_warned", False):
+                self._cursor_warned = True
+                log("cursor set failed: %s" % e)
+
+    def _focus_label(self, key):
+        if key == "field":
+            return "password field"
+        if key == "submit":
+            return "sign in"
+        if key == "power_restart":
+            return "restart"
+        if key == "power_shutdown":
+            return "shut down"
+        if key == "layout":
+            return "keyboard layout"
+        if key.startswith("user:"):
+            return "user %s" % key[5:]
+        return key
+
+    def _accessible_state(self):
+        ui = self.ui
+        if ui.modal:
+            return ("modal", ui.modal, ui.kb_focus)
+        return (ui.display_name(), ui.prompt_text, ui.status_kind, ui.status_text,
+                ui.auth_state, ui.kb_focus, len(ui.users))
+
+    def _sync_accessible(self):
+        state = self._accessible_state()
+        if state == getattr(self, "_acc_state", None):
+            return
+        self._acc_state = state
+        ui = self.ui
+        try:
+            acc = self.get_accessible()
+            if ui.modal:
+                label = {"restart": "Restart", "suspend": "Suspend"}.get(ui.modal, "Shut down")
+                acc.set_name("LuminaOS power confirmation")
+                acc.set_description("Confirm %s or cancel." % label)
+            else:
+                name = "LuminaOS sign-in"
+                user = ui.display_name()
+                if user and user != "LuminaOS":
+                    name += " for %s" % user
+                acc.set_name(name)
+                parts = [ui.prompt_text or "Enter password"]
+                if ui.status_text:
+                    parts.append(ui.status_text)
+                if ui.kb_focus:
+                    parts.append("Selected control: %s" % self._focus_label(ui.kb_focus))
+                acc.set_description(". ".join(parts))
+        except Exception as e:
+            if not getattr(self, "_acc_warned", False):
+                self._acc_warned = True
+                log("accessible update failed: %s" % e)
 
     def _hit_at(self, x, y):
         for key, (rx, ry, rw, rh) in reversed(list(self.ui.hit.items())):
@@ -2163,8 +2235,8 @@ class GreeterWindow(Gtk.Window):
                     ui.caret_t0 = time.monotonic()
                     ui.clear_status()
                     ui.invalidate("field")
-            except Exception:
-                pass
+            except Exception as e:
+                log("clipboard paste failed: %s" % e)
             return True
         s = ev.string
         if s and len(s) == 1 and s.isprintable() and s not in "\r\n\t":
@@ -2290,8 +2362,8 @@ def main():
     try:
         signal.signal(signal.SIGTERM, lambda *a: os._exit(0))
         signal.signal(signal.SIGINT, lambda *a: os._exit(0))
-    except Exception:
-        pass
+    except Exception as e:
+        log("signal setup failed: %s" % e)
     try:
         ui = LockUI()
         bridge = LightDMBridge(ui)
