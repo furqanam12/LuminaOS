@@ -299,8 +299,8 @@ class UpdatePathContractTests(unittest.TestCase):
         self.assertIn("network-online.target", SERVICE)
 
     def test_updates_ui_escapes_and_handles_errors(self):
-        for needle in ("esc(u.name)", "esc(u.from || '?')", "esc(u.to)",
-                       "esc(x.kind", "esc(x.state", "esc(x.detail)",
+        for needle in ("L.bdi(u.name)", "L.bdi(u.from || '?')", "L.bdi(u.to)",
+                       "L.bdi(x.kind", "L.bdi(x.state", "L.bdi(x.detail)",
                        "esc(cur.label", "esc(cur.description", "esc((r && r.error)"):
             self.assertIn(needle, UI, needle)
         self.assertIn("m.textContent = t", UI)
