@@ -13,9 +13,10 @@ recovery path, and the UI could not distinguish saved from effective values.
 
 ## Decision
 Option 2. `write_json()` writes atomically (0600, fsync, os.replace);
-`get_settings()` copies corrupt files to `.corrupt-<ts>` and returns defaults;
-`set_settings()` records a reversible revision in `settings-revisions.json`;
-`/api/settings/state` reports requested/saved/effective values.
+`get_settings()` moves a corrupt file aside to `.corrupt-<ts>` (rename) and
+returns defaults; `set_settings()` records a reversible revision in
+`settings-revisions.json`; `/api/settings/state` reports requested/saved/effective
+values.
 
 ## Reasons
 Master Plan section 51 stage 3 and section 34.2: distinguish requested, saved

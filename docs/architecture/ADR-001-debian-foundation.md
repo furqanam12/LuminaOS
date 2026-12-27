@@ -25,8 +25,10 @@ LuminaOS inherits Debian's release cadence and must track Debian point releases
 and ABI changes.
 
 ## Evidence
-`build.sh` debootstrap trixie, `packages.list`, `packaging/build-packages.sh`,
-`docs/PACKAGING.md`.
+`build.sh` debootstrap trixie (optional offline apt pool via `ORCHARDOS_POOL`,
+default `../orchardos/work/iso/pool` with a sibling `dists/`; the installer
+fetches packages online when absent), `packages.list`,
+`packaging/build-packages.sh`, `docs/PACKAGING.md`.
 
 ## Reconsider when
 Debian no longer meets hardware or security maintenance needs, or measured

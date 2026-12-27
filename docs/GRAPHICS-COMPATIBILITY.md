@@ -9,9 +9,11 @@
 The early 1.1 tree discovered that disabling compositing produced black desktop
 areas and partially rendered windows. Master Plan section 17 explicitly warns
 against abandoning the proven X11 + XRender compositing architecture
-prematurely. WebKitGTK software rendering (`LUMINA_GPU=never`) is applied only
-to **app windows**, never to the shell host (which composites the frosted
-wallpaper and previously rendered black on llvmpipe when forced to software).
+prematurely. Both the shell host and app windows default to WebKit hardware
+acceleration `ALWAYS` (`auto` never selects `NEVER`: on llvmpipe `NEVER` made
+the compositor drop the wallpaper and frosted layers and render black).
+`LUMINA_GPU=never` remains an explicit opt-in honored by both `lumina-shell`
+and `lumina-app`; nothing applies it automatically.
 
 ## Compatibility matrix (Master Plan section 17.1)
 
