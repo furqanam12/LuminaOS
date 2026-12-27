@@ -164,7 +164,10 @@ asking them to install basics first:
   `lumina-android` launcher starts Waydroid with a nested Weston window on an
   X11 desktop, can install `.apk` files and lists installed Android apps.
   `lumina-pkg android-setup` downloads the Android system image during setup;
-  it refuses the live session and kernels without binder.
+  it refuses the live session and kernels without binder. Settings → Windows
+  programs & Android offers an Android display profile: "iPhone 18 Pro Max
+  (phone)" runs Android apps in a phone-shaped window (iOS/IPA apps cannot
+  run on LuminaOS).
 - **System Check** — a built-in app (Start → System Check, `lumina-app check`)
   and `GET /api/readiness` report, grouped by System / Work / Media /
   Compatibility / Hardware / Security, what this PC can do today and what to

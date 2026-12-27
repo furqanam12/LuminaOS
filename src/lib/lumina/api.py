@@ -2961,6 +2961,18 @@ def compat_info():
         ptr = []
     binderfs = "binder" in sh(["cat", "/proc/filesystems"], 5)
     binder_devices = [n for n in ("binder", "vndbinder", "hwbinder") if os.path.exists("/dev/" + n)]
+    android_profiles = (
+        {"id": "default", "name": "Default (tablet / desktop)", "width": 0, "height": 0,
+         "note": "Waydroid's default window size."},
+        {"id": "iphone18promax", "name": "iPhone 18 Pro Max (phone)", "width": 480, "height": 1040,
+         "note": "Phone-shaped Android window (19.5:9) for Android apps. iOS (IPA) apps cannot run on LuminaOS."},
+    )
+    try:
+        android_profile = get_settings().get("androidProfile", "default")
+    except Exception:
+        android_profile = "default"
+    if android_profile not in [p["id"] for p in android_profiles]:
+        android_profile = "default"
     return {
         "apt": bool(shutil.which("apt-get")),
         "wine": bool(shutil.which("wine")),
@@ -2974,6 +2986,8 @@ def compat_info():
         "binder": binderfs or len(binder_devices) == 3,
         "binderfs": binderfs,
         "binderDevices": binder_devices,
+        "androidProfile": android_profile,
+        "androidProfiles": [dict(p) for p in android_profiles],
         "flatpak": bool(shutil.which("flatpak")),
         "sessionType": session,
         "wayland": bool(os.environ.get("WAYLAND_DISPLAY")),

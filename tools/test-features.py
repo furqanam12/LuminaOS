@@ -244,6 +244,17 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(info["binderDevices"], ["binder", "vndbinder", "hwbinder"])
         self.assertTrue(info["waydroid"])
         self.assertTrue(info["waydroidImage"])
+        self.assertEqual(info["androidProfile"], "default")
+        profiles = {p["id"]: p for p in info["androidProfiles"]}
+        self.assertIn("iphone18promax", profiles)
+        self.assertIn("iPhone 18 Pro Max", profiles["iphone18promax"]["name"])
+        self.assertIn("iOS", profiles["iphone18promax"]["note"])
+        # A saved phone profile is reported back; unknown values fall back to default.
+        self.api["get_settings"] = lambda: {"androidProfile": "iphone18promax"}
+        self.assertEqual(self.api["compat_info"]()["androidProfile"], "iphone18promax")
+        self.api["get_settings"] = lambda: {"androidProfile": "bogus"}
+        self.assertEqual(self.api["compat_info"]()["androidProfile"], "default")
+        self.api["get_settings"] = lambda: {}
         by = {c["name"]: c for c in self.api["system_check"]()["checks"]}
         self.assertTrue(by["Android apps (Waydroid)"]["ok"])
         self.assertEqual(by["Android apps (Waydroid)"]["detail"], "Ready")
@@ -664,25 +675,35 @@ class SourceTests(unittest.TestCase):
         android = self.read("src/bin/lumina-android")
         for marker in ("/run/live/medium", "Android is unavailable in the live session",
                        "/dev/vndbinder", "/dev/hwbinder", "grep -qw binder /proc/filesystems",
-                       "weston --backend=x11-backend.so", "waydroid session start"):
+                       "weston --backend=x11-backend.so", "waydroid session start",
+                       "iphone18promax", "persist.waydroid.width", "persist.waydroid.height",
+                       "WESTON_W", "WESTON_H", '--width="$WESTON_W" --height="$WESTON_H"'):
             self.assertIn(marker, android)
         html = self.read("src/ui/apps/compat.html")
         for marker in ("compat.row_android_support", "androidReady", "c.waydroidImage",
-                       "c.binder", "compat.sum_android"):
+                       "c.binder", "compat.sum_android", "aprofile", "c.androidProfiles",
+                       "compat.row_android_profile", "androidProfile"):
             self.assertIn(marker, html)
         settings = self.read("src/ui/apps/settings.html")
-        for marker in ("settings.android_image", "c.waydroidImage", "settings.android_ready"):
+        for marker in ("settings.android_image", "c.waydroidImage", "settings.android_ready",
+                       "aprofile", "c.androidProfiles", "settings.android_profile",
+                       "androidProfile"):
             self.assertIn(marker, settings)
         api = API.read_text(encoding="utf-8")
         for marker in ('"binderfs": binderfs', '"binderDevices": binder_devices',
                        "len(binder_devices) == 3", 'compat["waydroidImage"]',
-                       '"Android image not downloaded"'):
+                       '"Android image not downloaded"', '"androidProfile": android_profile',
+                       '"androidProfiles": [dict(p) for p in android_profiles]',
+                       '"iphone18promax"', "iPhone 18 Pro Max"):
             self.assertIn(marker, api)
         en = json.loads(self.read("src/data/i18n/en.json"))
         ur = json.loads(self.read("src/data/i18n/ur.json"))
         for key in ("compat.row_android_support", "compat.android_ready", "compat.android_not_ready",
                     "compat.sum_android", "settings.android_image", "settings.android_image_ready",
-                    "settings.android_image_missing", "settings.android_ready"):
+                    "settings.android_image_missing", "settings.android_ready",
+                    "compat.row_android_profile", "compat.android_profile_note",
+                    "compat.android_profile_saved", "settings.android_profile",
+                    "settings.android_profile_note", "settings.android_profile_saved"):
             self.assertIn(key, en)
             self.assertIn(key, ur)
 
