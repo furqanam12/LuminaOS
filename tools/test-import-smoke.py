@@ -22,4 +22,10 @@ sys.modules["pwd"] = fake_pwd
 src = open("src/lib/lumina/api.py", encoding="utf-8").read()
 ns = {"__name__": "lumina.api"}
 exec(compile(src, "api.py", "exec"), ns)
-print("IMPORT OK - PORT=%d, ALLOWED_HOSTS=%s" % (ns["PORT"], sorted(ns["ALLOWED_HOSTS"])))
+# Single import path: api.py must resolve ops through the lumina package only,
+# never as a second top-level `ops` module object.
+import lumina.ops as pkg_ops
+assert ns["_ops_mod"] is pkg_ops, "api.py loaded a second ops module object"
+assert "ops" not in sys.modules, "top-level ops duplicate loaded alongside lumina.ops"
+print("IMPORT OK - PORT=%d, ALLOWED_HOSTS=%s, ops=%s" % (
+    ns["PORT"], sorted(ns["ALLOWED_HOSTS"]), ns["_ops_mod"].__name__))

@@ -19,9 +19,11 @@ extracted from source via AST, mirroring tools/test-features.py.
 import ast
 import hmac
 import os
+import queue
 import re
 import secrets
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -29,6 +31,7 @@ import threading
 import time
 import types
 import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest.mock import patch
 
@@ -44,9 +47,9 @@ PACKAGES = (ROOT / "packages.list").read_text(encoding="utf-8")
 
 
 def extract(names):
-    """AST-extract module-level functions/assignments by name."""
+    """AST-extract module-level functions/classes/assignments by name."""
     body = [n for n in API_TREE.body
-            if (isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name in names)
+            if (isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and n.name in names)
             or (isinstance(n, ast.Assign)
                 and any(isinstance(t, ast.Name) and t.id in names for t in n.targets))]
     mod = ast.Module(body=body, type_ignores=[])
@@ -81,7 +84,10 @@ class BaseApiTests(unittest.TestCase):
             "RATE_LIMITS": {"default": {"max_requests": 60, "window_secs": 10},
                             "mutating": {"max_requests": 30, "window_secs": 10},
                             "auth": {"max_requests": 10, "window_secs": 60},
-                            "asset": {"max_requests": 1200, "window_secs": 10}},
+                            "asset": {"max_requests": 1200, "window_secs": 10},
+                            "search": {"max_requests": 30, "window_secs": 10},
+                            "thumb": {"max_requests": 600, "window_secs": 10},
+                            "metrics": {"max_requests": 180, "window_secs": 10}},
             "_rate_state": {}, "_rate_lock": threading.Lock(),
             "AUDIT_FILE": os.path.join(cls.tmp.name, "audit.log"),
             "AUDIT_MAX_BYTES": 512 * 1024,
@@ -94,11 +100,13 @@ class BaseApiTests(unittest.TestCase):
             "sh_rc": lambda cmd, timeout=8, inp=None: (1, "denied"),
         }
         exec(extract({"api_token", "ensure_token", "token_ok", "rate_check", "rate_key",
+                      "rate_bucket", "acquire_heavy_slot", "release_heavy_slot",
                       "audit_log", "_audit_flush", "safe_path", "priv_prefix",
                       "wallpaper_file", "_inside_dir", "_is_image_name", "thumb_source",
                       "_icon_roots", "_icon_name_allowed", "_icon_path_allowed",
                       "_valid_password", "ufw_enabled",
                       "IMAGE_EXTS", "ICON_ROOTS",
+                      "RATE_LIMITS", "RATE_BUCKETS", "ASSET_PREFIXES", "HEAVY_CONCURRENCY", "_heavy_slots",
                       "gpu_renderer", "display_get", "net_get",
                       "PORT", "ALLOWED_HOSTS", "ALLOWED_ORIGINS"}), ns)
         cls.api = ns
@@ -743,6 +751,400 @@ class SourceContractTests(unittest.TestCase):
             self.assertIn(needle, BUILD)
         for pkg in ("iproute2", "virtualbox-guest-additions-iso"):
             self.assertIn(pkg, PACKAGES)
+
+
+class RateBucketTests(BaseApiTests):
+    """Per-endpoint rate-limit buckets isolate the expensive endpoints."""
+
+    def setUp(self):
+        self.api["_heavy_slots"] = {
+            name: threading.BoundedSemaphore(limit)
+            for name, limit in self.api["HEAVY_CONCURRENCY"].items()
+        }
+
+    def test_heavy_endpoints_have_dedicated_buckets(self):
+        rb = self.api["rate_bucket"]
+        self.assertEqual(rb("/api/fs/search"), "search")
+        self.assertEqual(rb("/api/lens/search"), "search")
+        self.assertEqual(rb("/api/fs/thumb"), "thumb")
+        self.assertEqual(rb("/api/winthumb"), "thumb")
+        self.assertEqual(rb("/api/wallpaper/preview"), "thumb")
+        self.assertEqual(rb("/api/stats"), "metrics")
+        self.assertEqual(rb("/api/sys"), "metrics")
+        self.assertEqual(rb("/api/procs"), "metrics")
+
+    def test_category_defaults_are_preserved(self):
+        rb = self.api["rate_bucket"]
+        self.assertEqual(rb("/api/icon"), "asset")
+        self.assertEqual(rb("/api/winicon"), "asset")
+        self.assertEqual(rb("/api/wallpaper/blur"), "asset")
+        self.assertEqual(rb("/api/wallpaper/file"), "asset")
+        self.assertEqual(rb("/api/events"), "asset")
+        self.assertEqual(rb("/api/settings"), "default")
+        self.assertEqual(rb("/api/fs/list"), "default")
+        self.assertEqual(rb("/api/unknown"), "default")
+
+    def test_search_burst_cannot_starve_metrics_or_default(self):
+        key = "token:search-burst"
+        allowed = sum(1 for _ in range(35) if self.api["rate_check"](key, "search"))
+        self.assertEqual(allowed, 30)
+        self.assertFalse(self.api["rate_check"](key, "search"))
+        # The heavy bucket is isolated: metrics and ordinary data calls keep
+        # their own budgets.
+        self.assertTrue(self.api["rate_check"](key, "metrics"))
+        self.assertTrue(self.api["rate_check"](key, "default"))
+
+    def test_default_burst_cannot_starve_metrics(self):
+        key = "token:default-burst"
+        allowed = sum(1 for _ in range(65) if self.api["rate_check"](key, "default"))
+        self.assertEqual(allowed, 60)
+        self.assertFalse(self.api["rate_check"](key, "default"))
+        self.assertTrue(self.api["rate_check"](key, "metrics"))
+
+    def test_metrics_and_thumb_budgets(self):
+        key = "token:metrics-budget"
+        self.assertEqual(sum(1 for _ in range(185) if self.api["rate_check"](key, "metrics")), 180)
+        self.assertFalse(self.api["rate_check"](key, "metrics"))
+        key2 = "token:thumb-budget"
+        self.assertEqual(sum(1 for _ in range(605) if self.api["rate_check"](key2, "thumb")), 600)
+        self.assertFalse(self.api["rate_check"](key2, "thumb"))
+
+    def test_heavy_concurrency_caps(self):
+        acquire = self.api["acquire_heavy_slot"]
+        release = self.api["release_heavy_slot"]
+        self.assertIsNone(acquire("metrics"))
+        self.assertIsNone(acquire("default"))
+        held = []
+        try:
+            for _ in range(self.api["HEAVY_CONCURRENCY"]["search"]):
+                slot = acquire("search")
+                self.assertTrue(slot)
+                held.append(slot)
+            self.assertIs(acquire("search"), False)
+            # Thumbnails keep their own slots while search is saturated.
+            thumb = acquire("thumb")
+            self.assertTrue(thumb)
+            release(thumb)
+            release(held.pop())
+            again = acquire("search")
+            self.assertTrue(again)
+            held.append(again)
+        finally:
+            for slot in held:
+                release(slot)
+        final = acquire("search")
+        self.assertTrue(final)
+        release(final)
+
+
+class BoundedServerTests(unittest.TestCase):
+    """BoundedThreadingHTTPServer caps concurrent handlers and answers 503."""
+
+    def _load_server(self):
+        ns = {"threading": threading, "json": __import__("json"), "os": os,
+              "time": time, "queue": queue, "socket": socket,
+              "ThreadingHTTPServer": ThreadingHTTPServer, "MAX_WORKERS": 4}
+        exec(extract({"BoundedThreadingHTTPServer"}), ns)
+        return ns["BoundedThreadingHTTPServer"]
+
+    def test_pool_cap_returns_503_and_releases_slots(self):
+        Server = self._load_server()
+        release = threading.Event()
+        entered = threading.Event()
+        entered_lock = threading.Lock()
+        entered_count = [0]
+
+        class SlowHandler(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_GET(self):
+                with entered_lock:
+                    entered_count[0] += 1
+                    if entered_count[0] >= 2:
+                        entered.set()
+                release.wait(5)
+                body = b'{"ok": true}'
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+        srv = Server(("127.0.0.1", 0), SlowHandler, max_workers=2)
+        port = srv.server_address[1]
+        thread = threading.Thread(target=srv.serve_forever, daemon=True)
+        thread.start()
+        sockets = []
+
+        def open_req():
+            s = socket.create_connection(("127.0.0.1", port), timeout=5)
+            s.sendall(b"GET / HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n")
+            sockets.append(s)
+            return s
+
+        def read_all(s):
+            data = b""
+            while True:
+                chunk = s.recv(4096)
+                if not chunk:
+                    break
+                data += chunk
+            return data
+
+        try:
+            s1, s2 = open_req(), open_req()
+            deadline = time.time() + 5
+            while time.time() < deadline and not entered.is_set():
+                time.sleep(0.01)
+            self.assertTrue(entered.is_set())
+            self.assertEqual(srv._active, 2)
+            # The accept loop is not blocked by the two slow handlers: a third
+            # connection is accepted and gets an immediate 503.
+            s3 = open_req()
+            data = read_all(s3)
+            self.assertTrue(data.startswith(b"HTTP/1.1 503"), data[:80])
+            self.assertIn(b"server busy", data)
+            self.assertEqual(srv._rejected, 1)
+            # Releasing the slow handlers frees the slots for new requests.
+            release.set()
+            for s in (s1, s2):
+                self.assertIn(b"200 OK", read_all(s))
+            deadline = time.time() + 5
+            while time.time() < deadline and srv._active > 0:
+                time.sleep(0.01)
+            self.assertEqual(srv._active, 0)
+            s4 = open_req()
+            self.assertIn(b"200 OK", read_all(s4))
+        finally:
+            release.set()
+            for s in sockets:
+                try:
+                    s.close()
+                except OSError:
+                    pass
+            srv.shutdown()
+            srv.server_close()
+            thread.join(2)
+
+    def test_serve_uses_bounded_server(self):
+        m = re.search(r"def serve\(shell, port=None\):(.*?)(?=\n\ndef |\Z)", API_SRC, re.S)
+        self.assertTrue(m)
+        self.assertIn("BoundedThreadingHTTPServer((", m.group(1))
+        self.assertIn("timeout = REQUEST_TIMEOUT", API_SRC)
+
+
+class SseReaperTests(unittest.TestCase):
+    """Hub reaps queues for disconnected SSE clients."""
+
+    def _load_hub(self, **constants):
+        ns = {"queue": queue, "threading": threading, "time": time,
+              "json": __import__("json"),
+              "SSE_CLIENT_TIMEOUT": 45.0, "SSE_REAP_INTERVAL": 15.0,
+              "MAX_SSE_CLIENTS": 8, "SSE_QUEUE_MAX": 500}
+        ns.update(constants)
+        exec(extract({"Hub"}), ns)
+        return ns["Hub"]
+
+    def test_reap_drops_stale_queues_and_keeps_fresh_ones(self):
+        Hub = self._load_hub()
+        hub = Hub(client_timeout=10.0, reap_interval=60.0)
+        stale = hub.add()
+        fresh = hub.add()
+        self.assertEqual(len(hub.clients), 2)
+        now = time.monotonic()
+        with hub.lock:
+            hub.clients[stale] = now - 100.0
+            hub.clients[fresh] = now
+        self.assertEqual(hub.reap(now=now), 1)
+        self.assertNotIn(stale, hub.clients)
+        self.assertIn(fresh, hub.clients)
+        hub.remove(fresh)
+        self.assertEqual(len(hub.clients), 0)
+
+    def test_touch_keeps_a_client_alive(self):
+        Hub = self._load_hub()
+        hub = Hub(client_timeout=10.0, reap_interval=60.0)
+        q = hub.add()
+        with hub.lock:
+            hub.clients[q] = time.monotonic() - 100.0
+        hub.touch(q)
+        self.assertEqual(hub.reap(), 0)
+        self.assertIn(q, hub.clients)
+        hub.remove(q)
+
+    def test_background_reaper_drops_disconnected_queue(self):
+        Hub = self._load_hub()
+        hub = Hub(client_timeout=0.05, reap_interval=0.02)
+        q = hub.add()
+        self.assertIsNotNone(q)
+        deadline = time.time() + 3
+        while time.time() < deadline and hub.clients:
+            time.sleep(0.01)
+        self.assertEqual(len(hub.clients), 0)
+
+    def test_max_sse_clients_caps_streams(self):
+        Hub = self._load_hub(MAX_SSE_CLIENTS=2)
+        hub = Hub(reap_interval=60.0)
+        q1 = hub.add()
+        q2 = hub.add()
+        self.assertIsNotNone(q1)
+        self.assertIsNotNone(q2)
+        self.assertIsNone(hub.add())
+        hub.remove(q1)
+        q3 = hub.add()
+        self.assertIsNotNone(q3)
+        hub.remove(q2)
+        hub.remove(q3)
+
+    def test_emit_delivers_and_skips_full_queues(self):
+        Hub = self._load_hub(SSE_QUEUE_MAX=2)
+        hub = Hub(reap_interval=60.0)
+        q = hub.add()
+        hub.emit("hello", {"n": 1})
+        msg = q.get_nowait()
+        self.assertIn('"event": "hello"', msg)
+        for i in range(10):
+            hub.emit("x", i)  # queue fills; emit must not raise
+        self.assertTrue(q.full())
+        hub.remove(q)
+
+    def test_sse_route_cleans_up_on_write_failure(self):
+        m = re.search(r'if p == "/api/events":(.*?)if p == "/api/settings":', API_SRC, re.S)
+        self.assertTrue(m, "SSE route not found")
+        body = m.group(1)
+        self.assertIn("HUB.add()", body)
+        self.assertIn("HUB.touch(qq)", body)
+        self.assertIn("HUB.remove(qq)", body)
+        self.assertIn("finally:", body)
+        self.assertIn("SSE_WRITE_TIMEOUT", body)
+        self.assertIn("SSE_PING_SECS", body)
+        self.assertIn("503", body)
+
+    def test_sse_endpoint_end_to_end(self):
+        script = r'''
+import os, socket, sys, tempfile, threading, time, types
+root = sys.argv[1]
+tmp = tempfile.mkdtemp(prefix="lumina-sse-")
+os.environ["HOME"] = tmp
+os.environ["USERPROFILE"] = tmp
+os.environ["XDG_CONFIG_HOME"] = os.path.join(tmp, ".config")
+os.environ["XDG_CACHE_HOME"] = os.path.join(tmp, ".cache")
+os.environ["XDG_RUNTIME_DIR"] = os.path.join(tmp, "run")
+os.makedirs(os.environ["XDG_RUNTIME_DIR"], exist_ok=True)
+fake_ps = types.ModuleType("psutil")
+fake_ps.cpu_count = lambda: 1
+fake_ps.virtual_memory = lambda: types.SimpleNamespace(total=1)
+fake_ps.boot_time = lambda: 0
+fake_ps.net_io_counters = lambda: None
+sys.modules["psutil"] = fake_ps
+fake_pwd = types.ModuleType("pwd")
+fake_pwd.getpwuid = lambda uid: types.SimpleNamespace(pw_name="lumina", pw_gecos="Lumina", pw_dir=tmp)
+sys.modules["pwd"] = fake_pwd
+sys.path.insert(0, os.path.join(root, "src", "lib"))
+import lumina.api as api
+assert api._ops_mod is sys.modules["lumina.ops"], "dual ops import"
+assert "ops" not in sys.modules, "top-level ops duplicate loaded"
+srv = api.BoundedThreadingHTTPServer(("127.0.0.1", 0), api.Handler, max_workers=4)
+port = srv.server_address[1]
+api.ALLOWED_HOSTS = {"127.0.0.1:%d" % port, "localhost:%d" % port, "[::1]:%d" % port}
+api.ALLOWED_ORIGINS = {"http://127.0.0.1:%d" % port, "http://localhost:%d" % port, "http://[::1]:%d" % port}
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+tok = api.ensure_token()
+s = socket.create_connection(("127.0.0.1", port), timeout=5)
+s.sendall(("GET /api/events?token=%s HTTP/1.1\r\nHost: 127.0.0.1:%d\r\n\r\n" % (tok, port)).encode())
+buf = b""
+deadline = time.time() + 5
+while b": hello" not in buf and time.time() < deadline:
+    buf += s.recv(4096)
+assert b"200 OK" in buf and b": hello" in buf, buf[:200]
+assert len(api.HUB.clients) == 1, len(api.HUB.clients)
+s.close()
+for i in range(10):
+    api.HUB.emit("test", i)
+    time.sleep(0.05)
+deadline = time.time() + 3
+while api.HUB.clients and time.time() < deadline:
+    time.sleep(0.02)
+assert len(api.HUB.clients) == 0, "SSE queue leaked after disconnect"
+srv.shutdown()
+srv.server_close()
+print("SSE E2E OK")
+'''
+        r = subprocess.run([sys.executable, "-c", script, str(ROOT)],
+                           capture_output=True, text=True, timeout=90)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("SSE E2E OK", r.stdout)
+
+
+class HardeningContractTests(unittest.TestCase):
+    """Source contracts for the api.py hardening (imports, locks, SSE)."""
+
+    def test_single_ops_import_path(self):
+        self.assertEqual(API_SRC.count("from lumina import ops as _ops_mod"), 1)
+        self.assertNotIn("import ops as _ops_mod",
+                         API_SRC.replace("from lumina import ops as _ops_mod", ""))
+        self.assertNotIn("except ImportError", API_SRC.split("import psutil", 1)[0])
+
+    def test_lock_ordering_documented(self):
+        m = re.search(r"# -+ lock ordering(.*?)\n\n", API_SRC, re.S)
+        self.assertTrue(m, "lock ordering comment block missing")
+        block = m.group(1)
+        for name in ("OPS.lock", "Hub.lock", "_settings_lock", "_shadow_lock",
+                     "_notif_lock", "_stats_lock", "_history_lock", "_drafts_lock",
+                     "_wall_cache_lock", "_rate_lock", "_AUDIT_LOCK"):
+            self.assertIn(name, block)
+
+    def test_no_nested_locks_or_emit_inside_lock(self):
+        tree = ast.parse(API_SRC, filename=str(API))
+        lock_names = {"_rate_lock", "_AUDIT_LOCK", "_wall_cache_lock", "_settings_lock",
+                      "_shadow_lock", "_notif_lock", "_stats_lock", "_history_lock",
+                      "_drafts_lock"}
+
+        def lock_name(node):
+            if isinstance(node, ast.Name) and node.id in lock_names:
+                return node.id
+            if isinstance(node, ast.Attribute) and node.attr == "lock":
+                return ast.unparse(node)
+            return None
+
+        problems = []
+
+        class Visitor(ast.NodeVisitor):
+            def __init__(self):
+                self.held = []
+                self.func = "?"
+
+            def visit_FunctionDef(self, node):
+                old = self.func
+                self.func = node.name
+                self.generic_visit(node)
+                self.func = old
+
+            def visit_With(self, node):
+                names = [n for n in (lock_name(it.context_expr) for it in node.items) if n]
+                if names:
+                    if self.held:
+                        problems.append("%s:%d nests %s inside %s" %
+                                        (self.func, node.lineno, names, self.held))
+                    self.held.extend(names)
+                    for st in node.body:
+                        self.visit(st)
+                    for _ in names:
+                        self.held.pop()
+                else:
+                    self.generic_visit(node)
+
+            def visit_Call(self, node):
+                if self.held:
+                    fn = ast.unparse(node.func)
+                    if fn.startswith("HUB.emit") or fn.startswith("OPS."):
+                        problems.append("%s:%d calls %s while holding %s" %
+                                        (self.func, node.lineno, fn, self.held))
+                self.generic_visit(node)
+
+        Visitor().visit(tree)
+        self.assertEqual(problems, [])
 
 
 if __name__ == "__main__":
