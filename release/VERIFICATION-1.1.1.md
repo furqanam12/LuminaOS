@@ -220,6 +220,17 @@ commits yet (`fix/a11y`, `fix/api-auth`, `fix/api-hardening`, `fix/evidence-tool
 `fix/rtl-i18n`, `fix/runtime-hardening`, `fix/security-docs`, `fix/test-audit`,
 `fix/ui-audit`).
 
+## Post-verification note
+
+While this pass was running, `1.1.1` advanced from `aa399f1` to `1e08d3a` (merge of
+`fix/ops-hardening`, `ccdbbef`, LUMI-82: Operation Manager save retry, bounded pool,
+watchdog, archive rotation, word-boundary scrubber, schema version). That merge adds 7 tests
+to `tools/test-platform.py` (LUMI-82's own run reported 660 checks across 23 suites) and was
+not part of this verification run. Other fix branches were still committing at the same time
+(`fix/security-docs` `400186e`, `fix/claims-crashes` `2b4150c`), so the results above apply
+to `aa399f1`; re-run `bash tools/run-tests.sh` and `python tools/release-gate.py` once the
+fix wave has finished merging.
+
 ## Verdict
 
 The merged `1.1.1` state at `aa399f1` passes the full local suite (655 checks across 23
