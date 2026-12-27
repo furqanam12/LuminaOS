@@ -1181,14 +1181,42 @@ const PAGES = {
     });
   },
   async security(pg) {
-    const sec = await L.get('/api/security/status').catch(e => { console.warn('settings: could not load security status', e); return { error: true }; });
-    const checks = Array.isArray(sec.checks) ? sec.checks : [];
-    const passed = checks.filter(c => c.ok).length;
+    const loadSec = () => L.get('/api/security/status').catch(e => { console.warn('settings: could not load security status', e); return { error: true }; });
+    const sec = await loadSec();
+    const fw = await L.get('/api/firewall/status').catch(e => { console.warn('settings: could not load firewall status', e); return null; });
+    const fwInstalled = !!(fw && fw.installed !== false);
+    const fwOn = !!(fw && fw.enabled);
+    const fwDesc = on => on ? tr('security.firewall.on_desc', 'Enabled — incoming connections are blocked, outgoing connections are allowed') : tr('security.firewall.off_desc', 'Disabled — incoming connections are allowed');
+    const checksHtml = s => {
+      const checks = Array.isArray(s.checks) ? s.checks : [];
+      const passed = checks.filter(c => c.ok).length;
+      return `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><span class="muted">${L.esc(tr('settings.conditions_met', 'Conditions met'))}</span><span class="pill ${passed === checks.length && checks.length ? 'ok' : 'no'}">${L.esc(tr('settings.of_n', '{passed} of {total}', { passed, total: checks.length }))}</span></div><div style="display:grid;gap:10px">`
+        + (s.error ? `<div class="muted">${L.esc(tr('security.load_failed', 'Could not load security status.'))}</div>` : checks.map(c => `<div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--line)"><span><b style="font-weight:500">${L.esc(c.name)}</b><div class="muted" style="font-size:11.5px">${L.esc(c.detail || '')}</div>${!c.ok && c.action ? `<div class="muted" style="font-size:11.5px">${L.esc(tr('settings.next_action', 'Next: {action}', { action: c.action }))}</div>` : ''}</span><span class="pill ${c.ok ? 'ok' : (c.level === 'warn' ? 'warn' : 'no')}">${L.esc(c.status || (c.ok ? tr('settings.ok_status', 'OK') : (c.level === 'warn' ? tr('settings.attention', 'Attention') : tr('settings.issue', 'Issue'))))}</span></div>`).join('') || `<div class="muted">${L.esc(tr('settings.no_security_data', 'No security data available'))}</div>`)
+        + `</div>`;
+    };
     pg.innerHTML = head(tr('security', 'Security Centre')) + `<div class="muted" style="margin-bottom:16px">${L.esc(tr('settings.security_intro', 'Verified conditions with plain-language explanations — no arbitrary security percentage.'))}</div>`
-      + `<div class="card" style="padding:16px;margin-bottom:12px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><span class="muted">${L.esc(tr('settings.conditions_met', 'Conditions met'))}</span><span class="pill ${passed === checks.length && checks.length ? 'ok' : 'no'}">${L.esc(tr('settings.of_n', '{passed} of {total}', { passed, total: checks.length }))}</span></div><div style="display:grid;gap:10px">
-        ${sec.error ? `<div class="muted">${L.esc(tr('security.load_failed', 'Could not load security status.'))}</div>` : checks.map(c => `<div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--line)"><span><b style="font-weight:500">${L.esc(c.name)}</b><div class="muted" style="font-size:11.5px">${L.esc(c.detail || '')}</div>${c.action ? `<div class="muted" style="font-size:11.5px">${L.esc(tr('settings.next_action', 'Next: {action}', { action: c.action }))}</div>` : ''}</span><span class="pill ${c.ok ? 'ok' : (c.level === 'warn' ? 'warn' : 'no')}">${L.esc(c.status || (c.ok ? tr('settings.ok_status', 'OK') : (c.level === 'warn' ? tr('settings.attention', 'Attention') : tr('settings.issue', 'Issue'))))}</span></div>`).join('') || `<div class="muted">${L.esc(tr('settings.no_security_data', 'No security data available'))}</div>`}
-      </div></div>`
-      + `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" id="opensc">${I('external')} ${L.esc(tr('settings.open_security_centre', 'Open Security Centre'))}</button><button class="btn" id="openpc">${I('eye')} ${L.esc(tr('settings.privacy_centre', 'Privacy Centre'))}</button><button class="btn" id="sec-exp">${I('info')} ${L.esc(tr('settings.export_diagnostics', 'Export diagnostics'))}</button></div>`;
+      + `<div class="card" style="padding:16px;margin-bottom:12px">${row('shield', L.esc(tr('security.check.firewall.name', 'Firewall (UFW)')), `<span id="fw-sub">${L.esc(fwInstalled ? fwDesc(fwOn) : tr('security.firewall.missing', 'ufw is not installed on this system'))}</span>`, sw('fw', fwOn))}</div>`
+      + `<div class="card" style="padding:16px;margin-bottom:12px" id="sec-checks">${checksHtml(sec)}</div>`
+      + `<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" id="opensc">${I('external')} ${L.esc(tr('settings.open_security_centre', 'Open Security Centre'))}</button><button class="btn" id="openpc">${I('eye')} ${L.esc(tr('settings.privacy_centre', 'Privacy Centre'))}</button><button class="btn" id="sec-exp">${I('info')} ${L.esc(tr('settings.export_diagnostics', 'Export diagnostics'))}</button></div>`
+      + `<div class="muted" id="secmsg" style="margin-top:10px;font-size:12.5px"></div>`;
+    const msg = (t, err) => { const el = $('#secmsg'); if (el) { el.textContent = t || ''; el.style.color = err ? '#ff6b6b' : ''; } };
+    if ($('#fw') && !fwInstalled) $('#fw').disabled = true;
+    on('fw', 'change', async e => {
+      const want = e.target.checked;
+      msg(want ? tr('security.firewall.enabling', 'Enabling the firewall…') : tr('security.firewall.disabling', 'Disabling the firewall…'));
+      try {
+        const r = await L.post('/api/firewall/toggle', { on: want });
+        const actual = !!(r && r.enabled);
+        e.target.checked = actual;
+        const sub = $('#fw-sub');
+        if (sub) sub.textContent = fwInstalled ? fwDesc(actual) : tr('security.firewall.missing', 'ufw is not installed on this system');
+        if (r && r.ok) {
+          msg(actual ? tr('security.firewall.enabled', 'Firewall enabled (ufw active).') : tr('security.firewall.disabled', 'Firewall disabled.'));
+          const box = $('#sec-checks');
+          if (box) box.innerHTML = checksHtml(await loadSec());
+        } else msg((r && (r.error || r.msg)) || tr('security.firewall.failed', 'Could not change the firewall state.'), true);
+      } catch (err) { L.log('settings: could not change firewall', err); e.target.checked = !want; msg((err && err.message) || tr('security.firewall.failed', 'Could not change the firewall state.'), true); }
+    });
     on('opensc', 'click', () => L.app('security'));
     on('openpc', 'click', () => go('privacy'));
     on('sec-exp', 'click', async () => {

@@ -20,15 +20,22 @@
   .stat .l { color: var(--fg-2); font-size: 12px; margin-top: 2px; }
   .actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
   .msg { margin-top: 12px; color: var(--fg-2); font-size: 12.5px; }
+  .fwcard { display: none; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; margin-bottom: 12px; }
+  .fwcard.on { display: flex; }
+  .fwcard .d { color: var(--fg-2); font-size: 12px; margin-top: 2px; }
 </style></head>
 <body>
 <div class="wrap">
   <div class="hero">
     <div class="icon"><img src="/ui/img/apps/security.svg" alt=""></div>
-    <div><h1 data-i18n="security">Security Centre</h1><div class="muted" id="sub" data-i18n="security.verified_read_only_checks_of_your_system_sec">Verified, read-only checks of your system security posture</div></div>
+    <div><h1 data-i18n="security">Security Centre</h1><div class="muted" id="sub" data-i18n="security.verified_read_only_checks_of_your_system_sec">Verified checks of your system security posture</div></div>
   </div>
   <div class="content">
     <div class="summary" id="summary"></div>
+    <div class="card fwcard" id="fwcard">
+      <div><b data-i18n="security.check.firewall.name">Firewall (UFW)</b><div class="d" id="fw-desc"></div></div>
+      <label class="switch"><input type="checkbox" id="fw" aria-label="Firewall (UFW)"><span></span></label>
+    </div>
     <div class="card" style="padding:0" id="checks"><div class="check"><span class="d" data-i18n="security.loading_security_checks">Loading security checks…</span></div></div>
     <div class="actions">
       <button class="btn primary" id="refresh" data-i18n="refresh">Refresh</button>
@@ -44,7 +51,20 @@
 const L = Lumina, $ = s => document.querySelector(s);
 const esc = L.esc;
 const tr = (k, en, vars) => L.tr(k, en, vars);
-let lastData = null;
+let lastData = null, lastFw = null;
+function renderFirewall(fw) {
+  lastFw = fw;
+  const card = $('#fwcard'), box = $('#fw'), desc = $('#fw-desc');
+  if (!card || !box || !desc) return;
+  if (!fw) { card.classList.remove('on'); return; }
+  const installed = fw.installed !== false;
+  card.classList.add('on');
+  box.disabled = !installed;
+  box.checked = !!fw.enabled;
+  desc.textContent = !installed ? tr('security.firewall.missing', 'ufw is not installed on this system')
+    : (fw.enabled ? tr('security.firewall.on_desc', 'Enabled — incoming connections are blocked, outgoing connections are allowed')
+                  : tr('security.firewall.off_desc', 'Disabled — incoming connections are allowed'));
+}
 function render(data) {
   lastData = data;
   const checks = Array.isArray(data.checks) ? data.checks : [];
@@ -56,20 +76,44 @@ function render(data) {
     <div class="stat"><div class="n">${warn}</div><div class="l">${esc(tr('security.need_attention', 'Need attention'))}</div></div>
     <div class="stat"><div class="n">${issue}</div><div class="l">${esc(tr('security.issues', 'Issues'))}</div></div>`;
   $('#checks').innerHTML = checks.length ? checks.map(c => `<div class="check">
-    <span><b>${L.bdi(c.name)}</b><div class="d">${L.bdi(c.detail || '')}</div>${c.meaning ? `<div class="d">${L.bdi(c.meaning)}</div>` : ''}${c.why ? `<div class="d"><b>${esc(tr('security.why_matters', 'Why it matters:'))}</b> ${L.bdi(c.why)}</div>` : ''}${c.how && c.how !== c.detail ? `<div class="d"><b>${esc(tr('security.how_checked', 'How it was checked:'))}</b> ${L.bdi(c.how)}</div>` : ''}${c.action ? `<div class="d">${esc(tr('security.next', 'Next: {a}', { a: c.action }))}${c.admin ? esc(tr('security.needs_admin', ' (needs administrator permission)')) : ''}</div>` : ''}</span>
+    <span><b>${L.bdi(c.name)}</b><div class="d">${L.bdi(c.detail || '')}</div>${c.meaning ? `<div class="d">${L.bdi(c.meaning)}</div>` : ''}${c.why ? `<div class="d"><b>${esc(tr('security.why_matters', 'Why it matters:'))}</b> ${L.bdi(c.why)}</div>` : ''}${c.how && c.how !== c.detail ? `<div class="d"><b>${esc(tr('security.how_checked', 'How it was checked:'))}</b> ${L.bdi(c.how)}</div>` : ''}${!c.ok && c.action ? `<div class="d">${esc(tr('security.next', 'Next: {a}', { a: c.action }))}${c.admin ? esc(tr('security.needs_admin', ' (needs administrator permission)')) : ''}</div>` : ''}</span>
     <span class="pill ${c.ok ? 'ok' : (c.level === 'warn' ? 'warn' : 'no')}">${L.bdi(c.status || (c.ok ? tr('ok', 'OK') : (c.level === 'warn' ? tr('security.attention', 'Attention') : tr('security.issue', 'Issue'))))}</span>
   </div>`).join('') : `<div class="check"><span class="d">${esc(tr('security.no_data', 'No security data available.'))}</span></div>`;
   $('#sub').textContent = data.live ? tr('security.live_sub', 'Live session: changes are temporary and demo sign-in is allowed') : tr('security.installed_sub', 'Installed system security posture');
 }
 async function load() {
-  try { render(await L.get('/api/security/status') || {}); }
-  catch (e) {
+  try {
+    render(await L.get('/api/security/status') || {});
+    let fw = null;
+    try { fw = await L.get('/api/firewall/status'); } catch (e) { L.log('security: could not load firewall status', e); }
+    renderFirewall(fw);
+  } catch (e) {
     L.log('security: could not load status', e);
     $('#summary').innerHTML = '';
     $('#checks').innerHTML = `<div class="check"><span class="d">${esc(tr('security.load_failed', 'Could not load security status.'))} ${esc((e && e.message) || '')}</span></div>`;
   }
 }
 document.getElementById('refresh').onclick = load;
+document.getElementById('fw').onchange = async e => {
+  const want = e.target.checked;
+  $('#msg').textContent = want ? tr('security.firewall.enabling', 'Enabling the firewall…') : tr('security.firewall.disabling', 'Disabling the firewall…');
+  try {
+    const r = await L.post('/api/firewall/toggle', { on: want });
+    const actual = !!(r && r.enabled);
+    e.target.checked = actual;
+    if (r && r.ok) {
+      $('#msg').textContent = actual ? tr('security.firewall.enabled', 'Firewall enabled (ufw active).') : tr('security.firewall.disabled', 'Firewall disabled.');
+      const fw = await L.get('/api/firewall/status').catch(() => null);
+      if (fw) renderFirewall(fw);
+      const data = await L.get('/api/security/status').catch(() => null);
+      if (data) render(data);
+    } else $('#msg').textContent = (r && (r.error || r.msg)) || tr('security.firewall.failed', 'Could not change the firewall state.');
+  } catch (err) {
+    L.log('security: could not change firewall', err);
+    e.target.checked = !want;
+    $('#msg').textContent = (err && err.message) || tr('security.firewall.failed', 'Could not change the firewall state.');
+  }
+};
 document.getElementById('updates').onclick = () => { L.app('settings', ['--page', 'update']); };
 document.getElementById('privacy').onclick = () => { L.app('settings', ['--page', 'privacy']); };
 document.getElementById('diag').onclick = async () => {
@@ -86,6 +130,7 @@ function localize() {
   if (document.getElementById('tt')) LWin.setTitle(t);
   const h = document.querySelector('.hero h1'); if (h) h.textContent = t;
   if (lastData) render(lastData);
+  if (lastFw) renderFirewall(lastFw);
 }
 L.on('i18n', localize);
 LWin.init({ icon: '/ui/img/apps/security.svg', title: tr('security', 'Security Centre') }).then(() => { localize(); load(); });

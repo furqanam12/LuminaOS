@@ -682,6 +682,23 @@ def priv_prefix(helper=PKG_HELPER):
 
 
 UFW_CONF = "/etc/ufw/ufw.conf"
+SYSTEM_BIN_DIRS = ("/usr/sbin", "/sbin", "/usr/bin", "/bin")
+
+
+def find_bin(name):
+    """Locate an executable even when the session PATH omits /usr/sbin.
+
+    LightDM sessions inherit a PATH without /usr/sbin, so shutil.which("ufw")
+    reported installed admin tools (ufw, cryptsetup, cupsd) as missing.
+    """
+    found = shutil.which(name)
+    if found:
+        return found
+    for d in SYSTEM_BIN_DIRS:
+        p = os.path.join(d, name)
+        if os.path.isfile(p) and os.access(p, os.X_OK):
+            return p
+    return None
 
 
 def ufw_enabled():
@@ -2810,7 +2827,7 @@ def compat_info():
 def system_check():
     """Scan what this PC can do today: document, media, compatibility and system work."""
     def has(name):
-        return bool(shutil.which(name))
+        return bool(find_bin(name))
     def add(cat, name, ok, detail, hint=""):
         checks.append({"cat": cat, "name": name, "ok": bool(ok), "detail": str(detail), "hint": hint})
     checks = []
@@ -2866,7 +2883,11 @@ def system_check():
     add("Hardware", "Display & brightness", has("xrandr"), "xrandr ready" if has("xrandr") else "Not installed")
     add("Hardware", "Wireless drivers", has("nmcli"), "NetworkManager ready" if has("nmcli") else "Not installed")
     # Security
-    add("Security", "Firewall (UFW)", has("ufw"), "Installed" if has("ufw") else "Not installed", "Install ufw from the Store")
+    ufw_present = has("ufw")
+    ufw_on = ufw_present and ufw_enabled()
+    add("Security", "Firewall (UFW)", ufw_on,
+        "Enabled" if ufw_on else ("Installed (inactive)" if ufw_present else "Not installed"),
+        "" if ufw_on else ("Turn on the firewall in Settings > Security" if ufw_present else "Install ufw with: sudo apt install ufw"))
     add("Security", "Disk encryption (LUKS)", os.path.exists("/usr/sbin/cryptsetup") or has("cryptsetup"),
         "cryptsetup available" if os.path.exists("/usr/sbin/cryptsetup") or has("cryptsetup") else "Not installed",
         "Choose encryption in the installer")
@@ -3866,7 +3887,8 @@ def security_status():
         meaning=T("security.check.api_token.meaning", "A random per-session token authenticates every data request and state-changing action."),
         why=T("security.check.api_token.why", "Stops other local processes and other logged-in users from controlling your desktop session."),
         how=T("security.check.api_token.how", "Read from ~/.cache/lumina/api-token (mode 0600), rotated each session."),
-        action=T("security.check.api_token.action", "Restart the desktop session if the token is missing."))
+        action=T("security.action.none", "None.") if tok
+        else T("security.check.api_token.action", "Restart the desktop session if the token is missing."))
     if os.name == "posix" and mode is not None:
         world_safe = (mode & 0o077) == 0
         add(T("security.check.token_perms.name", "Token file permissions"), world_safe,
@@ -3877,7 +3899,8 @@ def security_status():
             meaning=T("security.check.token_perms.meaning", "Only your user account may read the session token file."),
             why=T("security.check.token_perms.why", "A world-readable token would let another local user take over your session."),
             how=T("security.check.token_perms.how", "stat() on ~/.cache/lumina/api-token."),
-            action=T("security.check.token_perms.action", "Run: chmod 600 ~/.cache/lumina/api-token"))
+            action=T("security.action.none", "None.") if world_safe
+            else T("security.check.token_perms.action", "Run: chmod 600 ~/.cache/lumina/api-token"))
     gate_ok = False
     if tok:
         try:
@@ -3891,7 +3914,8 @@ def security_status():
         meaning=T("security.check.token_gate.meaning", "Every state-changing API request must carry the session token."),
         why=T("security.check.token_gate.why", "Prevents unauthorised local or cross-site changes to settings, files and packages."),
         how=T("security.check.token_gate.how", "Verified in-process: token_ok({}) must be false and token_ok(valid) must be true."),
-        action=T("security.check.token_gate.action", "Restart the desktop session; if it persists, report a bug."))
+        action=T("security.action.none", "None.") if gate_ok
+        else T("security.check.token_gate.action", "Restart the desktop session; if it persists, report a bug."))
     try:
         if not os.path.exists(AUDIT_FILE):
             open(AUDIT_FILE, "a").close()
@@ -3902,7 +3926,8 @@ def security_status():
             meaning=T("security.check.audit_log.meaning", "API access events are recorded locally (no passwords or request bodies)."),
             why=T("security.check.audit_log.why", "Helps you understand and investigate suspicious activity."),
             how=T("security.check.audit_log.how", "Checks ~/.cache/lumina/audit.log is writable."),
-            action=T("security.check.audit_log.action", "Check free space and permissions on ~/.cache/lumina."))
+            action=T("security.action.none", "None.") if audit_ok
+            else T("security.check.audit_log.action", "Check free space and permissions on ~/.cache/lumina."))
     except Exception as e:
         add(T("security.check.audit_log.name", "Audit log"), False,
             T("security.check.audit_log.detail.fail", "Not writable: {error}", error=e), status=S("attention"),
@@ -3922,11 +3947,12 @@ def security_status():
         meaning=T("security.check.updates.meaning", "Security updates are installed automatically once a day."),
         why=T("security.check.updates.why", "Unpatched packages are the most common way a system is compromised."),
         how=T("security.check.updates.how", "systemctl is-enabled lumina-auto-updates.timer."),
-        action=T("security.check.updates.action", "Enable 'Automatic daily security updates' in Maintenance & Recovery or Settings > Backup."),
+        action=T("security.action.none", "None.") if timer_ok
+        else T("security.check.updates.action", "Enable 'Automatic security updates' in Settings > Backup or Maintenance & Recovery."),
         admin=True)
 
     # ---- firewall
-    if shutil.which("ufw"):
+    if find_bin("ufw"):
         fw_ok = ufw_enabled()
         add(T("security.check.firewall.name", "Firewall (UFW)"), fw_ok,
             T("security.check.firewall.detail.ok", "UFW is active") if fw_ok
@@ -3934,8 +3960,9 @@ def security_status():
             level="warn", status=S("enabled") if fw_ok else S("disabled"),
             meaning=T("security.check.firewall.meaning", "A host firewall filters incoming network connections."),
             why=T("security.check.firewall.why", "Reduces exposure of local services on shared or untrusted networks."),
-            how=T("security.check.firewall.how", "Read /etc/ufw/ufw.conf (ENABLED=yes)."),
-            action=T("security.check.firewall.action", "Turn on the firewall in Settings > Security (requires administrator authentication)."),
+            how=T("security.check.firewall.how", "Located ufw in the system directories and read /etc/ufw/ufw.conf (ENABLED=yes)."),
+            action=T("security.action.none", "None.") if fw_ok
+            else T("security.check.firewall.action", "Turn on the firewall in Settings > Security (requires administrator authentication)."),
             admin=True)
     else:
         add(T("security.check.firewall.name", "Firewall (UFW)"), False,
@@ -3943,8 +3970,8 @@ def security_status():
             level="warn", status=S("unsupported"),
             meaning=T("security.check.firewall.meaning", "A host firewall filters incoming network connections."),
             why=T("security.check.firewall.why.short", "Reduces exposure on shared or untrusted networks."),
-            how=T("security.check.firewall.how.missing", "Checked whether the ufw command is available."),
-            action=T("security.check.firewall.action.missing", "Install ufw from the Store or with: sudo apt install ufw"), admin=True)
+            how=T("security.check.firewall.how.missing", "Checked /usr/sbin, /sbin, /usr/bin and /bin for ufw."),
+            action=T("security.check.firewall.action.missing", "Install ufw with: sudo apt install ufw"), admin=True)
 
     # ---- disk encryption
     encrypted = False
@@ -3972,12 +3999,13 @@ def security_status():
         meaning=T("security.check.encryption.meaning", "The root filesystem is encrypted at rest with LUKS."),
         why=T("security.check.encryption.why", "Protects your files if the computer or disk is lost or stolen."),
         how=T("security.check.encryption.how", "findmnt source for / and lsblk crypt parent check."),
-        action=T("security.check.encryption.action", "Choose encryption in the installer when reinstalling; it cannot be added to an existing root without reinstalling."),
+        action=T("security.action.none", "None.") if encrypted
+        else T("security.check.encryption.action", "Choose encryption in the installer when reinstalling; it cannot be added to an existing root without reinstalling."),
         admin=True)
 
     # ---- session lock (trusted external locker)
-    locker = shutil.which("light-locker-command") or shutil.which("dm-tool")
-    lock_ok = bool(locker) and bool(shutil.which("light-locker") or shutil.which("dm-tool"))
+    locker = find_bin("light-locker-command") or find_bin("dm-tool")
+    lock_ok = bool(locker) and bool(find_bin("light-locker") or find_bin("dm-tool"))
     add(T("security.check.lock.name", "Session lock"), lock_ok,
         T("security.check.lock.detail.ok", "Trusted locker available ({locker} via LightDM greeter); survives a shell crash",
           locker=os.path.basename(locker)) if lock_ok
@@ -3985,8 +4013,9 @@ def security_status():
         level="warn", status=S("available") if lock_ok else S("attention"),
         meaning=T("security.check.lock.meaning", "Locking uses light-locker and the LightDM greeter (PAM) — a separate process from the desktop shell."),
         why=T("security.check.lock.why", "The old in-shell lock overlay died with lumina-shell and was not a security boundary."),
-        how=T("security.check.lock.how", "Checked for light-locker-command / dm-tool and light-locker."),
-        action=T("security.check.lock.action", "Install light-locker (sudo apt install light-locker) or rebuild from this source tree."),
+        how=T("security.check.lock.how", "Checked /usr/sbin, /sbin, /usr/bin and /bin for light-locker-command / dm-tool and light-locker."),
+        action=T("security.action.none", "None.") if lock_ok
+        else T("security.check.lock.action", "Install light-locker with: sudo apt install light-locker."),
         admin=True)
 
     # ---- Secure Boot
@@ -4139,7 +4168,8 @@ def security_status():
             meaning=T("security.check.backups.meaning", "A personal backup saves your selected folders to a verified archive."),
             why=T("security.check.backups.why", "Hardware failure or accidental deletion is unrecoverable without a backup."),
             how=T("security.check.backups.how.ok", "Read the last backup timestamp from ~/.config/lumina/backups.json or backup file times."),
-            action=T("security.check.backups.action.ok", "Create a fresh backup in Maintenance & Recovery."))
+            action=T("security.action.none", "None.") if recent
+            else T("security.check.backups.action.ok", "Create a fresh backup in Maintenance & Recovery."))
 
     # ---- recovery
     rec_script = "/etc/grub.d/45_lumina_recovery"
@@ -4157,7 +4187,8 @@ def security_status():
         meaning=T("security.check.recovery.meaning", "Recovery tools let you repair the desktop, roll back the OS, and restore personal backups."),
         why=T("security.check.recovery.why", "A system you can recover is a system you can trust with daily work."),
         how=T("security.check.recovery.how", "Checked /etc/grub.d/45_lumina_recovery and snapshot support."),
-        action=T("security.check.recovery.action", "Use Lumina Rescue (Maintenance & Recovery) for interface, session and data recovery; rebuild the ISO to install the GRUB recovery menu."))
+        action=T("security.action.none", "None.") if rec_ok
+        else T("security.check.recovery.action", "Use Lumina Rescue (Maintenance & Recovery) for interface, session and data recovery."))
 
     # ---- installed vs live
     live = is_live_session()
@@ -4168,7 +4199,8 @@ def security_status():
         meaning=T("security.check.installed.meaning", "An installed system keeps your files, accounts and security settings between reboots."),
         why=T("security.check.installed.why", "Live sessions intentionally use temporary credentials and must never be treated as secure storage."),
         how=T("security.check.installed.how", "Checked for /run/live/medium."),
-        action=T("security.check.installed.action", "Install LuminaOS to disk for daily use."))
+        action=T("security.action.none", "None.") if not live
+        else T("security.check.installed.action", "Install LuminaOS to disk for daily use."))
 
     # ---- privilege helper policy
     polkit_action = "/usr/share/polkit-1/actions/org.luminaos.pkg.policy"
@@ -4204,7 +4236,8 @@ def security_status():
             meaning=T("security.check.polkit.meaning.installed", "Installing or removing software requires administrator authentication through polkit (auth_admin)."),
             why=T("security.check.polkit.why.installed", "A passwordless root package helper would let any local process install software silently."),
             how=T("security.check.polkit.how.installed", "Checked the polkit action defaults and /etc/sudoers.d for NOPASSWD lumina-pkg rules."),
-            action=T("security.check.polkit.action.installed", "Remove passwordless sudoers rules and keep org.luminaos.pkg.policy with auth_admin."),
+            action=T("security.action.none", "None.") if ok
+            else T("security.check.polkit.action.installed", "Remove passwordless sudoers rules and keep org.luminaos.pkg.policy with auth_admin."),
             admin=True)
 
     return {"ok": all(c["ok"] for c in checks), "checks": checks, "live": live,
@@ -5033,13 +5066,16 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/api/audio/input":
             return self._send(200, {"devices": audio_inputs()})
         if p == "/api/firewall/status":
-            try:
-                import subprocess as _sp
-                r = _sp.run(["ufw", "status"], capture_output=True, text=True, timeout=5)
-                rules = r.stdout if "Status:" in r.stdout else ""
-            except Exception:
-                rules = ""
-            return self._send(200, {"enabled": ufw_enabled(), "rules": rules})
+            ufw_bin = find_bin("ufw")
+            rules = ""
+            if ufw_bin:
+                try:
+                    import subprocess as _sp
+                    r = _sp.run([ufw_bin, "status"], capture_output=True, text=True, timeout=5)
+                    rules = r.stdout if "Status:" in r.stdout else ""
+                except Exception:
+                    rules = ""
+            return self._send(200, {"installed": bool(ufw_bin), "enabled": ufw_enabled(), "rules": rules})
         if p == "/api/update/auto/get":
             timer = sh(["systemctl", "is-enabled", "lumina-auto-updates.timer"], 5).strip()
             enabled = timer == "enabled"
@@ -5861,7 +5897,12 @@ class Handler(BaseHTTPRequestHandler):
                                                    "error": "" if ok else (out or "Could not set the input device")})
         # ---------------------------------------------------------------- firewall (5.4)
         if p == "/api/firewall/toggle":
-            on = bool(b.get("on", True))
+            raw_on = b.get("on", True)
+            on = raw_on if isinstance(raw_on, bool) else str(raw_on).strip().lower() in ("1", "true", "yes", "on")
+            if not find_bin("ufw"):
+                return self._send(400, {
+                    "ok": False, "enabled": False, "effective": False, "requested": on,
+                    "msg": "", "error": "ufw is not installed"})
             rc, out = sh_rc(priv_prefix() + ["firewall-enable" if on else "firewall-disable"], 45)
             actual = ufw_enabled()
             ok = (rc == 0 and actual == on)

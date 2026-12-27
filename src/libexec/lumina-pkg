@@ -465,16 +465,22 @@ EOF
     echo "Automatic security updates disabled." ;;
 
   firewall-enable)
-    command -v ufw >/dev/null 2>&1 || { echo "ufw is not installed"; exit 3; }
-    ufw --force enable >/dev/null 2>&1 || { echo "Could not enable firewall"; exit 4; }
-    ufw status 2>/dev/null | grep -q 'Status: active' || { echo "Firewall did not report active"; exit 4; }
+    UFW=$(command -v ufw 2>/dev/null || true)
+    [ -n "$UFW" ] || UFW=/usr/sbin/ufw
+    [ -x "$UFW" ] || { echo "ufw is not installed"; exit 3; }
+    "$UFW" default deny incoming >/dev/null 2>&1 || true
+    "$UFW" default allow outgoing >/dev/null 2>&1 || true
+    "$UFW" --force enable >/dev/null 2>&1 || { echo "Could not enable firewall"; exit 4; }
+    "$UFW" status 2>/dev/null | grep -q 'Status: active' || { echo "Firewall did not report active"; exit 4; }
     log_history "firewall enable"
     echo "Firewall enabled." ;;
 
   firewall-disable)
-    command -v ufw >/dev/null 2>&1 || { echo "ufw is not installed"; exit 3; }
-    ufw disable >/dev/null 2>&1 || { echo "Could not disable firewall"; exit 4; }
-    ufw status 2>/dev/null | grep -q 'Status: inactive' || { echo "Firewall did not report inactive"; exit 4; }
+    UFW=$(command -v ufw 2>/dev/null || true)
+    [ -n "$UFW" ] || UFW=/usr/sbin/ufw
+    [ -x "$UFW" ] || { echo "ufw is not installed"; exit 3; }
+    "$UFW" disable >/dev/null 2>&1 || { echo "Could not disable firewall"; exit 4; }
+    "$UFW" status 2>/dev/null | grep -q 'Status: inactive' || { echo "Firewall did not report inactive"; exit 4; }
     log_history "firewall disable"
     echo "Firewall disabled." ;;
 

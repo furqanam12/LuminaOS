@@ -435,7 +435,7 @@ class ApiErrorHandlingTests(unittest.TestCase):
         self.assertIn('"Could not start the screenshot: %s" % e', API)
 
     def test_blocking_tools_have_timeouts(self):
-        self.assertIn('_sp.run(["ufw", "status"], capture_output=True, text=True, timeout=5)', API)
+        self.assertIn('_sp.run([ufw_bin, "status"], capture_output=True, text=True, timeout=5)', API)
         self.assertIn('sh_rc(["cpupower", "frequency-set", "-g", gov], 10)', API)
         self.assertIn('sh(["pactl", "get-sink-volume", "@DEFAULT_SINK@"], 4)', API)
 
