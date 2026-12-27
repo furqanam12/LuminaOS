@@ -57,7 +57,6 @@ def channel_info(settings=None):
         "current": cur,
         "channels": list(CHANNELS.values()),
         "note": "Only Stable is backed by configured signed repositories in 1.1; other channels are shown honestly as unconfigured.",
-        "dataSaver": bool(settings.get("dataSaver", False)),
         "securityUpdatesAlwaysVisible": True,
     }
 
@@ -101,13 +100,11 @@ def _human_size(num):
 
 def check_updates(sh_fn=None, sh_rc_fn=None, force=False, cache_ttl=_TTL, settings=None):
     """Return pending updates with versions, download size and security flags."""
-    settings = settings if isinstance(settings, dict) else {}
-    data_saver = bool(settings.get("dataSaver", False))
     now = time.time()
     if not force:
         with _cache_lock:
             if _cache["data"] is not None and now - _cache["t"] < cache_ttl:
-                return dict(_cache["data"], cached=True, dataSaver=data_saver)
+                return dict(_cache["data"], cached=True)
     if sh_rc_fn is None:
         # Fall back to direct calls when imported as a standalone module
         import subprocess
@@ -122,14 +119,12 @@ def check_updates(sh_fn=None, sh_rc_fn=None, force=False, cache_ttl=_TTL, settin
         with _cache_lock:
             _cache["data"] = None
         return {"ok": False, "error": "Could not check for updates (APT timed out or unavailable). No changes were made.",
-                "updates": [], "count": 0, "securityCount": 0, "downloadSize": None,
-                "dataSaver": data_saver}
+                "updates": [], "count": 0, "securityCount": 0, "downloadSize": None}
     if rc != 0 or not sim:
         with _cache_lock:
             _cache["data"] = None
         return {"ok": False, "error": "Could not check for updates (APT unavailable or offline). No changes were made.",
-                "updates": [], "count": 0, "securityCount": 0, "downloadSize": None,
-                "dataSaver": data_saver}
+                "updates": [], "count": 0, "securityCount": 0, "downloadSize": None}
 
     # Lines like: Inst foo [1.2] (1.3 Debian:trixie-security/stable [amd64])
     updates = []
@@ -184,7 +179,6 @@ def check_updates(sh_fn=None, sh_rc_fn=None, force=False, cache_ttl=_TTL, settin
         "count": len(updates),
         "securityCount": sum(1 for u in updates if u["security"]),
         "downloadSize": size,
-        "dataSaver": data_saver,
         "checked": now,
         "source": "apt-get -s --with-new-pkgs upgrade",
         "note": "Simulation only; no packages were installed or changed.",

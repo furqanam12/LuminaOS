@@ -420,7 +420,7 @@ class UpdatesModuleTests(unittest.TestCase):
             self.up._security_packages = orig
         self.assertTrue(r["ok"])
         self.assertEqual([u["name"] for u in r["updates"]], ["good"])
-        self.assertFalse(r["dataSaver"])
+        self.assertNotIn("dataSaver", r)
         info = self.up.channel_info("not-a-dict")
         self.assertEqual(info["current"], "stable")
 

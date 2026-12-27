@@ -104,11 +104,7 @@ DEFAULTS = {
     "lensExcludedDirs": ["~/.cache", "~/.local/share/Trash", ".git", "node_modules", "__pycache__"],
     # Data Saver / low-bandwidth mode (Master Plan section 42)
     "dataSaver": False,
-    "dsAutoWallpapers": True,
-    "dsCatalogueRefresh": True,
-    "dsShowUpdateSizes": True,
-    "dsResumableDownloads": True,
-    "dsPreferLocalSearch": True,
+    "dsPausedAutoUpdates": False,  # Data Saver paused the daily update timer; restore it when turned off
 }
 
 # Power presets control EFFECT workload only.  The saved accessibility motion
@@ -684,6 +680,11 @@ def priv_prefix(helper=PKG_HELPER):
     if sh_rc(["sudo", "-n", "-l", helper], 8)[0] == 0:
         return ["sudo", "-n", helper]
     return ["pkexec", helper]
+
+
+def auto_update_timer_state():
+    """systemd's is-enabled state for the daily update timer ('' when unknown)."""
+    return sh(["systemctl", "is-enabled", _ds.AUTO_UPDATE_TIMER], 5).strip()
 
 
 UFW_CONF = "/etc/ufw/ufw.conf"
@@ -5031,10 +5032,10 @@ class Handler(BaseHTTPRequestHandler):
             apps_fn = (lambda: S.apps() if S else []) if hasattr(S, "apps") else None
             return self._send(200, _lens.query(
                 q_lens, HOME, st, recent_fn=recent_files,
-                catalog_fn=(None if st.get("dataSaver") and st.get("dsCatalogueRefresh") else store_catalog),
+                catalog_fn=store_catalog,
                 apps_fn=apps_fn, conf=CONF_DIR, history_dir=CACHE))
         if p == "/api/data-saver":
-            return self._send(200, _ds.report(get_settings(), sh))
+            return self._send(200, _ds.report(get_settings(), sh, timer_fn=auto_update_timer_state))
         if p == "/api/data-saver/traffic":
             return self._send(200, _ds.traffic_counters())
         if p == "/api/accessibility/status":
@@ -5105,10 +5106,13 @@ class Handler(BaseHTTPRequestHandler):
                     rules = ""
             return self._send(200, {"installed": bool(ufw_bin), "enabled": ufw_enabled(), "rules": rules})
         if p == "/api/update/auto/get":
-            timer = sh(["systemctl", "is-enabled", "lumina-auto-updates.timer"], 5).strip()
+            timer = auto_update_timer_state()
             enabled = timer == "enabled"
+            st = get_settings()
+            paused = bool(st.get("dataSaver", False)) and bool(st.get("dsPausedAutoUpdates", False)) and not enabled
             return self._send(200, {"ok": True, "enabled": enabled, "effective": enabled,
-                                    "mechanism": "lumina-auto-updates.timer", "raw": timer})
+                                    "mechanism": _ds.AUTO_UPDATE_TIMER, "raw": timer,
+                                    "pausedByDataSaver": paused})
         if p == "/api/users/list":
             users = []
             try:
@@ -5987,9 +5991,16 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/api/update/auto":
             enable = bool(b.get("enable", True))
             rc, out = sh_rc(priv_prefix() + ["auto-updates-enable" if enable else "auto-updates-disable"], 60)
-            timer = sh(["systemctl", "is-enabled", "lumina-auto-updates.timer"], 5).strip()
+            timer = auto_update_timer_state()
             actual = timer == "enabled"
             ok = (rc == 0 and actual == enable)
+            if ok:
+                # An explicit choice in Update Centre wins over Data Saver's
+                # pause: turning Data Saver off later must not undo it.
+                try:
+                    set_settings({"dsPausedAutoUpdates": False})
+                except Exception as e:
+                    log_error("could not clear Data Saver auto-update flag", e)
             return self._send(200 if ok else 400, {
                 "ok": ok, "enabled": actual, "effective": actual, "requested": enable,
                 "msg": out.strip(), "error": "" if ok else (out.strip() or "Could not change automatic updates")})
@@ -6153,8 +6164,25 @@ class Handler(BaseHTTPRequestHandler):
             patch = {k: bool(v) for k, v in b.items() if k in allowed and isinstance(v, bool)}
             if not patch:
                 return self._send(400, {"ok": False, "error": "No valid Data Saver setting provided"})
+            s = get_settings()
+            if "dataSaver" in patch and patch["dataSaver"] != bool(s.get("dataSaver", False)):
+                res = _ds.set_data_saver(patch["dataSaver"], s, timer_fn=auto_update_timer_state,
+                                         run_fn=lambda args: sh_rc(priv_prefix() + args, 60))
+                if not res.get("ok"):
+                    if res.get("error") == "pause_failed":
+                        msg = _t("settings.ds_pause_failed", "Could not pause automatic updates.")
+                    else:
+                        msg = _t("settings.ds_resume_failed", "Could not turn automatic updates back on.")
+                    detail = str(res.get("detail") or "").strip()
+                    if detail:
+                        msg = msg + " " + detail
+                    else:
+                        msg = msg + " " + _t("settings.ds_needs_admin", "Administrator permission is required.")
+                    return self._send(500, {"ok": False, "error": msg})
+                patch.update(res.get("settings") or {})
             s = set_settings(patch)
-            return self._send(200, {"ok": True, "settings": s, "report": _ds.report(s, sh)})
+            return self._send(200, {"ok": True, "settings": s,
+                                    "report": _ds.report(s, sh, timer_fn=auto_update_timer_state)})
         if p == "/api/accessibility/keyboard":
             layout = _normalize_layout(b.get("layout") or "us,pk")
             if layout not in ("us", "us,ur", "ur", "us,pk", "pk"):

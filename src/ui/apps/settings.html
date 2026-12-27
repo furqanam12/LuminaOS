@@ -166,7 +166,7 @@ const INDEX = [ // searchable settings: [title key, English title, English keywo
   ['settings.idx.security_centre.title', 'Security Centre', 'security firewall updates status', 'security'], ['settings.idx.privacy_centre.title', 'Privacy Centre', 'privacy permissions clipboard thumbnails history clear traces', 'privacy'],
   ['settings.idx.spaces.title', 'Spaces', 'spaces work study development creative gaming presentation workspace', 'spaces'],
   ['settings.idx.lens.title', 'Lumina Lens', 'search calculator convert units actions local privacy', 'lens'],
-  ['settings.idx.data_saver.title', 'Data Saver', 'bandwidth metered low bandwidth offline downloads', 'dataSaver'],
+  ['settings.idx.data_saver.title', 'Data Saver', 'bandwidth metered low bandwidth automatic updates downloads', 'dataSaver'],
   ['settings.idx.maintenance.title', 'Maintenance', 'backup restore recovery system', 'maintenance'],
   ['settings.idx.help.title', 'Help & user guide', 'help manual guide documentation user guide shortcuts', 'help'],
 ];
@@ -1367,20 +1367,36 @@ const PAGES = {
   async dataSaver(pg) {
     const r = await L.get('/api/data-saver').catch(e => { console.warn('settings: could not load Data Saver state', e); return {}; });
     const s = S();
-    pg.innerHTML = head(tr('data_saver', 'Data Saver')) + `<div class="muted" style="margin-bottom:14px;line-height:1.6">${L.esc(r.policy || tr('settings.ds_policy', 'Reduce optional traffic while keeping security updates visible.'))}</div>`
-      + `<div class="card" style="padding:12px 16px;margin-bottom:12px"><b>${L.esc(tr('settings.metered_conn', 'Metered connection:'))}</b> ${r.metered === true ? `<span class="pill warn">${L.esc(tr('settings.metered', 'Metered'))}</span>` : r.metered === false ? `<span class="pill">${L.esc(tr('settings.not_metered', 'Not reported as metered'))}</span>` : `<span class="pill">${L.esc(tr('settings.unknown', 'Unknown'))}</span>`}`
-      + `<div class="muted" style="font-size:12px;margin-top:6px">${(r.interfaces || []).map(i => L.esc(i.device) + ' (' + (i.metered ? tr('settings.metered', 'metered') : tr('settings.unmetered', 'unmetered')) + ')').join(', ') || L.esc(r.meteredKnown === false ? tr('settings.nm_unavailable', 'NetworkManager (nmcli) is not available; metered state is unknown') : tr('settings.no_nm_ifaces', 'No NetworkManager interfaces reported'))}</div></div>`
-      + (r.controls || []).map(c => row('leaf', c.label, c.description, sw(c.key, s[c.key] !== undefined ? s[c.key] : c.default))).join('')
-      + `<div class="h2">${L.esc(tr('settings.data_usage', 'Data usage'))}</div><div class="card" style="padding:12px 16px"><div class="muted" style="font-size:12px">${r.traffic && r.traffic.ok ? Object.entries(r.traffic.interfaces).map(([k, v]) => `${L.esc(k)}: ↓${L.bytes(v.rxBytes)} ↑${L.bytes(v.txBytes)}`).join('<br>') : L.esc((r.traffic && r.traffic.note) || tr('settings.counters_unavailable', 'Counters unavailable'))}</div></div>`
-      + `<div class="muted" id="dsmsg" style="margin-top:10px;font-size:12.5px"></div>`
-      + `<div class="muted" style="margin-top:10px;font-size:12px">${L.esc(tr('settings.ds_note', 'Security updates are always shown; Data Saver never turns off update security.'))}</div>`;
+    const au = r.autoUpdates || {};
+    const auPill = au.enabled ? `<span class="pill ok">${L.esc(tr('settings.ds_auto_on', 'On'))}</span>`
+      : au.pausedByDataSaver ? `<span class="pill no">${L.esc(tr('settings.ds_auto_paused', 'Paused by Data Saver'))}</span>`
+      : (au.timer === 'disabled' || au.timer === 'masked') ? `<span class="pill">${L.esc(tr('settings.ds_auto_off', 'Off'))}</span>`
+      : `<span class="pill">${L.esc(tr('settings.unknown', 'Unknown'))}</span>`;
+    const ifaces = (r.interfaces || []).map(i => L.esc(i.device) + ' (' + (i.metered ? tr('settings.metered', 'metered') : tr('settings.unmetered', 'unmetered')) + ')').join(', ');
+    const ifaceNote = ifaces || L.esc(r.meteredKnown === false ? tr('settings.nm_unavailable', 'NetworkManager is not available, so the metered state is unknown.') : tr('settings.no_nm_ifaces', 'No NetworkManager interfaces reported.'));
+    const traffic = r.traffic && r.traffic.ok
+      ? (Object.entries(r.traffic.interfaces).map(([k, v]) => `${L.esc(k)}: ↓${L.bytes(v.rxBytes)} ↑${L.bytes(v.txBytes)}`).join('<br>') || L.esc(tr('settings.no_traffic', 'No network interfaces found.')))
+      : L.esc((r.traffic && r.traffic.note) || tr('settings.counters_unavailable', 'Network counters are not available on this system.'));
+    pg.innerHTML = head(tr('data_saver', 'Data Saver')) + `<div class="muted" style="margin-bottom:14px;line-height:1.6">${L.esc(tr('settings.ds_policy', 'Pause automatic daily updates to save data. Security updates stay visible in Update & drivers.'))}</div>`
+      + (r.controls || []).map(c => row('leaf', L.esc(tr('settings.ds_mode', 'Data Saver mode')), L.esc(tr('settings.ds_mode_desc', 'Pause automatic daily updates')), sw(c.key, s[c.key] !== undefined ? s[c.key] : c.default))).join('')
+      + row('update', L.esc(tr('settings.ds_auto_updates', 'Automatic daily updates')), L.esc(tr('settings.ds_auto_updates_desc', 'Downloads and installs updates once a day')), auPill)
+      + `<div class="h2">${L.esc(tr('settings.metered_conn', 'Connection'))}</div><div class="card" style="padding:12px 16px;margin-bottom:12px">${r.metered === true ? `<span class="pill no">${L.esc(tr('settings.metered', 'Metered'))}</span>` : r.metered === false ? `<span class="pill">${L.esc(tr('settings.not_metered', 'Not metered'))}</span>` : `<span class="pill">${L.esc(tr('settings.unknown', 'Unknown'))}</span>`}<div class="muted" style="font-size:12px;margin-top:6px">${ifaceNote}</div></div>`
+      + `<div class="h2">${L.esc(tr('settings.data_usage', 'Network traffic since boot'))}</div><div class="card" style="padding:12px 16px"><div class="muted" style="font-size:12px">${traffic}</div></div>`
+      + `<div class="muted" id="dsmsg" role="status" style="margin-top:10px;font-size:12.5px"></div>`;
     (r.controls || []).forEach(c => on(c.key, 'change', async e => {
       const want = e.target.checked;
       const m = $('#dsmsg');
+      if (m) { m.textContent = ''; m.style.color = ''; }
       try {
         const res = await L.post('/api/data-saver', { [c.key]: want });
         if (!res || !res.ok) { e.target.checked = !want; if (m) { m.textContent = (res && res.error) || tr('settings.ds_save_failed', 'Could not save that Data Saver setting.'); m.style.color = '#ff6b6b'; } }
-        else if (m) { m.textContent = tr('settings.saved', 'Saved.'); m.style.color = ''; }
+        else {
+          if (res.settings) L.settings = res.settings;
+          await PAGES.dataSaver(pg);
+          wire(pg);
+          const m2 = $('#dsmsg');
+          if (m2) { m2.textContent = tr('settings.saved', 'Saved.'); m2.style.color = ''; }
+        }
       } catch (err) { L.log('settings: data saver save failed', c.key, err); e.target.checked = !want; if (m) { m.textContent = (err && err.message) || tr('settings.ds_save_failed', 'Could not save that Data Saver setting.'); m.style.color = '#ff6b6b'; } }
     }));
   },

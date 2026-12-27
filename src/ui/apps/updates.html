@@ -66,7 +66,7 @@
 <script>
 const L = Lumina, $ = s => document.querySelector(s), esc = L.esc;
 const tr = (k, en, vars) => L.tr(k, en, vars);
-let pending = [], installJob = null, installPoll = null, dataSaver = false;
+let pending = [], installJob = null, installPoll = null;
 function setMsg(t, err) { const m = $('#msg'); m.textContent = t || ''; m.className = 'msg' + (err ? ' err' : ''); }
 async function finishJob(message, err) {
   installJob = null;
@@ -93,7 +93,7 @@ function renderUpdates(r) {
   const n = pending.length, sec = (r && r.securityCount) || 0;
   $('#sub').textContent = r && r.ok ? (n ? tr('updates.available_n', '{n} update(s) available', { n }) + (sec ? tr('updates.available_sec', ', {n} security', { n: sec }) : '') : tr('updates.up_to_date', 'You are up to date')) : tr('rescue.status_unavailable', 'Status unavailable');
   $('#ins').style.display = n ? '' : 'none';
-  const size = r && r.downloadSize ? `<div class="d">${esc(tr('updates.download_size', 'Download size: {size}', { size: r.downloadSize }))}${(r.dataSaver || dataSaver) ? esc(tr('updates.datasaver_note', ' · Data Saver reduces optional downloads; security updates remain visible')) : ''}</div>` : '';
+  const size = r && r.downloadSize ? `<div class="d">${esc(tr('updates.download_size', 'Download size: {size}', { size: r.downloadSize }))}</div>` : '';
   $('#pending').innerHTML = n ? `<div class="item"><span><b>${esc(tr('updates.packages_n', '{n} package(s)', { n }))}</b>${size}</span></div>` + pending.map(u =>
     `<div class="item"><span><b>${L.bdi(u.name)}</b><div class="d">${L.bdi(u.from || '?')} → ${L.bdi(u.to)}${u.security ? esc(tr('updates.sec_tag', ' · security')) : ''}</div></span>
       ${u.security ? `<span class="pill sec">${esc(tr('updates.pill_security', 'Security'))}</span>` : `<span class="pill">${esc(tr('updates.pill_update', 'Update'))}</span>`}</div>`).join('')
@@ -183,7 +183,7 @@ async function loadAuto() {
   }
   $('#au').disabled = false;
   $('#au').checked = !!r.enabled;
-  $('#au-mech').textContent = (r.enabled ? tr('updates.enabled', 'Enabled') : tr('updates.disabled', 'Disabled')) + ' — ' + (r.mechanism || 'lumina-auto-updates.timer');
+  $('#au-mech').textContent = (r.pausedByDataSaver ? tr('updates.auto_paused_ds', 'Paused by Data Saver') : (r.enabled ? tr('updates.enabled', 'Enabled') : tr('updates.disabled', 'Disabled'))) + ' — ' + (r.mechanism || 'lumina-auto-updates.timer');
 }
 function paintButtons() {
   $('#chk').innerHTML = L.icon('refresh') + ' ' + L.esc(tr('about.check_for_updates', 'Check for updates'));
@@ -221,7 +221,6 @@ async function init() {
   };
   let info = {};
   try { info = await L.get('/api/updates/info'); } catch (e) { console.warn('updates: could not load update info', e); }
-  dataSaver = !!info.dataSaver;
   const cur = (info.channels || []).find(c => c.id === info.current) || {};
   $('#channel-note').innerHTML = tr('updates.channel_note', '<b>Channel: {label}</b> — {desc} Security updates are always visible, including in Data Saver mode.', { label: esc(cur.label || tr('updates.stable', 'Stable')), desc: esc(cur.description || '') });
   await Promise.all([check(), loadHistory(), loadAuto()]);

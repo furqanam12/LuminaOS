@@ -252,15 +252,18 @@ class DataSaverTests(unittest.TestCase):
     def test_controls_metered_and_security_visibility(self):
         def fake_sh(cmd, timeout=5, inp=None):
             return "wlan0:yes:wifi\neth0:no:ethernet\n"
-        r = self.ds.report({"dataSaver": True}, fake_sh, security_updates=3)
+        r = self.ds.report({"dataSaver": True}, fake_sh, security_updates=3, timer_fn=lambda: "disabled")
         self.assertTrue(r["enabled"])
         self.assertTrue(r["metered"])
-        self.assertEqual(len(r["controls"]), 6)
+        self.assertEqual([c["key"] for c in r["controls"]], ["dataSaver"])
+        self.assertTrue(r["controls"][0]["enabled"])
         self.assertEqual(r["securityUpdates"], {"visible": True, "count": 3})
-        self.assertIn("never", r["policy"].lower())
-        unmetered = self.ds.report({"dataSaver": False}, lambda *a, **k: "eth0:no:ethernet\n")
+        self.assertIn("pauses automatic daily updates", r["policy"].lower())
+        self.assertEqual(r["autoUpdates"], {"timer": "disabled", "enabled": False, "pausedByDataSaver": False})
+        unmetered = self.ds.report({"dataSaver": False}, lambda *a, **k: "eth0:no:ethernet\n", timer_fn=lambda: "enabled")
         self.assertFalse(unmetered["metered"])
         self.assertTrue(unmetered["meteredKnown"])
+        self.assertEqual(unmetered["autoUpdates"], {"timer": "enabled", "enabled": True, "pausedByDataSaver": False})
 
     def test_missing_nmcli_reports_unknown(self):
         orig = self.ds.shutil_which
@@ -272,6 +275,64 @@ class DataSaverTests(unittest.TestCase):
         self.assertIsNone(r["metered"])
         self.assertFalse(r["meteredKnown"])
         self.assertEqual(r["interfaces"], [])
+        self.assertEqual(r["autoUpdates"]["timer"], "")
+
+    def test_enable_pauses_daily_update_timer(self):
+        state = {"timer": "enabled"}
+        calls = []
+        def run(args):
+            calls.append(args)
+            state["timer"] = "disabled"
+            return 0, "Automatic security updates disabled."
+        res = self.ds.set_data_saver(True, {"dataSaver": False}, timer_fn=lambda: state["timer"], run_fn=run)
+        self.assertTrue(res["ok"])
+        self.assertEqual(calls, [["auto-updates-disable"]])
+        self.assertEqual(res["settings"], {"dataSaver": True, "dsPausedAutoUpdates": True})
+        r = self.ds.report({"dataSaver": True, "dsPausedAutoUpdates": True}, lambda *a, **k: "",
+                           timer_fn=lambda: state["timer"])
+        self.assertTrue(r["autoUpdates"]["pausedByDataSaver"])
+        self.assertFalse(r["autoUpdates"]["enabled"])
+
+    def test_enable_leaves_already_disabled_timer_alone(self):
+        calls = []
+        res = self.ds.set_data_saver(True, {}, timer_fn=lambda: "disabled",
+                                     run_fn=lambda a: calls.append(a) or (0, ""))
+        self.assertTrue(res["ok"])
+        self.assertEqual(calls, [])
+        self.assertEqual(res["settings"], {"dataSaver": True, "dsPausedAutoUpdates": False})
+
+    def test_disable_restores_timer_only_when_data_saver_paused_it(self):
+        state = {"timer": "disabled"}
+        calls = []
+        def run(args):
+            calls.append(args)
+            state["timer"] = "enabled"
+            return 0, "Automatic security updates enabled."
+        res = self.ds.set_data_saver(False, {"dataSaver": True, "dsPausedAutoUpdates": True},
+                                     timer_fn=lambda: state["timer"], run_fn=run)
+        self.assertTrue(res["ok"])
+        self.assertEqual(calls, [["auto-updates-enable"]])
+        self.assertEqual(res["settings"], {"dataSaver": False, "dsPausedAutoUpdates": False})
+        calls.clear()
+        state["timer"] = "disabled"
+        res2 = self.ds.set_data_saver(False, {"dataSaver": True, "dsPausedAutoUpdates": False},
+                                      timer_fn=lambda: state["timer"], run_fn=run)
+        self.assertTrue(res2["ok"])
+        self.assertEqual(calls, [])
+        self.assertEqual(state["timer"], "disabled")
+
+    def test_helper_failure_keeps_state_and_reports_error(self):
+        res = self.ds.set_data_saver(True, {}, timer_fn=lambda: "enabled",
+                                     run_fn=lambda a: (126, "Error executing command as another user: Request dismissed"))
+        self.assertFalse(res["ok"])
+        self.assertEqual(res["error"], "pause_failed")
+        self.assertEqual(res["detail"], "")
+        res2 = self.ds.set_data_saver(False, {"dataSaver": True, "dsPausedAutoUpdates": True},
+                                      timer_fn=lambda: "disabled",
+                                      run_fn=lambda a: (1, "Could not disable security update timer"))
+        self.assertFalse(res2["ok"])
+        self.assertEqual(res2["error"], "resume_failed")
+        self.assertIn("Could not disable", res2["detail"])
 
     def test_traffic_counters_from_fake_proc(self):
         with tempfile.TemporaryDirectory() as tmp:
