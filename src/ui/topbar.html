@@ -148,7 +148,7 @@ async function refresh() {
     statusLoading = false;
     if (timersReady && !document.hidden) {
       if (statusRefreshPending) { statusRefreshPending = false; refresh(); }
-      else if (generation === statusGeneration) statusTimer = setTimeout(refresh, L.settings.performancePreset === 'low-power' ? 60000 : 20000);
+      else if (generation === statusGeneration) statusTimer = setTimeout(refresh, L.settings.performancePreset === 'low-power' ? 60000 : 30000);
     }
   }
 }
@@ -184,7 +184,9 @@ async function refreshBattery() {
     paintBattery(lastBat);
   } catch (e) { /* keep the last reading */ }
   finally {
-    if (timersReady && !document.hidden) batTimer = setTimeout(refreshBattery, L.settings.performancePreset === 'low-power' ? 60000 : 30000);
+    // Battery percentage and remaining time move slowly: one refresh a
+    // minute is enough (it was 30 s; low-power already used 60 s).
+    if (timersReady && !document.hidden) batTimer = setTimeout(refreshBattery, 60000);
   }
 }
 function refreshTimers() {

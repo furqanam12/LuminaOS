@@ -345,26 +345,29 @@ test('desktop caches absence of a desktop place and serializes overlapping reloa
 test('disabled widget has no timers; enable/disable and preset changes avoid duplicates', DESKTOP, 'function apply(s)', async () => {
   const env = sandbox(); env.load(DESKTOP); env.respondGet = endpoint => { assert.equal(endpoint, '/api/stats'); return sample(); };
   const intervals = ms => env.timers.withDelay(ms).filter(([, job]) => job.kind === 'interval').length;
-  const widgetTimers = () => [1000, 5000, 10000].reduce((n, ms) => n + intervals(ms), 0);
+  const clockDelay = 60000 - env.timers.now % 60000;
+  const widgetTimers = () => [...env.timers.jobs.values()].filter(job => job.kind === 'interval' || job.ms === clockDelay);
   env.eval('apply(L.settings)'); env.eval('apply(L.settings)');
-  assert.equal(widgetTimers(), 0);
+  assert.equal(widgetTimers().length, 0);
   await env.eval('stats()'); assert.equal(env.calls.length, 0);
   env.L.settings.widgets = true;
   env.eval('apply(L.settings)'); await flush();
-  assert.equal(widgetTimers(), 2);
-  assert.equal(env.timers.withDelay(1000).length, 1); assert.equal(intervals(5000), 1);
+  assert.equal(widgetTimers().length, 2);
+  const clock = widgetTimers().find(job => job.kind === 'timeout');
+  assert.ok(clock && clock.ms === 60000 - env.timers.now % 60000, 'clock waits for the next minute boundary');
+  assert.equal(intervals(10000), 1);
   const ids = [...env.timers.jobs.keys()];
   env.eval('apply(L.settings)'); env.eval('apply(L.settings)'); await flush();
   assert.deepEqual([...env.timers.jobs.keys()], ids);
   assert.equal(env.calls.length, 1);
   env.L.settings.performancePreset = 'low-power'; env.eval('apply(L.settings)'); await flush();
-  assert.equal(widgetTimers(), 2); assert.equal(intervals(5000), 0);
-  assert.equal(env.timers.withDelay(10000).length, 1);
+  assert.equal(widgetTimers().length, 2); assert.equal(intervals(10000), 0);
+  assert.equal(intervals(20000), 1);
   env.L.settings.widgets = false; env.eval('apply(L.settings)');
-  assert.equal(widgetTimers(), 0);
+  assert.equal(widgetTimers().length, 0);
   env.L.settings.widgets = true; env.eval('apply(L.settings)'); await flush();
-  assert.equal(widgetTimers(), 2);
-  env.L.settings.widgets = false; env.eval('apply(L.settings)'); assert.equal(widgetTimers(), 0);
+  assert.equal(widgetTimers().length, 2);
+  env.L.settings.widgets = false; env.eval('apply(L.settings)'); assert.equal(widgetTimers().length, 0);
 });
 
 test('desktop startup with widgets disabled only schedules icon reload', DESKTOP, 'L.init().then', async () => {
@@ -510,7 +513,8 @@ test('topbar clock schedules exact minute boundaries and avoids unchanged text w
   await env.timers.run(env.timers.withDelay(expected)[0][0]);
   assert.equal(clock.textWrites, writes[1] + 1);
   assert.equal(date.textWrites, writes[0]);
-  assert.equal(env.timers.withDelay(60000).length, 1);
+  const clockId = env.eval('clockTimer');
+  assert.equal(env.timers.jobs.get(clockId).ms, 60000);
 });
 
 test('topbar stops both timers and polling while hidden, resumes on visibility', TOPBAR, 'function refreshTimers()', async () => {
@@ -536,30 +540,30 @@ test('topbar status timer waits for both requests, avoids overlap and recovers r
     return pending.promise.finally(() => { active--; });
   };
   await env.start();
-  assert.equal(requests.length, 2); assert.equal(env.timers.withDelay(20000).length, 0);
+  assert.equal(requests.length, 2); assert.equal(env.timers.withDelay(30000).length, 0);
   await env.eval('refresh()'); await env.eval('refresh()');
   assert.equal(requests.length, 2);
   requests[0].pending.reject(new Error('temporary audio failure')); await flush();
   assert.equal(requests.length, 2, 'no new cycle before network settles');
-  assert.equal(env.timers.withDelay(20000).length, 0);
+  assert.equal(env.timers.withDelay(30000).length, 0);
   requests[1].pending.resolve({ primary: { type: 'wifi' } }); await flush();
   assert.equal(requests.length, 4, 'coalesced pending refresh runs once after prior requests settle');
   assert.equal(maxActive, 2, 'two endpoints per cycle, never two overlapping cycles');
   requests[2].pending.resolve({ available: true, volume: 50 }); requests[3].pending.resolve({ primary: { type: 'wifi' } }); await flush();
-  assert.equal(env.timers.withDelay(20000).length, 1);
-  const timer = env.timers.withDelay(20000)[0][0];
+  assert.equal(env.timers.withDelay(30000).length, 1);
+  const timer = env.timers.withDelay(30000)[0][0];
   const running = env.timers.run(timer); await flush();
-  assert.equal(requests.length, 6); assert.equal(env.timers.withDelay(20000).length, 0);
+  assert.equal(requests.length, 6); assert.equal(env.timers.withDelay(30000).length, 0);
   requests[4].pending.reject(new Error('audio down')); requests[5].pending.reject(new Error('network down')); await running;
-  assert.equal(env.timers.withDelay(20000).length, 1, 'rejections schedule recovery, not a stuck loading flag');
+  assert.equal(env.timers.withDelay(30000).length, 1, 'rejections schedule recovery, not a stuck loading flag');
   assert.equal(env.eval('statusLoading'), false);
 });
 
 test('topbar low-power uses sixty-second awaited status interval without duplicates', TOPBAR, "performancePreset === 'low-power' ? 60000", async () => {
   const env = sandbox(); env.load(TOPBAR); mockStatus(env); await env.start();
-  assert.equal(env.timers.withDelay(20000).length, 1);
+  assert.equal(env.timers.withDelay(30000).length, 1);
   env.L.settings.performancePreset = 'low-power'; env.L.emit('settings', env.L.settings); await flush();
-  assert.equal(env.timers.withDelay(20000).length, 0);
+  assert.equal(env.timers.withDelay(30000).length, 0);
   assert.equal(env.timers.withDelay(60000).length, 2);
   const statusId = env.eval('statusTimer'); assert.equal(env.timers.jobs.get(statusId).ms, 60000);
   const batId = env.eval('batTimer'); assert.equal(env.timers.jobs.get(batId).ms, 60000);

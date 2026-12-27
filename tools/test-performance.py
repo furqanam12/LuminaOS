@@ -359,12 +359,22 @@ class ShellHotPathTests(unittest.TestCase):
 
     def test_desktop_widgets_refresh_less_and_skip_unchanged_writes(self):
         desktop = self.read("src/ui/desktop.html")
-        self.assertIn("s.performancePreset === 'low-power' ? 10000 : 5000", desktop)
+        self.assertIn("s.performancePreset === 'low-power' ? 20000 : 10000", desktop)
         self.assertIn("setInterval(loadIcons, 60000)", desktop)
+        self.assertIn("function scheduleTick(s)", desktop)
+        self.assertIn("const nextMinute = d.getTime() - d.getTime() % 60000 + 60000;", desktop)
+        self.assertIn("if (widgetTickTimer === null) scheduleTick(s);", desktop)
+        self.assertNotIn("setInterval(tick, 1000)", desktop)
         self.assertIn("if (line === W.spark) return;", desktop)
         self.assertIn("Math.abs(num - W.lastNum[id]) < tol", desktop)
         self.assertIn("toFixed(1) + '%', 0.5)", desktop)
         self.assertIn("if (w.style.getPropertyValue('--wg-shift') !== shiftVal)", desktop)
+
+    def test_topbar_polling_intervals_are_relaxed(self):
+        topbar = self.read("src/ui/topbar.html")
+        self.assertIn("L.settings.performancePreset === 'low-power' ? 60000 : 30000", topbar)
+        self.assertIn("batTimer = setTimeout(refreshBattery, 60000);", topbar)
+        self.assertNotIn("? 60000 : 20000", topbar)
 
     def test_dock_hover_and_geom_are_cheap_on_software_gpu(self):
         dock = self.read("src/ui/dock.html")
@@ -490,6 +500,316 @@ class ShellHotPathTests(unittest.TestCase):
         self.assertIn("_WINTHUMB_CACHE.pop(k, None)", api)
         shell = self.read("src/bin/lumina-shell")
         self.assertIn('"geom": "%d,%d,%d,%d" % (gx, gy, gw, gh),', shell)
+
+
+class ShellStartupPerfTests(unittest.TestCase):
+    """LUMI-105: shell startup/idle cost stays lazy, ordered and bounded."""
+
+    def read(self, rel):
+        return (ROOT / rel).read_text(encoding="utf-8")
+
+    def shell_tree(self):
+        shell_file = ROOT / "src/bin/lumina-shell"
+        return shell_file, ast.parse(shell_file.read_text(encoding="utf-8"), filename=str(shell_file))
+
+    def test_api_import_is_deferred_until_after_the_splash_is_painted(self):
+        shell_file, tree = self.shell_tree()
+        source = shell_file.read_text(encoding="utf-8")
+        for node in tree.body:
+            if isinstance(node, ast.ImportFrom):
+                self.assertNotEqual(node.module, "lumina", "lumina.api must not be imported at module load")
+                self.assertNotIn("api", [a.name for a in node.names])
+        self.assertIn("api = None", source)
+        load = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "_load_api")
+        self.assertTrue(any(isinstance(n, ast.ImportFrom) and n.module == "lumina" for n in ast.walk(load)))
+        pump = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "_pump_events")
+        self.assertTrue(pump.body)
+        splash = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "SplashWindow")
+        assets = next(n for n in splash.body if isinstance(n, ast.FunctionDef) and n.name == "_ensure_assets")
+        self.assertFalse(any(isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name)
+                             and n.value.id == "api" for n in ast.walk(assets)),
+                         "splash assets must not depend on the deferred api module")
+        self.assertIn('os.path.join(UI, "img", "apps", "logo.svg")', source)
+        shell = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "Shell")
+        init = next(n for n in shell.body if isinstance(n, ast.FunctionDef) and n.name == "__init__")
+        calls = []
+        for node in ast.walk(init):
+            if isinstance(node, ast.Call):
+                fn = node.func
+                if isinstance(fn, ast.Name) and fn.id in ("SplashWindow", "_load_api", "_pump_events"):
+                    calls.append((node.lineno, fn.id))
+                elif isinstance(fn, ast.Attribute) and isinstance(fn.value, ast.Name) and fn.value.id == "api" and fn.attr == "serve":
+                    calls.append((node.lineno, "api.serve"))
+        order = [name for _, name in sorted(calls)]
+        self.assertIn("SplashWindow", order)
+        self.assertIn("_load_api", order)
+        self.assertIn("api.serve", order)
+        self.assertLess(order.index("SplashWindow"), order.index("_load_api"))
+        self.assertLess(order.index("_load_api"), order.index("api.serve"))
+        self.assertLess(order.index("SplashWindow"), order.index("_pump_events"))
+
+    def test_startup_avoids_duplicate_token_and_settings_reads(self):
+        shell_file, tree = self.shell_tree()
+        shell = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "Shell")
+        init = next(n for n in shell.body if isinstance(n, ast.FunctionDef) and n.name == "__init__")
+        attrs = [n.attr for n in ast.walk(init) if isinstance(n, ast.Attribute)
+                 and isinstance(n.value, ast.Name) and n.value.id == "api"]
+        self.assertNotIn("ensure_token", attrs, "api.serve() already rotates and writes the token")
+        self.assertEqual(attrs.count("get_settings"), 1, "settings are loaded once and passed to apply_initial")
+        initial_calls = [n for n in ast.walk(init) if isinstance(n, ast.Call)
+                         and isinstance(n.func, ast.Attribute) and n.func.attr == "apply_initial"]
+        self.assertEqual(len(initial_calls), 1)
+        self.assertTrue(initial_calls[0].args, "__init__ passes the settings it already loaded")
+        apply_initial = next(n for n in shell.body if isinstance(n, ast.FunctionDef) and n.name == "apply_initial")
+        self.assertEqual([a.arg for a in apply_initial.args.args], ["self", "s"])
+        self.assertIsInstance(apply_initial.args.defaults[0], ast.Constant)
+        self.assertIsNone(apply_initial.args.defaults[0].value)
+        namespace = {"api": types.SimpleNamespace(get_settings=Mock(return_value={"theme": "light"}),
+                                                  DEFAULTS={"theme": "dark"},
+                                                  apply_native_theme=Mock(), apply_brightness=Mock(), apply_blank=Mock()),
+                     "threading": threading}
+        exec(compile(ast.Module(body=[apply_initial], type_ignores=[]), str(shell_file), "exec"), namespace)
+        namespace["apply_initial"](object(), {"theme": "light", "perfShadows": False})
+        namespace["api"].get_settings.assert_not_called()
+        self.assertEqual(namespace["api"].apply_native_theme.call_args.args[1],
+                         {"theme": "light", "perfShadows": False})
+        namespace["apply_initial"](object())
+        namespace["api"].get_settings.assert_called_once_with()
+        namespace["api"].get_settings.side_effect = RuntimeError("broken settings")
+        namespace["apply_initial"](object())
+        self.assertEqual(namespace["api"].apply_native_theme.call_args.args[0], {"theme": "dark"})
+
+    def test_splash_clock_pauses_during_blocked_startup_and_releases_surfaces(self):
+        shell_file, tree = self.shell_tree()
+        splash = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "SplashWindow")
+        names = {"_tick", "_release", "fade_out"}
+        methods = [n for n in splash.body if isinstance(n, ast.FunctionDef) and n.name in names]
+        self.assertEqual({m.name for m in methods}, names)
+        now = [100.0]
+
+        class FakeTime:
+            @staticmethod
+            def monotonic():
+                return now[0]
+
+        class FakeGLib:
+            @staticmethod
+            def timeout_add(ms, fn, *a):
+                return 7
+
+        ns = {"time": FakeTime, "GLib": FakeGLib}
+        exec(compile(ast.Module(body=methods, type_ignores=[]), str(shell_file), "exec"), ns)
+
+        class Splash:
+            pass
+
+        s = Splash()
+        s.FADE_MS = 0.42
+        for m in methods:
+            setattr(s, m.name, types.MethodType(ns[m.name], s))
+        s.t0 = 100.0
+        s._last_tick = 100.0
+        s._last_draw = 0.0
+        s.fade_t0 = None
+        s._timer = 7
+        s._key = (1024, 768)
+        s._bg = object(); s._blooms = {"rose": object()}; s._halo = object()
+        s._logo = object(); s._logo_sw = object(); s._text = {"word": object()}
+        s._lay = {"s": 1.0}; s._probe = object()
+        draws = []
+        s.queue_draw = lambda: draws.append(now[0])
+        destroyed = []
+        s.destroy = lambda: destroyed.append(True)
+        s.shell = types.SimpleNamespace(splash=s)
+
+        def tick(t):
+            now[0] = t
+            s._last_tick = t
+            return s._tick()
+
+        now[0] = 100.016
+        self.assertTrue(s._tick())
+        self.assertAlmostEqual(s.t0, 100.0)
+        self.assertEqual(len(draws), 1)
+        # A 2 s block (API import / WebKit view creation) pauses the entrance
+        # instead of skipping it: t0 moves forward by the blocked gap.
+        now[0] = 102.016
+        self.assertTrue(s._tick())
+        self.assertAlmostEqual(s.t0, 102.0)
+        self.assertAlmostEqual(now[0] - s.t0, 0.016)
+        # After the entrance the splash breathes at ~12 fps, not 60.
+        self.assertTrue(tick(103.7))
+        self.assertEqual(len(draws), 3)
+        self.assertTrue(tick(103.72))
+        self.assertEqual(len(draws), 3, "sub-80 ms ticks are throttled once settled")
+        self.assertTrue(tick(103.8))
+        self.assertEqual(len(draws), 4)
+        # A blocked main loop during the fade pauses the fade too.
+        s.fade_t0 = 200.0
+        s._last_tick = 200.0
+        now[0] = 200.5
+        self.assertTrue(s._tick())
+        self.assertAlmostEqual(s.fade_t0, 200.5)
+        self.assertEqual(destroyed, [])
+        # Fade completes: surfaces are released and the shell drops the splash.
+        now[0] = 200.5 + s.FADE_MS + 0.001
+        s._last_tick = now[0]
+        self.assertFalse(s._tick())
+        self.assertEqual(destroyed, [True])
+        self.assertIsNone(s._timer)
+        self.assertIsNone(s._bg)
+        self.assertEqual(s._blooms, {})
+        self.assertIsNone(s._halo)
+        self.assertIsNone(s._logo)
+        self.assertIsNone(s._logo_sw)
+        self.assertEqual(s._text, {})
+        self.assertEqual(s._lay, {})
+        self.assertIsNone(s._probe)
+        self.assertIsNone(s._key)
+        self.assertIsNone(s.shell.splash)
+
+    def test_pump_events_processes_gtk_events_until_painted_or_timeout(self):
+        shell_file, tree = self.shell_tree()
+        pump = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "_pump_events")
+        clock = [0.0]
+
+        class FakeTime:
+            @staticmethod
+            def monotonic():
+                return clock[0]
+
+            @staticmethod
+            def sleep(dt):
+                clock[0] += dt
+
+        class FakeGtk:
+            pending = True
+            iterations = 0
+
+            @classmethod
+            def main_iteration_do(cls, blocking):
+                cls.iterations += 1
+                if not cls.pending:
+                    return False
+                clock[0] += 0.005
+                return True
+
+        ns = {"time": FakeTime, "Gtk": FakeGtk}
+        exec(compile(ast.Module(body=[pump], type_ignores=[]), str(shell_file), "exec"), ns)
+        FakeGtk.iterations = 0
+        ns["_pump_events"](500, until=lambda: FakeGtk.iterations >= 3)
+        self.assertEqual(FakeGtk.iterations, 3, "stops as soon as the splash reports its first paint")
+        FakeGtk.iterations = 0
+        clock[0] = 0.0
+        ns["_pump_events"](30)
+        self.assertEqual(FakeGtk.iterations, 6, "bounded by the timeout when nothing paints")
+        FakeGtk.pending = False
+        FakeGtk.iterations = 0
+        clock[0] = 0.0
+        ns["_pump_events"](20)
+        self.assertEqual(FakeGtk.iterations, 5, "idle iterations sleep briefly instead of spinning")
+        self.assertGreaterEqual(clock[0], 0.02)
+        ns["_pump_events"](10, until=lambda: (_ for _ in ()).throw(RuntimeError("boom")))
+
+    def test_layout_coalesces_strut_updates_and_skips_them_without_chrome(self):
+        shell_file, tree = self.shell_tree()
+        shell = next(n for n in tree.body if isinstance(n, ast.ClassDef) and n.name == "Shell")
+        layout = next(n for n in shell.body if isinstance(n, ast.FunctionDef) and n.name == "layout")
+        timers = {}
+        next_id = [1]
+
+        class FakeGLib:
+            @staticmethod
+            def timeout_add(ms, fn, *a):
+                tid = next_id[0]
+                next_id[0] += 1
+                timers[tid] = (ms, fn)
+                return tid
+
+            @staticmethod
+            def source_remove(tid):
+                timers.pop(tid, None)
+
+        ns = {"GLib": FakeGLib}
+        exec(compile(ast.Module(body=[layout], type_ignores=[]), str(shell_file), "exec"), ns)
+
+        class Win:
+            def __init__(self):
+                self.calls = []
+
+            def move(self, *a):
+                self.calls.append(("move", a))
+
+            def resize(self, *a):
+                self.calls.append(("resize", a))
+
+            def set_size_request(self, *a):
+                self.calls.append(("size", a))
+
+            def get_window(self):
+                return object()
+
+            def send(self, *a):
+                self.calls.append(("send", a))
+
+        class LayoutShell:
+            pass
+
+        sh = LayoutShell()
+        sh.geom = lambda: (0, 0, 1024, 768)
+        sh.desktop = Win()
+        sh.topbar = None
+        sh.dock = None
+        sh.overlay = None
+        sh.toasts = None
+        sh._place_toasts = lambda: None
+        sh._place_overlay = lambda *a: None
+        sh._overlay_rect = None
+        sh._overlay_full = False
+        struts = []
+        sh._set_strut = lambda gw, vals: struts.append(vals)
+        sh.layout = types.MethodType(ns["layout"], sh)
+        sh.layout()
+        self.assertEqual(timers, {}, "no strut timer before the top bar and dock exist")
+        sh.topbar = Win()
+        sh.dock = Win()
+        sh.layout()
+        self.assertEqual(len(timers), 1)
+        first = next(iter(timers))
+        sh.layout()
+        self.assertEqual(len(timers), 1, "a second layout replaces the pending strut timer")
+        self.assertNotIn(first, timers)
+        tid, (ms, fn) = next(iter(timers.items()))
+        self.assertEqual(ms, 500)
+        fn()
+        timers.pop(tid, None)  # GLib drops a one-shot source when it returns False
+        self.assertEqual(timers, {})
+        self.assertIsNone(sh._strut_timer)
+        self.assertEqual(len(struts), 2)
+        self.assertEqual(struts[0][2], 30)
+        self.assertEqual(struts[1][3], 76)
+
+    def test_splash_grain_tile_is_built_at_c_bytes_speed(self):
+        shell = self.read("src/bin/lumina-shell")
+        self.assertIn("_GRAIN_ALPHA = bytes(i % 9 for i in range(256))", shell)
+        self.assertIn("_GRAIN_BIT = bytes(1 if (i >> 4) & 1 else 0 for i in range(256))", shell)
+        self.assertIn("rnd = random.Random(0x5EED1234).randbytes(n)", shell)
+        self.assertIn("alphas = rnd.translate(_GRAIN_ALPHA)", shell)
+        self.assertIn("bits = rnd.translate(_GRAIN_BIT)", shell)
+        self.assertIn("pix[3::4] = alphas", shell)
+        self.assertIn("white = bytes(map(operator.mul, alphas, bits))", shell)
+        self.assertNotIn("def nxt():", shell)
+        self.assertNotIn("rnd = (rnd * 1103515245 + 12345) & 0x7FFFFFFF", shell)
+        alpha = bytes(i % 9 for i in range(256))
+        bit = bytes(1 if (i >> 4) & 1 else 0 for i in range(256))
+        self.assertEqual(len(alpha), 256)
+        self.assertEqual(max(alpha), 8)
+        self.assertEqual(set(bit), {0, 1})
+        sample = bytes(range(256))
+        alphas = sample.translate(alpha)
+        bits = sample.translate(bit)
+        for a, b in zip(alphas, bits):
+            self.assertEqual(a if b else 0, a * b)
 
 
 class StatsTests(unittest.TestCase):

@@ -5,7 +5,7 @@ Creates the desktop, top bar, dock, overlay (Start / Control Center / Launchpad 
 Search / Task view / Lock screen / Notification center) and toast windows.  Each
 window is a transparent WebKit view; the UI lives in /usr/share/lumina/ui.
 """
-import os, sys, json, time, math, threading, subprocess, shutil, signal
+import os, sys, json, time, math, random, operator, threading, subprocess, shutil, signal
 
 _BOOT_T0 = time.monotonic()
 
@@ -19,6 +19,7 @@ def bootlog(msg):
 
 
 ROOT = os.environ.get("LUMINA_ROOT", "/usr/share/lumina")
+UI = os.path.join(ROOT, "ui")
 sys.path.insert(0, os.path.join(ROOT, "lib"))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib"))
 
@@ -30,6 +31,10 @@ from gi.repository import Gtk, Gdk, GLib, Gio, Wnck, GdkPixbuf
 import cairo
 
 WebKit2 = None
+api = None
+
+_GRAIN_ALPHA = bytes(i % 9 for i in range(256))
+_GRAIN_BIT = bytes(1 if (i >> 4) & 1 else 0 for i in range(256))
 
 
 def _webkit():
@@ -47,9 +52,38 @@ def _webkit():
     return WebKit2
 
 
-from lumina import api
+def _load_api():
+    """Import the API module on first use.
 
-bootlog("modules loaded")
+    Importing lumina.api pulls in the HTTP server, psutil and thirteen backend
+    modules (~0.7 s warm, seconds cold on a 2 GB VM).  The splash only needs
+    GTK and Cairo, so it is mapped and painted before this cost is paid.
+    """
+    global api
+    if api is None:
+        from lumina import api as _api
+        api = _api
+        bootlog("modules loaded")
+    return api
+
+
+def _pump_events(ms=30, until=None):
+    """Run pending GTK events for up to ms so the splash can paint.
+
+    Shell.__init__ blocks the main loop while it imports the API, starts the
+    server and builds the WebKit views; without this the splash window is
+    created but not drawn until Gtk.main() starts.
+    """
+    end = time.monotonic() + ms / 1000.0
+    try:
+        while time.monotonic() < end:
+            if until is not None and until():
+                break
+            if not Gtk.main_iteration_do(False):
+                time.sleep(0.004)
+    except Exception:
+        pass
+
 
 PORT = int(os.environ.get("LUMINA_PORT", "7700"))
 BASE = "http://127.0.0.1:%d/ui/" % PORT
@@ -329,7 +363,11 @@ class SplashWindow(Gtk.Window):
         vis = scr.get_rgba_visual() if scr else None
         if vis is not None:
             self.set_visual(vis)
+        self.shell = shell
         self.t0 = time.monotonic()
+        self._last_tick = self.t0
+        self._last_draw = 0.0
+        self._painted = False
         self.fade_t0 = None
         self._timer = None
         self._key = None
@@ -357,9 +395,20 @@ class SplashWindow(Gtk.Window):
     # ------------------------------------------------------------ lifecycle
     def _tick(self):
         now = time.monotonic()
+        last = getattr(self, "_last_tick", None)
+        if last is not None and now - last > 0.25:
+            # The main loop was blocked (startup work): shift the animation
+            # clock so the entrance resumes where it paused instead of
+            # jumping to the end.
+            gap = now - last
+            self.t0 += gap
+            if self.fade_t0 is not None:
+                self.fade_t0 += gap
+        self._last_tick = now
         if self.fade_t0 is not None:
             if now - self.fade_t0 >= self.FADE_MS:
                 self._timer = None
+                self._release()
                 self.destroy()
                 return False
             self.queue_draw()
@@ -369,17 +418,38 @@ class SplashWindow(Gtk.Window):
         # desktop page load and the API server, which are what the user is
         # actually waiting for.
         if now - self.t0 > 1.6:
-            if now - getattr(self, "_last_tick", 0.0) < 0.08:
+            if now - getattr(self, "_last_draw", 0.0) < 0.08:
                 return True
-            self._last_tick = now
+            self._last_draw = now
         self.queue_draw()
         return True
+
+    def _release(self):
+        """Drop the pre-rendered surfaces once the splash is gone.
+
+        They are screen-sized Cairo images (sky, blooms, halo): ~12 MB at
+        1024x768 and ~25 MB at 1080p that used to stay referenced by the
+        destroyed window for the whole session.
+        """
+        self._bg = None
+        self._blooms = {}
+        self._halo = None
+        self._logo = None
+        self._logo_sw = None
+        self._text = {}
+        self._lay = {}
+        self._probe = None
+        self._key = None
+        shell = getattr(self, "shell", None)
+        if shell is not None and getattr(shell, "splash", None) is self:
+            shell.splash = None
 
     def fade_out(self):
         if self.fade_t0 is not None:
             return
         self.fade_t0 = time.monotonic()
         if self._timer is None:
+            self._last_tick = time.monotonic()
             self._timer = GLib.timeout_add(16, self._tick)
 
     # ------------------------------------------------------------ assets
@@ -469,27 +539,28 @@ class SplashWindow(Gtk.Window):
         cr.paint()
         tile_n = 128
         tile = cairo.ImageSurface(cairo.FORMAT_ARGB32, tile_n, tile_n)
-        data = bytearray(tile.get_stride() * tile_n)
-        seed = 0x5EED1234
-        rnd = (seed * 1103515245 + 12345) & 0x7FFFFFFF
-
-        def nxt():
-            nonlocal rnd
-            rnd = (rnd * 1103515245 + 12345) & 0x7FFFFFFF
-            return rnd
-        for yy in range(tile_n):
-            row = yy * tile.get_stride()
-            for xx in range(tile_n):
-                r = nxt()
-                a = (r >> 8) % 9            # 0..8 of 255, very fine
-                if a:
-                    i = row + xx * 4
-                    if (r >> 4) & 1:
-                        data[i] = a; data[i + 1] = a; data[i + 2] = a; data[i + 3] = a
-                    else:
-                        data[i + 3] = a
+        stride = tile.get_stride()
+        # Deterministic fine grain: alpha 0..8 of 255, half light and half
+        # dark pixels.  Built with bytes.translate and slice assignment (C
+        # speed) instead of a 16k-iteration Python LCG loop (~25x faster).
+        n = tile_n * tile_n
+        rnd = random.Random(0x5EED1234).randbytes(n)
+        alphas = rnd.translate(_GRAIN_ALPHA)
+        bits = rnd.translate(_GRAIN_BIT)
+        pix = bytearray(n * 4)
+        pix[3::4] = alphas
+        white = bytes(map(operator.mul, alphas, bits))
+        pix[0::4] = white
+        pix[1::4] = white
+        pix[2::4] = white
+        if stride == tile_n * 4:
+            data = pix
+        else:
+            data = bytearray(stride * tile_n)
+            for yy in range(tile_n):
+                data[yy * stride:yy * stride + tile_n * 4] = pix[yy * tile_n * 4:(yy + 1) * tile_n * 4]
         tile.flush()
-        tile = cairo.ImageSurface.create_for_data(data, cairo.FORMAT_ARGB32, tile_n, tile_n, tile.get_stride())
+        tile = cairo.ImageSurface.create_for_data(data, cairo.FORMAT_ARGB32, tile_n, tile_n, stride)
         pat = cairo.SurfacePattern(tile)
         pat.set_extend(cairo.EXTEND_REPEAT)
         cr.set_source(pat)
@@ -532,7 +603,7 @@ class SplashWindow(Gtk.Window):
         try:
             need = int(max(96, min(512, mk * 2)))
             pix = GdkPixbuf.Pixbuf.new_from_file_at_size(
-                os.path.join(api.UI, "img", "apps", "logo.svg"), need, need)
+                os.path.join(UI, "img", "apps", "logo.svg"), need, need)
             if max(pix.get_width(), pix.get_height()) > need * 1.6:
                 pix = pix.scale_simple(need, need, GdkPixbuf.InterpType.BILINEAR)
             px = int(round(mk))
@@ -792,6 +863,7 @@ class SplashWindow(Gtk.Window):
         text("foot", lay["foot_y"], a_foot, 0.0)
 
         cr.restore()
+        self._painted = True
         return False
 
 
@@ -809,7 +881,23 @@ class Shell:
         self._lock_ready = False
         self._booted = False
         self._revealed = False
+        H = Gdk.WindowTypeHint
+        self.topbar = self.dock = self.toasts = self.overlay = self.perf = None
+        self._chrome_made = False
+        # The splash is created before anything else: it needs only GTK and
+        # Cairo, so the first thing on screen is the LuminaOS mark while the
+        # API module, the HTTP server and the WebKit views are still loading.
+        # Until the desktop reports its first paint this is the only mapped
+        # window.
+        try:
+            self.splash = SplashWindow(self)
+            bootlog("splash mapped")
+        except Exception:
+            self.splash = None  # no splash is survivable; a crash loop is not
+        if self.splash is not None:
+            _pump_events(500, until=lambda: getattr(self.splash, "_painted", False))
         global PORT, BASE
+        _load_api()
         _srv = api.serve(self, int(os.environ.get("LUMINA_PORT", str(PORT))))
         bootlog("api up")
         PORT = _srv.server_address[1]
@@ -823,26 +911,16 @@ class Shell:
         self._watched = set()
         for w in self.wnck.get_windows():
             self.watch(w)
+        if self.splash is not None:
+            _pump_events(30)
 
         disp = Gdk.Display.get_default()
         self.screen = Gdk.Screen.get_default()
         self.screen.connect("size-changed", lambda *a: GLib.timeout_add(300, self.layout))
         self.screen.connect("monitors-changed", lambda *a: GLib.timeout_add(300, self.layout))
 
-        api.ensure_token()
-        H = Gdk.WindowTypeHint
-        self.topbar = self.dock = self.toasts = self.overlay = self.perf = None
-        self._chrome_made = False
-        self._booted = False
-        # The splash is created before any WebKit view: constructing a WebKit
-        # window costs seconds on llvmpipe, and the first thing on screen must
-        # be the LuminaOS mark, not the bare X root.  Until the desktop reports
-        # its first paint this is the only mapped window.
-        try:
-            self.splash = SplashWindow(self)
-            bootlog("splash mapped")
-        except Exception:
-            self.splash = None  # no splash is survivable; a crash loop is not
+        # api.serve() already rotated and wrote the per-session token; a
+        # second ensure_token() here only re-read the file.
         # Session locking is a separate trusted process (light-locker via the
         # LightDM greeter).  The old in-shell HTML overlay password box died
         # with lumina-shell and was not a security boundary, so it is no
@@ -896,7 +974,7 @@ class Shell:
             except Exception:
                 pass
         threading.Thread(target=_prime_audio, daemon=True).start()
-        self.apply_initial()
+        self.apply_initial(settings or None)
         # Render the screen-sized wallpaper and the frosted-glass copy in the
         # background while the desktop page loads, so its first paint never
         # waits on an ImageMagick convert (or a resize re-request).
@@ -922,6 +1000,8 @@ class Shell:
         GLib.timeout_add(7000, self._boot_safety)
         if getattr(self, "_real_lock_requested", False):
             GLib.timeout_add(1500, self._request_real_lock)
+        if self.splash is not None:
+            _pump_events(30)
 
     def _make_chrome(self):
         """Create the top bar, dock and overlay views.
@@ -1164,14 +1244,15 @@ class Shell:
                 pass
         return True
 
-    def apply_initial(self):
+    def apply_initial(self, s=None):
         # A broken settings file or a failing native-theme helper must never
         # abort Shell.__init__ (that turned into a crash loop -> safe mode).
-        try:
-            s = api.get_settings()
-        except Exception as e:
-            print("apply_initial: settings unavailable (%s); using defaults" % e, flush=True)
-            s = dict(api.DEFAULTS)
+        if s is None:
+            try:
+                s = api.get_settings()
+            except Exception as e:
+                print("apply_initial: settings unavailable (%s); using defaults" % e, flush=True)
+                s = dict(api.DEFAULTS)
         try:
             api.apply_native_theme(s, {"theme": s.get("theme", "dark"),
                                        "perfShadows": s.get("perfShadows", True)})
@@ -1215,6 +1296,7 @@ class Shell:
         self.geo = {"x": x, "y": y, "w": W, "h": H, "topbar": TB, "dockH": DH, "dockStrut": DOCK_STRUT}
 
         def struts():
+            self._strut_timer = None
             for win, top, bottom in ((self.topbar, TB, 0), (self.dock, 0, DOCK_STRUT)):
                 if win is None:
                     continue
@@ -1227,7 +1309,16 @@ class Shell:
                     vals = [0, 0, 0, bottom, 0, 0, 0, 0, 0, 0, x, x + W - 1]
                 self._set_strut(gw, vals)
             return False
-        GLib.timeout_add(500, struts)
+        if self.topbar is not None or self.dock is not None:
+            # Coalesce the strut update: layout() runs at boot, again when the
+            # chrome is mapped and on every resolution change; each run used
+            # to open its own Xlib connection per window.
+            if getattr(self, "_strut_timer", None) is not None:
+                try:
+                    GLib.source_remove(self._strut_timer)
+                except Exception:
+                    pass
+            self._strut_timer = GLib.timeout_add(500, struts)
         for w in (self.desktop, self.topbar, self.dock, self.overlay, self.toasts):
             if w is not None:
                 w.send("geom", self.geo)
