@@ -7,14 +7,32 @@ import json, os, sys, time, threading, queue, subprocess, shutil, mimetypes, re,
 import urllib.parse, configparser, ctypes, ctypes.util, signal, uuid, html, hmac, secrets, base64, functools
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
-try:
-    from lumina import ops as _ops_mod, ai_service as _ai, backup as _backup, privacy as _privacy, live_policy as _live_policy, lifecycle as _lifecycle, display_backend as _display, rescue as _rescue, updates as _updates, catalog as _catalog, spaces as _spaces, lens as _lens, data_saver as _ds, i18n as _i18n
-except ImportError:  # pragma: no cover - direct script execution fallback
-    _here = (os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals()
-             else os.path.join(os.getcwd(), "src", "lib", "lumina"))
-    if _here not in sys.path:
-        sys.path.insert(0, _here)
-    import ops as _ops_mod, ai_service as _ai, backup as _backup, privacy as _privacy, live_policy as _live_policy, lifecycle as _lifecycle, display_backend as _display, rescue as _rescue, updates as _updates, catalog as _catalog, spaces as _spaces, lens as _lens, data_saver as _ds, i18n as _i18n
+# Single import path for sibling modules: always resolve them through the
+# `lumina` package so there is exactly one module object per sibling (ops,
+# backup, ...) however api.py was launched.  The old try/except fallback could
+# import the same file twice (`lumina.ops` and top-level `ops`) when the
+# package import failed part-way or the module was loaded directly.
+_here = (os.path.dirname(os.path.abspath(__file__)) if "__file__" in globals()
+         else os.path.join(os.getcwd(), "src", "lib", "lumina"))
+_pkg_root = os.path.dirname(_here)
+if _pkg_root not in sys.path:
+    sys.path.insert(0, _pkg_root)
+from lumina import ops as _ops_mod, ai_service as _ai, backup as _backup, privacy as _privacy, live_policy as _live_policy, lifecycle as _lifecycle, display_backend as _display, rescue as _rescue, updates as _updates, catalog as _catalog, spaces as _spaces, lens as _lens, data_saver as _ds, i18n as _i18n
+
+# ----------------------------------------------------------------- lock ordering
+# Fixed acquisition order (outer -> inner); never acquire in the reverse order:
+#   OPS.lock (ops.py OperationManager RLock) -> Hub.lock -> leaf locks
+# Leaf locks (never nested with each other, never call HUB.emit / OPS.* while
+# held): _settings_lock, _shadow_lock, _notif_lock, _stats_lock,
+# _history_lock, _drafts_lock, _wall_cache_lock, _rate_lock, _AUDIT_LOCK,
+# BoundedThreadingHTTPServer._stats_lock.
+# Rules:
+#   * OPS.lock may call HUB.emit (ops.py emits while holding its RLock), so
+#     OPS.lock is always acquired before Hub.lock; nothing may call OPS.*
+#     while holding Hub.lock or any api.py lock.
+#   * Hub.lock is a leaf: hooks run after it is released.
+#   * Release an api.py lock before emitting or calling another lock-taking
+#     helper (set_settings, notify and notifications/clear already do this).
 
 import psutil
 
@@ -266,14 +284,75 @@ def token_ok(headers) -> bool:
 # the images, because they are requested last) got HTTP 429 and WebKit painted
 # its broken-image glyph -- a black desktop with empty dock buttons.  Assets
 # therefore get their own, far larger budget and are never mixed with data.
+#
+# "search", "thumb" and "metrics" are per-endpoint buckets for the expensive
+# endpoints (see RATE_BUCKETS).  Each has its own budget so a burst of slow
+# searches, thumbnail renders or metrics polls cannot drain the shared
+# "default" bucket and starve unrelated endpoints.
 RATE_LIMITS = {
     "default": {"max_requests": 60, "window_secs": 10},
     "mutating": {"max_requests": 30, "window_secs": 10},
     "auth": {"max_requests": 10, "window_secs": 60},
     "asset": {"max_requests": 1200, "window_secs": 10},
+    "search": {"max_requests": 30, "window_secs": 10},
+    "thumb": {"max_requests": 600, "window_secs": 10},
+    "metrics": {"max_requests": 180, "window_secs": 10},
 }
-_rate_state: dict = {}  # ip -> {"default": [...], "mutating": [...], "auth": [...], "asset": [...]}
+# GET endpoints that draw from a dedicated bucket instead of "default"/"asset".
+RATE_BUCKETS = {
+    "/api/fs/search": "search",
+    "/api/lens/search": "search",
+    "/api/fs/thumb": "thumb",
+    "/api/winthumb": "thumb",
+    "/api/wallpaper/preview": "thumb",
+    "/api/stats": "metrics",
+    "/api/sys": "metrics",
+    "/api/procs": "metrics",
+}
+# Prefixes served from the "asset" rate-limit bucket (see RATE_LIMITS).
+ASSET_PREFIXES = ("/api/wallpaper/", "/api/winicon", "/api/icon", "/api/events")
+_rate_state: dict = {}  # ip -> {category: [timestamps]}
 _rate_lock = threading.Lock()
+
+
+def rate_bucket(path: str) -> str:
+    """Return the rate-limit bucket for a GET path.
+
+    Per-endpoint heavy buckets (RATE_BUCKETS) win over the asset prefixes and
+    the "default" fallback, so slow searches, thumbnail renders and metrics
+    polls each have their own budget.
+    """
+    bucket = RATE_BUCKETS.get(path)
+    if bucket:
+        return bucket
+    if path.startswith(ASSET_PREFIXES):
+        return "asset"
+    return "default"
+
+
+# Concurrency caps for the expensive GET buckets.  The worker pool bounds
+# total concurrency; these caps keep a stuck search or a burst of thumbnail
+# renders from occupying every worker slot and starving /api/stats and other
+# lightweight endpoints.
+HEAVY_CONCURRENCY = {"search": 4, "thumb": 12}
+_heavy_slots = {name: threading.BoundedSemaphore(limit) for name, limit in HEAVY_CONCURRENCY.items()}
+
+
+def acquire_heavy_slot(bucket: str):
+    """Reserve a concurrency slot for a heavy bucket.
+
+    Returns the semaphore to release, None when the bucket is not capped, or
+    False when every slot is busy (the caller should answer 503).
+    """
+    sem = _heavy_slots.get(bucket)
+    if sem is None:
+        return None
+    return sem if sem.acquire(blocking=False) else False
+
+
+def release_heavy_slot(slot):
+    if slot:
+        slot.release()
 
 
 def rate_check(ip: str, category: str = "default") -> bool:
@@ -284,7 +363,8 @@ def rate_check(ip: str, category: str = "default") -> bool:
     
     Args:
         ip: Client IP address string
-        category: Rate limit category: "default", "mutating", or "auth"
+        category: Rate limit category: "default", "mutating", "auth", "asset",
+            "search", "thumb", or "metrics"
         
     Returns:
         True if the request is allowed, False if rate limited (HTTP 429)
@@ -817,21 +897,76 @@ def prewarm_wallpaper(name, w, h):
 
 
 # ----------------------------------------------------------------- event hub
+# SSE clients are long-lived: each /api/events handler owns one bounded queue.
+# A disconnected client used to leave its queue in Hub.clients forever when
+# the handler was stuck writing to a half-open socket (no socket timeout), so
+# the set grew for the lifetime of the session.  Handlers now remove their
+# queue on any write failure/timeout and touch() it after every successful
+# write; the reaper thread drops queues that have not been touched within
+# SSE_CLIENT_TIMEOUT seconds (a stalled handler), and Hub.add() caps the
+# number of concurrent streams.
+SSE_PING_SECS = 15.0
+SSE_WRITE_TIMEOUT = 10.0
+SSE_CLIENT_TIMEOUT = 45.0
+SSE_REAP_INTERVAL = 15.0
+MAX_SSE_CLIENTS = 8  # one stream per session; well below the worker pool cap
+SSE_QUEUE_MAX = 500
+
+
 class Hub:
-    def __init__(self):
-        self.clients = set()
+    def __init__(self, client_timeout=None, reap_interval=None, max_clients=None):
+        self.clients = {}  # queue.Queue -> last successful write (monotonic)
         self.hooks = []
         self.lock = threading.Lock()
+        self.client_timeout = SSE_CLIENT_TIMEOUT if client_timeout is None else float(client_timeout)
+        self.reap_interval = SSE_REAP_INTERVAL if reap_interval is None else float(reap_interval)
+        self.max_clients = MAX_SSE_CLIENTS if max_clients is None else int(max_clients)
+        self._reaper = None
 
     def add(self):
-        q = queue.Queue(maxsize=500)
+        q = queue.Queue(maxsize=SSE_QUEUE_MAX)
         with self.lock:
-            self.clients.add(q)
+            if len(self.clients) >= self.max_clients:
+                return None
+            self.clients[q] = time.monotonic()
+            if self._reaper is None or not self._reaper.is_alive():
+                self._reaper = threading.Thread(target=self._reap_loop,
+                                                name="lumina-sse-reaper", daemon=True)
+                self._reaper.start()
         return q
+
+    def touch(self, q):
+        with self.lock:
+            if q in self.clients:
+                self.clients[q] = time.monotonic()
 
     def remove(self, q):
         with self.lock:
-            self.clients.discard(q)
+            self.clients.pop(q, None)
+
+    def reap(self, now=None, timeout=None):
+        """Drop queues for clients that have not completed a write in time."""
+        now = time.monotonic() if now is None else now
+        timeout = self.client_timeout if timeout is None else timeout
+        dropped = 0
+        with self.lock:
+            for q, seen in list(self.clients.items()):
+                if now - seen > timeout:
+                    del self.clients[q]
+                    dropped += 1
+        return dropped
+
+    def _reap_loop(self):
+        while True:
+            time.sleep(self.reap_interval)
+            try:
+                self.reap()
+            except Exception:
+                pass
+            with self.lock:
+                if not self.clients:
+                    self._reaper = None
+                    return
 
     def hook(self, fn):
         """Register an in-process listener (called on the emitting thread)."""
@@ -4058,10 +4193,125 @@ ALLOWED_HOSTS = {"127.0.0.1:%d" % PORT, "localhost:%d" % PORT, "[::1]:%d" % PORT
 ALLOWED_ORIGINS = {"http://127.0.0.1:%d" % PORT, "http://localhost:%d" % PORT,
                    "http://[::1]:%d" % PORT}
 
+# ----------------------------------------------------------------- bounded request server
+# ThreadingHTTPServer spawns an unbounded thread per connection: a stuck
+# handler (subprocess.run on a hung mount, a slow ImageMagick convert, an SSE
+# stream) could pile up threads until the process hits its limit and the API
+# stops answering.  BoundedThreadingHTTPServer caps concurrent handlers with a
+# semaphore.  The accept loop never waits: when every slot is busy the new
+# connection gets an immediate 503 JSON response instead of another thread.
+# Handlers always run on their own worker thread (never on the accept thread),
+# and Handler.timeout bounds how long a stalled client can hold a slot.
+try:
+    MAX_WORKERS = max(4, min(128, int(os.environ.get("LUMINA_API_MAX_WORKERS", "32"))))
+except (TypeError, ValueError):
+    MAX_WORKERS = 32
+REQUEST_TIMEOUT = 30.0
+
+
+class BoundedThreadingHTTPServer(ThreadingHTTPServer):
+    daemon_threads = True
+    allow_reuse_address = True
+    request_queue_size = 64
+    reject_queue_size = 64
+
+    def __init__(self, server_address, handler_cls, max_workers=None):
+        self.max_workers = max(1, int(max_workers or MAX_WORKERS))
+        self._slots = threading.BoundedSemaphore(self.max_workers)
+        self._active = 0
+        self._rejected = 0
+        self._stats_lock = threading.Lock()
+        self._reject_queue = queue.Queue(maxsize=self.reject_queue_size)
+        super().__init__(server_address, handler_cls)
+        self._reject_thread = threading.Thread(target=self._reject_loop,
+                                               name="lumina-api-reject", daemon=True)
+        self._reject_thread.start()
+
+    def process_request(self, request, client_address):
+        if not self._slots.acquire(blocking=False):
+            with self._stats_lock:
+                self._rejected += 1
+            try:
+                self._reject_queue.put_nowait(request)
+            except queue.Full:
+                self._close_quietly(request)
+            return
+        with self._stats_lock:
+            self._active += 1
+        try:
+            super().process_request(request, client_address)
+        except Exception:
+            with self._stats_lock:
+                self._active -= 1
+            self._slots.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            with self._stats_lock:
+                self._active -= 1
+            self._slots.release()
+
+    def _reject_loop(self):
+        while True:
+            request = self._reject_queue.get()
+            if request is None:
+                return
+            try:
+                self._reject_saturated(request)
+            except Exception:
+                self._close_quietly(request)
+
+    def server_close(self):
+        super().server_close()
+        try:
+            self._reject_queue.put_nowait(None)
+        except queue.Full:
+            pass
+
+    def _reject_saturated(self, request):
+        body = json.dumps({"ok": False, "error": "server busy: too many concurrent requests"}).encode("utf-8")
+        head = ("HTTP/1.1 503 Service Unavailable\r\n"
+                "Content-Type: application/json\r\n"
+                "Content-Length: %d\r\n"
+                "Cache-Control: no-store\r\n"
+                "X-Content-Type-Options: nosniff\r\n"
+                "Retry-After: 1\r\n"
+                "Connection: close\r\n\r\n" % len(body)).encode("ascii")
+        try:
+            # Wait briefly for the request bytes: closing a socket while the
+            # request is still unread makes the kernel send RST, which can
+            # discard the 503 before the client reads it.  This runs on the
+            # reject worker, never on the accept thread.
+            request.settimeout(0.05)
+            try:
+                request.recv(4096)
+            except OSError:
+                pass
+            request.settimeout(1.0)
+            request.sendall(head + body)
+            try:
+                request.shutdown(socket.SHUT_WR)
+            except OSError:
+                pass
+        except OSError:
+            pass
+        finally:
+            self._close_quietly(request)
+
+    def _close_quietly(self, request):
+        try:
+            self.shutdown_request(request)
+        except Exception:
+            pass
+
 
 class Handler(BaseHTTPRequestHandler):
     server_version = "LuminaAPI/1.0"
     shell = None  # set by lumina-shell
+    timeout = REQUEST_TIMEOUT  # bound slow/stalled clients holding a worker slot
 
     def log_message(self, fmt, *args):
         # Never log query strings: the SSE endpoint accepts the per-boot API
@@ -4234,10 +4484,6 @@ class Handler(BaseHTTPRequestHandler):
         "/api/wallpaper/blur", "/api/wallpaper/file", "/api/wallpaper/preview", "/api/wallpaper/sized",
     ))
 
-    # Prefixes served from the "asset" rate-limit bucket (see RATE_LIMITS).
-    ASSET_PREFIXES = ("/api/wallpaper/", "/api/fs/thumb", "/api/winthumb",
-                      "/api/winicon", "/api/icon", "/api/events")
-
     def do_GET(self):
         self._last_status = 200
         if not self._origin_allowed():
@@ -4262,10 +4508,13 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(404, {"error": "not found"})
         # Icons, wallpapers, thumbnails and the event stream draw from their
         # own budget so a screenful of <img> tags can never starve the data
-        # endpoints -- or be starved by them.  Authenticated requests are keyed
-        # by token so unauthenticated local clients cannot 429 the desktop UI.
+        # endpoints -- or be starved by them.  Heavy endpoints (search,
+        # thumbnails, metrics) have dedicated buckets (see RATE_BUCKETS) and
+        # concurrency caps so a stuck search cannot occupy every worker slot.
+        # Authenticated requests are keyed by token so unauthenticated local
+        # clients cannot 429 the desktop UI.
         authed = self._token_ok(q)
-        bucket = "asset" if p.startswith(self.ASSET_PREFIXES) else "default"
+        bucket = rate_bucket(p)
         if p != "/api/auth/token" and not rate_check(self._rate_key(q), bucket):
             audit_log(ip, "GET", p, False, "rate limited")
             return self._send(429, {"error": "rate limited"})
@@ -4275,6 +4524,11 @@ class Handler(BaseHTTPRequestHandler):
             if p not in self.OPEN_GET or (p != "/api/health" and not self._browser_same_origin()):
                 audit_log(ip, "GET", p, False, "unauthorized")
                 return self._send(401, {"error": "authentication required"})
+        slot = acquire_heavy_slot(bucket)
+        if slot is False:
+            audit_log(ip, "GET", p, False, "busy")
+            return self._send(503, {"ok": False, "error": "server busy: too many concurrent %s requests" % bucket},
+                              extra={"Retry-After": "1"})
         try:
             result = self.route_get(p, q)
             code = getattr(self, "_last_status", 200)
@@ -4287,6 +4541,8 @@ class Handler(BaseHTTPRequestHandler):
             import traceback; traceback.print_exc()
             audit_log(ip, "GET", p, False, str(e))
             return self._send(500, {"ok": False, "error": str(e)})
+        finally:
+            release_heavy_slot(slot)
 
     def do_POST(self):
         self._last_status = 200
@@ -4332,6 +4588,10 @@ class Handler(BaseHTTPRequestHandler):
         if p == "/api/events":
             # Token comes as ?token= because EventSource cannot set headers;
             # the generic do_GET gate already validated it before routing.
+            qq = HUB.add()
+            if qq is None:
+                return self._send(503, {"ok": False, "error": "server busy: too many event streams"},
+                                  extra={"Retry-After": "1"})
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream")
             self.send_header("Cache-Control", "no-store")
@@ -4339,16 +4599,21 @@ class Handler(BaseHTTPRequestHandler):
             for k, v in self._cors_headers().items():
                 self.send_header(k, v)
             self.end_headers()
-            qq = HUB.add()
             try:
+                try:
+                    self.connection.settimeout(SSE_WRITE_TIMEOUT)
+                except OSError:
+                    pass
                 self.wfile.write(b": hello\n\n"); self.wfile.flush()
+                HUB.touch(qq)
                 while True:
                     try:
-                        msg = qq.get(timeout=15)
+                        msg = qq.get(timeout=SSE_PING_SECS)
                         self.wfile.write(("data: %s\n\n" % msg).encode())
                     except queue.Empty:
                         self.wfile.write(b": ping\n\n")
                     self.wfile.flush()
+                    HUB.touch(qq)
             except Exception:
                 pass
             finally:
@@ -6104,7 +6369,7 @@ def serve(shell, port=None):
     last_err = None
     for cand in candidates:
         try:
-            srv = ThreadingHTTPServer(("127.0.0.1", cand), Handler)
+            srv = BoundedThreadingHTTPServer(("127.0.0.1", cand), Handler)
             break
         except OSError as e:
             last_err = e
